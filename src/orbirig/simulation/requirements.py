@@ -14,6 +14,7 @@ from orbirig.simulation.scenario import (
 )
 from orbirig.simulation.telemetry import TelemetrySample
 
+REQUIREMENTS_VERSION = 1
 _INITIAL_ENERGY_J = 144_000
 _MAX_AGE_S = 60
 
@@ -22,6 +23,12 @@ class CheckOutcome(StrEnum):
     PASS = "PASS"
     FAIL = "FAIL"
     UNAVAILABLE = "UNAVAILABLE"
+
+
+class SimulationVerdict(StrEnum):
+    PASS = "PASS"
+    FAIL = "FAIL"
+    INCONCLUSIVE = "INCONCLUSIVE"
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,6 +70,11 @@ _AGE = _Requirement(
     "PWR-003",
     "Telemetry age",
     "Every delivery has a measurement age of 60 s or less.",
+)
+_PAYLOAD = _Requirement(
+    "PWR-004",
+    "Payload shutdown in SAFE",
+    "Every SAFE measurement reports 0 W of payload consumption.",
 )
 
 
@@ -199,13 +211,51 @@ def _telemetry_age(samples: tuple[TelemetrySample, ...]) -> CheckResult:
     )
 
 
+def _payload_shutdown(
+    samples: tuple[TelemetrySample, ...], stale_times: tuple[int, ...],
+) -> CheckResult:
+    safe_times = []
+    for sample in samples:
+        if sample.is_fresh and sample.mode is OperatingMode.SAFE:
+            if sample.payload_power_w != 0:
+                return _PAYLOAD.result(
+                    CheckOutcome.FAIL,
+                    f"Payload consumed {sample.payload_power_w} W in SAFE at {sample.t_s} s.",
+                    (sample.t_s,),
+                )
+            safe_times.append(sample.t_s)
+
+    if stale_times:
+        return _PAYLOAD.result(
+            CheckOutcome.UNAVAILABLE,
+            "Stale deliveries leave mode and payload consumption unobserved.",
+            stale_times,
+        )
+    if safe_times:
+        return _PAYLOAD.result(
+            CheckOutcome.PASS, "All SAFE samples reported 0 W payload consumption.",
+            (safe_times[0],),
+        )
+    return _PAYLOAD.result(CheckOutcome.PASS, "Every sample was NOMINAL.")
+
+
 def evaluate_eps_requirements(
     samples: tuple[TelemetrySample, ...],
 ) -> tuple[CheckResult, ...]:
-    """Evaluate the three requirements over a validated EPS telemetry timeline."""
+    """Evaluate the four requirements over a validated EPS telemetry timeline."""
     stale_times = tuple(sample.t_s for sample in samples if not sample.is_fresh)
     return (
         _energy_balance(samples, stale_times),
         _safe_transition(samples, stale_times),
         _telemetry_age(samples),
+        _payload_shutdown(samples, stale_times),
     )
+
+
+def verification_verdict(checks: tuple[CheckResult, ...]) -> SimulationVerdict:
+    outcomes = {check.outcome for check in checks}
+    if CheckOutcome.FAIL in outcomes:
+        return SimulationVerdict.FAIL
+    if CheckOutcome.UNAVAILABLE in outcomes:
+        return SimulationVerdict.INCONCLUSIVE
+    return SimulationVerdict.PASS

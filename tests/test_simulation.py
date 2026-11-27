@@ -1,14 +1,25 @@
 """Independent checks of synthetic EPS measurements."""
 
 import json
+from typing import NamedTuple
 
 import pytest
 
-from orbirig.simulation.requirements import CheckResult, evaluate_eps_requirements
+from orbirig.simulation.requirements import (
+    CheckResult,
+    SimulationVerdict,
+    evaluate_eps_requirements,
+    verification_verdict,
+)
 from orbirig.simulation.telemetry import (
     TelemetryValidationError,
     deserialize_eps_telemetry,
 )
+
+
+class _Verification(NamedTuple):
+    checks: tuple[CheckResult, ...]
+    verdict: SimulationVerdict
 
 
 def _eps_samples(*, stuck_payload: bool = False) -> list[dict[str, object]]:
@@ -50,31 +61,64 @@ def _json_bytes(document: object) -> bytes:
     return json.dumps(document, separators=(",", ":")).encode("utf-8")
 
 
-def _checks(samples: list[dict[str, object]] | None = None) -> tuple[CheckResult, ...]:
-    return evaluate_eps_requirements(deserialize_eps_telemetry(_json_bytes(_telemetry(samples))))
+def _verified(samples: list[dict[str, object]] | None = None) -> _Verification:
+    parsed = deserialize_eps_telemetry(_json_bytes(_telemetry(samples)))
+    checks = evaluate_eps_requirements(parsed)
+    return _Verification(checks, verification_verdict(checks))
 
 
 def _stale(samples: list[dict[str, object]], time_s: int, measured_at_s: int) -> None:
     samples[time_s // 60] = {**samples[measured_at_s // 60], "t_s": time_s}
 
 
+def _outcomes(run: _Verification) -> dict[str, str]:
+    return {check.requirement_id: check.outcome.value for check in run.checks}
+
+
+def test_baseline_and_stuck_payload_have_independent_outcomes() -> None:
+    clean = _verified()
+    stuck = _verified(_eps_samples(stuck_payload=True))
+
+    assert _outcomes(clean) == dict.fromkeys(("PWR-001", "PWR-002", "PWR-003", "PWR-004"), "PASS")
+    assert clean.verdict == "PASS"
+    assert _outcomes(stuck) == {
+        "PWR-001": "PASS", "PWR-002": "PASS", "PWR-003": "PASS", "PWR-004": "FAIL",
+    }
+    assert stuck.verdict == "FAIL"
+    assert stuck.checks[3].evidence_times_s == (2400,)
+
+
 @pytest.mark.parametrize(
-    "last_stale_time,age_outcome",
-    [(2460, "PASS"), (2520, "FAIL")],
+    "last_stale_time,age_outcome,verdict",
+    [(2460, "PASS", "INCONCLUSIVE"), (2520, "FAIL", "FAIL")],
 )
 def test_stale_reports_count_for_age_and_leave_measurement_gaps(
-    last_stale_time: int, age_outcome: str,
+    last_stale_time: int, age_outcome: str, verdict: str,
 ) -> None:
     samples = _eps_samples()
     _stale(samples, 2460, 2400)
     _stale(samples, last_stale_time, 2400)
-    checks = _checks(samples)
+    run = _verified(samples)
 
-    assert {check.requirement_id: check.outcome.value for check in checks} == {
-        "PWR-001": "UNAVAILABLE", "PWR-002": "UNAVAILABLE", "PWR-003": age_outcome,
+    assert _outcomes(run) == {
+        "PWR-001": "UNAVAILABLE", "PWR-002": "UNAVAILABLE",
+        "PWR-003": age_outcome, "PWR-004": "UNAVAILABLE",
     }
-    assert checks[2].evidence_times_s == (last_stale_time,)
-    assert checks[0].evidence_times_s == tuple(range(2460, last_stale_time + 1, 60))
+    assert run.verdict == verdict
+    assert run.checks[2].evidence_times_s == (last_stale_time,)
+    assert run.checks[0].evidence_times_s == tuple(range(2460, last_stale_time + 1, 60))
+
+
+def test_stale_values_are_never_used_as_fresh_violations() -> None:
+    samples = _eps_samples()
+    _stale(samples, 2460, 2400)
+    samples[41].update(battery_energy_j=-1, mode="SAFE", payload_power_w=99)
+
+    run = _verified(samples)
+
+    assert [check.outcome for check in run.checks] == [
+        "UNAVAILABLE", "UNAVAILABLE", "PASS", "UNAVAILABLE",
+    ]
 
 
 @pytest.mark.parametrize("energy_j", [-1, 360_001])
@@ -83,11 +127,11 @@ def test_fresh_out_of_bounds_energy_fails_even_with_a_gap(energy_j: int) -> None
     _stale(samples, 2460, 2400)
     samples[55]["battery_energy_j"] = energy_j
 
-    checks = _checks(samples)
+    run = _verified(samples)
 
-    assert checks[0].outcome == "FAIL"
-    assert checks[0].evidence_times_s == (3300,)
-    assert checks[2].outcome == "PASS"
+    assert run.checks[0].outcome == "FAIL"
+    assert run.checks[0].evidence_times_s == (3300,)
+    assert run.checks[2].outcome == "PASS"
 
 
 @pytest.mark.parametrize(
@@ -103,10 +147,10 @@ def test_interval_balance_detects_mutated_measurements(index, field, value, time
     samples = _eps_samples()
     samples[index][field] = value
 
-    checks = _checks(samples)
+    run = _verified(samples)
 
-    assert checks[0].outcome == "FAIL"
-    assert checks[0].evidence_times_s == times
+    assert run.checks[0].outcome == "FAIL"
+    assert run.checks[0].evidence_times_s == times
 
 
 def test_interval_balance_allows_energy_to_saturate_at_both_bounds() -> None:
@@ -118,7 +162,7 @@ def test_interval_balance_allows_energy_to_saturate_at_both_bounds() -> None:
 
     # Both intervals saturate correctly. The deliberately changed initial state
     # still fails the scenario's starting-energy requirement.
-    check = _checks(samples)[0]
+    check = _verified(samples).checks[0]
     assert check.outcome == "FAIL"
     assert check.actual == "Initial stored energy was 359999 J."
     assert check.evidence_times_s == (0,)
@@ -129,7 +173,7 @@ def test_a_balanced_trace_without_eclipse_conditions_fails() -> None:
     for sample in samples:
         sample.update(battery_energy_j=144_000, solar_power_w=30, base_load_w=18,
                       payload_power_w=12, mode="NOMINAL")
-    check = _checks(samples)[0]
+    check = _verified(samples).checks[0]
     assert check.outcome == "FAIL"
     assert check.evidence_times_s == (0,)
     assert check.actual == "Solar generation was 30 W at 0 s. The scenario calls for 60 W."
@@ -138,7 +182,7 @@ def test_a_balanced_trace_without_eclipse_conditions_fails() -> None:
 def test_safe_before_reaching_the_threshold_violates_the_scenario() -> None:
     samples = _eps_samples()
     samples[1]["mode"] = "SAFE"
-    check = _checks(samples)[1]
+    check = _verified(samples).checks[1]
     assert check.outcome == "FAIL"
     assert check.evidence_times_s == (60,)
 
@@ -147,10 +191,10 @@ def test_safe_is_due_in_the_next_slot_at_the_exact_threshold() -> None:
     samples = _eps_samples()
     assert samples[40]["battery_energy_j"] == 108_000
     samples[40]["mode"] = "NOMINAL"
-    assert _checks(samples)[1].outcome == "PASS"
+    assert _verified(samples).checks[1].outcome == "PASS"
 
     samples[41]["mode"] = "NOMINAL"
-    check = _checks(samples)[1]
+    check = _verified(samples).checks[1]
     assert check.outcome == "FAIL"
     assert check.evidence_times_s == (2400, 2460)
 
@@ -160,23 +204,26 @@ def test_safe_deadline_hidden_by_stale_sample_remains_unverified() -> None:
     samples[40]["mode"] = "NOMINAL"
     _stale(samples, 2460, 2400)
 
-    assert _checks(samples)[1].outcome == "UNAVAILABLE"
+    assert _verified(samples).checks[1].outcome == "UNAVAILABLE"
 
     samples[42]["mode"] = "NOMINAL"
-    check = _checks(samples)[1]
+    check = _verified(samples).checks[1]
     assert check.outcome == "FAIL"
     assert check.evidence_times_s == (2400, 2520)
 
 
-def test_safe_latch_violations_can_be_established_after_a_gap() -> None:
+def test_safe_latch_and_shutdown_violations_can_be_established_after_a_gap() -> None:
     samples = _eps_samples()
     _stale(samples, 2460, 2400)
     samples[59]["mode"] = "NOMINAL"
+    samples[60]["payload_power_w"] = 12
 
-    checks = _checks(samples)
+    run = _verified(samples)
 
-    assert checks[1].outcome == "FAIL"
-    assert checks[1].evidence_times_s == (2400, 3540)
+    assert run.checks[1].outcome == "FAIL"
+    assert run.checks[1].evidence_times_s == (2400, 3540)
+    assert run.checks[3].outcome == "FAIL"
+    assert run.checks[3].evidence_times_s == (3600,)
 
 
 def test_threshold_at_the_final_slot_has_no_observed_deadline() -> None:
@@ -187,10 +234,10 @@ def test_threshold_at_the_final_slot_has_no_observed_deadline() -> None:
             base_load_w=1, payload_power_w=0, mode="NOMINAL",
         )
 
-    checks = _checks(samples)
+    run = _verified(samples)
 
-    assert checks[1].outcome == "UNAVAILABLE"
-    assert checks[1].evidence_times_s == (3600,)
+    assert run.checks[1].outcome == "UNAVAILABLE"
+    assert run.checks[1].evidence_times_s == (3600,)
 
 
 @pytest.mark.parametrize(

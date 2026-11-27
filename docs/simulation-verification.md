@@ -13,5 +13,12 @@ The checks for power, energy and mode use measurements taken in their delivery s
 | PWR-001 | Check starting energy of 144,000 J, energy within 0–360,000 J and the clamped balance between consecutive fresh measurements. Check solar generation against the eclipse schedule, base load against mode, and payload power in NOMINAL. |
 | PWR-002 | Start in NOMINAL. Once energy reaches 108,000 J or lower, enter SAFE by the following slot and remain there. A fresh observation can establish a missed deadline, a premature entry or a return to NOMINAL. A threshold reached in the final NOMINAL slot leaves the deadline unobserved. |
 | PWR-003 | Every delivery must have a measurement age of at most 60 s. |
+| PWR-004 | Every fresh SAFE measurement must report 0 W payload consumption. |
 
-A demonstrated violation produces `FAIL`. Missing fresh readings can leave a check `UNAVAILABLE`. A check passes when its expectations are fully observed.
+Individual checks report `PASS`, `FAIL` or `UNAVAILABLE`. A demonstrated violation takes precedence over gaps in the supporting observations. The verdict is `FAIL` when any check fails, `INCONCLUSIVE` when some checks are unavailable and none fail, and `PASS` when all pass. The balance uses the measured load in SAFE, so a correctly reported stuck load can fail the payload check while the energy balance passes.
+
+| Fault profile | PWR-001 | PWR-002 | PWR-003 | PWR-004 | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| `none` | PASS | PASS | PASS | PASS | PASS |
+| `payload_stuck_on` | PASS | PASS | PASS | FAIL | FAIL |
+| `stale_telemetry` | UNAVAILABLE | UNAVAILABLE | FAIL | UNAVAILABLE | FAIL |
