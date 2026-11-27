@@ -12,6 +12,8 @@ Choose the reader for the form of evidence you have. The version fields describe
 | Verified execution | `schema_version` | `1` | `VerifiedExecutionRecord` |
 | Verified execution sequence | `schema_version` | `1` | `VerifiedExecutionSequence` |
 
+The [simulation-run format](simulation-verification.md#versioned-run-evidence) covers telemetry and checks from Simulation Lab.
+
 ## What validation establishes
 
 Evidence is unsigned, so a document can pass validation if someone edits the observation and updates the results to match. Confirming that a command ran, who provided the data, or whether someone changed it requires independent information about its source.

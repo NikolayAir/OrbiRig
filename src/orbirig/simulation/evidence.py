@@ -1,22 +1,46 @@
-"""Outcomes of completed and unsuccessful EPS runs."""
+"""Versioned run evidence for the EPS simulation."""
 
-from dataclasses import dataclass, field
+import json
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from enum import StrEnum
 from uuid import UUID
 
-from orbirig.models import validate_execution_metadata
+from orbirig._strict_json import _load_strict_json, _StrictJSONError
+from orbirig.models import parse_utc_timestamp, validate_execution_metadata
 from orbirig.simulation.requirements import (
+    REQUIREMENTS_VERSION,
     CheckResult,
     SimulationVerdict,
     evaluate_eps_requirements,
     verification_verdict,
 )
-from orbirig.simulation.scenario import SimulationRequest
+from orbirig.simulation.scenario import (
+    BATTERY_CAPACITY_J,
+    DURATION_S,
+    ECLIPSE_END_S,
+    ECLIPSE_START_S,
+    SAFE_THRESHOLD_J,
+    SAMPLE_PERIOD_S,
+    SimulationRequest,
+)
 from orbirig.simulation.telemetry import (
+    TELEMETRY_FORMAT_VERSION,
     TelemetrySample,
+    parse_samples,
     validate_delivery_times,
 )
+
+RUN_SCHEMA_VERSION = 1
+TARGET_MODEL_VERSION = 1
+MAX_RUN_EVIDENCE_BYTES = 128 * 1024
+
+_DOCUMENT_TYPE = "simulation_run"
+_TARGET_ID = "orbirig_eps"
+_RUN_FIELDS = {
+    "schema_version", "document_type", "run_id", "executed_at", "scenario_id", "fault_profile",
+    "configuration", "target", "requirements_version", "status", "verdict", "samples", "checks", "diagnostic",
+}
 
 
 class RunStatus(StrEnum):
@@ -33,6 +57,17 @@ class DiagnosticCode(StrEnum):
     TARGET_EXIT_FAILED = "target_exit_failed"
     TARGET_IO_FAILED = "target_io_failed"
     INVALID_TELEMETRY = "invalid_telemetry"
+
+
+_DIAGNOSTIC_MESSAGES = {
+    DiagnosticCode.TARGET_UNAVAILABLE: "The bundled EPS target is unavailable.",
+    DiagnosticCode.TARGET_START_FAILED: "The EPS target could not be started.",
+    DiagnosticCode.TARGET_TIMED_OUT: "The EPS target exceeded its execution deadline.",
+    DiagnosticCode.TARGET_OUTPUT_LIMIT: "The EPS target exceeded its stdout limit.",
+    DiagnosticCode.TARGET_EXIT_FAILED: "The EPS target exited unsuccessfully.",
+    DiagnosticCode.TARGET_IO_FAILED: "Communication with the EPS target failed.",
+    DiagnosticCode.INVALID_TELEMETRY: "The EPS target returned invalid telemetry.",
+}
 
 
 class SimulationEvidenceError(ValueError):
@@ -92,3 +127,111 @@ class SimulationRun:
         object.__setattr__(self, "status", status)
         object.__setattr__(self, "checks", ())
         object.__setattr__(self, "verdict", None)
+
+
+def _run_document(run: SimulationRun) -> dict[str, object]:
+    diagnostic = None
+    if run.diagnostic is not None:
+        diagnostic = {
+            "code": run.diagnostic.value,
+            "message": _DIAGNOSTIC_MESSAGES[run.diagnostic],
+        }
+
+    return {
+        "schema_version": RUN_SCHEMA_VERSION,
+        "document_type": _DOCUMENT_TYPE,
+        "run_id": run.run_id,
+        "executed_at": run.executed_at.isoformat().replace("+00:00", "Z"),
+        "scenario_id": run.request.scenario_id,
+        "fault_profile": run.request.fault_profile.value,
+        "configuration": {
+            "duration_s": DURATION_S,
+            "sample_period_s": SAMPLE_PERIOD_S,
+            "eclipse_start_s": ECLIPSE_START_S,
+            "eclipse_end_s": ECLIPSE_END_S,
+            "battery_capacity_j": BATTERY_CAPACITY_J,
+            "safe_threshold_j": SAFE_THRESHOLD_J,
+        },
+        "target": {
+            "id": _TARGET_ID,
+            "model_version": TARGET_MODEL_VERSION,
+            "telemetry_schema_version": TELEMETRY_FORMAT_VERSION,
+        },
+        "requirements_version": REQUIREMENTS_VERSION,
+        "status": run.status.value,
+        "verdict": run.verdict.value if run.verdict is not None else None,
+        "samples": [asdict(sample) for sample in run.samples],
+        "checks": [asdict(check) for check in run.checks],
+        "diagnostic": diagnostic,
+    }
+
+
+def serialize_simulation_run(run: SimulationRun) -> str:
+    """Render the canonical simulation-run JSON with a final newline."""
+    return json.dumps(_run_document(run), indent=2, allow_nan=False) + "\n"
+
+
+def _reconstruct_run(document: dict[str, object]) -> SimulationRun:
+    run_id = document["run_id"]
+    timestamp = document["executed_at"]
+    if type(run_id) is not str or type(timestamp) is not str:
+        raise SimulationEvidenceError("run_id and executed_at must be strings")
+    request = SimulationRequest.from_document({
+        "scenario_id": document["scenario_id"],
+        "fault_profile": document["fault_profile"],
+    })
+    executed_at = parse_utc_timestamp(timestamp)
+    status = RunStatus(document["status"])
+    if status is RunStatus.COMPLETED:
+        return SimulationRun(
+            run_id, executed_at, request, samples=parse_samples(document["samples"]),
+        )
+
+    diagnostic = document["diagnostic"]
+    if type(diagnostic) is not dict:
+        raise SimulationEvidenceError("unsuccessful runs require a diagnostic")
+    return SimulationRun(
+        run_id, executed_at, request, diagnostic=DiagnosticCode(diagnostic.get("code")),
+    )
+
+
+def deserialize_simulation_run(raw: bytes) -> SimulationRun:
+    """Validate and replay saved observations without executing the target."""
+    if len(raw) > MAX_RUN_EVIDENCE_BYTES:
+        raise SimulationEvidenceError("run evidence exceeds the byte limit")
+
+    try:
+        document = _load_strict_json(
+            raw.decode("utf-8"), invalid_json_message="invalid simulation-run JSON",
+        )
+    except (UnicodeDecodeError, _StrictJSONError) as exc:
+        raise SimulationEvidenceError("run evidence must be strict UTF-8 JSON") from exc
+
+    if type(document) is not dict or document.keys() != _RUN_FIELDS:
+        raise SimulationEvidenceError("simulation-run document fields are invalid")
+    if document["document_type"] != _DOCUMENT_TYPE:
+        raise SimulationEvidenceError("unsupported simulation-run document type")
+    for key, supported in (
+        ("schema_version", RUN_SCHEMA_VERSION),
+        ("requirements_version", REQUIREMENTS_VERSION),
+    ):
+        version = document[key]
+        if type(version) is not int or version != supported:
+            raise SimulationEvidenceError(f"unsupported {key}")
+
+    try:
+        run = _reconstruct_run(document)
+    except ValueError as exc:
+        raise SimulationEvidenceError("simulation-run inputs are invalid") from exc
+
+    canonical = _run_document(run)
+    # Compare JSON values without ordering sensitivity or Python's bool/int coercion.
+    # The timestamp is already validated as UTC and may use an equivalent encoding.
+    document["executed_at"] = canonical["executed_at"]
+    try:
+        supplied_json = json.dumps(document, sort_keys=True, allow_nan=False)
+    except (ValueError, RecursionError) as exc:
+        raise SimulationEvidenceError("simulation-run results are invalid") from exc
+    if supplied_json != json.dumps(canonical, sort_keys=True, allow_nan=False):
+        raise SimulationEvidenceError("saved fields disagree with the canonical run")
+    return run

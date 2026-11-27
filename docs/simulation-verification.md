@@ -4,7 +4,7 @@ OrbiRig checks telemetry from the independent electrical power subsystem (EPS) s
 
 ## Independent checks
 
-The scenario defines the expectations. Every run supplies all 61 delivery slots in order. Time and measurement fields must be exact integers. Powers and energy must be exact JSON integers within ±(2⁵³ − 1). This permits physically incorrect values as observations for verification. The reader rejects missing deliveries and malformed telemetry.
+The scenario defines the expectations. The selected fault is recorded as provenance. Every run supplies all 61 delivery slots in order. Time and measurement fields must be exact integers. Powers and energy must be exact JSON integers within ±(2⁵³ − 1). This permits physically incorrect values as observations for verification. The reader rejects missing deliveries and malformed telemetry.
 
 The checks for power, energy and mode use measurements taken in their delivery slots. A repeated measurement can meet the age limit while leaving the physical state at its delivery time unknown.
 
@@ -22,3 +22,27 @@ Individual checks report `PASS`, `FAIL` or `UNAVAILABLE`. A demonstrated violati
 | `none` | PASS | PASS | PASS | PASS | PASS |
 | `payload_stuck_on` | PASS | PASS | PASS | FAIL | FAIL |
 | `stale_telemetry` | UNAVAILABLE | UNAVAILABLE | FAIL | UNAVAILABLE | FAIL |
+
+## Versioned run evidence
+
+A run file is a UTF-8 JSON object. Its form and versions are specific to simulations.
+
+| Field | Type and meaning |
+| --- | --- |
+| `schema_version` | Integer `1` for the run format. |
+| `document_type` | String `"simulation_run"`. |
+| `run_id` | Canonical lowercase UUID v4 identifying the attempt. |
+| `executed_at` | UTC execution start time. Canonical output uses `Z`. |
+| `scenario_id`, `fault_profile` | The configured scenario and fault. |
+| `configuration` | Scenario parameters for the timeline and plots. Integer fields are `duration_s`, `sample_period_s`, `eclipse_start_s`, `eclipse_end_s`, `battery_capacity_j` and `safe_threshold_j`. |
+| `target` | Object `{"id":"orbirig_eps","model_version":1,"telemetry_schema_version":1}`. |
+| `requirements_version` | Integer `1` for the independent requirements. |
+| `status` | `"completed"`, `"collection_error"` or `"invalid_telemetry"`. |
+| `verdict` | `"PASS"`, `"FAIL"` or `"INCONCLUSIVE"` for a completed run. Unsuccessful attempts have `null`. |
+| `samples` | Ordered telemetry samples, or an empty array for an unsuccessful attempt. See the [target protocol](eps-simulator.md#process-interface) for sample fields. |
+| `checks` | Four check objects in requirement order, or an empty array for an unsuccessful attempt. |
+| `diagnostic` | `null` for a completed run. An unsuccessful attempt has an object with a controlled `code` and `message`. |
+
+Each check has a `requirement_id`, `title`, `outcome`, `expected`, `actual` and `evidence_times_s`. The last field lists the delivery times of supporting observations, such as an affected interval, an over-age report or a gap. A check may have an empty list.
+
+Inspection accepts at most 128 KiB. It rejects duplicate fields at any depth, unsupported versions, configuration changes and stored checks or verdicts that disagree with the recomputed results. Consistent saved FAIL results can be reopened. Unsuccessful attempts are checked against the permitted status and diagnostic combinations. The metadata records the configured invocation. The format provides no signature or proof of origin.
