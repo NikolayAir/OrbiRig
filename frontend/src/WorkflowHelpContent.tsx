@@ -194,7 +194,10 @@ export function SimulationHelpContent() {
           Choose <strong>Payload stuck on</strong> to keep the payload drawing power in SAFE or{" "}
           <strong>Stale telemetry</strong> to repeat the first reading taken in SAFE. Then run again.
         </li>
-        <li>Open the verdict link to reach the requirement list. Select a check to see its expected and observed values.</li>
+        <li>
+          Open the verdict link to reach the requirement list. Select a check to see its expected and observed values.
+          Use the <strong>Go to</strong> buttons to open the readings it cites.
+        </li>
         <li>Move <strong>Simulation time</strong> or choose <strong>Play replay</strong> to follow the readings through the run.</li>
       </ol>
       <p>

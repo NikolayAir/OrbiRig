@@ -7,8 +7,9 @@ async function openLab(page: Page) {
   return page.getByRole("region", { name: "Simulation Lab" });
 }
 
-test("runs all EPS profiles and displays their verification results", async ({ page }) => {
+test("runs all EPS profiles and follows their supporting readings", async ({ page }) => {
   const lab = await openLab(page);
+  const timings = lab.getByRole("slider", { name: "Simulation time" });
   const run = lab.getByRole("button", { name: "Run simulation" });
   const profile = lab.getByLabel("Fault profile");
   await run.click();
@@ -20,11 +21,19 @@ test("runs all EPS profiles and displays their verification results", async ({ p
   const shutdown = lab.getByRole("button", { name: /PWR-004.*FAIL/ });
   await shutdown.click();
   await expect(lab.getByText("Payload consumed 12 W in SAFE at 2400 s.")).toBeVisible();
+  await expect(timings).toHaveValue("2400");
+  await expect(lab.getByText("12 W", { exact: true })).toBeVisible();
 
   await profile.selectOption("stale_telemetry");
   await run.click();
   await expect(lab.getByRole("button", { name: /PWR-001.*UNAVAILABLE/ })).toBeVisible();
-  await expect(lab.getByRole("button", { name: /PWR-003.*FAIL/ })).toBeVisible();
+  await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).click();
+  await expect(timings).toHaveValue("2520");
+  await expect(lab.getByText("Age 120 s at delivery", { exact: false })).toBeVisible();
+  await lab.getByRole("button", { name: "Go to 2,580 s" }).click();
+  await expect(timings).toBeFocused();
+  await expect(timings).toHaveValue("2580");
+  await expect(lab.getByText("Age 180 s at delivery", { exact: false })).toBeVisible();
 
   await page.getByRole("button", { name: "Show Inspect evidence" }).click();
   await expect(page.getByRole("button", { name: "Inspect evidence", exact: true })).toBeVisible();
@@ -32,6 +41,7 @@ test("runs all EPS profiles and displays their verification results", async ({ p
   await expect(page.getByRole("button", { name: "Verify observation", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Show Simulation Lab" }).click();
   await expect(lab.getByRole("button", { name: /PWR-003.*FAIL/ })).toBeVisible();
+  await expect(timings).toHaveValue("2580");
 });
 
 test("replays recorded EPS measurements on the simulation timeline", async ({ page }) => {
@@ -44,7 +54,9 @@ test("replays recorded EPS measurements on the simulation timeline", async ({ pa
   await timings.press("Home");
   await expect(lab.getByText("144,000 J", { exact: true })).toBeVisible();
 
+  await timings.press("End");
   await lab.getByRole("button", { name: "Play replay" }).click();
+  await expect(timings).not.toHaveValue("3600");
   await expect(timings).not.toHaveValue("0");
   await lab.getByRole("button", { name: "Pause replay" }).click();
 });

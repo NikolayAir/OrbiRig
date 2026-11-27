@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import {
   FAULT_PROFILES,
@@ -32,6 +32,7 @@ export function Investigation({ run, active }: InvestigationProps) {
   const headingId = useId();
   const sliderId = useId();
   const requirementsId = useId();
+  const slider = useRef<HTMLInputElement>(null);
   const { sample_period_s: intervalS, duration_s: durationS, battery_capacity_j: capacityJ } = run.configuration;
   const [time, setTime] = useState(durationS);
   const [playing, setPlaying] = useState(false);
@@ -39,6 +40,7 @@ export function Investigation({ run, active }: InvestigationProps) {
   const sample = run.samples[time / intervalS];
   const held = sample.sampled_at_s !== sample.t_s;
   const age = sample.t_s - sample.sampled_at_s;
+  const evidenceTimes = selectedCheck?.evidence_times_s ?? [];
   useEffect(() => {
     if (!playing || !active) return;
     const timeout = window.setTimeout(() => {
@@ -58,6 +60,17 @@ export function Investigation({ run, active }: InvestigationProps) {
     if (!playing && time === durationS) setTime(0);
     setPlaying(!playing);
   }
+
+  function selectCheck(check: RequirementResult) {
+    if (check === selectedCheck) {
+      setSelectedCheck(null);
+      return;
+    }
+    setSelectedCheck(check);
+    if (check.evidence_times_s.length > 0) seek(Math.min(...check.evidence_times_s));
+    else setPlaying(false);
+  }
+
 
   return (
     <section className="lab-investigation" aria-labelledby={headingId}>
@@ -91,7 +104,7 @@ export function Investigation({ run, active }: InvestigationProps) {
               disabled={time === durationS} onClick={() => seek(time + intervalS)}>→</button>
           </div>
         </div>
-        <input id={sliderId} className="lab-scrubber" type="range" min={0} max={durationS} step={intervalS}
+        <input ref={slider} id={sliderId} className="lab-scrubber" type="range" min={0} max={durationS} step={intervalS}
           value={time} aria-valuetext={`${time / 60} minutes elapsed (${NUMBER.format(time)} seconds)`}
           onChange={event => seek(Number(event.currentTarget.value))} />
         {held && (
@@ -129,7 +142,7 @@ export function Investigation({ run, active }: InvestigationProps) {
           {run.checks.map(check => (
             <li key={check.requirement_id}>
               <button type="button" className="lab-check" aria-pressed={selectedCheck === check}
-                onClick={() => setSelectedCheck(selectedCheck === check ? null : check)}>
+                onClick={() => selectCheck(check)}>
                 <span><small>{check.requirement_id}</small><strong>{check.title}</strong></span>
                 <span className="lab-status" data-status={check.outcome}>{check.outcome}</span>
               </button>
@@ -142,6 +155,20 @@ export function Investigation({ run, active }: InvestigationProps) {
               <div><dt>Expected</dt><dd>{selectedCheck.expected}</dd></div>
               <div><dt>Observed</dt><dd>{selectedCheck.actual}</dd></div>
             </dl>
+            {evidenceTimes.length > 0 && (
+              <ul className="lab-sample-links" aria-label="Supporting delivery times">
+                {evidenceTimes.map(deliveryTime => (
+                  <li key={deliveryTime}>
+                    <button type="button" className="lab-marker-button" onClick={() => {
+                      seek(deliveryTime);
+                      slider.current?.focus();
+                    }}>
+                      Go to {NUMBER.format(deliveryTime)} s
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         ) : (
           <p className="lab-muted lab-check-hint">Select a requirement to see its expected and observed values.</p>
