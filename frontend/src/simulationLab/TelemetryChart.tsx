@@ -3,7 +3,7 @@ import type { ScenarioConfiguration, TelemetrySample } from "./contract";
 
 export interface ChartSeries {
   label: string;
-  tone: "current" | "solar" | "load" | "payload";
+  tone: "current" | "baseline" | "solar" | "load" | "payload";
   samples: readonly TelemetrySample[];
   value: (sample: TelemetrySample) => number;
   stepped?: boolean;

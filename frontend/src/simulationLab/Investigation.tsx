@@ -10,6 +10,7 @@ import { type ChartSeries, TelemetryChart } from "./TelemetryChart";
 
 interface InvestigationProps {
   run: CompletedRun;
+  baseline: CompletedRun | null;
   active: boolean;
 }
 
@@ -46,7 +47,20 @@ function measuredModeChanges(samples: readonly TelemetrySample[]) {
   return changes;
 }
 
-export function Investigation({ run, active }: InvestigationProps) {
+function compatibleRuns(baseline: CompletedRun, run: CompletedRun) {
+  const settings = Object.entries(run.configuration);
+  return baseline.scenario_id === run.scenario_id
+    && baseline.schema_version === run.schema_version
+    && baseline.target.id === run.target.id
+    && baseline.target.model_version === run.target.model_version
+    && baseline.target.telemetry_schema_version === run.target.telemetry_schema_version
+    && baseline.requirements_version === run.requirements_version
+    && settings.length === Object.keys(baseline.configuration).length
+    && settings.every(([key, value]) => Object.hasOwn(baseline.configuration, key)
+      && baseline.configuration[key as keyof CompletedRun["configuration"]] === value);
+}
+
+export function Investigation({ run, baseline, active }: InvestigationProps) {
   const headingId = useId();
   const sliderId = useId();
   const requirementsId = useId();
@@ -56,7 +70,12 @@ export function Investigation({ run, active }: InvestigationProps) {
   const [time, setTime] = useState(durationS);
   const [playing, setPlaying] = useState(false);
   const [selectedCheck, setSelectedCheck] = useState<RequirementResult | null>(null);
+  const [showBaseline, setShowBaseline] = useState(true);
+  const faultRun = run.fault_profile !== "none";
+  const comparable = faultRun && baseline !== null && compatibleRuns(baseline, run);
+  const comparison = comparable && showBaseline ? baseline : null;
   const sample = run.samples[time / intervalS];
+  const baselineSample = comparison?.samples.find(value => value.t_s === time);
   const held = sample.sampled_at_s !== sample.t_s;
   const age = sample.t_s - sample.sampled_at_s;
   const heldTimes = run.samples.filter(value => value.sampled_at_s !== value.t_s).map(value => value.t_s);
@@ -65,6 +84,9 @@ export function Investigation({ run, active }: InvestigationProps) {
   const energySeries: ChartSeries[] = [
     { label: "Selected run", tone: "current", samples: run.samples, value: energyWh },
   ];
+  if (comparison) {
+    energySeries.unshift({ label: "Baseline", tone: "baseline", samples: comparison.samples, value: energyWh });
+  }
   const powerSeries: ChartSeries[] = [
     { label: "Solar", tone: "solar", samples: run.samples, value: value => value.solar_power_w, stepped: true },
     { label: "Total load", tone: "load", samples: run.samples,
@@ -126,7 +148,20 @@ export function Investigation({ run, active }: InvestigationProps) {
             <time dateTime={run.executed_at}>{UTC_TIME.format(new Date(run.executed_at))} UTC</time>
           </p>
         </div>
+        {comparable && (
+          <button type="button" className="secondary-action lab-compare-button" aria-pressed={showBaseline}
+            onClick={() => setShowBaseline(shown => !shown)}>
+            Compare with baseline
+          </button>
+        )}
       </header>
+      {faultRun && !comparable && (
+        <p className="lab-muted lab-message">
+          {baseline
+            ? "Use a passing baseline with the same scenario configuration, model and requirements."
+            : "Run with No fault to record a passing baseline for comparison."}
+        </p>
+      )}
       <div className="lab-telemetry-section">
         <div className="lab-time-row">
           <div className="lab-time-readout">
@@ -156,22 +191,27 @@ export function Investigation({ run, active }: InvestigationProps) {
             <dt>Battery</dt>
             <dd>{batteryPercent(sample, capacityJ)}</dd>
             <dd>{NUMBER.format(sample.battery_energy_j)} J</dd>
+            {baselineSample && <dd>Baseline {NUMBER.format(baselineSample.battery_energy_j)} J</dd>}
           </div>
           <div>
             <dt>Operating mode</dt>
             <dd>{sample.mode}</dd>
+            {baselineSample && <dd>Baseline {baselineSample.mode}</dd>}
           </div>
           <div>
             <dt>Payload</dt>
             <dd>{sample.payload_power_w} W</dd>
+            {baselineSample && <dd>Baseline {baselineSample.payload_power_w} W</dd>}
           </div>
           <div>
             <dt>Solar generation</dt>
             <dd>{sample.solar_power_w} W</dd>
+            {baselineSample && <dd>Baseline {baselineSample.solar_power_w} W</dd>}
           </div>
           <div>
             <dt>Base load</dt>
             <dd>{sample.base_load_w} W</dd>
+            {baselineSample && <dd>Baseline {baselineSample.base_load_w} W</dd>}
           </div>
         </dl>
       </div>

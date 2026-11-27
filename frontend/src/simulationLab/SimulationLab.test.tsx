@@ -239,4 +239,58 @@ describe("Simulation Lab response handling", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("did not return compatible run evidence");
     expect(screen.queryByRole("link", { name: /^Verification / })).toBeNull();
   });
+
+  const faultRun: CompletedRun = {
+    ...baseline,
+    fault_profile: "payload_stuck_on",
+    verdict: "FAIL",
+    checks: baseline.checks.map(check =>
+      check.requirement_id === "PWR-004" ? { ...check, outcome: "FAIL" } : check),
+  };
+
+  it.each([
+    {
+      mismatch: "different model versions",
+      reference: baseline,
+      runEvidence: { ...faultRun, target: { ...faultRun.target, model_version: 2 } },
+    },
+    {
+      mismatch: "an additional scenario setting in the baseline",
+      reference: { ...baseline, configuration: { ...baseline.configuration, extra_setting: 1 } },
+      runEvidence: faultRun,
+    },
+  ])("keeps comparison unavailable with $mismatch", async ({ reference, runEvidence }) => {
+    showLab().mockResolvedValueOnce(response(reference)).mockResolvedValueOnce(response(runEvidence));
+
+    run();
+    await screen.findByRole("link", { name: "Verification PASS" });
+    fireEvent.change(screen.getByLabelText("Fault profile"), { target: { value: "payload_stuck_on" } });
+    run();
+
+    await screen.findByRole("link", { name: "Verification FAIL" });
+    expect(screen.queryByRole("button", { name: "Compare with baseline" })).toBeNull();
+    expect(screen.getByText("Use a passing baseline with the same scenario configuration, model and requirements."))
+      .toBeVisible();
+  });
+
+  it("keeps the passing baseline after an inconclusive no-fault run", async () => {
+    showLab()
+      .mockResolvedValueOnce(response(baseline))
+      .mockResolvedValueOnce(response({
+        ...baseline, verdict: "INCONCLUSIVE", checks: unavailableChecks,
+        target: { ...baseline.target, model_version: 2 },
+      }))
+      .mockResolvedValueOnce(response(faultRun));
+
+    run();
+    await screen.findByRole("link", { name: "Verification PASS" });
+    run();
+    await screen.findByRole("link", { name: "Verification INCONCLUSIVE" });
+
+    fireEvent.change(screen.getByLabelText("Fault profile"), { target: { value: "payload_stuck_on" } });
+    run();
+    await screen.findByRole("link", { name: "Verification FAIL" });
+    expect(screen.getByRole("button", { name: "Compare with baseline" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Baseline 144,000 J", { exact: true })).toBeVisible();
+  });
 });

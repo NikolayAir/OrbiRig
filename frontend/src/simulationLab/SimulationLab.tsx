@@ -3,7 +3,7 @@ import { type SubmitEvent, useId, useRef, useState } from "react";
 import { preventRepeatedRequestAction } from "../formHelpers";
 import { useCancellableRequest } from "../useCancellableRequest";
 import { runEpsSimulation } from "./api";
-import { FAULT_PROFILES, type FaultProfile, type SimulationResponse } from "./contract";
+import { FAULT_PROFILES, type CompletedRun, type FaultProfile, type SimulationResponse } from "./contract";
 import { Investigation } from "./Investigation";
 import "./simulationLab.css";
 
@@ -11,7 +11,7 @@ type DisplayedRun = Extract<SimulationResponse, { kind: "evidence" }> & {
   view: number;
 };
 
-type LabState = { run: DisplayedRun | null } & (
+type LabState = { run: DisplayedRun | null; baseline: CompletedRun | null } & (
   | { kind: "ready" | "cancelled" }
   | { kind: "loading" }
   | { kind: "error"; message: string }
@@ -23,9 +23,9 @@ export function SimulationLab({ active }: { active: boolean }) {
   const [profile, setProfile] = useState<FaultProfile>("none");
   const runButton = useRef<HTMLButtonElement>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
-  const request = useCancellableRequest<LabState>({ kind: "ready", run: null });
+  const request = useCancellableRequest<LabState>({ kind: "ready", run: null, baseline: null });
   const { state } = request;
-  const { run } = state;
+  const { run, baseline } = state;
   const loading = state.kind === "loading";
   const resultProfileDiffers = run !== null && run.evidence.fault_profile !== profile;
 
@@ -33,20 +33,23 @@ export function SimulationLab({ active }: { active: boolean }) {
     event.preventDefault();
     if (loading) return;
 
-    void request.run({ kind: "loading", run }, async signal => {
+    void request.run({ kind: "loading", run, baseline }, async signal => {
       const result = await runEpsSimulation(profile, signal);
       if (!signal.aborted && document.activeElement === cancelButton.current) runButton.current?.focus();
-      if (result.kind === "error") return { ...result, run };
+      if (result.kind === "error") return { ...result, run, baseline };
 
+      const { evidence } = result;
       return {
         kind: "ready",
         run: { ...result, view: (run?.view ?? 0) + 1 },
+        baseline: evidence.fault_profile === "none" && evidence.status === "completed" && evidence.verdict === "PASS"
+          ? evidence : baseline,
       };
     });
   }
 
   function cancel() {
-    if (request.cancel({ kind: "cancelled", run })) runButton.current?.focus();
+    if (request.cancel({ kind: "cancelled", run, baseline })) runButton.current?.focus();
   }
 
   let announcement = "";
@@ -103,7 +106,7 @@ export function SimulationLab({ active }: { active: boolean }) {
       {run?.evidence.status === "completed" && (
         <>
           {state.kind !== "ready" && <p className="lab-muted lab-message">Showing the previous run.</p>}
-          <Investigation key={run.view} run={run.evidence} active={active && !loading} />
+          <Investigation key={run.view} run={run.evidence} baseline={baseline} active={active && !loading} />
         </>
       )}
       {active && run && run.evidence.status !== "completed" && (

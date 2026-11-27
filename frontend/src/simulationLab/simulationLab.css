@@ -171,12 +171,14 @@
   outline-offset: 3px;
 }
 
+.lab-compare-button[aria-pressed="true"],
 .lab-check[aria-pressed="true"] {
   background: var(--selected-soft);
   border-color: var(--accent);
   color: var(--selected-ink);
 }
 
+.lab-compare-button[aria-pressed="true"]:hover,
 .lab-check[aria-pressed="true"]:hover {
   background: var(--surface-hover);
 }
@@ -375,6 +377,12 @@ input.lab-scrubber[type="range"]:focus {
   display: inline-block;
   flex: none;
   inline-size: 1.2rem;
+}
+
+.lab-chart [data-series="baseline"] {
+  --series-colour: var(--muted);
+  --series-dash: 6 4;
+  --legend-pattern: dashed;
 }
 
 .lab-chart [data-series="solar"] {
@@ -660,7 +668,8 @@ input.lab-scrubber[type="range"]:focus {
     fill: Highlight;
   }
 
-  .lab-check[aria-pressed="true"] {
+  .lab-check[aria-pressed="true"],
+  .lab-compare-button[aria-pressed="true"] {
     border: 2px solid Highlight;
   }
 }
