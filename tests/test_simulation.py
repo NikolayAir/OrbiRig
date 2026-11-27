@@ -8,8 +8,10 @@ from typing import cast
 
 import pytest
 
+from orbirig.simulation import execution
 from orbirig.simulation.evidence import (
     DiagnosticCode,
+    RunStatus,
     SimulationEvidenceError,
     SimulationRun,
     deserialize_simulation_run,
@@ -535,3 +537,99 @@ def test_unsuccessful_runs_roundtrip_without_fabricating_a_verdict(
         edited = {**document, field: value}
         with pytest.raises(SimulationEvidenceError):
             deserialize_simulation_run(_json_bytes(edited))
+
+
+def _install_peer(monkeypatch, tmp_path: Path, script: str) -> None:
+    peer_package = tmp_path / "orbirig_eps_target"
+    peer_package.mkdir(exist_ok=True)
+    (peer_package / "__init__.py").touch()
+    (peer_package / "__main__.py").write_text(
+        "import json\nimport sys\nfrom threading import Event\n"
+        "request = json.load(sys.stdin)\n"
+        + script,
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(execution, "_TARGET_ROOT", tmp_path)
+
+
+def _emit(raw: bytes) -> str:
+    return f"sys.stdout.buffer.write({raw!r})\nsys.stdout.buffer.flush()\n"
+
+
+def test_collection_passes_only_fixed_request_and_enforces_output_limit_at_read(
+    monkeypatch, tmp_path,
+) -> None:
+    raw = _json_bytes(_telemetry())
+    at_limit = raw.ljust(65_536)
+    _install_peer(
+        monkeypatch, tmp_path,
+        'assert request == {"scenario_id": "eps_eclipse", "fault_profile": "none"}\n'
+        + _emit(at_limit),
+    )
+    run = execution.run_eps_simulation(REQUEST)
+    assert run.status is RunStatus.COMPLETED
+    assert run.verdict == "PASS"
+
+    # The peer continues running after writing one excess byte.
+    _install_peer(monkeypatch, tmp_path, _emit(at_limit + b" ") + "Event().wait()\n")
+    failed = execution.run_eps_simulation(REQUEST)
+    assert failed.status is RunStatus.COLLECTION_ERROR
+    assert failed.diagnostic is DiagnosticCode.TARGET_OUTPUT_LIMIT
+    assert failed.verdict is None
+
+
+def test_collection_timeout_and_missing_bundle(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(execution, "_TARGET_ROOT", tmp_path / "missing")
+    missing = execution.run_eps_simulation(REQUEST)
+    assert missing.diagnostic is DiagnosticCode.TARGET_UNAVAILABLE
+
+    _install_peer(monkeypatch, tmp_path, "Event().wait()\n")
+    monkeypatch.setattr(execution, "_TARGET_TIMEOUT_S", 0.5)
+    failed = execution.run_eps_simulation(REQUEST)
+    assert failed.diagnostic is DiagnosticCode.TARGET_TIMED_OUT
+    assert failed.samples == failed.checks == ()
+    assert failed.verdict is None
+
+
+def test_collection_requires_exit_before_the_deadline_even_after_valid_stdout(
+    monkeypatch, tmp_path,
+) -> None:
+    _install_peer(
+        monkeypatch, tmp_path,
+        _emit(_json_bytes(_telemetry())) + "import os\nos.close(1)\nEvent().wait()\n",
+    )
+    monkeypatch.setattr(execution, "_TARGET_TIMEOUT_S", 0.5)
+
+    result = execution.run_eps_simulation(REQUEST)
+
+    assert result.diagnostic is DiagnosticCode.TARGET_TIMED_OUT
+    assert result.verdict is None
+    assert result.samples == result.checks == ()
+
+
+def test_collection_rejects_nonzero_exit_without_retrying(monkeypatch, tmp_path) -> None:
+    events = tmp_path / "attempts.txt"
+    _install_peer(
+        monkeypatch, tmp_path,
+        f"with open({str(events)!r}, 'a') as events:\n    events.write('run\\n')\n"
+        + _emit(_json_bytes(_telemetry()))
+        + "sys.exit(7)\n",
+    )
+
+    run = execution.run_eps_simulation(REQUEST)
+
+    assert events.read_text().splitlines() == ["run"]
+    assert run.diagnostic is DiagnosticCode.TARGET_EXIT_FAILED
+    assert run.verdict is None
+
+
+@pytest.mark.parametrize("raw", [b"\xff", b"{}", b'{"telemetry_format_version":2}'])
+def test_invalid_target_output_has_its_own_status(monkeypatch, tmp_path, raw: bytes) -> None:
+    _install_peer(monkeypatch, tmp_path, _emit(raw))
+
+    run = execution.run_eps_simulation(REQUEST)
+
+    assert run.status is RunStatus.INVALID_TELEMETRY
+    assert run.diagnostic is DiagnosticCode.INVALID_TELEMETRY
+    assert run.samples == ()
+    assert run.verdict is None
