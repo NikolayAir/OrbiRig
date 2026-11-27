@@ -350,6 +350,18 @@ input.lab-scrubber[type="range"]:focus {
   inline-size: 1.2rem;
 }
 
+.lab-chart [data-series="solar"] {
+  --series-colour: var(--positive);
+  --series-dash: 8 4;
+  --legend-pattern: dashed;
+}
+
+.lab-chart [data-series="payload"] {
+  --series-colour: var(--muted);
+  --series-dash: 2 4;
+  --legend-pattern: dotted;
+}
+
 .lab-reference-key {
   --series-colour: var(--control-line);
   --legend-pattern: dotted;

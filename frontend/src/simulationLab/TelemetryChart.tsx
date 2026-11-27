@@ -3,15 +3,16 @@ import type { ScenarioConfiguration, TelemetrySample } from "./contract";
 
 export interface ChartSeries {
   label: string;
-  tone: "current";
+  tone: "current" | "solar" | "load" | "payload";
   samples: readonly TelemetrySample[];
   value: (sample: TelemetrySample) => number;
+  stepped?: boolean;
 }
 
 interface ChartProps {
   configuration: ScenarioConfiguration;
   title: string;
-  unit: "Wh";
+  unit: "Wh" | "W";
   minimumCeiling: number;
   series: readonly ChartSeries[];
   selectedTime: number;
@@ -43,9 +44,10 @@ function seriesPath(series: ChartSeries, x: (time: number) => number, y: (value:
       const position = x(sample.t_s);
       const height = y(series.value(sample));
       if (!previousWasCurrent) path += `M ${position} ${height} `;
+      else if (series.stepped) path += `H ${position} V ${height} `;
       else path += `L ${position} ${height} `;
     }
-    // Keep gaps in the energy curve across a held measurement.
+    // Do not extend a power step or connect an energy curve across a held measurement.
     previousWasCurrent = isCurrent(sample);
   }
   return path;

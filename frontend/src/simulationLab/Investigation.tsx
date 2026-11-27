@@ -47,6 +47,13 @@ export function Investigation({ run, active }: InvestigationProps) {
   const energySeries: ChartSeries[] = [
     { label: "Selected run", tone: "current", samples: run.samples, value: energyWh },
   ];
+  const powerSeries: ChartSeries[] = [
+    { label: "Solar", tone: "solar", samples: run.samples, value: value => value.solar_power_w, stepped: true },
+    { label: "Total load", tone: "load", samples: run.samples,
+      value: value => value.base_load_w + value.payload_power_w, stepped: true },
+    { label: "Payload", tone: "payload", samples: run.samples, value: value => value.payload_power_w, stepped: true },
+  ];
+
   useEffect(() => {
     if (!playing || !active) return;
     const timeout = window.setTimeout(() => {
@@ -151,6 +158,8 @@ export function Investigation({ run, active }: InvestigationProps) {
         <div className="lab-plots">
           <TelemetryChart {...chartProps} title="Battery energy" unit="Wh" minimumCeiling={50}
             series={energySeries} reference={{ value: safeThresholdJ / 3_600, label: "SAFE threshold" }} />
+          <TelemetryChart {...chartProps} title="Generated and consumed power" unit="W"
+            minimumCeiling={60} series={powerSeries} />
         </div>
         <section className="lab-requirements" aria-labelledby={requirementsId}>
           <h4 id={requirementsId} tabIndex={-1}>Verification requirements</h4>
