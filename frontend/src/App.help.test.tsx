@@ -173,12 +173,13 @@ describe("App help", () => {
     within(tabs).getByRole("tab", { name: "Verify observation" }).focus();
     for (const [key, name] of [
       ["ArrowRight", "Inspect evidence"],
+      ["ArrowRight", "Simulation Lab"],
       ["ArrowRight", "Verify observation"],
+      ["ArrowLeft", "Simulation Lab"],
       ["ArrowLeft", "Inspect evidence"],
-      ["ArrowLeft", "Verify observation"],
-      ["End", "Inspect evidence"],
+      ["End", "Simulation Lab"],
       ["Home", "Verify observation"],
-      ["End", "Inspect evidence"],
+      ["ArrowRight", "Inspect evidence"],
     ]) {
       browserPanel.scrollTop = 500;
       fireEvent.keyDown(document.activeElement!, { key });
@@ -186,7 +187,9 @@ describe("App help", () => {
       const panel = guidance.getByRole("tabpanel", { name });
       expect(selected).toHaveFocus();
       expect(selected).toHaveAttribute("tabindex", "0");
-      expect(within(tabs).getByRole("tab", { selected: false })).toHaveAttribute("tabindex", "-1");
+      for (const inactive of within(tabs).getAllByRole("tab", { selected: false })) {
+        expect(inactive).toHaveAttribute("tabindex", "-1");
+      }
       expect(selected).toHaveAttribute("aria-controls", panel.id);
       expect(panel).toHaveAttribute("aria-labelledby", selected.id);
       expect(panel).toHaveAttribute("tabindex", "0");

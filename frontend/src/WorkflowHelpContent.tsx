@@ -182,6 +182,23 @@ export function InspectionHelpContent(props: HelpContentProps) {
   );
 }
 
+export function SimulationHelpContent() {
+  return (
+    <>
+      <ol>
+        <li>Open <strong>Simulation Lab</strong> and run with <strong>No fault</strong> to record a baseline.</li>
+        <li>Choose a fault profile and run again to see its verification results.</li>
+      </ol>
+      <p>
+        <strong>FAIL</strong> means a requirement was violated. When the available telemetry leaves one or more
+        checks unresolved and there is no observed violation, the verdict is <strong>INCONCLUSIVE</strong>.
+        Collection errors and invalid telemetry have no verification verdict.
+      </p>
+      <p><DocLink href={LINKS.simulation}>EPS scenario and simulation evidence</DocLink></p>
+    </>
+  );
+}
+
 export function CommandLineHelpContent(props: HelpContentProps) {
   return (
     <>

@@ -5,6 +5,7 @@ import { scrollDeltaToReveal } from "./helpSectionScroll";
 import {
   CommandLineHelpContent,
   InspectionHelpContent,
+  SimulationHelpContent,
   VerificationHelpContent,
   type ExpandableSection,
 } from "./WorkflowHelpContent";
@@ -12,11 +13,11 @@ import { LINKS } from "./workflowContent";
 import type { Workflow } from "./workflowTypes";
 
 type HelpSection = "browser" | "cli";
-const BROWSER_WORKFLOWS = ["verification", "inspection"] as const;
-type BrowserWorkflow = (typeof BROWSER_WORKFLOWS)[number];
+const BROWSER_WORKFLOWS = ["verification", "inspection", "simulation"] as const;
 const BROWSER_WORKFLOW_LABELS = {
   verification: "Verify observation",
   inspection: "Inspect evidence",
+  simulation: "Simulation Lab",
 };
 
 function HelpSectionLabel({ section }: { section: HelpSection }) {
@@ -90,10 +91,11 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
   const browserWorkflowsRef = useRef<HTMLDivElement>(null);
   const verificationTabRef = useRef<HTMLButtonElement>(null);
   const inspectionTabRef = useRef<HTMLButtonElement>(null);
-  const browserTaskTabs = { verification: verificationTabRef, inspection: inspectionTabRef };
+  const simulationTabRef = useRef<HTMLButtonElement>(null);
+  const browserTaskTabs = { verification: verificationTabRef, inspection: inspectionTabRef, simulation: simulationTabRef };
   const [help, setHelp] = useState<{
     section: HelpSection;
-    browserWorkflow: BrowserWorkflow;
+    browserWorkflow: Workflow;
     scrollToWorkflow: boolean;
     trigger: HTMLButtonElement;
   } | null>(null);
@@ -223,8 +225,7 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
   function openHelp(section: HelpSection, trigger: HTMLButtonElement) {
     // Create a new state object even when reopening the same guide.
     // This lets the effect reopen the dialog even if its close event has not been delivered yet.
-    const browserWorkflow = activeWorkflow === "simulation" ? "verification" : activeWorkflow;
-    setHelp({ section, trigger, browserWorkflow, scrollToWorkflow: false });
+    setHelp({ section, trigger, browserWorkflow: activeWorkflow, scrollToWorkflow: false });
     setOpenSection(null);
   }
 
@@ -236,7 +237,7 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
     if (help !== null && help.section !== section) setOpenSection(null);
   }
 
-  function selectBrowserWorkflow(browserWorkflow: BrowserWorkflow) {
+  function selectBrowserWorkflow(browserWorkflow: Workflow) {
     setHelp((current) => current === null || current.browserWorkflow === browserWorkflow
       ? current
       : { ...current, browserWorkflow, scrollToWorkflow: true });
@@ -251,8 +252,8 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
     });
   }
 
-  function navigateBrowserTabs(event: KeyboardEvent<HTMLButtonElement>, current: BrowserWorkflow) {
-    let next: BrowserWorkflow;
+  function navigateBrowserTabs(event: KeyboardEvent<HTMLButtonElement>, current: Workflow) {
+    let next: Workflow;
     switch (event.key) {
       case "ArrowLeft":
       case "ArrowRight": {
@@ -266,7 +267,7 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
         next = "verification";
         break;
       case "End":
-        next = BROWSER_WORKFLOWS[BROWSER_WORKFLOWS.length - 1];
+        next = "simulation";
         break;
       default:
         return;
@@ -494,6 +495,16 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
                 tabIndex={0}
               >
                 <InspectionHelpContent openSection={openSection} onOpenChange={changeOpenSection} />
+              </div>
+              <div
+                className="workflow-help-instructions"
+                role="tabpanel"
+                id="workflow-help-simulation-panel"
+                aria-labelledby="workflow-help-simulation-tab"
+                hidden={browserWorkflow !== "simulation"}
+                tabIndex={0}
+              >
+                <SimulationHelpContent />
               </div>
             </>
           )}

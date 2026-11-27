@@ -290,16 +290,17 @@ for (const viewport of [
         const browserTabs = help.getByRole("tablist", { name: "Browser instructions" });
         // Read DOMRect heights: Firefox's protocol can report the 44px minimum a fraction short.
         const browserTabHeights = await browserTabs.getByRole("tab").evaluateAll(elements => elements.map(element => element.getBoundingClientRect().height));
-        expect(browserTabHeights).toHaveLength(2);
+        expect(browserTabHeights).toHaveLength(3);
         for (const height of browserTabHeights) {
           expect(height).toBeGreaterThanOrEqual(44);
         }
         await browserTabs.getByRole("tab", { name: "Inspect evidence" }).focus();
         for (const [key, name] of [
           ["Home", "Verify observation"],
-          ["ArrowLeft", "Inspect evidence"],
+          ["ArrowLeft", "Simulation Lab"],
           ["ArrowRight", "Verify observation"],
-          ["End", "Inspect evidence"],
+          ["End", "Simulation Lab"],
+          ["ArrowLeft", "Inspect evidence"],
         ]) {
           await activePanel.evaluate(element => { element.scrollTop = element.scrollHeight; });
           await page.keyboard.press(key);

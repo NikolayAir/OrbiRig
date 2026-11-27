@@ -53,6 +53,7 @@ const REPOSITORY_URL = "https://github.com/NikolayAir/OrbiRig";
 const DOCS_URL = `${REPOSITORY_URL}/blob/main/docs`;
 
 export const LINKS = {
+  simulation: "https://github.com/NikolayAir/OrbiRig/blob/main/docs/simulation-verification.md",
   source: REPOSITORY_URL,
   documentation: `${REPOSITORY_URL}#documentation`,
   cli: `${DOCS_URL}/cli.md`,
