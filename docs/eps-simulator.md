@@ -63,4 +63,4 @@ The response has exactly three fields. `telemetry_format_version` is the integer
 
 The process produces identical output bytes for equivalent requests. The calling workflow supplies run identity, UTC metadata and model provenance. Verification uses the raw measurements and their sampling times.
 
-See the [independent checks](simulation-verification.md#independent-checks) for the expected behaviour.
+Use the [simulation verification guide](simulation-verification.md) to check these measurements and save the run evidence.

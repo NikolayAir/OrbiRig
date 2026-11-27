@@ -8,6 +8,7 @@ from typing import cast
 
 import pytest
 
+from orbirig.simulation import __main__ as simulation_cli
 from orbirig.simulation import execution
 from orbirig.simulation.evidence import (
     DiagnosticCode,
@@ -633,3 +634,37 @@ def test_invalid_target_output_has_its_own_status(monkeypatch, tmp_path, raw: by
     assert run.diagnostic is DiagnosticCode.INVALID_TELEMETRY
     assert run.samples == ()
     assert run.verdict is None
+
+
+def test_cli_executes_and_replays_a_saved_run_without_launching_again(
+    monkeypatch, tmp_path, capsysbinary,
+) -> None:
+    _install_peer(monkeypatch, tmp_path, _emit(_json_bytes(_telemetry(_eps_samples(stuck_payload=True)))))
+    exit_code = simulation_cli.main(["run", "--scenario", "eps_eclipse", "--fault", "payload_stuck_on"])
+    captured = capsysbinary.readouterr()
+    assert exit_code == 1
+    assert captured.err == b""
+    assert json.loads(captured.out)["verdict"] == "FAIL"
+    saved_run = tmp_path / "saved.json"
+    saved_run.write_bytes(captured.out)
+
+    def unexpected_launch(*args, **kwargs):
+        pytest.fail("replay must not execute the target")
+
+    monkeypatch.setattr(simulation_cli, "run_eps_simulation", unexpected_launch)
+    assert simulation_cli.main(["inspect", str(saved_run)]) == 1
+    replay = capsysbinary.readouterr()
+    assert replay.out == captured.out
+    assert replay.err == b""
+
+
+def test_cli_rejects_invalid_and_unreadable_run_files(tmp_path, capsysbinary) -> None:
+    saved_run = tmp_path / "saved.json"
+    assert simulation_cli.main(["inspect", str(saved_run)]) == 3
+    assert capsysbinary.readouterr().out == b""
+
+    saved_run.write_bytes(b"{}")
+    assert simulation_cli.main(["inspect", str(saved_run)]) == 2
+    captured = capsysbinary.readouterr()
+    assert b"invalid run evidence" in captured.err
+    assert captured.out == b""

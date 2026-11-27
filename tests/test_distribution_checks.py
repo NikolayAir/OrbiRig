@@ -419,6 +419,8 @@ def sdist_files(wheel_files):
         "docs/examples/nominal-to-safe.json": b"{}",
         "docs/examples/verified-execution.json": b"{}",
         "docs/examples/verified-sequence.json": b"{}",
+        "docs/eps-simulator.md": b"EPS model and target protocol",
+        "docs/simulation-verification.md": b"EPS verification guide",
         "PKG-INFO": wheel_files[f"orbirig-{PROJECT['version']}.dist-info/METADATA"],
     })
     return files
@@ -453,6 +455,8 @@ def test_sdist_checker_accepts_required_files(sdist_files, tmp_path):
     "docs/examples/nominal-to-safe.json",
     "docs/examples/verified-execution.json",
     "docs/examples/verified-sequence.json",
+    "docs/eps-simulator.md", "docs/simulation-verification.md",
+    "src/orbirig_eps_target/__main__.py",
 ])
 def test_sdist_checker_rejects_missing_or_empty_required_files(
     sdist_files, tmp_path, name, content,

@@ -176,6 +176,37 @@ def check_cli(distribution: importlib.metadata.Distribution) -> None:
     print("Installed CLI: PASS, FAIL, input errors, file errors, help and broken pipe passed", flush=True)
 
 
+def check_simulation() -> None:
+    """Run the bundled target and reopen its evidence using the installed module."""
+    from orbirig.simulation.evidence import deserialize_simulation_run
+
+    command = [sys.executable, "-I", "-m", "orbirig.simulation"]
+    for profile, code, verdict, final_energy, failed_checks in (
+        ("none", 0, "PASS", 132_000, []),
+        ("payload_stuck_on", 1, "FAIL", 117_600, ["PWR-004"]),
+        ("stale_telemetry", 1, "FAIL", 132_000, ["PWR-003"]),
+    ):
+        result = subprocess.run(
+            [*command, "run", "--scenario", "eps_eclipse", "--fault", profile],
+            capture_output=True, timeout=10, check=False,
+        )
+        assert result.returncode == code and not result.stderr, (result.returncode, result.stderr)
+        run = deserialize_simulation_run(result.stdout)
+        assert run.status == "completed" and run.verdict == verdict
+        assert run.request.fault_profile == profile
+        assert run.samples[-1].battery_energy_j == final_energy
+        assert [check.requirement_id for check in run.checks if check.outcome == "FAIL"] == failed_checks
+        evidence = Path("installed simulation run.json")
+        evidence.write_bytes(result.stdout)
+        reopened = subprocess.run(
+            [*command, "inspect", str(evidence)], capture_output=True, timeout=10, check=False,
+        )
+        assert reopened.returncode == code and not reopened.stderr, reopened.stderr
+        assert reopened.stdout == result.stdout
+        evidence.unlink()
+    print("Installed EPS simulation: baseline, both faults and evidence replay passed", flush=True)
+
+
 def main() -> None:
     if not __debug__:
         raise RuntimeError("Installed core checks require Python assertions; do not use -O")
@@ -264,6 +295,7 @@ def main() -> None:
         serialize_verified_execution_evidence(failed)
     ) == failed
     check_cli(distribution)
+    check_simulation()
     for name, module in tuple(sys.modules.items()):
         if name == "orbirig" or name.startswith("orbirig."):
             assert module.__file__ is not None

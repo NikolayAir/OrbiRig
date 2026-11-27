@@ -20,19 +20,28 @@ from email.parser import BytesParser
 from pathlib import Path
 
 PACKAGE_FILES = frozenset(
-    f"orbirig/{name}.py"
+    f"{name}.py"
     for name in (
-        "__init__",
-        "_strict_json",
-        "cli",
-        "evidence",
-        "execution",
-        "models",
-        "reference_sut",
-        "subprocess_collection",
-        "verification",
-        "web",
-        "workflow",
+        "orbirig/__init__",
+        "orbirig/_strict_json",
+        "orbirig/cli",
+        "orbirig/evidence",
+        "orbirig/execution",
+        "orbirig/models",
+        "orbirig/reference_sut",
+        "orbirig/subprocess_collection",
+        "orbirig/verification",
+        "orbirig/web",
+        "orbirig/workflow",
+        "orbirig/simulation/__init__",
+        "orbirig/simulation/__main__",
+        "orbirig/simulation/evidence",
+        "orbirig/simulation/execution",
+        "orbirig/simulation/requirements",
+        "orbirig/simulation/scenario",
+        "orbirig/simulation/telemetry",
+        "orbirig_eps_target/__init__",
+        "orbirig_eps_target/__main__",
     )
 )
 # Portable, fixed-length hashes with at least 256-bit digests.
@@ -192,6 +201,8 @@ def check_sdist(path: Path, project: dict) -> None:
         "docs/examples/nominal-to-safe.json",
         "docs/examples/verified-execution.json",
         "docs/examples/verified-sequence.json",
+        "docs/eps-simulator.md",
+        "docs/simulation-verification.md",
     ):
         assert files.get(prefix + name), f"Missing or empty sdist file: {name}"
     dotnet_directory = prefix + "examples/dotnet_stateful_target/"
