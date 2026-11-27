@@ -84,3 +84,13 @@ Run file versions are independent of the package version. When a released contra
 | `target.telemetry_schema_version` | Changes to the target's telemetry fields, units or their interpretation. |
 
 Reopening compares saved values with the reconstructed document. Stored check titles, descriptions, delivery references and diagnostic messages are part of that comparison. Even a wording edit can make a saved file fail validation. Supporting an older version requires reconstructing the document according to that version's contract.
+
+## HTTP
+
+The endpoint accepts raw UTF-8 JSON with `Content-Type: application/json`.
+
+- `POST /api/simulation/eps/run` accepts exactly `scenario_id` and `fault_profile` with a 256-byte body limit. For example, send `{"scenario_id":"eps_eclipse","fault_profile":"none"}`. HTTP 200 returns canonical run evidence with a completed verdict. HTTP 502 returns run evidence with a collection or telemetry diagnostic and no verdict.
+
+Unsupported content types return HTTP 415. Oversized requests return HTTP 413. Invalid run requests return HTTP 422. Each of these errors has a `detail` object with a code and message.
+
+The server runs only its bundled EPS target with a fixed timeline and three fault profiles. It accepts one execution at a time per server process and returns HTTP 429 while that slot is occupied. The child process has a five-second deadline and a 64 KiB standard output limit. Launch, timeout, output limit, non-zero exit and I/O errors have separate diagnostics. A successful process with unusable telemetry has the `invalid_telemetry` diagnostic. A disconnected client may not receive a result even if its run completes. There are no automatic retries or server-side run history.

@@ -3,34 +3,16 @@
 import io
 import subprocess
 from concurrent.futures import Future, ThreadPoolExecutor
-from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
-from simulation_support import _json_bytes, _telemetry
+from simulation_support import _emit, _install_peer, _json_bytes, _telemetry
 
 from orbirig.simulation import execution
 from orbirig.simulation.evidence import DiagnosticCode, RunStatus, SimulationRun
 from orbirig.simulation.scenario import FaultProfile, SimulationRequest
 
 REQUEST = SimulationRequest("eps_eclipse", FaultProfile.NONE)
-
-
-def _install_peer(monkeypatch, tmp_path: Path, script: str) -> None:
-    peer_package = tmp_path / "orbirig_eps_target"
-    peer_package.mkdir(exist_ok=True)
-    (peer_package / "__init__.py").touch()
-    (peer_package / "__main__.py").write_text(
-        "import json\nimport sys\nfrom threading import Event\n"
-        "request = json.load(sys.stdin)\n"
-        + script,
-        encoding="utf-8",
-    )
-    monkeypatch.setattr(execution, "_TARGET_ROOT", tmp_path)
-
-
-def _emit(raw: bytes) -> str:
-    return f"sys.stdout.buffer.write({raw!r})\nsys.stdout.buffer.flush()\n"
 
 
 def _assert_unsuccessful(run: SimulationRun, status: RunStatus, diagnostic: DiagnosticCode) -> None:

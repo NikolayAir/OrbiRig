@@ -26,9 +26,11 @@ from orbirig.models import (
     VerifiedExecutionSequence,
     parse_utc_timestamp,
 )
+from orbirig.simulation.web import router as simulation_router
 from orbirig.verification import build_verified_execution_record
 
 app = FastAPI()
+app.include_router(simulation_router)
 _STATIC_DIRECTORY = Path(__file__).with_name("static")
 # Limit the request data held in memory before JSON parsing.
 # 4 MiB means 4 * 1024 * 1024 bytes for the complete HTTP body.

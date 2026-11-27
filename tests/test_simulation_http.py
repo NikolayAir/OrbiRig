@@ -1,0 +1,150 @@
+"""Exercise the HTTP interface for eclipse simulation and run evidence."""
+
+import asyncio
+from datetime import UTC, datetime
+from threading import Event
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+from simulation_support import (
+    _emit,
+    _eps_samples,
+    _install_peer,
+    _json_bytes,
+    _stale,
+    _telemetry,
+)
+
+from orbirig.simulation import execution, web
+from orbirig.simulation.evidence import (
+    RunStatus,
+    SimulationRun,
+    deserialize_simulation_run,
+    serialize_simulation_run,
+)
+from orbirig.simulation.scenario import FaultProfile, SimulationRequest
+from orbirig.simulation.telemetry import deserialize_eps_telemetry
+from orbirig.web import app
+
+REQUEST = SimulationRequest("eps_eclipse", FaultProfile.NONE)
+HTTP_REQUEST = {"scenario_id": "eps_eclipse", "fault_profile": "none"}
+ENDPOINT = "/api/simulation/eps/run"
+
+
+def test_http_returns_canonical_run_for_failed_checks_and_missing_target(
+    monkeypatch, tmp_path,
+) -> None:
+    _install_peer(monkeypatch, tmp_path, _emit(_json_bytes(_telemetry(_eps_samples(stuck_payload=True)))))
+    with TestClient(app) as client:
+        completed = client.post(ENDPOINT, json=HTTP_REQUEST)
+        assert completed.status_code == 200
+        run = deserialize_simulation_run(completed.content)
+        assert run.verdict == "FAIL"
+        assert completed.text == serialize_simulation_run(run)
+
+        _install_peer(monkeypatch, tmp_path, _emit(b"{}"))
+        invalid = client.post(ENDPOINT, json=HTTP_REQUEST)
+        assert invalid.status_code == 502
+        run = deserialize_simulation_run(invalid.content)
+        assert run.status is RunStatus.INVALID_TELEMETRY
+        assert run.verdict is None
+
+        monkeypatch.setattr(execution, "_TARGET_ROOT", tmp_path / "missing")
+        failure = client.post(ENDPOINT, json=HTTP_REQUEST)
+        assert failure.status_code == 502
+        run = deserialize_simulation_run(failure.content)
+        assert run.status is RunStatus.COLLECTION_ERROR
+        assert run.verdict is None
+
+
+@pytest.mark.parametrize(
+    "payload,media_type,status",
+    [
+        (_json_bytes(HTTP_REQUEST), "text/plain", 415),
+        (b" " * 257, "application/json", 413),
+        (b"\xff", "application/json", 422),
+        (b'{"scenario_id":"eps_eclipse","fault_profile":"none","fault_profile":"none"}', "application/json", 422),
+        (_json_bytes({**HTTP_REQUEST, "argv": ["python"]}), "application/json", 422),
+        (_json_bytes({"scenario_id": "eps_eclipse"}), "application/json", 422),
+        (_json_bytes({**HTTP_REQUEST, "scenario_id": "other"}), "application/json", 422),
+        (_json_bytes({**HTTP_REQUEST, "fault_profile": "other"}), "application/json", 422),
+    ],
+)
+def test_http_rejects_unsupported_requests_without_starting_target(
+    monkeypatch, payload: bytes, media_type: str, status: int,
+) -> None:
+    def unexpected_launch(*args, **kwargs):
+        pytest.fail("invalid requests must not execute the target")
+
+    monkeypatch.setattr(web, "run_eps_simulation", unexpected_launch)
+    with TestClient(app) as client:
+        response = client.post(ENDPOINT, content=payload, headers={"Content-Type": media_type})
+    assert response.status_code == status
+    assert response.json()["detail"]["code"] == ("request_too_large" if status == 413 else "invalid_request")
+
+
+def test_http_busy_request_is_rejected_while_event_loop_remains_responsive(monkeypatch) -> None:
+    entered = Event()
+    release = Event()
+    result = SimulationRun(
+        "00000000-0000-4000-8000-000000000001",
+        datetime(2026, 11, 27, 10, 0, tzinfo=UTC),
+        REQUEST,
+        samples=deserialize_eps_telemetry(_json_bytes(_telemetry())),
+    )
+
+    def hold_worker(request: SimulationRequest) -> SimulationRun:
+        assert request == REQUEST
+        assert not entered.is_set()
+        entered.set()
+        assert release.wait(timeout=5)
+        return result
+
+    monkeypatch.setattr(web, "run_eps_simulation", hold_worker)
+
+    async def simultaneous_requests() -> None:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://orbirig.test",
+        ) as client:
+            first = asyncio.create_task(client.post(ENDPOINT, json=HTTP_REQUEST))
+            try:
+                assert await asyncio.to_thread(entered.wait, 5)
+                assert (await client.get("/openapi.json")).status_code == 200
+                busy = await client.post(ENDPOINT, json=HTTP_REQUEST)
+                assert busy.status_code == 429
+                assert busy.json()["detail"]["code"] == "simulation_busy"
+            finally:
+                release.set()
+                response = await first
+            assert response.status_code == 200
+
+    asyncio.run(simultaneous_requests())
+
+
+@pytest.mark.parametrize(
+    "profile,verdict,outcomes,final_energy_j",
+    [
+        ("none", "PASS", ("PASS", "PASS", "PASS", "PASS"), 132_000),
+        ("payload_stuck_on", "FAIL", ("PASS", "PASS", "PASS", "FAIL"), 117_600),
+        ("stale_telemetry", "FAIL", ("UNAVAILABLE", "UNAVAILABLE", "FAIL", "UNAVAILABLE"), 132_000),
+    ],
+)
+def test_http_runs_the_bundled_target(
+    profile, verdict, outcomes, final_energy_j,
+) -> None:
+    with TestClient(app) as client:
+        response = client.post(ENDPOINT, json={**HTTP_REQUEST, "fault_profile": profile})
+        assert response.status_code == 200
+        document = response.json()
+        assert document["status"] == "completed"
+        assert document["verdict"] == verdict
+        assert [item["outcome"] for item in document["checks"]] == list(outcomes)
+        assert document["samples"][-1]["battery_energy_j"] == final_energy_j
+
+        expected = _eps_samples(stuck_payload=profile == "payload_stuck_on")
+        if profile == "stale_telemetry":
+            for time_s in (2460, 2520, 2580):
+                _stale(expected, time_s, 2400)
+            assert document["checks"][2]["evidence_times_s"] == [2520, 2580]
+        assert document["samples"] == expected
