@@ -14,6 +14,7 @@ test("runs all EPS profiles and follows their supporting readings", async ({ pag
   const profile = lab.getByLabel("Fault profile");
   await run.click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  await expect(lab.getByRole("heading", { name: "Battery energy (Wh)" })).toBeVisible();
 
   await profile.selectOption("payload_stuck_on");
   await run.click();

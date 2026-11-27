@@ -6,6 +6,7 @@ import {
   type RequirementResult,
   type TelemetrySample,
 } from "./contract";
+import { type ChartSeries, TelemetryChart } from "./TelemetryChart";
 
 interface InvestigationProps {
   run: CompletedRun;
@@ -20,6 +21,7 @@ const UTC_TIME = new Intl.DateTimeFormat("en-GB", {
 });
 const REPLAY_STEP_MS = 200;
 
+const energyWh = (sample: TelemetrySample) => sample.battery_energy_j / 3_600;
 const batteryPercent = (sample: TelemetrySample, capacityJ: number) =>
   `${(sample.battery_energy_j / capacityJ * 100).toFixed(1)}%`;
 
@@ -33,7 +35,8 @@ export function Investigation({ run, active }: InvestigationProps) {
   const sliderId = useId();
   const requirementsId = useId();
   const slider = useRef<HTMLInputElement>(null);
-  const { sample_period_s: intervalS, duration_s: durationS, battery_capacity_j: capacityJ } = run.configuration;
+  const { sample_period_s: intervalS, duration_s: durationS, battery_capacity_j: capacityJ,
+    safe_threshold_j: safeThresholdJ } = run.configuration;
   const [time, setTime] = useState(durationS);
   const [playing, setPlaying] = useState(false);
   const [selectedCheck, setSelectedCheck] = useState<RequirementResult | null>(null);
@@ -41,6 +44,9 @@ export function Investigation({ run, active }: InvestigationProps) {
   const held = sample.sampled_at_s !== sample.t_s;
   const age = sample.t_s - sample.sampled_at_s;
   const evidenceTimes = selectedCheck?.evidence_times_s ?? [];
+  const energySeries: ChartSeries[] = [
+    { label: "Selected run", tone: "current", samples: run.samples, value: energyWh },
+  ];
   useEffect(() => {
     if (!playing || !active) return;
     const timeout = window.setTimeout(() => {
@@ -71,6 +77,11 @@ export function Investigation({ run, active }: InvestigationProps) {
     else setPlaying(false);
   }
 
+  const chartProps = {
+    configuration: run.configuration,
+    selectedTime: time,
+    onSeek: seek,
+  };
 
   return (
     <section className="lab-investigation" aria-labelledby={headingId}>
@@ -136,44 +147,50 @@ export function Investigation({ run, active }: InvestigationProps) {
           </div>
         </dl>
       </div>
-      <section className="lab-requirements" aria-labelledby={requirementsId}>
-        <h4 id={requirementsId} tabIndex={-1}>Verification requirements</h4>
-        <ul className="lab-checks">
-          {run.checks.map(check => (
-            <li key={check.requirement_id}>
-              <button type="button" className="lab-check" aria-pressed={selectedCheck === check}
-                onClick={() => selectCheck(check)}>
-                <span><small>{check.requirement_id}</small><strong>{check.title}</strong></span>
-                <span className="lab-status" data-status={check.outcome}>{check.outcome}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        {selectedCheck ? (
-          <div className="lab-check-details" aria-label="Selected requirement evidence">
-            <dl>
-              <div><dt>Expected</dt><dd>{selectedCheck.expected}</dd></div>
-              <div><dt>Observed</dt><dd>{selectedCheck.actual}</dd></div>
-            </dl>
-            {evidenceTimes.length > 0 && (
-              <ul className="lab-sample-links" aria-label="Supporting delivery times">
-                {evidenceTimes.map(deliveryTime => (
-                  <li key={deliveryTime}>
-                    <button type="button" className="lab-marker-button" onClick={() => {
-                      seek(deliveryTime);
-                      slider.current?.focus();
-                    }}>
-                      Go to {NUMBER.format(deliveryTime)} s
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        ) : (
-          <p className="lab-muted lab-check-hint">Select a requirement to see its expected and observed values.</p>
-        )}
-      </section>
+      <div className="lab-evidence-layout">
+        <div className="lab-plots">
+          <TelemetryChart {...chartProps} title="Battery energy" unit="Wh" minimumCeiling={50}
+            series={energySeries} reference={{ value: safeThresholdJ / 3_600, label: "SAFE threshold" }} />
+        </div>
+        <section className="lab-requirements" aria-labelledby={requirementsId}>
+          <h4 id={requirementsId} tabIndex={-1}>Verification requirements</h4>
+          <ul className="lab-checks">
+            {run.checks.map(check => (
+              <li key={check.requirement_id}>
+                <button type="button" className="lab-check" aria-pressed={selectedCheck === check}
+                  onClick={() => selectCheck(check)}>
+                  <span><small>{check.requirement_id}</small><strong>{check.title}</strong></span>
+                  <span className="lab-status" data-status={check.outcome}>{check.outcome}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {selectedCheck ? (
+            <div className="lab-check-details" aria-label="Selected requirement evidence">
+              <dl>
+                <div><dt>Expected</dt><dd>{selectedCheck.expected}</dd></div>
+                <div><dt>Observed</dt><dd>{selectedCheck.actual}</dd></div>
+              </dl>
+              {evidenceTimes.length > 0 && (
+                <ul className="lab-sample-links" aria-label="Supporting delivery times">
+                  {evidenceTimes.map(deliveryTime => (
+                    <li key={deliveryTime}>
+                      <button type="button" className="lab-marker-button" onClick={() => {
+                        seek(deliveryTime);
+                        slider.current?.focus();
+                      }}>
+                        Go to {NUMBER.format(deliveryTime)} s
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ) : (
+            <p className="lab-muted lab-check-hint">Select a requirement to see its expected and observed values.</p>
+          )}
+        </section>
+      </div>
     </section>
   );
 }

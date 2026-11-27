@@ -19,7 +19,7 @@ Use **Fault profile** to choose a normal run or a problem for the simulator to r
 1. Select **No fault** and choose **Run simulation** to see a passing baseline.
 2. Select **Payload stuck on** to keep the spacecraft's payload equipment drawing power in SAFE, or **Stale telemetry** to make the simulator repeat the first reading taken in SAFE. Choose **Run simulation** again.
 3. Use the verdict link to open the requirement list. Select a check to compare what OrbiRig expected with what it found in the readings. If the check cites readings, the Lab moves to the earliest one, and the **Go to** buttons open each of them.
-4. Use the **Simulation time** slider, the arrow buttons or **Play replay** to follow the run. If a delivery repeats an earlier measurement, the Lab shows when it was taken and how old it was at delivery.
+4. Use the **Simulation time** slider, the arrow buttons or **Play replay** to follow the run, or click the battery plot to move to the nearest delivery. If a delivery repeats an earlier measurement, the Lab shows when it was taken and how old it was at delivery, and the plot leaves a gap.
 
 A `FAIL` verdict means at least one requirement was violated. When checks remain unresolved and no violation was observed, the verdict is `INCONCLUSIVE`. Collection errors and invalid telemetry appear as diagnostics with an empty verdict.
 
