@@ -15,6 +15,7 @@ from orbirig.simulation.scenario import (
 from orbirig.simulation.telemetry import TelemetrySample
 
 _INITIAL_ENERGY_J = 144_000
+_MAX_AGE_S = 60
 
 
 class CheckOutcome(StrEnum):
@@ -58,6 +59,12 @@ _SAFE = _Requirement(
     "Start in NOMINAL. Enter SAFE upon reaching 108000 J or lower or by the next sample. "
     "Once entered, SAFE remains latched.",
 )
+_AGE = _Requirement(
+    "PWR-003",
+    "Telemetry age",
+    "Every delivery has a measurement age of 60 s or less.",
+)
+
 
 def _energy_balance(
     samples: tuple[TelemetrySample, ...], stale_times: tuple[int, ...],
@@ -182,12 +189,23 @@ def _safe_transition(
     return _SAFE.result(CheckOutcome.PASS, "Energy stayed above the SAFE threshold.")
 
 
+def _telemetry_age(samples: tuple[TelemetrySample, ...]) -> CheckResult:
+    oldest = max(samples, key=lambda sample: sample.age_s)
+    overdue_times = tuple(sample.t_s for sample in samples if sample.age_s > _MAX_AGE_S)
+    return _AGE.result(
+        CheckOutcome.FAIL if overdue_times else CheckOutcome.PASS,
+        f"The maximum telemetry age was {oldest.age_s} s.",
+        overdue_times or (oldest.t_s,),
+    )
+
+
 def evaluate_eps_requirements(
     samples: tuple[TelemetrySample, ...],
 ) -> tuple[CheckResult, ...]:
-    """Check measured power, energy and SAFE transitions on a validated timeline."""
+    """Evaluate the three requirements over a validated EPS telemetry timeline."""
     stale_times = tuple(sample.t_s for sample in samples if not sample.is_fresh)
     return (
         _energy_balance(samples, stale_times),
         _safe_transition(samples, stale_times),
+        _telemetry_age(samples),
     )

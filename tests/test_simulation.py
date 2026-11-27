@@ -58,6 +58,25 @@ def _stale(samples: list[dict[str, object]], time_s: int, measured_at_s: int) ->
     samples[time_s // 60] = {**samples[measured_at_s // 60], "t_s": time_s}
 
 
+@pytest.mark.parametrize(
+    "last_stale_time,age_outcome",
+    [(2460, "PASS"), (2520, "FAIL")],
+)
+def test_stale_reports_count_for_age_and_leave_measurement_gaps(
+    last_stale_time: int, age_outcome: str,
+) -> None:
+    samples = _eps_samples()
+    _stale(samples, 2460, 2400)
+    _stale(samples, last_stale_time, 2400)
+    checks = _checks(samples)
+
+    assert {check.requirement_id: check.outcome.value for check in checks} == {
+        "PWR-001": "UNAVAILABLE", "PWR-002": "UNAVAILABLE", "PWR-003": age_outcome,
+    }
+    assert checks[2].evidence_times_s == (last_stale_time,)
+    assert checks[0].evidence_times_s == tuple(range(2460, last_stale_time + 1, 60))
+
+
 @pytest.mark.parametrize("energy_j", [-1, 360_001])
 def test_fresh_out_of_bounds_energy_fails_even_with_a_gap(energy_j: int) -> None:
     samples = _eps_samples()
@@ -68,6 +87,7 @@ def test_fresh_out_of_bounds_energy_fails_even_with_a_gap(energy_j: int) -> None
 
     assert checks[0].outcome == "FAIL"
     assert checks[0].evidence_times_s == (3300,)
+    assert checks[2].outcome == "PASS"
 
 
 @pytest.mark.parametrize(

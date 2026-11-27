@@ -12,5 +12,6 @@ The checks for power, energy and mode use measurements taken in their delivery s
 | --- | --- |
 | PWR-001 | Check starting energy of 144,000 J, energy within 0–360,000 J and the clamped balance between consecutive fresh measurements. Check solar generation against the eclipse schedule, base load against mode, and payload power in NOMINAL. |
 | PWR-002 | Start in NOMINAL. Once energy reaches 108,000 J or lower, enter SAFE by the following slot and remain there. A fresh observation can establish a missed deadline, a premature entry or a return to NOMINAL. A threshold reached in the final NOMINAL slot leaves the deadline unobserved. |
+| PWR-003 | Every delivery must have a measurement age of at most 60 s. |
 
 A demonstrated violation produces `FAIL`. Missing fresh readings can leave a check `UNAVAILABLE`. A check passes when its expectations are fully observed.
