@@ -87,9 +87,10 @@ Reopening compares saved values with the reconstructed document. Stored check ti
 
 ## HTTP
 
-The endpoint accepts raw UTF-8 JSON with `Content-Type: application/json`.
+Both endpoints accept raw UTF-8 JSON with `Content-Type: application/json`.
 
 - `POST /api/simulation/eps/run` accepts exactly `scenario_id` and `fault_profile` with a 256-byte body limit. For example, send `{"scenario_id":"eps_eclipse","fault_profile":"none"}`. HTTP 200 returns canonical run evidence with a completed verdict. HTTP 502 returns run evidence with a collection or telemetry diagnostic and no verdict.
+- `POST /api/simulation/eps/inspect` accepts a saved run document up to 128 KiB. HTTP 200 returns canonical evidence after validation and recomputation. It can return a valid record of an unsuccessful attempt. Unusable evidence returns HTTP 422 with `detail.code` set to `invalid_evidence`.
 
 Unsupported content types return HTTP 415. Oversized requests return HTTP 413. Invalid run requests return HTTP 422. Each of these errors has a `detail` object with a code and message.
 

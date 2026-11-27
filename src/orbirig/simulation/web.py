@@ -1,4 +1,4 @@
-"""HTTP route for running the bundled EPS target."""
+"""HTTP routes for running and reopening EPS evidence."""
 
 from http import HTTPStatus
 from threading import Lock
@@ -8,8 +8,11 @@ from starlette.concurrency import run_in_threadpool
 
 from orbirig._strict_json import _load_strict_json
 from orbirig.simulation.evidence import (
+    MAX_RUN_EVIDENCE_BYTES,
     RunStatus,
+    SimulationEvidenceError,
     SimulationRun,
+    deserialize_simulation_run,
     serialize_simulation_run,
 )
 from orbirig.simulation.execution import run_eps_simulation
@@ -73,3 +76,13 @@ async def run_simulation(request: Request) -> Response:
             "Supply the eps_eclipse scenario_id and one supported fault_profile.",
         ) from None
     return await run_in_threadpool(_run_response, configuration)
+
+
+@router.post("/inspect")
+async def inspect_simulation(request: Request) -> Response:
+    body = await _read_json_body(request, MAX_RUN_EVIDENCE_BYTES)
+    try:
+        run = deserialize_simulation_run(body)
+    except SimulationEvidenceError as exc:
+        raise _error(HTTPStatus.UNPROCESSABLE_ENTITY, "invalid_evidence", str(exc)) from None
+    return _evidence_response(run)

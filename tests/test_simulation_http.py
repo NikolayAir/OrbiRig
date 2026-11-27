@@ -30,6 +30,7 @@ from orbirig.web import app
 REQUEST = SimulationRequest("eps_eclipse", FaultProfile.NONE)
 HTTP_REQUEST = {"scenario_id": "eps_eclipse", "fault_profile": "none"}
 ENDPOINT = "/api/simulation/eps/run"
+INSPECT_ENDPOINT = "/api/simulation/eps/inspect"
 
 
 def test_http_returns_canonical_run_for_failed_checks_and_missing_target(
@@ -130,8 +131,8 @@ def test_http_busy_request_is_rejected_while_event_loop_remains_responsive(monke
         ("stale_telemetry", "FAIL", ("UNAVAILABLE", "UNAVAILABLE", "FAIL", "UNAVAILABLE"), 132_000),
     ],
 )
-def test_http_runs_the_bundled_target(
-    profile, verdict, outcomes, final_energy_j,
+def test_http_runs_the_bundled_target_and_reopens_its_evidence(
+    monkeypatch, profile, verdict, outcomes, final_energy_j,
 ) -> None:
     with TestClient(app) as client:
         response = client.post(ENDPOINT, json={**HTTP_REQUEST, "fault_profile": profile})
@@ -148,3 +149,28 @@ def test_http_runs_the_bundled_target(
                 _stale(expected, time_s, 2400)
             assert document["checks"][2]["evidence_times_s"] == [2520, 2580]
         assert document["samples"] == expected
+
+        def unexpected_launch(*args, **kwargs):
+            pytest.fail("reopening must not launch a target")
+
+        monkeypatch.setattr(web, "run_eps_simulation", unexpected_launch)
+        restored = client.post(INSPECT_ENDPOINT, content=response.content, headers={"Content-Type": "application/json"})
+        assert restored.status_code == 200
+        assert restored.content == response.content
+
+        document["checks"][0]["actual"] = "Edited check."
+        forged = client.post(INSPECT_ENDPOINT, json=document)
+        assert forged.status_code == 422
+        assert forged.json()["detail"]["code"] == "invalid_evidence"
+
+
+@pytest.mark.parametrize("status,raw", [
+    (422, b'{"target":{"id":"twice","id":"orbirig_eps"}}'),
+    (422, b"\xff"),
+    (413, b" " * (128 * 1024 + 1)),
+])
+def test_reopening_rejects_unusable_evidence(status: int, raw: bytes) -> None:
+    with TestClient(app) as client:
+        response = client.post(INSPECT_ENDPOINT, content=raw, headers={"Content-Type": "application/json"})
+    assert response.status_code == status
+    assert "verdict" not in response.json()
