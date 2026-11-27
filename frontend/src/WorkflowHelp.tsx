@@ -12,6 +12,11 @@ import { LINKS } from "./workflowContent";
 import type { Workflow } from "./workflowTypes";
 
 type HelpSection = "browser" | "cli";
+const BROWSER_WORKFLOWS = ["verification", "inspection"] as const;
+const BROWSER_WORKFLOW_LABELS = {
+  verification: "Verify observation",
+  inspection: "Inspect evidence",
+};
 
 function HelpSectionLabel({ section }: { section: HelpSection }) {
   const browser = section === "browser";
@@ -84,6 +89,7 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
   const browserWorkflowsRef = useRef<HTMLDivElement>(null);
   const verificationTabRef = useRef<HTMLButtonElement>(null);
   const inspectionTabRef = useRef<HTMLButtonElement>(null);
+  const browserTaskTabs = { verification: verificationTabRef, inspection: inspectionTabRef };
   const [help, setHelp] = useState<{
     section: HelpSection;
     browserWorkflow: Workflow;
@@ -247,21 +253,25 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
     let next: Workflow;
     switch (event.key) {
       case "ArrowLeft":
-      case "ArrowRight":
-        next = current === "verification" ? "inspection" : "verification";
+      case "ArrowRight": {
+        const direction = event.key === "ArrowLeft" ? -1 : 1;
+        const index = BROWSER_WORKFLOWS.indexOf(current);
+        const length = BROWSER_WORKFLOWS.length;
+        next = BROWSER_WORKFLOWS[(index + direction + length) % length];
         break;
+      }
       case "Home":
         next = "verification";
         break;
       case "End":
-        next = "inspection";
+        next = BROWSER_WORKFLOWS[BROWSER_WORKFLOWS.length - 1];
         break;
       default:
         return;
     }
     event.preventDefault();
     selectBrowserWorkflow(next);
-    (next === "verification" ? verificationTabRef : inspectionTabRef).current?.focus({ preventScroll: true });
+    browserTaskTabs[next].current?.focus({ preventScroll: true });
   }
 
   function navigateTabs(event: KeyboardEvent<HTMLButtonElement>, current: HelpSection) {
@@ -446,32 +456,22 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
                 role="tablist"
                 aria-label="Browser instructions"
               >
-                <button
-                  ref={verificationTabRef}
-                  type="button"
-                  role="tab"
-                  id="workflow-help-verification-tab"
-                  aria-selected={browserWorkflow === "verification"}
-                  aria-controls="workflow-help-verification-panel"
-                  tabIndex={browserWorkflow === "verification" ? 0 : -1}
-                  onClick={() => selectBrowserWorkflow("verification")}
-                  onKeyDown={(event) => navigateBrowserTabs(event, "verification")}
-                >
-                  Verify observation
-                </button>
-                <button
-                  ref={inspectionTabRef}
-                  type="button"
-                  role="tab"
-                  id="workflow-help-inspection-tab"
-                  aria-selected={browserWorkflow === "inspection"}
-                  aria-controls="workflow-help-inspection-panel"
-                  tabIndex={browserWorkflow === "inspection" ? 0 : -1}
-                  onClick={() => selectBrowserWorkflow("inspection")}
-                  onKeyDown={(event) => navigateBrowserTabs(event, "inspection")}
-                >
-                  Inspect evidence
-                </button>
+                {BROWSER_WORKFLOWS.map(workflow => (
+                  <button
+                    key={workflow}
+                    ref={browserTaskTabs[workflow]}
+                    type="button"
+                    role="tab"
+                    id={`workflow-help-${workflow}-tab`}
+                    aria-selected={browserWorkflow === workflow}
+                    aria-controls={`workflow-help-${workflow}-panel`}
+                    tabIndex={browserWorkflow === workflow ? 0 : -1}
+                    onClick={() => selectBrowserWorkflow(workflow)}
+                    onKeyDown={event => navigateBrowserTabs(event, workflow)}
+                  >
+                    {BROWSER_WORKFLOW_LABELS[workflow]}
+                  </button>
+                ))}
               </div>
               <div
                 className="workflow-help-instructions"

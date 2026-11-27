@@ -59,6 +59,12 @@ export function App() {
   const verificationHadResultRef = useRef(false);
   const inspectionHadResultRef = useRef(false);
 
+  function selectWorkflow(workflow: Workflow) {
+    if (activeWorkflow === workflow) return;
+    fieldHelp.closePinned();
+    setActiveWorkflow(workflow);
+  }
+
   function verificationNeedsConfirmation(variant: ExampleVariant) {
     const example = verificationExample(scenarioId || DEFAULT_VERIFICATION_SCENARIO, variant);
     return (["executionId", "executedAt", "observationEvidence"] as const).some(field => wouldReplaceEditedValue(
@@ -274,47 +280,49 @@ export function App() {
       <p className="workflow-selector-label" id="workflow-selector-label">
         Choose what to do
       </p>
-      <div
-        className="workflow-switcher"
-        role="group"
-        aria-labelledby="workflow-selector-label"
-      >
-        <button
-          type="button"
-          className="workflow-choice"
-          aria-label="Show Verify observation"
-          aria-describedby="verification-workflow-description"
-          aria-pressed={activeWorkflow === "verification"}
-          onClick={() => { if (activeWorkflow !== "verification") fieldHelp.closePinned(); setActiveWorkflow("verification"); }}
+      <div className="workflow-selector">
+        <div
+          className="workflow-switcher"
+          role="group"
+          aria-labelledby="workflow-selector-label"
         >
-          <span>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-              <path d="m3 5 2 2 4-4m-6 9 2 2 4-4m-6 9 2 2 4-4M12 5h9m-9 7h9m-9 7h9" />
-            </svg>
-            Verify observation
-          </span>
-          <small id="verification-workflow-description">Compare a recorded result with a scenario.</small>
-        </button>
-        <button
-          type="button"
-          className="workflow-choice"
-          aria-label="Show Inspect evidence"
-          aria-describedby="inspection-workflow-description"
-          aria-pressed={activeWorkflow === "inspection"}
-          onClick={() => { if (activeWorkflow !== "inspection") fieldHelp.closePinned(); setActiveWorkflow("inspection"); }}
-        >
-          <span>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-              <path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10Zm0 0v7h7" />
-              <circle cx="10.5" cy="13.5" r="2.5" />
-              <path d="m12.25 15.25 2.25 2.25" />
-            </svg>
-            Inspect evidence
-          </span>
-          <small id="inspection-workflow-description">Read a JSON document and check that any saved results match its data.</small>
-        </button>
+          <button
+            type="button"
+            className="workflow-choice"
+            aria-label="Show Verify observation"
+            aria-describedby="verification-workflow-description"
+            aria-pressed={activeWorkflow === "verification"}
+            onClick={() => selectWorkflow("verification")}
+          >
+            <span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+                <path d="m3 5 2 2 4-4m-6 9 2 2 4-4m-6 9 2 2 4-4M12 5h9m-9 7h9m-9 7h9" />
+              </svg>
+              Verify observation
+            </span>
+            <small id="verification-workflow-description">Compare a recorded result with a scenario.</small>
+          </button>
+          <button
+            type="button"
+            className="workflow-choice"
+            aria-label="Show Inspect evidence"
+            aria-describedby="inspection-workflow-description"
+            aria-pressed={activeWorkflow === "inspection"}
+            onClick={() => selectWorkflow("inspection")}
+          >
+            <span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+                <path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10Zm0 0v7h7" />
+                <circle cx="10.5" cy="13.5" r="2.5" />
+                <path d="m12.25 15.25 2.25 2.25" />
+              </svg>
+              Inspect evidence
+            </span>
+            <small id="inspection-workflow-description">Read a JSON document and check that any saved results match its data.</small>
+          </button>
+        </div>
       </div>
 
       {activeWorkflow === "verification" && (
