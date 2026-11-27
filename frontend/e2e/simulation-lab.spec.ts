@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+
 import { expect, test, type Page } from "@playwright/test";
 
 
@@ -7,7 +9,7 @@ async function openLab(page: Page) {
   return page.getByRole("region", { name: "Simulation Lab" });
 }
 
-test("follows supporting readings and compares fault runs at the same delivery time", async ({ page }) => {
+test("follows supporting readings, compares fault runs and exports their evidence", async ({ page }) => {
   const lab = await openLab(page);
   const timings = lab.getByRole("slider", { name: "Simulation time" });
   const run = lab.getByRole("button", { name: "Run simulation" });
@@ -41,7 +43,10 @@ test("follows supporting readings and compares fault runs at the same delivery t
   await expect(baselineLine).toBeVisible();
 
   await profile.selectOption("stale_telemetry");
+  const observed = page.waitForResponse(reply => new URL(reply.url()).pathname === "/api/simulation/eps/run");
   await run.click();
+  const response = await observed;
+  expect(response.status()).toBe(200);
   await expect(lab.getByRole("button", { name: /PWR-001.*UNAVAILABLE/ })).toBeVisible();
   await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).click();
   await expect(timings).toHaveValue("2520");
@@ -52,6 +57,14 @@ test("follows supporting readings and compares fault runs at the same delivery t
   await expect(timings).toHaveValue("2580");
   await expect(lab.getByText("Age 180 s at delivery", { exact: false })).toBeVisible();
   await expect(lab.getByText("Baseline 106,200 J", { exact: true })).toBeVisible();
+
+  const downloadPending = page.waitForEvent("download");
+  await lab.getByRole("button", { name: "Export evidence" }).click();
+  const download = await downloadPending;
+  expect(download.suggestedFilename()).toBe("orbirig-simulation-run.json");
+  const file = await download.path();
+  const saved = await readFile(file);
+  expect(saved.toString("utf-8")).toBe(await response.text());
 
   await page.getByRole("button", { name: "Show Inspect evidence" }).click();
   await expect(page.getByRole("button", { name: "Inspect evidence", exact: true })).toBeVisible();

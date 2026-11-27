@@ -35,6 +35,7 @@ const run: CompletedRun = {
 };
 
 const slider = () => screen.getByRole("slider", { name: "Simulation time" });
+const noExport = () => undefined;
 
 // React schedules the next replay step after rendering the previous one.
 function waitSteps(count: number) {
@@ -56,7 +57,7 @@ afterEach(() => {
 
 describe("Simulation Lab replay", () => {
   it("waits while the Lab is hidden or busy and stops at the final delivery", () => {
-    const { rerender } = render(<Investigation run={run} baseline={null} active />);
+    const { rerender } = render(<Investigation run={run} baseline={null} active onExport={noExport} />);
     expect(slider()).toHaveProperty("value", "240");
 
     fireEvent.click(screen.getByRole("button", { name: "Play replay" }));
@@ -64,12 +65,12 @@ describe("Simulation Lab replay", () => {
     waitSteps(1);
     expect(slider()).toHaveProperty("value", "60");
 
-    rerender(<Investigation run={run} baseline={null} active={false} />);
+    rerender(<Investigation run={run} baseline={null} active={false} onExport={noExport} />);
     waitSteps(5);
     expect(slider()).toHaveProperty("value", "60");
     expect(screen.getByRole("button", { name: "Pause replay" })).toBeDefined();
 
-    rerender(<Investigation run={run} baseline={null} active />);
+    rerender(<Investigation run={run} baseline={null} active onExport={noExport} />);
     waitSteps(1);
     expect(slider()).toHaveProperty("value", "120");
     waitSteps(5);
@@ -78,7 +79,7 @@ describe("Simulation Lab replay", () => {
   });
 
   it("stops replay at the earliest delivery cited by a selected requirement", () => {
-    render(<Investigation run={run} baseline={null} active />);
+    render(<Investigation run={run} baseline={null} active onExport={noExport} />);
     fireEvent.click(screen.getByRole("button", { name: "Play replay" }));
     waitSteps(1);
 

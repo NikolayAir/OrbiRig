@@ -12,6 +12,7 @@ interface InvestigationProps {
   run: CompletedRun;
   baseline: CompletedRun | null;
   active: boolean;
+  onExport: () => void;
 }
 
 const NUMBER = new Intl.NumberFormat("en-GB");
@@ -60,7 +61,7 @@ function compatibleRuns(baseline: CompletedRun, run: CompletedRun) {
       && baseline.configuration[key as keyof CompletedRun["configuration"]] === value);
 }
 
-export function Investigation({ run, baseline, active }: InvestigationProps) {
+export function Investigation({ run, baseline, active, onExport }: InvestigationProps) {
   const headingId = useId();
   const sliderId = useId();
   const requirementsId = useId();
@@ -148,12 +149,17 @@ export function Investigation({ run, baseline, active }: InvestigationProps) {
             <time dateTime={run.executed_at}>{UTC_TIME.format(new Date(run.executed_at))} UTC</time>
           </p>
         </div>
-        {comparable && (
-          <button type="button" className="secondary-action lab-compare-button" aria-pressed={showBaseline}
-            onClick={() => setShowBaseline(shown => !shown)}>
-            Compare with baseline
+        <div className="lab-result-actions">
+          {comparable && (
+            <button type="button" className="secondary-action lab-compare-button" aria-pressed={showBaseline}
+              onClick={() => setShowBaseline(shown => !shown)}>
+              Compare with baseline
+            </button>
+          )}
+          <button type="button" className="secondary-action" onClick={onExport}>
+            Export evidence
           </button>
-        )}
+        </div>
       </header>
       {faultRun && !comparable && (
         <p className="lab-muted lab-message">

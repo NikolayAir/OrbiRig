@@ -81,6 +81,7 @@ describe("Simulation Lab response handling", () => {
 
     run();
     expect(await screen.findByRole("alert")).toHaveTextContent(label + " " + message);
+    expect(screen.getByRole("button", { name: "Export evidence" })).toBeVisible();
     expect(screen.queryByText("Verification requirements")).toBeNull();
   });
 

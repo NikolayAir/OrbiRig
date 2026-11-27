@@ -21,6 +21,7 @@ Use **Fault profile** to choose a normal run or a problem for the simulator to r
 3. Use the verdict link to open the requirement list. Select a check to compare what OrbiRig expected with what it found in the readings. If the check cites readings, the Lab moves to the earliest one, and the **Go to** buttons open each of them.
 4. Use the **Simulation time** slider, the arrow buttons or **Play replay** to follow the run, or click a plot to move to the nearest delivery. If a delivery repeats an earlier measurement, the Lab shows when it was taken and how old it was at delivery, and the plots leave a gap.
 5. After a fault run, **Compare with baseline** shows or hides the baseline readings at the selected delivery time and the baseline line on the battery plot. The Lab keeps the latest passing **No fault** run on the current page and compares runs with matching scenario settings, model and requirements.
+6. Choose **Export evidence** to save the run evidence as JSON exactly as the server returned it. A collection error or invalid telemetry can be exported with its diagnostic.
 
 A `FAIL` verdict means at least one requirement was violated. When checks remain unresolved and no violation was observed, the verdict is `INCONCLUSIVE`. Collection errors and invalid telemetry appear as diagnostics with an empty verdict.
 

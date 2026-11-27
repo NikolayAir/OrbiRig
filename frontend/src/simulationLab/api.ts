@@ -147,11 +147,12 @@ export async function runEpsSimulation(profile: FaultProfile, signal: AbortSigna
       body,
     });
     if (response.status === 200 || response.status === 502) {
+      const evidenceJson = await response.text();
       let evidence: unknown;
-      try { evidence = await response.json(); } catch { /* Checked below. */ }
+      try { evidence = JSON.parse(evidenceJson); } catch { /* Checked below. */ }
       if (isRunEvidence(evidence) && evidence.fault_profile === profile
         && (response.status === 200) === (evidence.status === "completed")) {
-        return { kind: "evidence", evidence };
+        return { kind: "evidence", evidence, evidenceJson };
       }
       return { kind: "error", message: "The server did not return compatible run evidence." };
     }

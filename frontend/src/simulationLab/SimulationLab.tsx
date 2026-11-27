@@ -1,5 +1,6 @@
 import { type SubmitEvent, useId, useRef, useState } from "react";
 
+import { downloadEvidence } from "../downloadEvidence";
 import { preventRepeatedRequestAction } from "../formHelpers";
 import { useCancellableRequest } from "../useCancellableRequest";
 import { runEpsSimulation } from "./api";
@@ -21,6 +22,7 @@ export function SimulationLab({ active }: { active: boolean }) {
   const titleId = useId();
   const faultHintId = useId();
   const [profile, setProfile] = useState<FaultProfile>("none");
+  const [exportFailed, setExportFailed] = useState(false);
   const runButton = useRef<HTMLButtonElement>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
   const request = useCancellableRequest<LabState>({ kind: "ready", run: null, baseline: null });
@@ -32,6 +34,7 @@ export function SimulationLab({ active }: { active: boolean }) {
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (loading) return;
+    setExportFailed(false);
 
     void request.run({ kind: "loading", run, baseline }, async signal => {
       const result = await runEpsSimulation(profile, signal);
@@ -50,6 +53,16 @@ export function SimulationLab({ active }: { active: boolean }) {
 
   function cancel() {
     if (request.cancel({ kind: "cancelled", run, baseline })) runButton.current?.focus();
+  }
+
+  function exportRun() {
+    if (!run) return;
+    setExportFailed(false);
+    try {
+      downloadEvidence(run.evidenceJson, "simulation-run");
+    } catch {
+      setExportFailed(true);
+    }
   }
 
   let announcement = "";
@@ -101,12 +114,14 @@ export function SimulationLab({ active }: { active: boolean }) {
           {state.kind === "ready" && resultProfileDiffers && (
             <p className="lab-muted lab-message">Run simulation to apply the selected profile.</p>
           )}
+          {exportFailed && <p role="alert" className="lab-error lab-message">Could not prepare the JSON download.</p>}
         </>
       )}
       {run?.evidence.status === "completed" && (
         <>
           {state.kind !== "ready" && <p className="lab-muted lab-message">Showing the previous run.</p>}
-          <Investigation key={run.view} run={run.evidence} baseline={baseline} active={active && !loading} />
+          <Investigation key={run.view} run={run.evidence} baseline={baseline} active={active && !loading}
+            onExport={exportRun} />
         </>
       )}
       {active && run && run.evidence.status !== "completed" && (
@@ -120,6 +135,7 @@ export function SimulationLab({ active }: { active: boolean }) {
             <strong>{run.evidence.status === "invalid_telemetry" ? "Invalid telemetry." : "Collection error."}</strong>
             {" "}{run.evidence.diagnostic.message}
           </p>
+          <button type="button" className="secondary-action" onClick={exportRun}>Export evidence</button>
         </div>
       )}
     </section>

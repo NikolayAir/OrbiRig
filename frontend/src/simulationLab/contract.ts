@@ -80,5 +80,5 @@ interface UnsuccessfulRun extends RunMetadata {
 export type RunEvidence = CompletedRun | UnsuccessfulRun;
 
 export type SimulationResponse =
-  | { kind: "evidence"; evidence: RunEvidence }
+  | { kind: "evidence"; evidence: RunEvidence; evidenceJson: string }
   | { kind: "error"; message: string };

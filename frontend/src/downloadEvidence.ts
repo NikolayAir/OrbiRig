@@ -3,7 +3,7 @@ import type { EvidenceType } from "./workflowTypes";
 // A Blob encodes the original JSON text as UTF-8 without a byte-order mark.
 // The evidence type supplies a fixed filename even when execution IDs contain
 // characters that file systems do not accept.
-export function downloadEvidence(evidenceJson: string, evidenceType: EvidenceType) {
+export function downloadEvidence(evidenceJson: string, evidenceType: EvidenceType | "simulation-run") {
   const url = URL.createObjectURL(new Blob([evidenceJson], { type: "application/json" }));
   // A link that is never added to the page still starts the download when clicked.
   // The download attribute saves the file instead of opening it in the tab.
