@@ -4,6 +4,7 @@ import json
 
 import pytest
 
+from orbirig.simulation.requirements import CheckResult, evaluate_eps_requirements
 from orbirig.simulation.telemetry import (
     TelemetryValidationError,
     deserialize_eps_telemetry,
@@ -47,6 +48,71 @@ def _telemetry(samples: list[dict[str, object]] | None = None) -> dict[str, obje
 
 def _json_bytes(document: object) -> bytes:
     return json.dumps(document, separators=(",", ":")).encode("utf-8")
+
+
+def _checks(samples: list[dict[str, object]] | None = None) -> tuple[CheckResult, ...]:
+    return evaluate_eps_requirements(deserialize_eps_telemetry(_json_bytes(_telemetry(samples))))
+
+
+def _stale(samples: list[dict[str, object]], time_s: int, measured_at_s: int) -> None:
+    samples[time_s // 60] = {**samples[measured_at_s // 60], "t_s": time_s}
+
+
+@pytest.mark.parametrize("energy_j", [-1, 360_001])
+def test_fresh_out_of_bounds_energy_fails_even_with_a_gap(energy_j: int) -> None:
+    samples = _eps_samples()
+    _stale(samples, 2460, 2400)
+    samples[55]["battery_energy_j"] = energy_j
+
+    checks = _checks(samples)
+
+    assert checks[0].outcome == "FAIL"
+    assert checks[0].evidence_times_s == (3300,)
+
+
+@pytest.mark.parametrize(
+    "index,field,value,times",
+    [
+        (0, "solar_power_w", 59, (0, 60)),
+        (10, "base_load_w", 17, (600, 660)),
+        (40, "payload_power_w", 1, (2400, 2460)),
+        (60, "battery_energy_j", 132_001, (3540, 3600)),
+    ],
+)
+def test_interval_balance_detects_mutated_measurements(index, field, value, times) -> None:
+    samples = _eps_samples()
+    samples[index][field] = value
+
+    checks = _checks(samples)
+
+    assert checks[0].outcome == "FAIL"
+    assert checks[0].evidence_times_s == times
+
+
+def test_interval_balance_allows_energy_to_saturate_at_both_bounds() -> None:
+    samples = _eps_samples()
+    for sample in samples:
+        sample.update(battery_energy_j=0, solar_power_w=0, base_load_w=10, mode="SAFE")
+    samples[0].update(battery_energy_j=359_999, solar_power_w=60, mode="NOMINAL")
+    samples[1].update(battery_energy_j=360_000, base_load_w=10_000, mode="NOMINAL")
+
+    # Both intervals saturate correctly. The deliberately changed initial state
+    # still fails the scenario's starting-energy requirement.
+    check = _checks(samples)[0]
+    assert check.outcome == "FAIL"
+    assert check.actual == "Initial stored energy was 359999 J."
+    assert check.evidence_times_s == (0,)
+
+
+def test_a_balanced_trace_without_eclipse_conditions_fails() -> None:
+    samples = _eps_samples()
+    for sample in samples:
+        sample.update(battery_energy_j=144_000, solar_power_w=30, base_load_w=18,
+                      payload_power_w=12, mode="NOMINAL")
+    check = _checks(samples)[0]
+    assert check.outcome == "FAIL"
+    assert check.evidence_times_s == (0,)
+    assert check.actual == "Solar generation was 30 W at 0 s. The scenario calls for 60 W."
 
 
 @pytest.mark.parametrize(
