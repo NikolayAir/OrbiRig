@@ -1,0 +1,84 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { CompletedRun } from "./contract";
+import { SimulationLab } from "./SimulationLab";
+
+const scenario = {
+  document_type: "simulation_run",
+  schema_version: 1,
+  run_id: "d3fbf72a-9a08-41f8-8230-137c391a041a",
+  executed_at: "2026-11-27T10:00:00Z",
+  scenario_id: "eps_eclipse",
+  configuration: {
+    duration_s: 60, sample_period_s: 60, eclipse_start_s: 0, eclipse_end_s: 60,
+    battery_capacity_j: 360_000, safe_threshold_j: 108_000,
+  },
+  target: { id: "orbirig_eps", model_version: 1, telemetry_schema_version: 1 },
+  requirements_version: 1,
+} as const;
+
+const measured = {
+  battery_energy_j: 144_000, solar_power_w: 0, base_load_w: 18, payload_power_w: 12, mode: "NOMINAL",
+} as const;
+
+const baseline: CompletedRun = {
+  ...scenario,
+  fault_profile: "none",
+  status: "completed",
+  verdict: "PASS",
+  diagnostic: null,
+  samples: [{ ...measured, t_s: 0, sampled_at_s: 0 }, { ...measured, t_s: 60, sampled_at_s: 60 }],
+  checks: [{
+    requirement_id: "PWR-001", title: "Eclipse power and energy balance", outcome: "PASS",
+    expected: "Fixed expectations.", actual: "Recorded observations.", evidence_times_s: [],
+  }],
+};
+
+function response(document: unknown, status = 200) {
+  return new Response(JSON.stringify(document), { status });
+}
+
+function showLab() {
+  const fetchMock = vi.fn<typeof fetch>();
+  vi.stubGlobal("fetch", fetchMock);
+  render(<SimulationLab active />);
+  return fetchMock;
+}
+
+function run() {
+  fireEvent.click(screen.getByRole("button", { name: "Run simulation" }));
+}
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("Simulation Lab response handling", () => {
+  it.each([
+    ["collection_error", "target_timed_out", "Collection error.", "The target exceeded its deadline."],
+    ["invalid_telemetry", "invalid_telemetry", "Invalid telemetry.", "The target returned invalid telemetry."],
+  ])("shows %s as a diagnostic attempt without verification", async (status, code, label, message) => {
+    showLab().mockResolvedValueOnce(response({
+      ...scenario, fault_profile: "none", status, verdict: null, samples: [], checks: [],
+      diagnostic: { code, message },
+    }, 502));
+
+    run();
+    expect(await screen.findByRole("alert")).toHaveTextContent(label + " " + message);
+    expect(screen.queryByText("Verification requirements")).toBeNull();
+  });
+
+  it("rejects incompatible links in a response without displaying its verdict", async () => {
+    showLab().mockResolvedValueOnce(response({
+      ...baseline,
+      checks: [{ ...baseline.checks[0], evidence_times_s: [180] }],
+    }));
+
+    run();
+    expect(await screen.findByRole("alert")).toHaveTextContent("did not return compatible run evidence");
+    expect(screen.queryByRole("link", { name: "Verification PASS" })).toBeNull();
+  });
+
+});
