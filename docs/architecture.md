@@ -76,7 +76,7 @@ The [evidence format reference](evidence-formats.md) lists the stored fields, th
 | --- | --- |
 | [Verification panel](../frontend/src/VerificationPanel.tsx) and [inspection panel](../frontend/src/InspectionPanel.tsx) | Render inputs, actions and feedback from the state passed by `App`. |
 | [API client](../frontend/src/apiClient.ts) and [response checks](../frontend/src/apiResponses.ts) | Send the original evidence text and check HTTP responses for the fields the interface needs. A complete response has four checks per execution. A sequence has at least two records and one continuity result per adjacent pair. Incomplete responses produce a request error. Python calculates the verification results. |
-| [Request tracking](../frontend/src/useCancellableRequest.ts) | Track verification and inspection separately. Abort browser requests on cancellation or when React removes the application from the page, and ignore late responses after cancellation or retry, including after JSON parsing. |
+| [Request tracking](../frontend/src/useCancellableRequest.ts) | Track each workflow's request separately. Abort browser requests on cancellation or when React removes the application from the page, and ignore late responses after cancellation or retry, including after JSON parsing. |
 | [Completion feedback](../frontend/src/useWorkflowFeedback.ts) | Coordinate announcements, focus and scrolling, giving up automatic focus when the user moves elsewhere. |
 | [Evidence details](../frontend/src/EvidenceDetails.tsx) | Display observations, verification checks and sequence records in the order returned by Python. |
 | [Field help](../frontend/src/FieldHelp.tsx) and [help state](../frontend/src/useVerificationFieldHelp.ts) | Share the field-tooltip markup and manage deliberate opening, dismissal and a single pinned tooltip. |
@@ -97,3 +97,9 @@ A verification download saves the canonical JSON returned by Python. For inspect
 | Change theme or text size | [Page startup](../frontend/index.html), [appearance settings](../frontend/src/AppearanceSettings.tsx), [styles](../frontend/src/styles.css) | [Appearance](../frontend/e2e/appearance.spec.ts), [responsive layout](../frontend/e2e/appearance-layout.spec.ts) |
 | Change help instructions | [Help content](../frontend/src/WorkflowHelpContent.tsx) | [Help content and interactions](../frontend/src/App.help.test.tsx) |
 | Change help tabs, focus or scrolling | [Help dialog](../frontend/src/WorkflowHelp.tsx), [scroll calculation](../frontend/src/helpSectionScroll.ts) | [Help interactions](../frontend/src/App.help.test.tsx), [browser layout and focus](../frontend/e2e/help-scaling.spec.ts) |
+
+## EPS simulation
+
+[The bundled EPS model](../src/orbirig_eps_target) runs as a separate standard-library Python process. It receives the selected scenario and fault profile on standard input and sends one telemetry document to the collector. The simulation runner owns the deadline and output limit. The app exposes a fixed choice of profiles for this target.
+
+[The simulation core](../src/orbirig/simulation) validates the telemetry timeline and checks the observations against the independently defined [scenario and requirements](simulation-verification.md#independent-checks). Saved runs use a simulation-specific schema. Reopening a run reconstructs the checks from its observations. FastAPI mounts the run and inspection routes and sends the canonical document to the Simulation Lab. The browser shows the verdict and any diagnostic.

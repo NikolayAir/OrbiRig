@@ -126,7 +126,7 @@ test("keyboard workflow selection stays separate from help and preserves edited 
   const help = page.getByRole("region", { name: "How it works" });
   const chooser = page.getByRole("group", { name: "Choose what to do" });
   await expect(help.getByRole("button")).toHaveCount(2);
-  await expect(chooser.getByRole("button")).toHaveCount(2);
+  await expect(chooser.getByRole("button")).toHaveCount(3);
 
   await page.getByLabel("Execution ID", { exact: true }).fill("keyboard-review");
   const verify = chooser.getByRole("button", { name: "Show Verify observation" });

@@ -10,6 +10,17 @@ Your browser remembers both choices when it allows local storage. When storage i
 
 On narrow screens, **Open JSON file** appears as a folder icon beside the JSON field.
 
+## Simulation Lab
+
+Open **Simulation Lab** to run a simplified battery and power scenario through a simulated eclipse. The target reports the power it produces and consumes, the battery's stored energy, and whether it is in NOMINAL or SAFE.
+
+1. Run with **No fault** to record a passing baseline.
+2. Choose **Payload stuck on** to keep the payload drawing power in SAFE, or **Stale telemetry** to repeat the first SAFE measurement. Run again to see the verdict.
+
+An inconclusive result has unresolved checks. Collection errors and invalid telemetry have no verification verdict.
+
+See the [EPS simulation verification guide](simulation-verification.md) for the model, HTTP endpoints and run format.
+
 ## Verify an observation
 
 1. Switch to the **Verify observation** workflow.
@@ -234,7 +245,7 @@ Content-type checks run before body-size checks. The server enforces the size li
 
 Render's [native Python runtime also provides Node.js and npm](https://render.com/docs/native-runtimes#tools-and-utilities) for building the frontend. The Blueprint sets `NODE_VERSION=26.13.0` for these build tools. This [setting takes precedence](https://render.com/docs/node-version) over the root `.node-version`; keep the two values aligned. Confirm the applied setting and selected Node.js version in the service's build logs after a Blueprint sync.
 
-The Python installation uses `uv sync --locked` with only the `web` extra and no default dependency groups. A missing or out-of-date `uv.lock` fails the build rather than being updated. OrbiRig is installed in editable mode in `.venv`, so it can serve the assets subsequently built into `src/orbirig/static`. The start command runs `.venv/bin/python` directly, using the installed environment without resolving dependencies again.
+The Python installation uses `uv sync --locked` with only the `web` extra and no default dependency groups. A missing or out-of-date `uv.lock` fails the build rather than being updated. OrbiRig is installed in editable mode in `.venv`, so it can serve the assets subsequently built into `src/orbirig/static`. The start command runs `.venv/bin/python` directly, using the installed environment without resolving dependencies again. This installation also supplies the EPS target for Simulation Lab.
 
 When applied, Render's [`PYTHON_VERSION` setting takes precedence](https://render.com/docs/python-version) over `.python-version`. The sync command explicitly selects that version and disables Python downloads by uv: Render must provide the declared interpreter. Changing the local development default does not change this runtime selection. Render provides uv when a root-level `uv.lock` is present; [`UV_VERSION`](https://render.com/docs/uv-version) pins its version.
 

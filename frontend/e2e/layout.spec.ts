@@ -608,8 +608,8 @@ for (const [field, helpId] of [
     const tooltip = page.locator(`#${helpId}`);
     const optionTab = browserName === "webkit" && process.platform === "darwin";
     const tab = optionTab ? "Alt+Tab" : "Tab";
-    // Reach the trigger using the keyboard only, including WebKit's macOS convention.
-    for (let index = 0; index < 15 && !await help.evaluate(element => document.activeElement === element); index++) {
+    // Tab through the workflow selector and form, using Option-Tab on macOS WebKit.
+    for (let index = 0; index < 16 && !await help.evaluate(element => document.activeElement === element); index++) {
       await page.keyboard.press(tab);
     }
     await expect(help).toBeFocused();

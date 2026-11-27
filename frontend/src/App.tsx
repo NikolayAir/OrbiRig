@@ -5,6 +5,7 @@ import { WorkflowHelp } from "./WorkflowHelp";
 import { VerificationPanel } from "./VerificationPanel";
 import { InspectionPanel } from "./InspectionPanel";
 import { OrbitalDiagram } from "./OrbitalDiagram";
+import { SimulationLab } from "./simulationLab/SimulationLab";
 import type { SequenceView } from "./EvidenceDetails";
 import { type ExampleVariant, type InspectionExampleVariant, inspectionExample, verificationExample } from "./examples";
 import { wouldReplaceEditedValue } from "./formHelpers";
@@ -273,9 +274,9 @@ export function App() {
 
       <WorkflowHelp activeWorkflow={activeWorkflow} />
 
-      <p className="visually-hidden" role="status" aria-atomic="true">
-        {feedbackAnnouncement}
-      </p>
+      {activeWorkflow !== "simulation" && (
+        <p className="visually-hidden" role="status" aria-atomic="true">{feedbackAnnouncement}</p>
+      )}
 
       <p className="workflow-selector-label" id="workflow-selector-label">
         Choose what to do
@@ -321,6 +322,23 @@ export function App() {
               Inspect evidence
             </span>
             <small id="inspection-workflow-description">Read a JSON document and check that any saved results match its data.</small>
+          </button>
+          <button
+            type="button"
+            className="workflow-choice simulation-choice"
+            aria-label="Show Simulation Lab"
+            aria-describedby="simulation-workflow-description"
+            aria-pressed={activeWorkflow === "simulation"}
+            onClick={() => selectWorkflow("simulation")}
+          >
+            <span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+                <path d="M3 4v16h18M6 14l4-5 4 4 6-7" />
+              </svg>
+              Simulation Lab
+            </span>
+            <small id="simulation-workflow-description">Run an eclipse simulation and review its verification results.</small>
           </button>
         </div>
       </div>
@@ -369,6 +387,10 @@ export function App() {
           onCancel={cancelInspection}
         />
       )}
+
+      <div hidden={activeWorkflow !== "simulation"}>
+        <SimulationLab active={activeWorkflow === "simulation"} />
+      </div>
 
       <footer className="page-footer">
         <div>

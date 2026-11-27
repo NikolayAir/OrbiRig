@@ -1,0 +1,115 @@
+import { type SubmitEvent, useId, useRef, useState } from "react";
+
+import { useCancellableRequest } from "../useCancellableRequest";
+import { runEpsSimulation } from "./api";
+import { FAULT_PROFILES, type FaultProfile, type SimulationResponse } from "./contract";
+import "./simulationLab.css";
+
+type DisplayedRun = Extract<SimulationResponse, { kind: "evidence" }>;
+
+type LabState = { run: DisplayedRun | null } & (
+  | { kind: "ready" | "cancelled" }
+  | { kind: "loading" }
+  | { kind: "error"; message: string }
+);
+
+export function SimulationLab({ active }: { active: boolean }) {
+  const titleId = useId();
+  const faultHintId = useId();
+  const [profile, setProfile] = useState<FaultProfile>("none");
+  const runButton = useRef<HTMLButtonElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const request = useCancellableRequest<LabState>({ kind: "ready", run: null });
+  const { state } = request;
+  const { run } = state;
+  const loading = state.kind === "loading";
+
+  function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (loading) return;
+
+    void request.run({ kind: "loading", run }, async signal => {
+      const result = await runEpsSimulation(profile, signal);
+      if (!signal.aborted && document.activeElement === cancelButton.current) runButton.current?.focus();
+      if (result.kind === "error") return { ...result, run };
+
+      return {
+        kind: "ready",
+        run: result,
+      };
+    });
+  }
+
+  function cancel() {
+    if (request.cancel({ kind: "cancelled", run })) runButton.current?.focus();
+  }
+
+  let announcement = "";
+  if (state.kind === "loading") {
+    announcement = "Running simulation.";
+  } else if (state.kind === "cancelled") {
+    announcement = "Request cancelled.";
+  } else if (state.kind === "ready" && run?.evidence.status === "completed") {
+    announcement = `Simulation completed. Verification ${run.evidence.verdict}.`;
+  }
+
+  return (
+    <section className="simulation-lab" aria-labelledby={titleId}>
+      {active && (
+        <>
+          <header className="lab-intro">
+            <h2 id={titleId}>Simulation Lab</h2>
+            <p>Run a simplified spacecraft power scenario and review its verification results.</p>
+          </header>
+          <form className="lab-run-controls" onSubmit={submit}>
+            <p className="lab-field">
+              <strong>Scenario</strong>
+              <span>Eclipse and SAFE mode</span>
+            </p>
+            <label className="lab-field">
+              <strong>Fault profile</strong>
+              <select name="fault_profile" value={profile} aria-describedby={faultHintId} disabled={loading}
+                onChange={event => setProfile(event.currentTarget.value as FaultProfile)}>
+                {Object.entries(FAULT_PROFILES).map(([value, fault]) => (
+                  <option key={value} value={value}>{fault.label}</option>
+                ))}
+              </select>
+            </label>
+            <div className="form-actions lab-run-actions">
+              <button ref={runButton} className="primary-action" type="submit" aria-disabled={loading}>
+                {loading ? "Running…" : "Run simulation"}
+              </button>
+              {loading && (
+                <button ref={cancelButton} className="secondary-action" type="button" onClick={cancel}>
+                  Cancel request
+                </button>
+              )}
+            </div>
+            <p className="lab-muted lab-fault-hint" id={faultHintId}>{FAULT_PROFILES[profile].description}</p>
+          </form>
+          <p className={state.kind === "cancelled" || loading ? "lab-muted lab-message" : "visually-hidden"}
+            role="status" aria-atomic="true">{announcement}</p>
+          {state.kind === "error" && <p className="lab-error lab-message" role="alert">{state.message}</p>}
+        </>
+      )}
+      {run?.evidence.status === "completed" && (
+        <>
+          {state.kind !== "ready" && <p className="lab-muted lab-message">Showing the previous run.</p>}
+          {run.evidence.fault_profile !== profile && state.kind === "ready" && (
+            <p className="lab-muted lab-message">Run simulation to apply the selected profile.</p>
+          )}
+          <p className="lab-status" data-status={run.evidence.verdict}>Verification {run.evidence.verdict}</p>
+        </>
+      )}
+      {active && run && run.evidence.status !== "completed" && (
+        <div className="lab-message">
+          {state.kind !== "ready" && <p className="lab-muted lab-message">Showing the previous attempt.</p>}
+          <p className="lab-error lab-message" role="alert">
+            <strong>{run.evidence.status === "invalid_telemetry" ? "Invalid telemetry." : "Collection error."}</strong>
+            {" "}{run.evidence.diagnostic.message}
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}

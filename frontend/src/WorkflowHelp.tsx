@@ -13,6 +13,7 @@ import type { Workflow } from "./workflowTypes";
 
 type HelpSection = "browser" | "cli";
 const BROWSER_WORKFLOWS = ["verification", "inspection"] as const;
+type BrowserWorkflow = (typeof BROWSER_WORKFLOWS)[number];
 const BROWSER_WORKFLOW_LABELS = {
   verification: "Verify observation",
   inspection: "Inspect evidence",
@@ -92,7 +93,7 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
   const browserTaskTabs = { verification: verificationTabRef, inspection: inspectionTabRef };
   const [help, setHelp] = useState<{
     section: HelpSection;
-    browserWorkflow: Workflow;
+    browserWorkflow: BrowserWorkflow;
     scrollToWorkflow: boolean;
     trigger: HTMLButtonElement;
   } | null>(null);
@@ -222,7 +223,8 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
   function openHelp(section: HelpSection, trigger: HTMLButtonElement) {
     // Create a new state object even when reopening the same guide.
     // This lets the effect reopen the dialog even if its close event has not been delivered yet.
-    setHelp({ section, trigger, browserWorkflow: activeWorkflow, scrollToWorkflow: false });
+    const browserWorkflow = activeWorkflow === "simulation" ? "verification" : activeWorkflow;
+    setHelp({ section, trigger, browserWorkflow, scrollToWorkflow: false });
     setOpenSection(null);
   }
 
@@ -234,7 +236,7 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
     if (help !== null && help.section !== section) setOpenSection(null);
   }
 
-  function selectBrowserWorkflow(browserWorkflow: Workflow) {
+  function selectBrowserWorkflow(browserWorkflow: BrowserWorkflow) {
     setHelp((current) => current === null || current.browserWorkflow === browserWorkflow
       ? current
       : { ...current, browserWorkflow, scrollToWorkflow: true });
@@ -249,8 +251,8 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
     });
   }
 
-  function navigateBrowserTabs(event: KeyboardEvent<HTMLButtonElement>, current: Workflow) {
-    let next: Workflow;
+  function navigateBrowserTabs(event: KeyboardEvent<HTMLButtonElement>, current: BrowserWorkflow) {
+    let next: BrowserWorkflow;
     switch (event.key) {
       case "ArrowLeft":
       case "ArrowRight": {

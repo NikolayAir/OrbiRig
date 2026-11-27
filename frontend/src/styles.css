@@ -822,6 +822,10 @@ a.workflow-help-trigger:focus-visible,
   text-transform: uppercase;
 }
 
+.workflow-selector {
+  container: workflow-selector / inline-size;
+}
+
 .workflow-switcher {
   background: var(--switcher-surface);
   border: 1px solid var(--line);
@@ -856,8 +860,43 @@ button {
   border-top-right-radius: 0;
 }
 
-.workflow-choice:last-child {
+.simulation-choice {
+  align-items: baseline;
+  border-radius: 0;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  grid-column: 1 / -1;
+  min-height: 0;
+  padding-block: 0.625rem;
+}
+
+.workflow-choice:not(:first-child) {
   border-top-left-radius: 0;
+}
+
+@container workflow-selector (min-width: 66rem) {
+  .workflow-switcher {
+    /* Keep the second choice on the midpoint shared by the command forms. */
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 0.8fr);
+  }
+
+  .workflow-choice {
+    padding-block: 0.75rem;
+  }
+
+  .workflow-choice:nth-child(2) {
+    border-right: 1px solid var(--line);
+    border-top-right-radius: 0;
+  }
+
+  .simulation-choice {
+    border-radius: 0 0.75rem 0 0;
+    border-top: 0;
+    display: block;
+    grid-column: auto;
+  }
 }
 
 .workflow-choice[aria-pressed="true"] {
@@ -2275,7 +2314,11 @@ a[target="_blank"] {
     border-radius: 0.75rem 0.75rem 0 0;
   }
 
-  .workflow-choice:last-child {
+  .simulation-choice {
+    display: block;
+  }
+
+  .workflow-choice:not(:first-child) {
     border-radius: 0;
   }
 
