@@ -1,25 +1,25 @@
-"""Independent checks of synthetic EPS measurements."""
+"""Independent EPS observations and verification workflow regressions."""
 
 import json
-from typing import NamedTuple
+from datetime import UTC, datetime
 
 import pytest
 
-from orbirig.simulation.requirements import (
-    CheckResult,
-    SimulationVerdict,
-    evaluate_eps_requirements,
-    verification_verdict,
+from orbirig.simulation.evidence import (
+    DiagnosticCode,
+    RunStatus,
+    SimulationEvidenceError,
+    SimulationRun,
 )
+from orbirig.simulation.scenario import FaultProfile, SimulationRequest
 from orbirig.simulation.telemetry import (
     TelemetryValidationError,
     deserialize_eps_telemetry,
 )
 
-
-class _Verification(NamedTuple):
-    checks: tuple[CheckResult, ...]
-    verdict: SimulationVerdict
+RUN_ID = "00000000-0000-4000-8000-000000000001"
+EXECUTED_AT = datetime(2026, 11, 27, 10, 0, tzinfo=UTC)
+REQUEST = SimulationRequest("eps_eclipse", FaultProfile.NONE)
 
 
 def _eps_samples(*, stuck_payload: bool = False) -> list[dict[str, object]]:
@@ -61,17 +61,16 @@ def _json_bytes(document: object) -> bytes:
     return json.dumps(document, separators=(",", ":")).encode("utf-8")
 
 
-def _verified(samples: list[dict[str, object]] | None = None) -> _Verification:
+def _verified(samples: list[dict[str, object]] | None = None) -> SimulationRun:
     parsed = deserialize_eps_telemetry(_json_bytes(_telemetry(samples)))
-    checks = evaluate_eps_requirements(parsed)
-    return _Verification(checks, verification_verdict(checks))
+    return SimulationRun(RUN_ID, EXECUTED_AT, REQUEST, samples=parsed)
 
 
 def _stale(samples: list[dict[str, object]], time_s: int, measured_at_s: int) -> None:
     samples[time_s // 60] = {**samples[measured_at_s // 60], "t_s": time_s}
 
 
-def _outcomes(run: _Verification) -> dict[str, str]:
+def _outcomes(run: SimulationRun) -> dict[str, str]:
     return {check.requirement_id: check.outcome.value for check in run.checks}
 
 
@@ -86,6 +85,7 @@ def test_baseline_and_stuck_payload_have_independent_outcomes() -> None:
     }
     assert stuck.verdict == "FAIL"
     assert stuck.checks[3].evidence_times_s == (2400,)
+    assert stuck.request == clean.request
 
 
 @pytest.mark.parametrize(
@@ -297,3 +297,18 @@ def test_telemetry_rejects_missing_deliveries_and_fields() -> None:
 def test_telemetry_rejects_non_utf8_or_non_strict_json(raw: bytes) -> None:
     with pytest.raises(TelemetryValidationError, match="strict UTF-8 JSON"):
         deserialize_eps_telemetry(raw)
+
+
+@pytest.mark.parametrize(
+    "code,status",
+    [(DiagnosticCode.TARGET_TIMED_OUT, RunStatus.COLLECTION_ERROR),
+     (DiagnosticCode.INVALID_TELEMETRY, RunStatus.INVALID_TELEMETRY)],
+)
+def test_unsuccessful_runs_have_no_verdict(code, status) -> None:
+    run = SimulationRun(RUN_ID, EXECUTED_AT, REQUEST, diagnostic=code)
+    assert run.status is status
+    assert run.samples == run.checks == ()
+    assert run.verdict is None
+
+    with pytest.raises(SimulationEvidenceError, match="empty samples"):
+        SimulationRun(RUN_ID, EXECUTED_AT, REQUEST, samples=_verified().samples, diagnostic=code)
