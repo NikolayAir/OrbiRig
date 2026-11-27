@@ -30,19 +30,32 @@ function timeLabel(seconds: number) {
   return `${String(minutes).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
+function measuredModeChanges(samples: readonly TelemetrySample[]) {
+  const changes: TelemetrySample[] = [];
+  let mode: TelemetrySample["mode"] | undefined;
+  for (const sample of samples) {
+    if (sample.sampled_at_s !== sample.t_s) continue;
+    if (mode !== sample.mode && (mode !== undefined || sample.mode === "SAFE")) changes.push(sample);
+    mode = sample.mode;
+  }
+  return changes;
+}
+
 export function Investigation({ run, active }: InvestigationProps) {
   const headingId = useId();
   const sliderId = useId();
   const requirementsId = useId();
   const slider = useRef<HTMLInputElement>(null);
   const { sample_period_s: intervalS, duration_s: durationS, battery_capacity_j: capacityJ,
-    safe_threshold_j: safeThresholdJ } = run.configuration;
+    safe_threshold_j: safeThresholdJ, eclipse_start_s: eclipseStartS, eclipse_end_s: eclipseEndS } = run.configuration;
   const [time, setTime] = useState(durationS);
   const [playing, setPlaying] = useState(false);
   const [selectedCheck, setSelectedCheck] = useState<RequirementResult | null>(null);
   const sample = run.samples[time / intervalS];
   const held = sample.sampled_at_s !== sample.t_s;
   const age = sample.t_s - sample.sampled_at_s;
+  const heldTimes = run.samples.filter(value => value.sampled_at_s !== value.t_s).map(value => value.t_s);
+  const changes = measuredModeChanges(run.samples);
   const evidenceTimes = selectedCheck?.evidence_times_s ?? [];
   const energySeries: ChartSeries[] = [
     { label: "Selected run", tone: "current", samples: run.samples, value: energyWh },
@@ -87,6 +100,9 @@ export function Investigation({ run, active }: InvestigationProps) {
   const chartProps = {
     configuration: run.configuration,
     selectedTime: time,
+    heldTimes,
+    modeTimes: changes.map(change => change.t_s),
+    evidenceTimes,
     onSeek: seek,
   };
 
@@ -156,6 +172,18 @@ export function Investigation({ run, active }: InvestigationProps) {
       </div>
       <div className="lab-evidence-layout">
         <div className="lab-plots">
+          <ul className="lab-timeline-key" aria-label="Timeline markers">
+            <li><span className="lab-eclipse-key" aria-hidden="true" />Eclipse {timeLabel(eclipseStartS)}–{timeLabel(eclipseEndS)}</li>
+            {changes.map(change => (
+              <li key={change.t_s}>
+                <button type="button" className="lab-marker-button" onClick={() => seek(change.t_s)}>
+                  {change.mode} observed at {timeLabel(change.t_s)}
+                </button>
+              </li>
+            ))}
+            {heldTimes.length > 0 && <li><span className="lab-held-key" aria-hidden="true" />Held deliveries</li>}
+            {evidenceTimes.length > 0 && <li><span className="lab-evidence-key" aria-hidden="true" />Supporting samples</li>}
+          </ul>
           <TelemetryChart {...chartProps} title="Battery energy" unit="Wh" minimumCeiling={50}
             series={energySeries} reference={{ value: safeThresholdJ / 3_600, label: "SAFE threshold" }} />
           <TelemetryChart {...chartProps} title="Generated and consumed power" unit="W"

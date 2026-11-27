@@ -102,6 +102,8 @@
 
 .lab-investigation {
   --lab-eclipse: color-mix(in srgb, var(--selected-soft) 72%, var(--soft));
+  --lab-held: var(--control-line);
+  --lab-evidence: var(--accent);
   --lab-plot-height: clamp(8rem, 15cqi, 10rem);
   font-variant-numeric: tabular-nums;
   margin-block-start: 1.1rem;
@@ -288,6 +290,7 @@ input.lab-scrubber[type="range"]:focus {
   padding: 0.75rem 1rem;
 }
 
+.lab-timeline-key,
 .lab-legend,
 .lab-sample-links {
   display: flex;
@@ -298,6 +301,7 @@ input.lab-scrubber[type="range"]:focus {
   padding: 0;
 }
 
+.lab-timeline-key,
 .lab-legend {
   align-items: center;
   color: var(--muted);
@@ -307,15 +311,38 @@ input.lab-scrubber[type="range"]:focus {
   gap: 0.2rem 0.85rem;
 }
 
+.lab-timeline-key > li,
 .lab-legend > li {
   align-items: center;
   display: inline-flex;
   gap: 0.4rem;
 }
 
+.lab-eclipse-key,
+.lab-held-key,
+.lab-evidence-key {
+  border: 1px solid var(--control-line);
+  border-radius: 0.15rem;
+  display: inline-block;
+  flex: none;
+  inline-size: 0.8rem;
+  block-size: 0.8rem;
+}
+
+.lab-eclipse-key,
 .lab-eclipse-band {
   background: var(--lab-eclipse);
   fill: var(--lab-eclipse);
+}
+
+.lab-held-key {
+  background: color-mix(in srgb, var(--lab-held) 28%, var(--soft));
+  border-style: dashed;
+}
+
+.lab-evidence-key {
+  background: color-mix(in srgb, var(--lab-evidence) 24%, var(--soft));
+  border-color: var(--accent);
 }
 
 .lab-marker-button {
@@ -394,6 +421,7 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-grid-line,
+.lab-mode-line,
 .lab-reference-line,
 .lab-cursor-line,
 .lab-series-line,
@@ -405,9 +433,14 @@ input.lab-scrubber[type="range"]:focus {
   stroke: var(--line);
 }
 
+.lab-mode-line,
 .lab-reference-line {
   stroke: var(--control-line);
   stroke-dasharray: 3 3;
+}
+
+.lab-mode-line {
+  stroke-width: 1.5;
 }
 
 .lab-cursor-line {
@@ -427,6 +460,16 @@ input.lab-scrubber[type="range"]:focus {
   fill: var(--series-colour, var(--accent));
   stroke: var(--surface);
   stroke-width: 1.25;
+}
+
+.lab-held-band {
+  fill: var(--lab-held);
+  fill-opacity: 0.24;
+}
+
+.lab-evidence-band {
+  fill: var(--lab-evidence);
+  fill-opacity: 0.22;
 }
 
 .lab-x-ticks,
@@ -584,12 +627,15 @@ input.lab-scrubber[type="range"]:focus {
     stroke: CanvasText;
   }
 
+  .lab-mode-line,
   .lab-reference-line {
     stroke: GrayText;
   }
 
   .lab-sample-dot,
-  .lab-eclipse-band {
+  .lab-evidence-band,
+  .lab-eclipse-band,
+  .lab-held-band {
     fill: Highlight;
   }
 

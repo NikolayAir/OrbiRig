@@ -16,6 +16,9 @@ interface ChartProps {
   minimumCeiling: number;
   series: readonly ChartSeries[];
   selectedTime: number;
+  heldTimes: readonly number[];
+  modeTimes: readonly number[];
+  evidenceTimes: readonly number[];
   reference?: { value: number; label: string };
   onSeek: (time: number) => void;
 }
@@ -58,7 +61,7 @@ function axisValue(value: number) {
 }
 
 export function TelemetryChart({
-  configuration, title, unit, minimumCeiling, series, selectedTime, reference, onSeek,
+  configuration, title, unit, minimumCeiling, series, selectedTime, heldTimes, modeTimes, evidenceTimes, reference, onSeek,
 }: ChartProps) {
   const titleId = useId();
   const ticks = yTicks(series, minimumCeiling);
@@ -70,6 +73,13 @@ export function TelemetryChart({
   const timeTicks = [0, 0.25, 0.5, 0.75, 1].map(fraction => fraction * durationS);
   const x = (time: number) => time / durationS * WIDTH;
   const selectedIndex = selectedTime / intervalS;
+
+  function slot(time: number) {
+    const halfStep = intervalS / 2;
+    const left = x(Math.max(0, time - halfStep));
+    const right = x(Math.min(durationS, time + halfStep));
+    return { x: left, width: right - left, height: HEIGHT };
+  }
 
   function seekFromPlot(event: MouseEvent<SVGSVGElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -109,6 +119,10 @@ export function TelemetryChart({
         >
           <rect className="lab-eclipse-band" x={x(eclipseStartS)}
             width={x(eclipseEndS - eclipseStartS)} height={HEIGHT} />
+          {heldTimes.map(time => <rect key={time} className="lab-held-band" {...slot(time)} />)}
+          {evidenceTimes.map(time => (
+            <rect key={time} className="lab-evidence-band" data-evidence-time={time} {...slot(time)} />
+          ))}
           {ticks.map(value => (
             <line key={value} className="lab-grid-line" x1={0} x2={WIDTH} y1={y(value)} y2={y(value)} />
           ))}
@@ -120,6 +134,9 @@ export function TelemetryChart({
             <line className="lab-reference-line" x1={0} x2={WIDTH}
               y1={y(reference.value)} y2={y(reference.value)} />
           )}
+          {modeTimes.map(time => (
+            <line key={time} className="lab-mode-line" x1={x(time)} x2={x(time)} y1={0} y2={HEIGHT} />
+          ))}
           {series.map(line => (
             <path key={line.tone} className="lab-series-line" data-series={line.tone}
               fill="none" d={seriesPath(line, x, y)} />
