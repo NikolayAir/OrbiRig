@@ -115,6 +115,64 @@ def test_a_balanced_trace_without_eclipse_conditions_fails() -> None:
     assert check.actual == "Solar generation was 30 W at 0 s. The scenario calls for 60 W."
 
 
+def test_safe_before_reaching_the_threshold_violates_the_scenario() -> None:
+    samples = _eps_samples()
+    samples[1]["mode"] = "SAFE"
+    check = _checks(samples)[1]
+    assert check.outcome == "FAIL"
+    assert check.evidence_times_s == (60,)
+
+
+def test_safe_is_due_in_the_next_slot_at_the_exact_threshold() -> None:
+    samples = _eps_samples()
+    assert samples[40]["battery_energy_j"] == 108_000
+    samples[40]["mode"] = "NOMINAL"
+    assert _checks(samples)[1].outcome == "PASS"
+
+    samples[41]["mode"] = "NOMINAL"
+    check = _checks(samples)[1]
+    assert check.outcome == "FAIL"
+    assert check.evidence_times_s == (2400, 2460)
+
+
+def test_safe_deadline_hidden_by_stale_sample_remains_unverified() -> None:
+    samples = _eps_samples()
+    samples[40]["mode"] = "NOMINAL"
+    _stale(samples, 2460, 2400)
+
+    assert _checks(samples)[1].outcome == "UNAVAILABLE"
+
+    samples[42]["mode"] = "NOMINAL"
+    check = _checks(samples)[1]
+    assert check.outcome == "FAIL"
+    assert check.evidence_times_s == (2400, 2520)
+
+
+def test_safe_latch_violations_can_be_established_after_a_gap() -> None:
+    samples = _eps_samples()
+    _stale(samples, 2460, 2400)
+    samples[59]["mode"] = "NOMINAL"
+
+    checks = _checks(samples)
+
+    assert checks[1].outcome == "FAIL"
+    assert checks[1].evidence_times_s == (2400, 3540)
+
+
+def test_threshold_at_the_final_slot_has_no_observed_deadline() -> None:
+    samples = _eps_samples()
+    for time_s, sample in zip(range(0, 3601, 60), samples, strict=True):
+        sample.update(
+            battery_energy_j=111_600 - time_s, solar_power_w=0,
+            base_load_w=1, payload_power_w=0, mode="NOMINAL",
+        )
+
+    checks = _checks(samples)
+
+    assert checks[1].outcome == "UNAVAILABLE"
+    assert checks[1].evidence_times_s == (3600,)
+
+
 @pytest.mark.parametrize(
     "field,value",
     [

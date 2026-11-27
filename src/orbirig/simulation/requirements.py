@@ -9,6 +9,7 @@ from orbirig.simulation.scenario import (
     BATTERY_CAPACITY_J,
     ECLIPSE_END_S,
     ECLIPSE_START_S,
+    SAFE_THRESHOLD_J,
     SAMPLE_PERIOD_S,
 )
 from orbirig.simulation.telemetry import TelemetrySample
@@ -50,6 +51,12 @@ _ENERGY = _Requirement(
     "Stored energy starts at 144000 J, stays within 0 to 360000 J and follows "
     "the clamped interval power balance. Eclipse and sunlight deliver 0 W and 60 W of solar power. "
     "NOMINAL draws 18 W base and 12 W payload, and SAFE draws 10 W base.",
+)
+_SAFE = _Requirement(
+    "PWR-002",
+    "SAFE entry and latch",
+    "Start in NOMINAL. Enter SAFE upon reaching 108000 J or lower or by the next sample. "
+    "Once entered, SAFE remains latched.",
 )
 
 def _energy_balance(
@@ -115,11 +122,72 @@ def _energy_balance(
     return _ENERGY.result(CheckOutcome.PASS, "All measured powers and energies agree with the scenario and interval balance.")
 
 
+def _safe_transition(
+    samples: tuple[TelemetrySample, ...], stale_times: tuple[int, ...],
+) -> CheckResult:
+    if samples[0].mode is not OperatingMode.NOMINAL:
+        return _SAFE.result(CheckOutcome.FAIL, "The first sample was already SAFE.", (0,))
+    safe_since_s = None
+    threshold_at_s = None
+    measurement_gap = False
+
+    for sample in samples:
+        if not sample.is_fresh:
+            measurement_gap = True
+            continue
+        if sample.mode is OperatingMode.SAFE:
+            if safe_since_s is None:
+                if threshold_at_s is None and sample.battery_energy_j > SAFE_THRESHOLD_J and not measurement_gap:
+                    return _SAFE.result(
+                        CheckOutcome.FAIL,
+                        f"SAFE began at {sample.t_s} s with energy still above the threshold.",
+                        (sample.t_s,),
+                    )
+                safe_since_s = sample.t_s
+            continue
+        if safe_since_s is not None:
+            return _SAFE.result(
+                CheckOutcome.FAIL,
+                f"SAFE was observed at {safe_since_s} s and NOMINAL at {sample.t_s} s.",
+                (safe_since_s, sample.t_s),
+            )
+        if threshold_at_s is not None:
+            deadline_s = threshold_at_s + SAMPLE_PERIOD_S
+            return _SAFE.result(
+                CheckOutcome.FAIL,
+                f"SAFE was due by {deadline_s} s after the threshold at {threshold_at_s} s. "
+                f"NOMINAL was observed at {sample.t_s} s.",
+                (threshold_at_s, sample.t_s),
+            )
+        if sample.battery_energy_j <= SAFE_THRESHOLD_J:
+            threshold_at_s = sample.t_s
+
+    if stale_times:
+        return _SAFE.result(
+            CheckOutcome.UNAVAILABLE,
+            "Stale deliveries leave SAFE entry or latch persistence unobserved.",
+            stale_times,
+        )
+    if safe_since_s is not None:
+        times = (safe_since_s,) if threshold_at_s is None else (threshold_at_s, safe_since_s)
+        return _SAFE.result(
+            CheckOutcome.PASS, f"SAFE remained latched from {safe_since_s} s.", times,
+        )
+    if threshold_at_s is not None:
+        return _SAFE.result(
+            CheckOutcome.UNAVAILABLE,
+            "The threshold was reached at the final sample with the mode still NOMINAL.",
+            (threshold_at_s,),
+        )
+    return _SAFE.result(CheckOutcome.PASS, "Energy stayed above the SAFE threshold.")
+
+
 def evaluate_eps_requirements(
     samples: tuple[TelemetrySample, ...],
 ) -> tuple[CheckResult, ...]:
-    """Check measured power and energy on a validated timeline."""
+    """Check measured power, energy and SAFE transitions on a validated timeline."""
     stale_times = tuple(sample.t_s for sample in samples if not sample.is_fresh)
     return (
         _energy_balance(samples, stale_times),
+        _safe_transition(samples, stale_times),
     )
