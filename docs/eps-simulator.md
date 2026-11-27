@@ -27,6 +27,14 @@ Time is in seconds, power in watts and stored energy in joules. A watt-second is
 
 The baseline gains 18,000 J in the first 600 s, reaches 162,000 J at eclipse entry and drains at 30 W until it reaches 108,000 J at 2,400 s. It then draws 10 W for the remaining 600 s of eclipse, leaving 102,000 J at 3,000 s. At 3,600 s it has 132,000 J and is still in SAFE.
 
+## Fault profiles
+
+| Profile | Effect |
+| --- | --- |
+| `none` | Each delivery carries the current measurement. The payload switches off on entering SAFE. |
+| `payload_stuck_on` | The payload continues drawing 12 W in SAFE. The energy balance includes this load, so energy at the end of eclipse is 94,800 J. |
+| `stale_telemetry` | Deliveries at 2,460, 2,520 and 2,580 s repeat the complete first SAFE measurement from 2,400 s. Their measurement ages are 60, 120 and 180 s. Physical energy follows the baseline during replay. A fresh measurement at 2,640 s reports 105,600 J. |
+
 ## Process interface
 
 From the checkout root, install the project and send a single request to the module on standard input.
@@ -37,7 +45,7 @@ printf '%s\n' '{"scenario_id":"eps_eclipse","fault_profile":"none"}' \
   | uv run --no-sync python -m orbirig_eps_target
 ```
 
-An installed package also supports `python -I -m orbirig_eps_target < request.json > telemetry.json` from any directory. Each invocation reads one UTF-8 JSON object through end of input. The request can occupy up to 1,024 bytes and must contain exactly two unique fields, both strings. Use `eps_eclipse` for `scenario_id` and `none` for `fault_profile`. Use standard input for the entire request.
+An installed package also supports `python -I -m orbirig_eps_target < request.json > telemetry.json` from any directory. Each invocation reads one UTF-8 JSON object through end of input. The request can occupy up to 1,024 bytes and must contain exactly two unique fields, both strings. Use `eps_eclipse` for `scenario_id` and one of the profiles above for `fault_profile`. Use standard input for the entire request.
 
 Success exits with status 0 and writes one UTF-8 JSON document followed by a newline to standard output. Invalid or unsupported requests exit with status 2, a diagnostic on standard error and empty standard output.
 

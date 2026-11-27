@@ -11,7 +11,7 @@ import pytest
 from orbirig_eps_target import _advance_energy_j
 
 _BASELINE_REQUEST = b'{"scenario_id":"eps_eclipse","fault_profile":"none"}'
-_PROFILES = ("none",)
+_PROFILES = ("none", "payload_stuck_on", "stale_telemetry")
 
 
 def _run_target(
@@ -34,6 +34,7 @@ def _telemetry(directory: Path, fault_profile: str) -> dict:
 @pytest.mark.parametrize(
     ("fault_profile", "safe_payload_w", "eclipse_exit_j", "final_energy_j"), [
         ("none", 0, 102_000, 132_000),
+        ("payload_stuck_on", 12, 94_800, 117_600),
     ],
 )
 def test_fresh_measurements_follow_the_expected_energy_trajectory(
@@ -55,7 +56,7 @@ def test_fresh_measurements_follow_the_expected_energy_trajectory(
     assert [sample["payload_power_w"] for sample in samples] == [12] * 40 + [safe_payload_w] * 21
 
     # 600 s at +30 W, then 1,800 s at -30 W reaches the threshold at t=2,400.
-    # The last 600 s in eclipse draws 10 W before generation resumes.
+    # The last 600 s in eclipse draws 10 W or 22 W before generation resumes.
     energy_by_time = {sample["t_s"]: sample["battery_energy_j"] for sample in samples}
     assert {t_s: energy_by_time[t_s] for t_s in (0, 540, 600, 2_340, 2_400, 3_000, 3_600)} == {
         0: 144_000, 540: 160_200, 600: 162_000, 2_340: 109_800,
@@ -80,6 +81,29 @@ def test_fresh_measurements_follow_the_expected_energy_trajectory(
 ])
 def test_energy_is_limited_at_both_capacity_bounds(energy_j, net_power_w, expected_j):
     assert _advance_energy_j(energy_j, net_power_w) == expected_j
+
+
+def test_stale_telemetry_replays_the_complete_first_safe_measurement(tmp_path):
+    samples = _telemetry(tmp_path, "stale_telemetry")["samples"]
+    assert [sample["t_s"] for sample in samples] == list(range(0, 3_601, 60))
+    assert [sample["sampled_at_s"] for sample in samples] == [
+        *range(0, 2_460, 60), 2_400, 2_400, 2_400, *range(2_640, 3_601, 60),
+    ]
+    by_time = {sample["t_s"]: sample for sample in samples}
+    first_safe = {
+        "t_s": 2_400, "sampled_at_s": 2_400, "battery_energy_j": 108_000,
+        "solar_power_w": 0, "base_load_w": 10, "payload_power_w": 0, "mode": "SAFE",
+    }
+    for delivery_s in (2_400, 2_460, 2_520, 2_580):
+        assert by_time[delivery_s] == {**first_safe, "t_s": delivery_s}
+
+    # Four 60 s intervals elapse before the next fresh measurement.
+    assert by_time[2_640] == {
+        **first_safe, "t_s": 2_640, "sampled_at_s": 2_640, "battery_energy_j": 105_600,
+    }
+    assert by_time[3_000]["battery_energy_j"] == 102_000
+    assert by_time[3_600]["battery_energy_j"] == 132_000
+    assert by_time[3_600]["mode"] == "SAFE"
 
 
 @pytest.mark.parametrize("fault_profile", _PROFILES)
