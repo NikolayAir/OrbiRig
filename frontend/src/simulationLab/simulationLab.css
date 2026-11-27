@@ -19,6 +19,14 @@
   max-inline-size: 76ch;
 }
 
+.lab-held-note {
+  background: var(--selected-soft);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  color: var(--selected-ink);
+  padding: 0.55rem 0.75rem;
+}
+
 .lab-error {
   background: var(--negative-soft);
   border: 1px solid var(--negative-line);
@@ -99,14 +107,17 @@
 }
 
 .lab-result-header,
-.lab-result-title {
+.lab-time-row,
+.lab-result-title,
+.lab-replay {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
   gap: 0.45rem 0.65rem;
 }
 
-.lab-result-header {
+.lab-result-header,
+.lab-time-row {
   justify-content: space-between;
 }
 
@@ -163,6 +174,99 @@
 
 .lab-check[aria-pressed="true"]:hover {
   background: var(--surface-hover);
+}
+
+.lab-telemetry-section {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  margin-block: 0.85rem;
+  padding: 0.7rem 1rem 1rem;
+}
+
+.lab-time-readout {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.6rem;
+}
+
+.lab-time-readout label {
+  color: var(--heading);
+  font-weight: 650;
+  margin: 0;
+}
+
+.lab-time-readout > span {
+  color: var(--accent-strong);
+  font-size: 1.25rem;
+  font-weight: 750;
+}
+
+.lab-time-readout small {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.lab-replay .lab-step {
+  min-inline-size: var(--touch-target);
+  padding-inline: 0.55rem;
+}
+
+.lab-replay button:disabled {
+  cursor: default;
+}
+
+input.lab-scrubber[type="range"] {
+  background: transparent;
+  border: 0;
+  display: block;
+  margin: 0.1rem 0 0.35rem;
+  min-block-size: var(--touch-target);
+  padding: 0;
+}
+
+input.lab-scrubber[type="range"]:focus {
+  box-shadow: var(--focus-ring);
+  outline: 2px solid var(--focus-edge);
+  outline-offset: 3px;
+}
+
+.lab-held-note {
+  margin: 0 0 0.55rem;
+}
+
+.lab-metrics {
+  display: grid;
+  gap: 0.55rem;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 0;
+}
+
+.lab-metrics > div {
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  padding: 0.55rem 0.7rem;
+}
+
+.lab-metrics dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+  margin: 0;
+}
+
+.lab-metrics dd {
+  color: var(--muted);
+  font-size: 0.8rem;
+  margin: 0;
+}
+
+.lab-metrics dd:first-of-type {
+  color: var(--heading);
+  font-size: 1.2rem;
+  font-weight: 750;
 }
 
 .lab-requirements {
@@ -261,6 +365,14 @@
   .lab-fault-hint {
     grid-column: 1 / -1;
   }
+
+  .lab-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .lab-metrics > div:first-child {
+    grid-column: 1 / -1;
+  }
 }
 
 @container (max-width: 29rem) {
@@ -274,6 +386,7 @@
   }
 
   .lab-run-controls,
+  .lab-telemetry-section,
   .lab-requirements {
     padding-inline: 0.75rem;
   }

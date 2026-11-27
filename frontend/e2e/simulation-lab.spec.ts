@@ -34,6 +34,21 @@ test("runs all EPS profiles and displays their verification results", async ({ p
   await expect(lab.getByRole("button", { name: /PWR-003.*FAIL/ })).toBeVisible();
 });
 
+test("replays recorded EPS measurements on the simulation timeline", async ({ page }) => {
+  const lab = await openLab(page);
+  const timings = lab.getByRole("slider", { name: "Simulation time" });
+  await lab.getByRole("button", { name: "Run simulation" }).click();
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  await expect(timings).toHaveValue("3600");
+  await expect(lab.getByText("132,000 J", { exact: true })).toBeVisible();
+  await timings.press("Home");
+  await expect(lab.getByText("144,000 J", { exact: true })).toBeVisible();
+
+  await lab.getByRole("button", { name: "Play replay" }).click();
+  await expect(timings).not.toHaveValue("0");
+  await lab.getByRole("button", { name: "Pause replay" }).click();
+});
+
 test("keeps Lab controls usable with enlarged text and exposes help by keyboard", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 770 });
   const lab = await openLab(page);

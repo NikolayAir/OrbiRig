@@ -195,6 +195,7 @@ export function SimulationHelpContent() {
           <strong>Stale telemetry</strong> to repeat the first reading taken in SAFE. Then run again.
         </li>
         <li>Open the verdict link to reach the requirement list. Select a check to see its expected and observed values.</li>
+        <li>Move <strong>Simulation time</strong> or choose <strong>Play replay</strong> to follow the readings through the run.</li>
       </ol>
       <p>
         <strong>PASS</strong> means the readings meet every requirement. <strong>FAIL</strong> means a requirement was

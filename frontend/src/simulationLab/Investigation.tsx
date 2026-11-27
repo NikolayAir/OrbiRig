@@ -1,24 +1,64 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import {
   FAULT_PROFILES,
   type CompletedRun,
   type RequirementResult,
+  type TelemetrySample,
 } from "./contract";
 
 interface InvestigationProps {
   run: CompletedRun;
+  active: boolean;
 }
 
+const NUMBER = new Intl.NumberFormat("en-GB");
 const UTC_TIME = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "medium",
   timeStyle: "medium",
   timeZone: "UTC",
 });
-export function Investigation({ run }: InvestigationProps) {
+const REPLAY_STEP_MS = 200;
+
+const batteryPercent = (sample: TelemetrySample, capacityJ: number) =>
+  `${(sample.battery_energy_j / capacityJ * 100).toFixed(1)}%`;
+
+function timeLabel(seconds: number) {
+  const minutes = Math.floor(seconds / 60);
+  return `${String(minutes).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+export function Investigation({ run, active }: InvestigationProps) {
   const headingId = useId();
+  const sliderId = useId();
   const requirementsId = useId();
+  const { sample_period_s: intervalS, duration_s: durationS, battery_capacity_j: capacityJ } = run.configuration;
+  const [time, setTime] = useState(durationS);
+  const [playing, setPlaying] = useState(false);
   const [selectedCheck, setSelectedCheck] = useState<RequirementResult | null>(null);
+  const sample = run.samples[time / intervalS];
+  const held = sample.sampled_at_s !== sample.t_s;
+  const age = sample.t_s - sample.sampled_at_s;
+  useEffect(() => {
+    if (!playing || !active) return;
+    const timeout = window.setTimeout(() => {
+      const next = Math.min(time + intervalS, durationS);
+      setTime(next);
+      if (next === durationS) setPlaying(false);
+    }, REPLAY_STEP_MS);
+    return () => window.clearTimeout(timeout);
+  }, [active, playing, time, intervalS, durationS]);
+
+  function seek(next: number) {
+    setPlaying(false);
+    setTime(next);
+  }
+
+  function toggleReplay() {
+    if (!playing && time === durationS) setTime(0);
+    setPlaying(!playing);
+  }
+
   return (
     <section className="lab-investigation" aria-labelledby={headingId}>
       <header className="lab-result-header">
@@ -35,6 +75,54 @@ export function Investigation({ run }: InvestigationProps) {
           </p>
         </div>
       </header>
+      <div className="lab-telemetry-section">
+        <div className="lab-time-row">
+          <div className="lab-time-readout">
+            <label htmlFor={sliderId}>Simulation time</label>
+            <span>{timeLabel(time)} <small>/ {timeLabel(durationS)} min:s</small></span>
+          </div>
+          <div className="lab-replay">
+            <button type="button" className="secondary-action" onClick={toggleReplay}>
+              {playing ? "Pause replay" : "Play replay"}
+            </button>
+            <button type="button" className="secondary-action lab-step" aria-label="Previous sample"
+              disabled={time === 0} onClick={() => seek(time - intervalS)}>←</button>
+            <button type="button" className="secondary-action lab-step" aria-label="Next sample"
+              disabled={time === durationS} onClick={() => seek(time + intervalS)}>→</button>
+          </div>
+        </div>
+        <input id={sliderId} className="lab-scrubber" type="range" min={0} max={durationS} step={intervalS}
+          value={time} aria-valuetext={`${time / 60} minutes elapsed (${NUMBER.format(time)} seconds)`}
+          onChange={event => seek(Number(event.currentTarget.value))} />
+        {held && (
+          <p className="lab-held-note">
+            Held measurement from <strong>{timeLabel(sample.sampled_at_s)}</strong> · Age {age} s at delivery
+          </p>
+        )}
+        <dl className="lab-metrics" aria-label={held ? "Held telemetry values" : "Current sample telemetry"}>
+          <div>
+            <dt>Battery</dt>
+            <dd>{batteryPercent(sample, capacityJ)}</dd>
+            <dd>{NUMBER.format(sample.battery_energy_j)} J</dd>
+          </div>
+          <div>
+            <dt>Operating mode</dt>
+            <dd>{sample.mode}</dd>
+          </div>
+          <div>
+            <dt>Payload</dt>
+            <dd>{sample.payload_power_w} W</dd>
+          </div>
+          <div>
+            <dt>Solar generation</dt>
+            <dd>{sample.solar_power_w} W</dd>
+          </div>
+          <div>
+            <dt>Base load</dt>
+            <dd>{sample.base_load_w} W</dd>
+          </div>
+        </dl>
+      </div>
       <section className="lab-requirements" aria-labelledby={requirementsId}>
         <h4 id={requirementsId} tabIndex={-1}>Verification requirements</h4>
         <ul className="lab-checks">

@@ -338,7 +338,7 @@ export function App() {
               </svg>
               Simulation Lab
             </span>
-            <small id="simulation-workflow-description">Run an eclipse simulation and review its verification results.</small>
+            <small id="simulation-workflow-description">Run an eclipse simulation and investigate its telemetry.</small>
           </button>
         </div>
       </div>
