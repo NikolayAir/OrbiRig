@@ -12,7 +12,7 @@ The command scenarios describe a simplified, non-operational spacecraft with two
 
 | Interface | Tasks |
 | --- | --- |
-| [Browser](https://orbirig-evidence-inspector.onrender.com/) | Verify an observation or inspect saved observations, verified executions and sequences. Run an eclipse simulation and review its checks in [Simulation Lab](docs/web-interface.md#simulation-lab). |
+| [Browser](https://orbirig-evidence-inspector.onrender.com/) | Verify an observation or inspect saved observations, verified executions and sequences. Run an eclipse simulation, review its checks and reopen saved runs in [Simulation Lab](docs/web-interface.md#simulation-lab). |
 | [Command line](docs/cli.md) | Verify an observation file and save the result as JSON. Run a simulation and recheck a saved run with the [simulation commands](docs/simulation-verification.md#run-and-replay). |
 | [Python API](docs/python.md) | Verify observations and sequences, run reference commands and collect observations from separate programs. |
 
@@ -39,6 +39,7 @@ Open **Simulation Lab** in the browser. Use **Fault profile** to choose a normal
 
 1. Select **No fault** and choose **Run simulation**. The Lab shows **Verification PASS** for this baseline run.
 2. Select **Payload stuck on** and run again. Choose **Verification FAIL**, then select **Payload shutdown in SAFE**. The check shows an expected draw of 0 W and an observed draw of 12 W.
+3. Choose **Export evidence** to save the run as JSON. Later, use **Open run evidence** to recheck the file and replay its readings without running the simulator.
 
 ```mermaid
 ---

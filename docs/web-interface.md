@@ -22,6 +22,7 @@ Use **Fault profile** to choose a normal run or a problem for the simulator to r
 4. Use the **Simulation time** slider, the arrow buttons or **Play replay** to follow the run, or click a plot to move to the nearest delivery. If a delivery repeats an earlier measurement, the Lab shows when it was taken and how old it was at delivery, and the plots leave a gap.
 5. After a fault run, **Compare with baseline** shows or hides the baseline readings at the selected delivery time and the baseline line on the battery plot. The Lab keeps the latest passing **No fault** run on the current page and compares runs with matching scenario settings, model and requirements.
 6. Choose **Export evidence** to save the run evidence as JSON exactly as the server returned it. A collection error or invalid telemetry can be exported with its diagnostic.
+7. Choose **Open run evidence** and select an exported UTF-8 JSON file of up to 128 KiB. Python validates the file and recalculates its checks before the Lab shows it as **Reopened run**. Replay uses the saved readings and does not run the simulator. Opening a passing **No fault** run first makes it the baseline for later comparisons.
 
 A `FAIL` verdict means at least one requirement was violated. When checks remain unresolved and no violation was observed, the verdict is `INCONCLUSIVE`. Collection errors and invalid telemetry appear as diagnostics with an empty verdict.
 

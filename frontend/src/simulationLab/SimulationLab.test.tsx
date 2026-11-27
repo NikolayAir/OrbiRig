@@ -325,4 +325,39 @@ describe("Simulation Lab response handling", () => {
     expect(screen.getByText("Baseline 142,000 J", { exact: true })).toBeVisible();
     expect(screen.queryByText("Baseline 144,000 J", { exact: true })).toBeNull();
   });
+
+  function openSavedRun(text: string) {
+    fireEvent.change(screen.getByLabelText("Run evidence file", { selector: "input" }), {
+      target: { files: [new File([text], "orbirig-simulation-run.json")] },
+    });
+  }
+
+  it("reopens saved evidence from another profile without asking for a new run", async () => {
+    const savedJson = JSON.stringify(faultRun);
+    const fetchMock = showLab().mockResolvedValueOnce(response(faultRun));
+
+    openSavedRun(savedJson);
+    expect(await screen.findByRole("heading", { name: "Reopened run" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Verification FAIL" })).toBeVisible();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("/api/simulation/eps/inspect");
+    expect(init?.body).toBe(savedJson);
+    expect(screen.getByRole("combobox", { name: "Fault profile" })).toHaveValue("none");
+    expect(screen.queryByText("Run simulation to apply the selected profile.")).toBeNull();
+  });
+
+  it("keeps the previous run when the server rejects a saved file", async () => {
+    showLab()
+      .mockResolvedValueOnce(response(baseline))
+      .mockResolvedValueOnce(response({ detail: { code: "invalid_evidence", message: "Inconsistent." } }, 422));
+
+    run();
+    const previousVerdict = await screen.findByRole("link", { name: "Verification PASS" });
+    openSavedRun(JSON.stringify({ ...faultRun, verdict: "PASS" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("could not validate this run evidence");
+    expect(previousVerdict).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Run result" })).toBeVisible();
+  });
 });

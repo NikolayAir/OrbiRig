@@ -3,7 +3,7 @@ import { ReplaceInputsDialog } from "./ReplaceInputsDialog";
 import { restoreButtonFocus } from "./formHelpers";
 
 // Bound the local read by the same byte limit as the HTTP request.
-const MAX_EVIDENCE_FILE_BYTES = 4 * 1024 * 1024;
+const EVIDENCE_FILE_LIMIT = { bytes: 4 * 1024 * 1024, label: "4 MiB" };
 const FILE_READ_ERROR = "The file could not be read. Choose another JSON file.";
 
 type FileOpenState =
@@ -11,7 +11,11 @@ type FileOpenState =
   | { kind: "error"; message: string }
   | { kind: "confirm"; text: string };
 
-export function useEvidenceFilePicker(requiresConfirmation: (text: string) => boolean, onOpen: (text: string) => void) {
+export function useEvidenceFilePicker(
+  requiresConfirmation: (text: string) => boolean,
+  onOpen: (text: string) => void,
+  limit = EVIDENCE_FILE_LIMIT,
+) {
   const readerRef = useRef<FileReader | null>(null);
   const [state, setState] = useState<FileOpenState>({ kind: "idle" });
 
@@ -28,8 +32,8 @@ export function useEvidenceFilePicker(requiresConfirmation: (text: string) => bo
 
   function readFile(file: File) {
     if (readerRef.current) return;
-    if (file.size > MAX_EVIDENCE_FILE_BYTES) {
-      setState({ kind: "error", message: "The JSON file exceeds 4 MiB. Choose a smaller evidence document." });
+    if (file.size > limit.bytes) {
+      setState({ kind: "error", message: `The JSON file exceeds ${limit.label}. Choose a smaller evidence document.` });
       return;
     }
 
@@ -102,16 +106,22 @@ type Props = {
   picker: ReturnType<typeof useEvidenceFilePicker>;
   fieldLabel: string;
   disabled: boolean;
-  children: ReactNode;
+  children?: ReactNode;
+  openLabel?: string;
+  fileLabel?: string;
+  openedMessage?: string;
 };
 
-export function EvidenceFilePicker({ picker, fieldLabel, disabled, children }: Props) {
+export function EvidenceFilePicker({
+  picker, fieldLabel, disabled, children, openLabel = "Open JSON file",
+  fileLabel = "Evidence file", openedMessage = "File opened.",
+}: Props) {
   const { state } = picker;
   const errorId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const openFileButtonRef = useRef<HTMLButtonElement>(null);
   const reading = state.kind === "reading";
-  const actionLabel = reading ? "Opening file…" : "Open JSON file";
+  const actionLabel = reading ? "Opening file…" : openLabel;
 
   return (
     <>
@@ -140,7 +150,7 @@ export function EvidenceFilePicker({ picker, fieldLabel, disabled, children }: P
         </button>
         <input
           type="file"
-          aria-label="Evidence file"
+          aria-label={fileLabel}
           accept=".json,application/json"
           ref={fileInputRef}
           onChange={event => {
@@ -157,9 +167,9 @@ export function EvidenceFilePicker({ picker, fieldLabel, disabled, children }: P
       <p
         aria-live="polite"
         aria-atomic="true"
-        className={state.kind === "opened" ? "field-hint" : "visually-hidden"}
+        className={state.kind === "opened" && openedMessage ? "field-hint" : "visually-hidden"}
       >
-        {state.kind === "opened" ? "File opened." : ""}
+        {state.kind === "opened" ? openedMessage : ""}
       </p>
       {state.kind === "error" && (
         <p id={errorId} className="field-error" role="alert">{state.message}</p>

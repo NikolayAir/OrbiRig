@@ -2,6 +2,8 @@ import { readFile } from "node:fs/promises";
 
 import { expect, test, type Page } from "@playwright/test";
 
+const RUN_PATH = "/api/simulation/eps/run";
+const OPEN_PATH = "/api/simulation/eps/inspect";
 
 async function openLab(page: Page) {
   await page.goto("/");
@@ -9,11 +11,16 @@ async function openLab(page: Page) {
   return page.getByRole("region", { name: "Simulation Lab" });
 }
 
-test("follows supporting readings, compares fault runs and exports their evidence", async ({ page }) => {
+test("follows supporting readings, compares fault runs and reopens exported evidence", async ({ page }) => {
   const lab = await openLab(page);
   const timings = lab.getByRole("slider", { name: "Simulation time" });
   const run = lab.getByRole("button", { name: "Run simulation" });
   const profile = lab.getByLabel("Fault profile");
+  let executions = 0;
+  page.on("request", request => {
+    if (new URL(request.url()).pathname === RUN_PATH && request.method() === "POST") executions++;
+  });
+
   await run.click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
   await expect(lab.getByRole("heading", { name: "Battery energy (Wh)" })).toBeVisible();
@@ -43,9 +50,9 @@ test("follows supporting readings, compares fault runs and exports their evidenc
   await expect(baselineLine).toBeVisible();
 
   await profile.selectOption("stale_telemetry");
-  const observed = page.waitForResponse(reply => new URL(reply.url()).pathname === "/api/simulation/eps/run");
+  const staleResponse = page.waitForResponse(response => new URL(response.url()).pathname === RUN_PATH);
   await run.click();
-  const response = await observed;
+  const response = await staleResponse;
   expect(response.status()).toBe(200);
   await expect(lab.getByRole("button", { name: /PWR-001.*UNAVAILABLE/ })).toBeVisible();
   await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).click();
@@ -74,6 +81,26 @@ test("follows supporting readings, compares fault runs and exports their evidenc
   await expect(lab.getByRole("button", { name: /PWR-003.*FAIL/ })).toBeVisible();
   await expect(timings).toHaveValue("2580");
   await expect(lab.getByText("Baseline 106,200 J", { exact: true })).toBeVisible();
+
+  const checked = page.waitForResponse(reply => new URL(reply.url()).pathname === OPEN_PATH);
+  const fileField = lab.getByLabel("Run evidence file");
+  await fileField.setInputFiles(file);
+  expect((await checked).status()).toBe(200);
+  await expect(lab.getByRole("heading", { name: "Reopened run" })).toBeVisible();
+  await expect(lab.getByRole("link", { name: "Verification FAIL" })).toBeVisible();
+  await lab.getByRole("button", { name: "Play replay" }).click();
+  await expect(timings).not.toHaveValue("3600");
+  await expect(timings).not.toHaveValue("0");
+  await lab.getByRole("button", { name: "Pause replay" }).click();
+
+  const edited = JSON.parse(saved.toString("utf-8"));
+  edited.verdict = "PASS";
+  await fileField.setInputFiles({
+    name: "edited.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(edited)),
+  });
+  await expect(lab.getByRole("alert")).toContainText("could not validate this run evidence");
+  await expect(lab.getByRole("link", { name: "Verification FAIL" })).toBeVisible();
+  expect(executions).toBe(3);
 });
 
 test("replays recorded EPS measurements on the simulation timeline", async ({ page }) => {
@@ -135,6 +162,7 @@ test("keeps Lab controls usable with enlarged text and exposes help by keyboard"
   await page.addStyleTag({ content: ':root { font-family: Verdana, sans-serif; font-size: 200%; }' });
   await lab.getByRole("button", { name: "Run simulation" }).click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  await expect(lab.getByRole("button", { name: "Export evidence" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   // A reading that needs more lines than it has words was split inside a word.
   const splitReadings = await lab.getByLabel("Current sample telemetry").locator("dt, dd").evaluateAll(items =>
@@ -161,6 +189,7 @@ test("keeps Lab controls usable with enlarged text and exposes help by keyboard"
   await expect(guidance).toContainText("Open the verdict link to reach the requirement list.");
   await expect(guidance).toContainText("Compare with baseline");
   await expect(guidance).toContainText("Cancel request stops the browser from waiting.");
+  await expect(guidance).toContainText("Open run evidence");
   const quickStart = guidance.getByRole("link", { name: /Simulation Lab quick start and diagrams/ });
   await expect(quickStart).toHaveAttribute("href", /\/README\.md#run-an-eclipse-simulation$/);
   await expect(quickStart).toHaveAttribute("target", "_blank");

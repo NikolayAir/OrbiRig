@@ -137,30 +137,53 @@ function isRunEvidence(value: unknown): value is RunEvidence {
       : typeof value.diagnostic.code === "string" && COLLECTION_ERROR_CODES.has(value.diagnostic.code));
 }
 
-export async function runEpsSimulation(profile: FaultProfile, signal: AbortSignal): Promise<SimulationResponse> {
-  const body = JSON.stringify({ scenario_id: EPS_SCENARIO_ID, fault_profile: profile });
+async function requestSimulation(
+  operation: "run" | "inspect", body: string, signal: AbortSignal, profile?: FaultProfile,
+): Promise<SimulationResponse> {
+  const inspecting = operation === "inspect";
   try {
-    const response = await fetch("/api/simulation/eps/run", {
+    const response = await fetch(`/api/simulation/eps/${operation}`, {
       method: "POST",
       signal,
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body,
     });
-    if (response.status === 200 || response.status === 502) {
-      const evidenceJson = await response.text();
+    const evidenceJson = await response.text();
+    if (response.status === 200 || (response.status === 502 && !inspecting)) {
       let evidence: unknown;
       try { evidence = JSON.parse(evidenceJson); } catch { /* Checked below. */ }
-      if (isRunEvidence(evidence) && evidence.fault_profile === profile
-        && (response.status === 200) === (evidence.status === "completed")) {
+      if (isRunEvidence(evidence)
+        && (inspecting || (evidence.fault_profile === profile
+          && (response.status === 200) === (evidence.status === "completed")))) {
         return { kind: "evidence", evidence, evidenceJson };
       }
       return { kind: "error", message: "The server did not return compatible run evidence." };
     }
-    if (response.status === 429) {
+    if (response.status === 429 && !inspecting) {
       return { kind: "error", message: "A simulation is already running. Try again shortly." };
     }
-    return { kind: "error", message: "The server could not complete the simulation request. Try running it again." };
+    if (response.status === 422 && inspecting) {
+      return {
+        kind: "error",
+        message: "The server could not validate this run evidence. Choose a JSON file exported from Simulation Lab.",
+      };
+    }
+    return {
+      kind: "error",
+      message: inspecting
+        ? "The server could not check the saved run. Try opening it again."
+        : "The server could not complete the simulation request. Try running it again.",
+    };
   } catch {
     return { kind: "error", message: "The simulation service could not be reached." };
   }
+}
+
+export function runEpsSimulation(profile: FaultProfile, signal: AbortSignal) {
+  const body = JSON.stringify({ scenario_id: EPS_SCENARIO_ID, fault_profile: profile });
+  return requestSimulation("run", body, signal, profile);
+}
+
+export function inspectEpsRun(evidenceJson: string, signal: AbortSignal) {
+  return requestSimulation("inspect", evidenceJson, signal);
 }

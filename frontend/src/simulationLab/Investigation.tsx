@@ -11,6 +11,7 @@ import { type ChartSeries, TelemetryChart } from "./TelemetryChart";
 interface InvestigationProps {
   run: CompletedRun;
   baseline: CompletedRun | null;
+  reopened: boolean;
   active: boolean;
   onExport: () => void;
 }
@@ -61,7 +62,7 @@ function compatibleRuns(baseline: CompletedRun, run: CompletedRun) {
       && baseline.configuration[key as keyof CompletedRun["configuration"]] === value);
 }
 
-export function Investigation({ run, baseline, active, onExport }: InvestigationProps) {
+export function Investigation({ run, baseline, reopened, active, onExport }: InvestigationProps) {
   const headingId = useId();
   const sliderId = useId();
   const requirementsId = useId();
@@ -139,7 +140,7 @@ export function Investigation({ run, baseline, active, onExport }: Investigation
       <header className="lab-result-header">
         <div>
           <div className="lab-result-title">
-            <h3 id={headingId}>Run result</h3>
+            <h3 id={headingId}>{reopened ? "Reopened run" : "Run result"}</h3>
             <a className="lab-status lab-outcome-link" data-status={run.verdict} href={`#${requirementsId}`}>
               Verification {run.verdict}
             </a>
@@ -165,7 +166,7 @@ export function Investigation({ run, baseline, active, onExport }: Investigation
         <p className="lab-muted lab-message">
           {baseline
             ? "Use a passing baseline with the same scenario configuration, model and requirements."
-            : "Run with No fault to record a passing baseline for comparison."}
+            : "Run with No fault or open a passing baseline to compare."}
         </p>
       )}
       <div className="lab-telemetry-section">

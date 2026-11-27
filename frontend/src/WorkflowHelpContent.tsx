@@ -203,6 +203,10 @@ export function SimulationHelpContent() {
           After a fault run, use <strong>Compare with baseline</strong> to show or hide readings from a matching passing{" "}
           <strong>No fault</strong> run at the same delivery time.
         </li>
+        <li>
+          Choose <strong>Export evidence</strong> to save the run as JSON. <strong>Open run evidence</strong> rechecks a
+          saved file and lets you replay its readings without running the simulator again.
+        </li>
       </ol>
       <p>
         <strong>PASS</strong> means the readings meet every requirement. <strong>FAIL</strong> means a requirement was
