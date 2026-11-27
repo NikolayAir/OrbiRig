@@ -3,9 +3,12 @@ import { type SubmitEvent, useId, useRef, useState } from "react";
 import { useCancellableRequest } from "../useCancellableRequest";
 import { runEpsSimulation } from "./api";
 import { FAULT_PROFILES, type FaultProfile, type SimulationResponse } from "./contract";
+import { Investigation } from "./Investigation";
 import "./simulationLab.css";
 
-type DisplayedRun = Extract<SimulationResponse, { kind: "evidence" }>;
+type DisplayedRun = Extract<SimulationResponse, { kind: "evidence" }> & {
+  view: number;
+};
 
 type LabState = { run: DisplayedRun | null } & (
   | { kind: "ready" | "cancelled" }
@@ -35,7 +38,7 @@ export function SimulationLab({ active }: { active: boolean }) {
 
       return {
         kind: "ready",
-        run: result,
+        run: { ...result, view: (run?.view ?? 0) + 1 },
       };
     });
   }
@@ -98,7 +101,7 @@ export function SimulationLab({ active }: { active: boolean }) {
           {run.evidence.fault_profile !== profile && state.kind === "ready" && (
             <p className="lab-muted lab-message">Run simulation to apply the selected profile.</p>
           )}
-          <p className="lab-status" data-status={run.evidence.verdict}>Verification {run.evidence.verdict}</p>
+          <Investigation key={run.view} run={run.evidence} />
         </>
       )}
       {active && run && run.evidence.status !== "completed" && (

@@ -188,6 +188,7 @@ export function SimulationHelpContent() {
       <ol>
         <li>Open <strong>Simulation Lab</strong> and run with <strong>No fault</strong> to record a baseline.</li>
         <li>Choose a fault profile and run again to see its verification results.</li>
+        <li>Choose a verification requirement to read the expected behaviour and the observations behind its result.</li>
       </ol>
       <p>
         <strong>FAIL</strong> means a requirement was violated. When the available telemetry leaves one or more

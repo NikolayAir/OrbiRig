@@ -15,7 +15,7 @@ On narrow screens, **Open JSON file** appears as a folder icon beside the JSON f
 Open **Simulation Lab** to run a simplified battery and power scenario through a simulated eclipse. The target reports the power it produces and consumes, the battery's stored energy, and whether it is in NOMINAL or SAFE.
 
 1. Run with **No fault** to record a passing baseline.
-2. Choose **Payload stuck on** to keep the payload drawing power in SAFE, or **Stale telemetry** to repeat the first SAFE measurement. Run again to see the verdict.
+2. Choose **Payload stuck on** to keep the payload drawing power in SAFE, or **Stale telemetry** to repeat the first SAFE measurement. Run again and choose a requirement to see its expectation.
 
 An inconclusive result has unresolved checks. Collection errors and invalid telemetry have no verification verdict.
 
