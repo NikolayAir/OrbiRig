@@ -8,6 +8,7 @@ import { inspectEpsRun, runEpsSimulation } from "./api";
 import { FAULT_PROFILES, type CompletedRun, type FaultProfile, type SimulationResponse } from "./contract";
 import { Investigation, type RunSource } from "./Investigation";
 import { RunDetails } from "./RunDetails";
+import { useDelayedFlag } from "./useDelayedFlag";
 import "./simulationLab.css";
 
 type DisplayedRun = Extract<SimulationResponse, { kind: "evidence" }> & {
@@ -26,6 +27,8 @@ type LabState = { run: DisplayedRun | null; baseline: Baseline | null } & (
 );
 
 const RUN_FILE_LIMIT = { bytes: 128 * 1024, label: "128 KiB" };
+// Most runs finish sooner, so progress controls appear only for slower requests.
+const BUSY_INDICATOR_DELAY_MS = 500;
 
 function compatibleRuns(baseline: CompletedRun, run: CompletedRun) {
   const settings = Object.entries(run.configuration);
@@ -60,6 +63,9 @@ export function SimulationLab({ active }: { active: boolean }) {
     { limit: RUN_FILE_LIMIT, active },
   );
   const controlsLocked = loading || picker.state.kind === "reading";
+  // Prevent a second operation immediately. Progress feedback can wait.
+  const busy = useDelayedFlag(controlsLocked, BUSY_INDICATOR_DELAY_MS);
+  const slowRequest = loading && busy;
   const displayed = run?.evidence;
   const completed = displayed?.status === "completed" ? displayed : null;
   const faultRun = completed !== null && completed.fault_profile !== "none";
@@ -135,7 +141,7 @@ export function SimulationLab({ active }: { active: boolean }) {
             </p>
             <label className="lab-field">
               <strong>Fault profile</strong>
-              <select name="fault_profile" value={profile} aria-describedby={faultHintId} disabled={controlsLocked}
+              <select name="fault_profile" value={profile} aria-describedby={faultHintId} disabled={busy}
                 onChange={event => setProfile(event.currentTarget.value as FaultProfile)}>
                 {Object.entries(FAULT_PROFILES).map(([value, fault]) => (
                   <option key={value} value={value}>{fault.label}</option>
@@ -144,11 +150,11 @@ export function SimulationLab({ active }: { active: boolean }) {
             </label>
             <div className="form-actions lab-run-actions">
               <button ref={runButton} className="primary-action" type="submit"
-                aria-disabled={controlsLocked || runCompleted} data-completed={runCompleted || undefined}
+                aria-disabled={busy || runCompleted} data-completed={runCompleted || undefined}
                 aria-describedby={runCompleted ? runStatusId : undefined}>
-                {state.kind === "loading" && state.operation === "simulation" ? "Running…" : "Run simulation"}
+                {slowRequest && state.operation === "simulation" ? "Running…" : "Run simulation"}
               </button>
-              {loading && (
+              {slowRequest && (
                 <button ref={cancelButton} className="secondary-action" type="button" onClick={cancel}>
                   Cancel request
                 </button>
@@ -188,7 +194,7 @@ export function SimulationLab({ active }: { active: boolean }) {
               </label>
             )}
           </div>
-          <p className={state.kind === "cancelled" || loading ? "lab-muted lab-message" : "visually-hidden"}
+          <p className={state.kind === "cancelled" || slowRequest ? "lab-muted lab-message" : "visually-hidden"}
             role="status" aria-atomic="true">{announcement}</p>
           {state.kind === "error" && <p className="lab-error lab-message" role="alert">{state.message}</p>}
           {exportFailed && <p role="alert" className="lab-error lab-message">Could not prepare the JSON download.</p>}
@@ -196,7 +202,9 @@ export function SimulationLab({ active }: { active: boolean }) {
       )}
       {completed && run && (
         <>
-          {state.kind !== "ready" && <p className="lab-muted lab-message">Showing the previous run.</p>}
+          {(slowRequest || state.kind === "error" || state.kind === "cancelled") && (
+            <p className="lab-muted lab-message">Showing the previous run.</p>
+          )}
           <Investigation key={run.view} run={completed} source={run.source}
             baseline={comparable && showBaseline ? baseline : null}
             baselineHint={faultRun && !comparable
@@ -209,7 +217,9 @@ export function SimulationLab({ active }: { active: boolean }) {
       )}
       {active && run && displayed && displayed.status !== "completed" && (
         <section className="lab-attempt" aria-labelledby={attemptHeadingId}>
-          {state.kind !== "ready" && <p className="lab-muted lab-message">Showing the previous attempt.</p>}
+          {(slowRequest || state.kind === "error" || state.kind === "cancelled") && (
+            <p className="lab-muted lab-message">Showing the previous attempt.</p>
+          )}
           <div className="lab-result-title">
             <h3 id={attemptHeadingId}>{run.source === "saved" ? "Reopened run" : "Run attempt"}</h3>
             <span className="lab-status">No verification result</span>

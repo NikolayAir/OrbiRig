@@ -459,3 +459,44 @@ for (const width of [390, 1440]) {
     await expect(lab.getByRole("group", { name: "PWR-004 evidence" })).toBeVisible();
   });
 }
+
+test("shows Cancel request only for a run that is still pending", async ({ page }) => {
+  const lab = await openLab(page);
+  const run = lab.getByRole("button", { name: /^(Run simulation|Running…)$/ });
+  const cancel = lab.getByRole("button", { name: "Cancel request" });
+  // Record any Cancel request button, however briefly it appears.
+  await page.evaluate(() => {
+    const seen = { cancel: false };
+    Object.assign(window, { seen });
+    new MutationObserver(() => {
+      seen.cancel ||= [...document.querySelectorAll("button")].some(button => button.textContent === "Cancel request");
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+
+  // A prompt response leaves the form unchanged until the result appears.
+  const saved = await (await page.request.post(RUN_PATH, {
+    data: { scenario_id: "eps_eclipse", fault_profile: "none" },
+  })).text();
+  await page.route(`**${RUN_PATH}`, route => route.fulfill({ status: 200, contentType: "application/json", body: saved }));
+  await run.click();
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  await page.waitForTimeout(700);
+  expect(await page.evaluate(() => (window as unknown as { seen: { cancel: boolean } }).seen.cancel)).toBe(false);
+
+  // A slow response offers Cancel request after the short delay.
+  await page.unroute(`**${RUN_PATH}`);
+  await page.route(`**${RUN_PATH}`, async route => {
+    await new Promise(resolve => setTimeout(resolve, 3_000));
+    await route.continue().catch(() => undefined);
+  });
+  await lab.getByLabel("Fault profile").selectOption("payload_stuck_on");
+  await run.click();
+  await expect(cancel).toBeVisible();
+  await expect(run).toHaveText("Running…");
+  await expect(lab.getByText("Showing the previous run.")).toBeVisible();
+  await cancel.click();
+  await expect(cancel).toHaveCount(0);
+  await expect(lab.getByRole("status")).toHaveText("Request cancelled.");
+  await expect(run).toBeFocused();
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+});

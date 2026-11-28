@@ -34,7 +34,7 @@ A `FAIL` verdict means at least one requirement was violated. A check is `UNAVAI
 
 The Lab keeps the last result when you switch workflows. Selecting a different **Fault profile** leaves the previous result visible with the name of the profile that produced it. Choose **Run simulation** to use the new selection. Export a run to keep it after closing or reloading the page.
 
-Choose **Cancel request** to stop waiting in the browser. A simulation that has already started can continue on the server, which handles one run at a time. If the server is busy with a run, the Lab keeps the previous result visible and asks you to try again shortly.
+**Open run evidence** is unavailable while a request is pending. If the request is still pending after half a second, **Cancel request** appears and can stop the browser from waiting. A simulation that has already started can continue on the server, which handles one run at a time. If the server is busy with a run, the Lab keeps the previous result visible and asks you to try again shortly.
 
 ![Stale telemetry at 42 minutes: repeated values and their age, the state timeline, energy, power and age plots, and the failed freshness requirement with its supporting deliveries](images/orbirig-simulation-lab.png)
 

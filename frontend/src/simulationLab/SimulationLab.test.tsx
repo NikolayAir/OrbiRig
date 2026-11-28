@@ -394,6 +394,40 @@ describe("Simulation Lab response handling", () => {
     expect(screen.getByRole("heading", { name: "Run result" })).toBeVisible();
   });
 
+  it("blocks file reads immediately during a run and keeps the new result after a rejected import", async () => {
+    let respond!: (reply: Response) => void;
+    const fetchMock = showLab()
+      .mockResolvedValueOnce(response(baseline))
+      .mockReturnValueOnce(new Promise<Response>(resolve => { respond = resolve; }))
+      .mockResolvedValueOnce(response({ detail: { code: "invalid_evidence", message: "Inconsistent." } }, 422));
+    const readFile = vi.spyOn(FileReader.prototype, "readAsArrayBuffer");
+    const editedEvidence = JSON.stringify({ ...faultRun, verdict: "PASS" });
+
+    run();
+    await screen.findByRole("link", { name: "Verification PASS" });
+    fireEvent.change(screen.getByLabelText("Fault profile"), { target: { value: "payload_stuck_on" } });
+    vi.useFakeTimers();
+    try {
+      run();
+      expect(screen.queryByRole("button", { name: "Cancel request" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Open run evidence" })).toBeDisabled();
+      openSavedRun(editedEvidence);
+      expect(readFile).not.toHaveBeenCalled();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+
+      await act(async () => respond(response(faultRun)));
+    } finally {
+      vi.useRealTimers();
+    }
+    const newVerdict = screen.getByRole("link", { name: "Verification FAIL" });
+    expect(screen.getByRole("button", { name: "Open run evidence" })).toBeEnabled();
+
+    openSavedRun(editedEvidence);
+    expect(await screen.findByRole("alert")).toHaveTextContent("could not validate this run evidence");
+    expect(fetchMock).toHaveBeenNthCalledWith(3, "/api/simulation/eps/inspect", expect.anything());
+    expect(newVerdict).toBeVisible();
+  });
+
   it("abandons a pending file read when leaving Simulation Lab", async () => {
     const savedJson = JSON.stringify(faultRun);
     let finishRead!: () => void;
@@ -569,5 +603,59 @@ describe("Simulation Lab run state", () => {
     expect(screen.getByLabelText("Fault profile")).toHaveValue("none");
     expect(screen.queryByText(/is selected but has not run yet/)).toBeNull();
     expect(fetchMock).toHaveBeenCalledWith("/api/simulation/eps/inspect", expect.anything());
+  });
+});
+
+describe("Simulation Lab progress", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("shows Cancel request only while a run is still pending after half a second", async () => {
+    vi.useFakeTimers();
+    const fetchMock = showLab();
+    fetchMock.mockReturnValueOnce(new Promise<Response>(() => undefined));
+    const runButton = screen.getByRole("button", { name: "Run simulation" });
+    run();
+
+    // A short request keeps the form unchanged instead of flashing progress controls.
+    expect(screen.queryByRole("button", { name: "Cancel request" })).toBeNull();
+    expect(screen.getByLabelText("Fault profile")).toBeEnabled();
+    expect(runButton).toHaveAttribute("aria-disabled", "false");
+    expect(screen.getByRole("status")).toHaveClass("visually-hidden");
+    act(() => vi.advanceTimersByTime(499));
+    expect(screen.queryByRole("button", { name: "Cancel request" })).toBeNull();
+
+    act(() => vi.advanceTimersByTime(1));
+    const cancel = screen.getByRole("button", { name: "Cancel request" });
+    expect(runButton).toHaveTextContent("Running…");
+    expect(runButton).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByLabelText("Fault profile")).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent("Running simulation.");
+    expect(screen.getByRole("status")).not.toHaveClass("visually-hidden");
+
+    fireEvent.click(runButton);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(cancel);
+    expect(screen.queryByRole("button", { name: "Cancel request" })).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("Request cancelled.");
+    expect(runButton).toHaveFocus();
+  });
+
+  it("ignores another submission during the short wait without showing progress", async () => {
+    vi.useFakeTimers();
+    const fetchMock = showLab();
+    let respond!: (reply: Response) => void;
+    fetchMock.mockReturnValueOnce(new Promise<Response>(resolve => { respond = resolve; }));
+    run();
+    run();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    await act(async () => respond(response(baseline)));
+    expect(screen.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(screen.queryByRole("button", { name: "Cancel request" })).toBeNull();
+    expect(screen.queryByText("Showing the previous run.")).toBeNull();
   });
 });
