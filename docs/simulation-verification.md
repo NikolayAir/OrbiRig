@@ -8,6 +8,8 @@ The scenario defines the expectations. Every run supplies all 61 delivery slots 
 
 The checks for power, energy and mode use measurements taken in their delivery slots. A repeated measurement can meet the age limit while leaving the physical state at its delivery time unknown.
 
+Direct evaluation applies the same delivery-time validation as the telemetry reader. The reader accepts documents up to 64 KiB.
+
 | Requirement | Evaluation |
 | --- | --- |
 | PWR-001 | Check starting energy of 144,000 J, energy within 0–360,000 J and the clamped balance between consecutive fresh measurements. Check solar generation against the eclipse schedule, base load against mode, and payload power in NOMINAL. |
@@ -15,7 +17,7 @@ The checks for power, energy and mode use measurements taken in their delivery s
 | PWR-003 | Every delivery must have a measurement age of at most 60 s. |
 | PWR-004 | Every fresh SAFE measurement must report 0 W payload consumption. |
 
-Individual checks report `PASS`, `FAIL` or `UNAVAILABLE`. A demonstrated violation takes precedence over gaps in the supporting observations. The verdict is `FAIL` when any check fails, `INCONCLUSIVE` when some checks are unavailable and none fail, and `PASS` when all pass. The balance uses the measured load in SAFE, so a correctly reported stuck load can fail the payload check while the energy balance passes.
+Individual checks report `PASS`, `FAIL` or `UNAVAILABLE`. A verdict requires one result for each requirement. A demonstrated violation takes precedence over gaps in the supporting observations. The verdict is `FAIL` when any check fails, `INCONCLUSIVE` when some checks are unavailable and none fail, and `PASS` when every check passes. The balance uses the measured load in SAFE, so a correctly reported stuck load can fail the payload check while the energy balance passes.
 
 | Fault profile | PWR-001 | PWR-002 | PWR-003 | PWR-004 | Verdict |
 | --- | --- | --- | --- | --- | --- |
