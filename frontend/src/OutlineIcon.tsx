@@ -39,6 +39,10 @@ const ICONS = {
     <path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4m0-12.8L17 7M7 17l-1.4 1.4" />
   </>,
   table: <path d="M4 4h16v16H4zM4 10h16M4 15h16m-9-5v10" />,
+  timer: <>
+    <circle cx="12" cy="14" r="7" />
+    <path d="M10 3h4m-2 0v4m5.5 1.5 2-2M12 11v4" />
+  </>,
   "triangle-alert": <path d="M12 3 2 20h20L12 3Zm0 6v4m0 3h.01" />,
 } as const;
 

@@ -61,8 +61,9 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await expect(summary).toContainText("132,000 J · 36.7% of capacity");
   await lab.getByText("Scenario parameters").click();
   await expect(lab.getByRole("heading", { name: "Telemetry age at delivery (s)" })).toHaveCount(0);
-  await expect(lab.getByText("30 W: base 18 W and payload 12 W")).toBeVisible();
-  await expect(lab.getByText(/In a no-fault run, entering SAFE sheds the 12 W payload and 8 W of base load/)).toBeVisible();
+  await expect(lab.locator(".lab-parameter-list").getByText("60 min", { exact: true })).toBeVisible();
+  await expect(lab.getByText("Base 18 W and payload 12 W", { exact: true })).toBeVisible();
+  await expect(lab.getByText(/In a no-fault run, entering SAFE sheds the 12\sW payload and 8\sW of base load/)).toBeVisible();
   await lab.getByText("Scenario parameters").click();
 
   await profile.selectOption("payload_stuck_on");
@@ -256,10 +257,12 @@ test("replays recorded EPS measurements on the simulation timeline", async ({ pa
   await lab.getByRole("button", { name: "Run simulation" }).click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
   await expect(timings).toHaveValue("3600");
-  await expect(lab.getByText("132,000 J · 36.7% of capacity", { exact: true })).toBeVisible();
+  await expect(lab.getByLabel("Telemetry measured at 60:00")
+    .getByText("132,000 J · 36.7% of capacity", { exact: true })).toBeVisible();
   await timings.press("Home");
   await expect(timings).toHaveValue("0");
-  await expect(lab.getByText("144,000 J · 40.0% of capacity", { exact: true })).toBeVisible();
+  await expect(lab.getByLabel("Telemetry measured at 00:00")
+    .getByText("144,000 J · 40.0% of capacity", { exact: true })).toBeVisible();
   await timings.press("ArrowRight");
   await expect(timings).toHaveAttribute("aria-valuetext", "1 minute elapsed (60 seconds)");
 
@@ -482,7 +485,9 @@ test("keeps Lab controls usable with enlarged text and exposes help by keyboard"
   await expect(terminal).toBeInViewport();
 });
 
-for (const width of [390, 1440]) {
+for (const { width, parameterColumns } of [
+  { width: 390, parameterColumns: 1 }, { width: 768, parameterColumns: 2 }, { width: 1440, parameterColumns: 3 },
+]) {
   test(`Lab results stay readable at ${width}px in every theme and text size`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const lab = await openLab(page);
@@ -491,12 +496,17 @@ for (const width of [390, 1440]) {
     await lab.getByLabel("Fault profile").selectOption("stale_telemetry");
     await lab.getByRole("button", { name: "Run simulation" }).click();
     await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).click();
+    await lab.getByText("Scenario parameters", { exact: true }).click();
     await lab.getByText(/^Telemetry samples/).click();
     const metricIcons = lab.locator(".lab-metric-icon");
     const metaIcons = lab.locator(".lab-meta-icon");
     await expect(metricIcons).toHaveCount(5);
     await expect(metaIcons).toHaveCount(5);
     await expect(lab.locator('.lab-section-icon[aria-hidden="true"][focusable="false"]')).toHaveCount(7);
+    const parameters = lab.locator(".lab-parameter-list");
+    await expect(parameters.locator('dt svg[aria-hidden="true"][focusable="false"]')).toHaveCount(9);
+    await expect(lab.getByRole("heading", { name: "Model assumptions and limitations" })).toBeVisible();
+    const rowStarts = Array.from({ length: Math.ceil(9 / parameterColumns) - 1 }, (_, i) => (i + 1) * parameterColumns);
     const eclipseLegend = lab.getByRole("list", { name: "Timeline markers" })
       .getByText("Eclipse 10:00–50:00", { exact: true });
     await expect(eclipseLegend.locator('svg[aria-hidden="true"][focusable="false"]')).toHaveCount(1);
@@ -509,6 +519,7 @@ for (const width of [390, 1440]) {
       '.lab-status[data-status="UNAVAILABLE"]', '.lab-status[data-status="FAIL"]', ".lab-compare-toggle",
       ".lab-state-axis", '.lab-state-segment[data-state="eclipse"] > span', '.lab-state-segment[data-state="sunlight"] > span',
       ".lab-timeline-key > li:first-child",
+      ".lab-parameter-list dt", ".lab-parameter-value", ".lab-parameter-detail", ".lab-model-notes h4", ".lab-model-notes p",
       '.lab-telemetry-table tr[data-fresh="false"] td', '.lab-telemetry-table tr[aria-current="true"] td',
       ".lab-run-identity dt", ".lab-run-identity dd", ".lab-run-reference", ".lab-metrics dt", ".lab-sample-links .lab-muted",
     ];
@@ -519,6 +530,22 @@ for (const width of [390, 1440]) {
       for (const textSize of ["small", "medium", "large"]) {
         await size.selectOption(textSize);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        const layout = await parameters.evaluate(list => ({
+          columns: getComputedStyle(list).gridTemplateColumns.split(" ").length,
+          width: list.getBoundingClientRect().width,
+          dividers: [...list.children].flatMap((item, index) => {
+            const rule = getComputedStyle(item, "::before");
+            return rule.display === "block"
+              ? [{ index, width: parseFloat(rule.inlineSize), thickness: rule.borderBlockStartWidth }]
+              : [];
+          }),
+        }));
+        expect(layout.columns).toBe(parameterColumns);
+        expect(layout.dividers.map(divider => divider.index)).toEqual(rowStarts);
+        for (const divider of layout.dividers) {
+          expect(divider.width).toBeCloseTo(layout.width, 1);
+          expect(divider.thickness).toBe("1px");
+        }
         const metricSize = await metricIcons.first().evaluate(icon => ({
           width: icon.getBoundingClientRect().width,
           label: parseFloat(getComputedStyle(icon.parentElement!).fontSize),
