@@ -93,7 +93,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await actions.getByRole("button", { name: "Export run evidence" }).click();
   const download = await downloadPending;
   const staleRun = JSON.parse(await response.text());
-  expect(download.suggestedFilename()).toBe("orbirig-simulation-run.json");
+  expect(download.suggestedFilename()).toBe(`orbirig-simulation-run-stale-telemetry-${staleRun.run_id.slice(0, 8)}.json`);
   const file = await download.path();
   const saved = await readFile(file);
   expect(saved.toString("utf-8")).toBe(await response.text());

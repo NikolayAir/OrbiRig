@@ -96,7 +96,9 @@ export function SimulationLab({ active }: { active: boolean }) {
     if (!run) return;
     setExportFailed(false);
     try {
-      downloadEvidence(run.evidenceJson, "simulation-run");
+      const { fault_profile: faultProfile, run_id: runId } = run.evidence;
+      const runPrefix = /^[0-9a-f]{8}-/.test(runId) ? `-${runId.slice(0, 8)}` : "";
+      downloadEvidence(run.evidenceJson, "simulation-run", `${faultProfile.replaceAll("_", "-")}${runPrefix}`);
     } catch {
       setExportFailed(true);
     }
