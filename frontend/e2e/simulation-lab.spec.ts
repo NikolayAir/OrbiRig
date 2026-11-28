@@ -362,3 +362,91 @@ test("keeps Lab controls usable with enlarged text and exposes help by keyboard"
   await terminal.scrollIntoViewIfNeeded();
   await expect(terminal).toBeInViewport();
 });
+
+// Composite translucent backgrounds over their ancestors before measuring text contrast.
+function contrastOf(element: Element) {
+  const parse = (value: string) => {
+    const rgb = /^rgba?\((\d+(?:\.\d+)?), (\d+(?:\.\d+)?), (\d+(?:\.\d+)?)(?:, ([\d.]+))?\)$/.exec(value);
+    if (rgb) return [Number(rgb[1]) / 255, Number(rgb[2]) / 255, Number(rgb[3]) / 255, Number(rgb[4] ?? 1)];
+    const srgb = /^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.]+))?\)$/.exec(value);
+    if (srgb) return [Number(srgb[1]), Number(srgb[2]), Number(srgb[3]), Number(srgb[4] ?? 1)];
+    throw new Error(`Unsupported colour ${value}`);
+  };
+  const layers: number[][] = [];
+  for (let node: Element | null = element; node; node = node.parentElement) {
+    const layer = parse(getComputedStyle(node).backgroundColor);
+    if (layer[3] > 0) layers.push(layer);
+    if (layer[3] === 1) break;
+  }
+  let background = [1, 1, 1];
+  for (const [red, green, blue, alpha] of layers.reverse()) {
+    background = [red, green, blue].map((channel, index) => channel * alpha + background[index] * (1 - alpha));
+  }
+  const luminance = (channels: number[]) => {
+    const [red, green, blue] = channels.map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  };
+  const foreground = luminance(parse(getComputedStyle(element).color).slice(0, 3));
+  const surface = luminance(background);
+  return (Math.max(foreground, surface) + 0.05) / (Math.min(foreground, surface) + 0.05);
+}
+
+for (const width of [390, 1440]) {
+  test(`Lab results stay readable at ${width}px in every theme and text size`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const lab = await openLab(page);
+    await lab.getByRole("button", { name: "Run simulation" }).click();
+    await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+    await lab.getByLabel("Fault profile").selectOption("stale_telemetry");
+    await lab.getByRole("button", { name: "Run simulation" }).click();
+    await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).click();
+    await lab.getByText(/^Telemetry samples/).click();
+
+    const theme = page.getByRole("combobox", { name: "Color theme" });
+    const size = page.getByRole("combobox", { name: "Text size" });
+    const readable = [
+      ".lab-metric-flag", ".lab-metrics .lab-metric-value", ".lab-metric-baseline", ".lab-sample-status, .lab-held-note",
+      '.lab-status[data-status="UNAVAILABLE"]', '.lab-status[data-status="FAIL"]', ".lab-compare-toggle",
+      '.lab-state-segment[data-state="eclipse"] > span', '.lab-state-segment[data-state="sunlight"] > span',
+      '.lab-telemetry-table tr[data-fresh="false"] td', '.lab-telemetry-table tr[aria-current="true"] td',
+      ".lab-run-identity dd", ".lab-sample-links .lab-muted",
+    ];
+    for (const [palette, scheme] of [["day", "light"], ["night", "dark"], ["system", "dark"]] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await theme.selectOption(palette);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", scheme === "dark" ? "night" : "day");
+      for (const textSize of ["small", "medium", "large"]) {
+        await size.selectOption(textSize);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        for (const selector of readable) {
+          const ratios = await lab.locator(selector).evaluateAll((elements, source) => {
+            const measure = new Function(`return (${source})`)() as (element: Element) => number;
+            return elements.filter(element => element.getClientRects().length > 0).map(measure);
+          }, contrastOf.toString());
+          // Narrow timeline segments leave their labels out on phones.
+          if (width > 390 || !selector.includes("sunlight")) expect(ratios.length, selector).toBeGreaterThan(0);
+          for (const ratio of ratios) expect(ratio, `${selector} in ${palette} with ${textSize} text`).toBeGreaterThanOrEqual(4.5);
+        }
+        const actions = await lab.getByRole("group", { name: "Run evidence" }).locator("button, label")
+          .evaluateAll(elements => elements.map(element => element.getBoundingClientRect().right));
+        for (const right of actions) expect(right).toBeLessThanOrEqual(width);
+      }
+    }
+
+    // The replay, comparison and requirement controls work from the keyboard.
+    const slider = lab.getByRole("slider", { name: "Simulation time" });
+    await slider.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(slider).toHaveValue("2580");
+    await page.keyboard.press("End");
+    await expect(slider).toHaveValue("3600");
+    const compare = lab.getByRole("checkbox", { name: "Compare with baseline" });
+    await compare.focus();
+    await page.keyboard.press("Space");
+    await expect(compare).not.toBeChecked();
+    await lab.getByRole("button", { name: /PWR-004.*UNAVAILABLE/ }).focus();
+    await page.keyboard.press("Enter");
+    await expect(slider).toHaveValue("2460");
+    await expect(lab.getByRole("group", { name: "PWR-004 evidence" })).toBeVisible();
+  });
+}
