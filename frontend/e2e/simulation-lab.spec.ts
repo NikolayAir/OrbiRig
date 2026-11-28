@@ -84,6 +84,12 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   const ageBars = lab.locator(".lab-series-bar");
   await expect(ageBars).toHaveCount(3);
   await expect(lab.locator('.lab-series-bar[data-over-limit="true"]')).toHaveCount(2);
+  await lab.getByText(/^Telemetry samples/).click();
+  await expect(lab.getByText("Telemetry samples (61 deliveries, 3 stale)")).toBeVisible();
+  await lab.getByRole("button", { name: "Show 43:00 in the plots" }).click();
+  await expect(timings).toHaveValue("2580");
+  await expect(lab.locator('tr[aria-current="true"]')).toContainText("Stale, over age limit");
+  await lab.getByText(/^Telemetry samples/).click();
   await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).click();
   await expect(timings).toHaveValue("2520");
   await expect(lab.getByText(/Age 120 s at delivery, above the 60 s limit/)).toBeVisible();

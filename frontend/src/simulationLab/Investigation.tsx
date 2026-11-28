@@ -13,6 +13,7 @@ import type { Baseline } from "./SimulationLab";
 import { StateTimeline } from "./StateTimeline";
 import { type ChartSeries, TelemetryChart } from "./TelemetryChart";
 import { TelemetrySummary } from "./TelemetrySummary";
+import { TelemetryTable } from "./TelemetryTable";
 
 export type RunSource = "simulation" | "saved";
 
@@ -279,6 +280,8 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
           )}
         </section>
       </div>
+      <TelemetryTable configuration={run.configuration} samples={run.samples} selectedTime={time}
+        evidenceTimes={evidenceTimes} onSeek={seek} />
     </section>
   );
 }

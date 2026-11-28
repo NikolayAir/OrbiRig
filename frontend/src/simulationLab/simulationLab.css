@@ -861,6 +861,65 @@ input.lab-scrubber[type="range"]:focus {
   border-color: var(--negative);
 }
 
+.lab-telemetry-table {
+  margin-block-start: 0.85rem;
+}
+
+.lab-table-scroll {
+  max-block-size: 26rem;
+  overflow: auto;
+}
+
+.lab-telemetry-table table {
+  border-collapse: collapse;
+  font-size: 0.8rem;
+  inline-size: 100%;
+  white-space: nowrap;
+}
+
+.lab-telemetry-table th,
+.lab-telemetry-table td {
+  border-block-end: 1px solid var(--line);
+  padding: 0.2rem 0.55rem;
+  text-align: end;
+}
+
+.lab-telemetry-table thead th {
+  background: var(--surface);
+  color: var(--muted);
+  inset-block-start: 0;
+  position: sticky;
+}
+
+.lab-telemetry-table :is(th, td):nth-child(-n + 5) {
+  text-align: start;
+}
+
+.lab-telemetry-table tr[data-fresh="false"] {
+  background: color-mix(in srgb, var(--lab-held) 14%, transparent);
+  font-style: italic;
+}
+
+.lab-telemetry-table tr[data-evidence] {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.lab-telemetry-table tr[aria-current="true"] {
+  background: var(--selected-soft);
+  color: var(--selected-ink);
+}
+
+.lab-table-time {
+  background: transparent;
+  border: 0;
+  color: var(--accent-strong);
+  font-variant-numeric: tabular-nums;
+  min-block-size: 1.75rem;
+  padding: 0.1rem 0.2rem;
+  text-decoration: underline;
+  text-underline-offset: 0.14em;
+}
+
 .lab-x-ticks {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr)) 0px;
@@ -1103,6 +1162,10 @@ input.lab-scrubber[type="range"]:focus {
 
   .lab-state-cursor {
     background: Highlight;
+  }
+
+  .lab-telemetry-table tr[aria-current="true"] {
+    outline: 2px solid Highlight;
   }
 
   .lab-check[aria-pressed="true"],

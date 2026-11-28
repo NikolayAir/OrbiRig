@@ -1,9 +1,10 @@
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ScenarioConfiguration, TelemetrySample } from "./contract";
 import { StateTimeline } from "./StateTimeline";
 import { TelemetryChart } from "./TelemetryChart";
+import { TelemetryTable } from "./TelemetryTable";
 
 const configuration = {
   duration_s: 300, sample_period_s: 60, eclipse_start_s: 60, eclipse_end_s: 240, max_telemetry_age_s: 60,
@@ -53,5 +54,26 @@ describe("Telemetry age plot", () => {
     // The 0 to 125 s axis uses 1.2 px per second on the 150 px plot.
     expect(bars).toEqual([["72", "false"], ["144", "true"]]);
     expect(screen.getByText("Above the limit")).toBeInTheDocument();
+  });
+});
+
+describe("Telemetry table", () => {
+  it("lists deliveries in order with their status and moves the replay to a chosen row", () => {
+    const onSeek = vi.fn();
+    render(<TelemetryTable configuration={configuration} samples={samples} selectedTime={180} evidenceTimes={[240]}
+      onSeek={onSeek} />);
+
+    expect(screen.getByText("Telemetry samples (6 deliveries, 2 stale)")).toBeInTheDocument();
+    const rows = screen.getAllByRole("row").slice(1);
+    expect(rows.map(row => within(row).getAllByRole("cell")[2].textContent)).toEqual([
+      "Fresh", "Fresh", "Fresh", "Stale, within age limit", "Stale, over age limit", "Fresh",
+    ]);
+    expect(rows[3]).toHaveAttribute("aria-current", "true");
+    expect(rows[4]).toHaveAttribute("data-evidence", "true");
+    // Net power is solar generation minus total load: 0 − (10 + 12) W.
+    expect(within(rows[0]).getAllByRole("cell").at(-1)).toHaveTextContent("−22");
+
+    fireEvent.click(screen.getByRole("button", { name: "Show 04:00 in the plots" }));
+    expect(onSeek).toHaveBeenCalledWith(240);
   });
 });
