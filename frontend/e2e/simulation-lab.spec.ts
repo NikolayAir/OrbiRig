@@ -32,6 +32,10 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   const summary = lab.locator(".lab-metrics");
   await expect(summary).toContainText("36.7 Wh");
   await expect(summary).toContainText("132,000 J · 36.7% of capacity");
+  await lab.getByText("Scenario parameters").click();
+  await expect(lab.getByText("30 W: base 18 W and payload 12 W")).toBeVisible();
+  await expect(lab.getByText(/Entering SAFE sheds the 12 W payload and 8 W of base load/)).toBeVisible();
+  await lab.getByText("Scenario parameters").click();
 
   await profile.selectOption("payload_stuck_on");
   await run.click();

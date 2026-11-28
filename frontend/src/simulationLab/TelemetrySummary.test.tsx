@@ -2,6 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { ScenarioConfiguration, TelemetrySample } from "./contract";
+import { ScenarioParameters } from "./ScenarioParameters";
 import { TelemetrySummary } from "./TelemetrySummary";
 
 const configuration: ScenarioConfiguration = {
@@ -63,5 +64,21 @@ describe("Telemetry summary", () => {
     render(<TelemetrySummary sample={repeated} baselineSample={undefined} configuration={configuration} />);
     expect(screen.getByText(/repeats the measurement/)).toHaveTextContent("Age 60 s at delivery, within the 60 s limit.");
     expect(screen.queryByText(/Baseline/)).toBeNull();
+  });
+});
+
+describe("Scenario parameters", () => {
+  it("explains the NOMINAL and SAFE loads from the recorded configuration", () => {
+    render(<ScenarioParameters configuration={configuration} />);
+    const parameter = (label: string) => screen.getByText(label, { selector: "dt" }).nextElementSibling;
+
+    expect(parameter("Initial energy")).toHaveTextContent("40.0 Wh (144,000 J), 40.0% of capacity");
+    expect(parameter("SAFE threshold")).toHaveTextContent("30.0 Wh (108,000 J), 30.0% of capacity.");
+    expect(parameter("NOMINAL load")).toHaveTextContent("30 W: base 18 W and payload 12 W");
+    expect(parameter("SAFE load")).toHaveTextContent(
+      "10 W: base 10 W with the payload off. Entering SAFE sheds the 12 W payload and 8 W of base load.",
+    );
+    expect(parameter("Telemetry age limit")).toHaveTextContent("60 s from measurement to delivery");
+    expect(screen.getByText(/It is not a high-fidelity or flight power model/)).toBeInTheDocument();
   });
 });

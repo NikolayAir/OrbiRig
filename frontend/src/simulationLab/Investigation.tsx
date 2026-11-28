@@ -8,6 +8,7 @@ import {
 } from "./contract";
 import { NUMBER, energyWh, isFresh, timeLabel } from "./format";
 import { UTC_TIME } from "./RunDetails";
+import { ScenarioParameters } from "./ScenarioParameters";
 import type { Baseline } from "./SimulationLab";
 import { type ChartSeries, TelemetryChart } from "./TelemetryChart";
 import { TelemetrySummary } from "./TelemetrySummary";
@@ -176,6 +177,7 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
         )}
         {baselineHint && <p className="lab-muted lab-baseline-note">{baselineHint}</p>}
       </header>
+      <ScenarioParameters configuration={run.configuration} />
       <div className="lab-telemetry-section">
         <div className="lab-time-row">
           <div className="lab-time-readout">
