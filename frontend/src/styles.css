@@ -1702,6 +1702,13 @@ button:disabled,
   margin-bottom: 0.35rem;
 }
 
+.status-icon {
+  block-size: 0.9em;
+  inline-size: 0.9em;
+  margin-inline-end: 0.3em;
+  vertical-align: -0.12em;
+}
+
 .page-footer {
   border-top: 1px solid var(--line);
   color: var(--muted);
@@ -1858,6 +1865,12 @@ button:disabled,
 .result-title > .outcome-badge {
   font-size: 1.0625rem;
   padding: 0.6rem 0.75rem;
+}
+
+@container workflow-result (max-width: 16rem) {
+  .outcome-badge .status-icon {
+    display: none;
+  }
 }
 
 .outcome-badge[data-outcome="PASS"] {

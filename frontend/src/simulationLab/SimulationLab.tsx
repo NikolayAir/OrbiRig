@@ -4,6 +4,7 @@ import { downloadEvidence } from "../downloadEvidence";
 import { EvidenceFilePicker, useEvidenceFilePicker } from "../EvidenceFilePicker";
 import { focusAndScrollToResult } from "../feedbackScroll";
 import { preventRepeatedRequestAction } from "../formHelpers";
+import { StatusIcon } from "../OutlineIcon";
 import { useAbandonResultFocus } from "../useAbandonResultFocus";
 import { useCancellableRequest } from "../useCancellableRequest";
 import { inspectEpsRun, runEpsSimulation } from "./api";
@@ -230,7 +231,9 @@ export function SimulationLab({ active }: { active: boolean }) {
           <p className={state.kind === "cancelled" || slowRequest ? "lab-muted lab-message" : "visually-hidden"}
             role="status" aria-atomic="true">{announcement}</p>
           {state.kind === "error" && (
-            <p ref={errorAlert} tabIndex={-1} className="lab-error lab-message" role="alert">{state.message}</p>
+            <p ref={errorAlert} tabIndex={-1} className="lab-error lab-message" role="alert">
+              <StatusIcon status="WARNING" />{state.message}
+            </p>
           )}
           {exportFailed && <p role="alert" className="lab-error lab-message">Could not prepare the JSON download.</p>}
         </>
@@ -259,11 +262,14 @@ export function SimulationLab({ active }: { active: boolean }) {
               )}
               <div className="lab-result-title">
                 <h3 id={attemptHeadingId} tabIndex={-1}>{run.source === "saved" ? "Reopened run" : "Run attempt"}</h3>
-                <span className="lab-status">No verification result</span>
+                <span className="lab-status"><StatusIcon status="INFO" />No verification result</span>
               </div>
               <RunDetails run={displayed} />
               <p className="lab-error lab-message" role="alert">
-                <strong>{displayed.status === "invalid_telemetry" ? "Invalid telemetry." : "Collection error."}</strong>
+                <strong>
+                  <StatusIcon status={displayed.status === "invalid_telemetry" ? "INVALID" : "WARNING"} />
+                  {displayed.status === "invalid_telemetry" ? "Invalid telemetry." : "Collection error."}
+                </strong>
                 {" "}{displayed.diagnostic.message}
               </p>
               <p className="lab-muted">

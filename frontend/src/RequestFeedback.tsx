@@ -1,9 +1,15 @@
 import type { ReactNode } from "react";
+import { StatusIcon } from "./OutlineIcon";
 
-export function RequestError({ title, guidance, children }: { title: string; guidance?: string; children: ReactNode }) {
+export function RequestError({ title, guidance, children, status = "WARNING" }: {
+  title: string;
+  guidance?: string;
+  children: ReactNode;
+  status?: "WARNING" | "INVALID";
+}) {
   return (
     <p role="alert" tabIndex={-1}>
-      <strong className="feedback-label">{title}</strong>
+      <strong className="feedback-label"><StatusIcon status={status} />{title}</strong>
       <span>{children}</span>
       {guidance && <small className="feedback-guidance">{guidance}</small>}
     </p>

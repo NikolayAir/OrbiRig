@@ -2,6 +2,7 @@ import type { RefObject, SubmitEvent } from "react";
 import { EvidenceFilePicker, useEvidenceFilePicker } from "./EvidenceFilePicker";
 import { ExamplePicker, type ExampleOption } from "./ExamplePicker";
 import { EvidenceRequestSizeError, RequestError } from "./RequestFeedback";
+import { StatusIcon } from "./OutlineIcon";
 import { downloadEvidence } from "./downloadEvidence";
 import { describedBy, preventRepeatedRequestAction } from "./formHelpers";
 import type { FeedbackTargets } from "./useWorkflowFeedback";
@@ -301,7 +302,11 @@ export function VerificationPanel({
               Cancel request
             </button>
           )}
-          {actionStatus && <p className="action-status" id="verification-action-status">{actionStatus}</p>}
+          {actionStatus && (
+            <p className="action-status" id="verification-action-status">
+              {completed && <StatusIcon status="INFO" />}{actionStatus}
+            </p>
+          )}
         </div>
       </div>
     </form>
@@ -316,6 +321,7 @@ export function VerificationPanel({
       {verification.kind === "validation-failure" && (
         <RequestError
           title="Input error"
+          status="INVALID"
           guidance={metadataError?.field && metadataError.message ? undefined : VERIFICATION_ERROR_GUIDANCE[verification.code]}
         >
           {verification.message ?? VERIFICATION_ERROR_MESSAGES[verification.code]}

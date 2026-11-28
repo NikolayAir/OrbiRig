@@ -146,10 +146,10 @@ async function readResult(result: Locator): Promise<ResultView> {
           Actual,
           // The visible badge contains PASS or FAIL. Its accessible text also
           // includes the "Verification check" label.
-          item.querySelector(".outcome-badge [aria-hidden='true']")!.textContent!.trim(),
+          item.querySelector(".outcome-badge > span[aria-hidden='true']")!.textContent!.trim(),
         ] as const;
       }),
-      outcome: section.querySelector(".result-title > .outcome-badge [aria-hidden='true']")!.textContent!.trim(),
+      outcome: section.querySelector(".result-title > .outcome-badge > span[aria-hidden='true']")!.textContent!.trim(),
     };
   });
 }

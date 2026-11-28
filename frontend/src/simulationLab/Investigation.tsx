@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 
+import { StatusIcon } from "../OutlineIcon";
 import {
   FAULT_PROFILES,
   type CompletedRun,
@@ -148,7 +149,7 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
         <div className="lab-result-title">
           <h3 id={headingId} tabIndex={-1}>{source === "saved" ? "Reopened run" : "Run result"}</h3>
           <a className="lab-status lab-outcome-link" data-status={run.verdict} href={`#${requirementsId}`}>
-            Verification {run.verdict}
+            <StatusIcon status={run.verdict} />Verification {run.verdict}
           </a>
         </div>
         <dl className="lab-run-identity" aria-label="Displayed run">

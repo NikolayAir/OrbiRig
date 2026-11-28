@@ -5,6 +5,7 @@ import { ExamplePicker, type ExampleOption } from "./ExamplePicker";
 import { FieldHelp } from "./FieldHelp";
 import type { InspectionExampleVariant } from "./examples";
 import { EvidenceRequestSizeError, RequestError } from "./RequestFeedback";
+import { StatusIcon } from "./OutlineIcon";
 import { describedBy, preventRepeatedRequestAction } from "./formHelpers";
 import type { FeedbackTargets } from "./useWorkflowFeedback";
 import type { FieldHelpControl } from "./useVerificationFieldHelp";
@@ -213,7 +214,11 @@ export function InspectionPanel({
               Cancel request
             </button>
           )}
-          {actionStatus && <p className="action-status" id="inspection-action-status">{actionStatus}</p>}
+          {actionStatus && (
+            <p className="action-status" id="inspection-action-status">
+              {completed && <StatusIcon status="VALID" />}{actionStatus}
+            </p>
+          )}
         </div>
       </div>
     </form>
@@ -226,7 +231,7 @@ export function InspectionPanel({
       {inspection.kind === "request-too-large" && <EvidenceRequestSizeError />}
 
       {inspection.kind === "invalid" && (
-        <RequestError title="Invalid evidence" guidance={invalidEvidenceGuidance(inspection.evidenceType)}>
+        <RequestError title="Invalid evidence" status="INVALID" guidance={invalidEvidenceGuidance(inspection.evidenceType)}>
           {inspection.message ?? invalidEvidenceMessage(inspection.evidenceType)}
         </RequestError>
       )}

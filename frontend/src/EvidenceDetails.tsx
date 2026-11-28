@@ -1,5 +1,6 @@
 import { type Dispatch, type ReactNode, type SetStateAction, useId, useLayoutEffect, useMemo, useRef } from "react";
 
+import { StatusIcon } from "./OutlineIcon";
 import { SUPPORTED_SCENARIOS } from "./workflowContent";
 
 import type {
@@ -52,6 +53,7 @@ export function ObservationDetails({
       <ResultOverview
         headingId="reconstructed-observation"
         context="Valid observation evidence"
+        validEvidence
         title="Observation details"
         description={<>The observation format is valid. Use <strong>Verify observation</strong> to check these values against a scenario.</>}
         actions={actions}
@@ -152,13 +154,14 @@ function OutcomeBadge({
       data-outcome={outcome}
     >
       <span className="visually-hidden">{label}: {outcome}</span>
+      <StatusIcon status={outcome} />
       <span aria-hidden="true">{outcome}</span>
     </span>
   );
 }
 
 function ResultOverview({
-  headingId, context, title, description, outcome, outcomeLabel, actions,
+  headingId, context, title, description, outcome, outcomeLabel, actions, validEvidence = false,
 }: {
   headingId: string;
   context: string;
@@ -167,11 +170,12 @@ function ResultOverview({
   outcome?: PresentationOutcome;
   outcomeLabel?: string;
   actions?: ReactNode;
+  validEvidence?: boolean;
 }) {
   return (
     <div className="result-overview">
       <div className="result-heading">
-        <p className="result-context">{context}</p>
+        <p className="result-context">{validEvidence && <StatusIcon status="VALID" />}{context}</p>
         <div className="result-title">
           <h2 id={headingId} tabIndex={-1}>{title}</h2>
           {outcome && <OutcomeBadge outcome={outcome} label={outcomeLabel} />}
@@ -199,6 +203,7 @@ export function VerifiedExecutionDetails({
       <ResultOverview
         headingId={headingId}
         context={inspected ? "Valid saved evidence" : "Verification result"}
+        validEvidence={inspected}
         title="Verified execution"
         outcome={record.outcome}
         description={record.outcome === "PASS"
@@ -285,6 +290,7 @@ export function VerifiedExecutionSequenceDetails({
       <ResultOverview
         headingId="verified-execution-sequence"
         context="Valid saved evidence"
+        validEvidence
         title="Verified execution sequence"
         outcome={sequence.outcome}
         outcomeLabel="Sequence outcome"

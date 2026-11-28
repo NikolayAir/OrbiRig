@@ -158,15 +158,52 @@ for (const palette of ["day", "night"]) {
     await chooseExample(page, "Failing example");
     await inspect.click();
     await expectReadable(result.locator(".result-heading .outcome-badge[data-outcome=FAIL]"));
+    await expect(result.locator(".result-context .status-icon")).toBeVisible();
+    await expect(result.locator(".result-heading .outcome-badge .status-icon")).toBeVisible();
     await expectReadable(result.getByRole("button", { name: "Download evidence JSON" }));
     await expect(page.getByRole("alert")).toHaveCount(0);
 
     await chooseExample(page, "Altered example");
     await inspect.click();
     await expectReadable(page.getByRole("alert").filter({ hasText: "Invalid evidence" }));
+    await expect(page.getByRole("alert").locator(".status-icon")).toBeVisible();
     await expect(result).toHaveCount(0);
   });
 }
+
+test("keeps sequence and member status icons readable across themes and text sizes", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Show Inspect evidence" }).click();
+  await page.getByRole("radio", { name: "Verified execution sequence", exact: true }).check();
+  await chooseExample(page, "Failing example");
+  await page.getByRole("button", { name: "Inspect evidence", exact: true }).click();
+  const result = page.getByRole("region", { name: "Verified execution sequence", exact: true });
+  const badges = [
+    result.locator('.result-heading .outcome-badge[data-outcome="FAIL"]'),
+    result.locator(".sequence-member .outcome-badge").first(),
+    result.locator(".continuity-boundary .outcome-badge").first(),
+  ];
+  const theme = page.getByRole("combobox", { name: "Color theme" });
+  const size = page.getByRole("combobox", { name: "Text size" });
+  for (const [palette, scheme] of [["day", "light"], ["night", "dark"], ["system", "light"], ["system", "dark"]] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await theme.selectOption(palette);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", scheme === "dark" ? "night" : "day");
+    for (const textSize of ["small", "medium", "large"]) {
+      await size.selectOption(textSize);
+      for (const badge of badges) {
+        await expectReadable(badge);
+        const icon = badge.locator(".status-icon");
+        await expect(icon).toBeVisible();
+        await expect(icon).toHaveAttribute("aria-hidden", "true");
+        await expect(icon).toHaveAttribute("focusable", "false");
+        await expect(badge.locator("span.visually-hidden")).toHaveText(/: (PASS|FAIL)$/);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1280);
+    }
+  }
+});
 
 const fontSize = (locator: Locator) => locator.evaluate(element => parseFloat(getComputedStyle(element).fontSize));
 

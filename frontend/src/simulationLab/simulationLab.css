@@ -1106,6 +1106,10 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 @container (max-width: 29rem) {
+  .lab-check .status-icon {
+    display: none;
+  }
+
   .lab-run-controls {
     grid-template-columns: minmax(0, 1fr);
   }

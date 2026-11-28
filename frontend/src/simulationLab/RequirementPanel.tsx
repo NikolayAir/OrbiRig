@@ -1,3 +1,4 @@
+import { StatusIcon } from "../OutlineIcon";
 import type { CompletedRun, RequirementResult, TelemetrySample } from "./contract";
 import { NUMBER, ageS, formatWh, isFresh, timeLabel, totalLoadW } from "./format";
 
@@ -41,14 +42,18 @@ export function RequirementPanel({ run, headingId, selected, onSelect, onShowDel
     <section className="lab-requirements" aria-labelledby={headingId}>
       <h4 id={headingId} tabIndex={-1}>Verification requirements</h4>
       <p className="lab-muted lab-check-hint">
-        <strong className="lab-status" data-status={run.verdict}>{run.verdict}</strong> {VERDICT_MEANING[run.verdict]}
+        <strong className="lab-status" data-status={run.verdict}>
+          <StatusIcon status={run.verdict} />{run.verdict}
+        </strong> {VERDICT_MEANING[run.verdict]}
       </p>
       <ul className="lab-checks">
         {run.checks.map(check => (
           <li key={check.requirement_id}>
             <button type="button" className="lab-check" aria-pressed={selected === check} onClick={() => onSelect(check)}>
               <span><small>{check.requirement_id}</small><strong>{check.title}</strong></span>
-              <span className="lab-status" data-status={check.outcome}>{check.outcome}</span>
+              <span className="lab-status" data-status={check.outcome}>
+                <StatusIcon status={check.outcome} />{check.outcome}
+              </span>
             </button>
           </li>
         ))}
@@ -57,7 +62,9 @@ export function RequirementPanel({ run, headingId, selected, onSelect, onShowDel
         <div className="lab-check-details" role="group" aria-label={`${selected.requirement_id} evidence`}>
           <p className="lab-check-heading">
             <strong>{selected.requirement_id} {selected.title}</strong>
-            <span className="lab-status" data-status={selected.outcome}>{selected.outcome}</span>
+            <span className="lab-status" data-status={selected.outcome}>
+              <StatusIcon status={selected.outcome} />{selected.outcome}
+            </span>
           </p>
           <dl>
             <div><dt>Acceptance criterion</dt><dd>{selected.expected}</dd></div>
