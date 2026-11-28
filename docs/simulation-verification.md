@@ -1,0 +1,34 @@
+# EPS simulation verification
+
+OrbiRig checks telemetry from the independent electrical power subsystem (EPS) simulator against the fixed eclipse scenario. The [target model and subprocess protocol](eps-simulator.md) describe the simplified model. Measurements use seconds, joules and watts. A delivery time describes when the target reports a measurement. Its measurement time may be earlier.
+
+## Independent checks
+
+The scenario defines the expectations. Every run supplies all 61 delivery slots in order. Time and measurement fields must be exact integers. Powers and energy must be exact JSON integers within ±(2⁵³ − 1). This permits physically incorrect values as observations for verification. The reader rejects missing deliveries and malformed telemetry.
+
+The checks for power, energy and mode use measurements taken in their delivery slots. A repeated measurement can meet the age limit while leaving the physical state at its delivery time unknown.
+
+Direct evaluation applies the same delivery-time validation as the telemetry reader. The reader accepts documents up to 64 KiB.
+
+| Requirement | Evaluation |
+| --- | --- |
+| PWR-001 | Check starting energy of 144,000 J, energy within 0–360,000 J and the clamped balance between consecutive fresh measurements. Check solar generation against the eclipse schedule, base load against mode, and payload power in NOMINAL. |
+| PWR-002 | Start in NOMINAL. Once energy reaches 108,000 J or lower, enter SAFE by the following slot and remain there. A fresh observation can establish a missed deadline, a premature entry or a return to NOMINAL. A threshold reached in the final NOMINAL slot leaves the deadline unobserved. |
+| PWR-003 | Every delivery must have a measurement age of at most 60 s. |
+| PWR-004 | Every fresh SAFE measurement must report 0 W payload consumption. |
+
+Individual checks report `PASS`, `FAIL` or `UNAVAILABLE`. A verdict requires one result for each requirement. A demonstrated violation takes precedence over gaps in the supporting observations. The verdict is `FAIL` when any check fails, `INCONCLUSIVE` when some checks are unavailable and none fail, and `PASS` when every check passes. The balance uses the measured load in SAFE, so a correctly reported stuck load can fail the payload check while the energy balance passes.
+
+| Fault profile | PWR-001 | PWR-002 | PWR-003 | PWR-004 | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| `none` | PASS | PASS | PASS | PASS | PASS |
+| `payload_stuck_on` | PASS | PASS | PASS | FAIL | FAIL |
+| `stale_telemetry` | UNAVAILABLE | UNAVAILABLE | FAIL | UNAVAILABLE | FAIL |
+
+## Supporting deliveries
+
+`evidence_times_s` lists unique delivery times in chronological order. The times identify the readings used to explain a result in replay.
+
+- `PASS` links representative readings. PWR-001 links the start, eclipse entry, eclipse exit and end of the run. PWR-004 links the first fresh SAFE reading, which shows 0 W of payload draw. A run that stays in NOMINAL has no SAFE readings to link.
+- `FAIL` links the readings that establish the reported violation, including both ends of an interval when the balance fails.
+- `UNAVAILABLE` links the deliveries where fresh readings are missing, or the final reading when the SAFE deadline falls after the run.
