@@ -22,6 +22,10 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   page.on("request", request => {
     if (new URL(request.url()).pathname === RUN_PATH && request.method() === "POST") executions++;
   });
+  // Saved evidence can be opened before the first run; there is nothing to export yet.
+  await expect(lab.getByRole("group", { name: "Run evidence" }).getByRole("button"))
+    .toHaveText(["Open run evidence"]);
+
   await run.click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
   await expect(lab.getByRole("heading", { name: "Battery energy (Wh)" })).toBeVisible();
@@ -37,18 +41,26 @@ test("follows supporting readings, compares fault runs and reopens exported evid
     .filter({ has: page.getByText("Payload", { exact: true }) });
   await expect(payload.getByText("12 W", { exact: true })).toBeVisible();
   await expect(payload.getByText("Baseline 0 W", { exact: true })).toBeVisible();
-  const compare = lab.getByRole("button", { name: "Compare with baseline" });
+  const compare = actions.getByRole("checkbox", { name: "Compare with baseline" });
   const baselineLine = lab.getByRole("img", { name: /Battery energy in Wh/ }).locator('path[data-series="baseline"]');
-  await expect(compare).toHaveAttribute("aria-pressed", "true");
+  await expect(compare).toBeChecked();
+  await expect(lab.getByText(/Compared with the No fault baseline simulated at/)).toBeVisible();
   await expect(baselineLine).toBeVisible();
   await compare.click();
-  await expect(compare).toHaveAttribute("aria-pressed", "false");
+  await expect(compare).not.toBeChecked();
   await expect(lab.getByText("Baseline 108,000 J", { exact: true })).toHaveCount(0);
   await expect(baselineLine).toHaveCount(0);
-  await compare.click();
+  await compare.press("Space");
+  await expect(compare).toBeChecked();
   await expect(timings).toHaveValue("2400");
   await expect(lab.getByText("Baseline 108,000 J", { exact: true })).toBeVisible();
   await expect(baselineLine).toBeVisible();
+
+  // The open, export and compare actions share one row on a wide screen.
+  const bounds = await actions.locator("button, .lab-compare-toggle").evaluateAll(elements =>
+    elements.map(element => element.getBoundingClientRect().toJSON()));
+  expect(bounds).toHaveLength(3);
+  expect(Math.max(...bounds.map(box => box.top))).toBeLessThan(Math.min(...bounds.map(box => box.bottom)));
 
   await profile.selectOption("stale_telemetry");
   await expect(lab.getByText(/is selected but has not run yet/)).toHaveText(
@@ -71,14 +83,14 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await expect(lab.getByText("Baseline 106,200 J", { exact: true })).toBeVisible();
 
   const actionButtons = actions.getByRole("button");
-  await expect(actionButtons).toHaveText(["Open run evidence", "Export evidence"]);
+  await expect(actionButtons).toHaveText(["Open run evidence", "Export run evidence"]);
   const [openBox, exportBox] = await actionButtons.evaluateAll(buttons =>
     buttons.map(button => button.getBoundingClientRect().toJSON()));
   expect(openBox.right).toBeLessThanOrEqual(exportBox.left);
   expect(openBox.top).toBeCloseTo(exportBox.top, 0);
 
   const downloadPending = page.waitForEvent("download");
-  await actions.getByRole("button", { name: "Export evidence" }).click();
+  await actions.getByRole("button", { name: "Export run evidence" }).click();
   const download = await downloadPending;
   const staleRun = JSON.parse(await response.text());
   expect(download.suggestedFilename()).toBe("orbirig-simulation-run.json");
@@ -130,7 +142,7 @@ test("opens and exports a diagnostic by keyboard with enlarged text in both them
   const saved = await readFile(new URL("./fixtures/eps-invalid-telemetry.json", import.meta.url));
   const actions = lab.getByRole("group", { name: "Run evidence" });
   const openButton = actions.getByRole("button", { name: "Open run evidence" });
-  const exportButton = actions.getByRole("button", { name: "Export evidence" });
+  const exportButton = actions.getByRole("button", { name: "Export run evidence" });
   const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
   await expect(openButton).toBeEnabled();
   await expect(exportButton).toHaveCount(0);
@@ -161,7 +173,7 @@ test("opens and exports a diagnostic by keyboard with enlarged text in both them
     await theme.selectOption(palette);
     await expect(page.locator("html")).toHaveAttribute("data-theme", palette);
     await expect(openButton.getByText("Open run evidence", { exact: true })).toBeVisible();
-    await expect(exportButton.getByText("Export evidence", { exact: true })).toBeVisible();
+    await expect(exportButton.getByText("Export run evidence", { exact: true })).toBeVisible();
     const [openBox, exportBox] = await actions.getByRole("button").evaluateAll(buttons =>
       buttons.map(button => button.getBoundingClientRect().toJSON()));
     expect(openBox.bottom).toBeLessThanOrEqual(exportBox.top);
@@ -209,7 +221,7 @@ test("keeps requirement names and statuses readable with enlarged text", async (
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
   await lab.getByLabel("Fault profile").selectOption("stale_telemetry");
   await run.click();
-  await expect(lab.getByRole("button", { name: "Compare with baseline" })).toHaveAttribute("aria-pressed", "true");
+  await expect(lab.getByRole("checkbox", { name: "Compare with baseline" })).toBeChecked();
 
   const check = lab.getByRole("button", { name: /PWR-001.*UNAVAILABLE/ });
   await check.scrollIntoViewIfNeeded();
@@ -285,7 +297,7 @@ test("keeps Lab controls usable with enlarged text and exposes help by keyboard"
   await page.addStyleTag({ content: ':root { font-family: Verdana, sans-serif; font-size: 200%; }' });
   await lab.getByRole("button", { name: "Run simulation" }).click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
-  await expect(lab.getByRole("button", { name: "Export evidence" })).toBeVisible();
+  await expect(lab.getByRole("button", { name: "Export run evidence" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   // A reading that needs more lines than it has words was split inside a word.
   const splitReadings = await lab.getByLabel("Current sample telemetry").locator("dt, dd").evaluateAll(items =>

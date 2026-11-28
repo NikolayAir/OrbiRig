@@ -91,7 +91,7 @@ describe("Simulation Lab response handling", () => {
     run();
     expect(await screen.findByRole("alert")).toHaveTextContent(label + " " + message);
     expect(screen.getByText("No verification result")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Export evidence" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Export run evidence" })).toBeVisible();
     expect(screen.queryByText("Verification requirements")).toBeNull();
     expect(screen.queryByRole("link", { name: /^Verification/ })).toBeNull();
   });
@@ -282,8 +282,8 @@ describe("Simulation Lab response handling", () => {
     run();
 
     await screen.findByRole("link", { name: "Verification FAIL" });
-    expect(screen.queryByRole("button", { name: "Compare with baseline" })).toBeNull();
-    expect(screen.getByText("Use a passing baseline with the same scenario configuration, model and requirements."))
+    expect(screen.queryByRole("checkbox", { name: "Compare with baseline" })).toBeNull();
+    expect(screen.getByText("The passing baseline has a different scenario configuration, model or requirements version."))
       .toBeVisible();
   });
 
@@ -304,7 +304,7 @@ describe("Simulation Lab response handling", () => {
     fireEvent.change(screen.getByLabelText("Fault profile"), { target: { value: "payload_stuck_on" } });
     run();
     await screen.findByRole("link", { name: "Verification FAIL" });
-    expect(screen.getByRole("button", { name: "Compare with baseline" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("checkbox", { name: "Compare with baseline" })).toBeChecked();
     expect(screen.getByText("Baseline 144,000 J", { exact: true })).toBeVisible();
   });
 
@@ -372,8 +372,12 @@ describe("Simulation Lab response handling", () => {
     fireEvent.change(screen.getByLabelText("Fault profile"), { target: { value: "payload_stuck_on" } });
     run();
     await screen.findByRole("link", { name: "Verification FAIL" });
-    expect(screen.getByRole("button", { name: "Compare with baseline" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("checkbox", { name: "Compare with baseline" })).toBeChecked();
     expect(screen.getByText("Baseline 132,000 J", { exact: true })).toBeVisible();
+    const reference = screen.getByText(/Compared with the No fault baseline opened from a file at/);
+    expect(reference).toHaveTextContent("(run d3fbf72a).");
+    expect(within(reference).getByText("27 Nov 2026, 10:00:00 UTC"))
+      .toHaveAttribute("datetime", savedBaseline.executed_at);
   });
 
   it("keeps the previous run when the server rejects a saved file", async () => {
@@ -480,6 +484,28 @@ describe("Simulation Lab run state", () => {
     await screen.findByRole("link", { name: "Verification FAIL" });
     expect(screen.queryByText(/is selected but has not run yet/)).toBeNull();
     expect(identity().getByText("Payload stuck on")).toBeVisible();
+  });
+
+  it("states the active baseline and lets the comparison be switched off", async () => {
+    const fetchMock = showLab();
+    fetchMock.mockResolvedValueOnce(response(baseline));
+    run();
+    await screen.findByRole("link", { name: "Verification PASS" });
+    expect(screen.queryByRole("checkbox", { name: "Compare with baseline" })).toBeNull();
+
+    fetchMock.mockResolvedValueOnce(response(stuck));
+    fireEvent.change(screen.getByLabelText("Fault profile"), { target: { value: "payload_stuck_on" } });
+    run();
+    await screen.findByRole("link", { name: "Verification FAIL" });
+
+    const compare = screen.getByRole("checkbox", { name: "Compare with baseline" });
+    expect(compare).toBeChecked();
+    expect(screen.getByText(/Compared with the No fault baseline simulated at/)).toHaveTextContent("(run d3fbf72a).");
+    expect(screen.getByRole("group", { name: "Run evidence" })).toContainElement(compare);
+
+    fireEvent.click(compare);
+    expect(compare).not.toBeChecked();
+    expect(screen.queryByText(/Compared with the No fault baseline/)).toBeNull();
   });
 
   it("identifies an opened run without a pending profile change", async () => {

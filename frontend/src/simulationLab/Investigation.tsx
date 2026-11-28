@@ -1,15 +1,24 @@
 import { useEffect, useId, useRef, useState } from "react";
 
-import { FAULT_PROFILES, type CompletedRun, type RequirementResult, type TelemetrySample } from "./contract";
+import {
+  FAULT_PROFILES,
+  type CompletedRun,
+  type RequirementResult,
+  type TelemetrySample,
+} from "./contract";
 import { UTC_TIME } from "./RunDetails";
+import type { Baseline } from "./SimulationLab";
 import { type ChartSeries, TelemetryChart } from "./TelemetryChart";
 
 export type RunSource = "simulation" | "saved";
 
 interface InvestigationProps {
   run: CompletedRun;
-  baseline: CompletedRun | null;
   source: RunSource;
+  // A compatible passing No fault run while comparison is switched on.
+  baseline: Baseline | null;
+  // Why a fault run cannot be compared, when it cannot.
+  baselineHint: string | null;
   active: boolean;
 }
 
@@ -59,20 +68,7 @@ function verificationSummary(checks: readonly RequirementResult[]) {
 
 const shortRunId = (runId: string) => runId.slice(0, 8);
 
-function compatibleRuns(baseline: CompletedRun, run: CompletedRun) {
-  const settings = Object.entries(run.configuration);
-  return baseline.scenario_id === run.scenario_id
-    && baseline.schema_version === run.schema_version
-    && baseline.target.id === run.target.id
-    && baseline.target.model_version === run.target.model_version
-    && baseline.target.telemetry_schema_version === run.target.telemetry_schema_version
-    && baseline.requirements_version === run.requirements_version
-    && settings.length === Object.keys(baseline.configuration).length
-    && settings.every(([key, value]) => Object.hasOwn(baseline.configuration, key)
-      && baseline.configuration[key as keyof CompletedRun["configuration"]] === value);
-}
-
-export function Investigation({ run, baseline, source, active }: InvestigationProps) {
+export function Investigation({ run, source, baseline, baselineHint, active }: InvestigationProps) {
   const headingId = useId();
   const sliderId = useId();
   const requirementsId = useId();
@@ -82,10 +78,7 @@ export function Investigation({ run, baseline, source, active }: InvestigationPr
   const [time, setTime] = useState(durationS);
   const [playing, setPlaying] = useState(false);
   const [selectedCheck, setSelectedCheck] = useState<RequirementResult | null>(null);
-  const [showBaseline, setShowBaseline] = useState(true);
-  const faultRun = run.fault_profile !== "none";
-  const comparable = faultRun && baseline !== null && compatibleRuns(baseline, run);
-  const comparison = comparable && showBaseline ? baseline : null;
+  const comparison = baseline?.evidence ?? null;
   const sample = run.samples[time / intervalS];
   const baselineSample = comparison?.samples.find(value => value.t_s === time);
   const held = sample.sampled_at_s !== sample.t_s;
@@ -179,20 +172,18 @@ export function Investigation({ run, baseline, source, active }: InvestigationPr
             <dd>{verificationSummary(run.checks)}</dd>
           </div>
         </dl>
-        {comparable && (
-          <button type="button" className="secondary-action lab-compare-button" aria-pressed={showBaseline}
-            onClick={() => setShowBaseline(shown => !shown)}>
-            Compare with baseline
-          </button>
+        {baseline && (
+          <p className="lab-baseline-note">
+            <span className="lab-legend-line" data-series="baseline" aria-hidden="true" />
+            Compared with the No fault baseline {baseline.source === "saved" ? "opened from a file" : "simulated"} at{" "}
+            <time dateTime={baseline.evidence.executed_at}>
+              {UTC_TIME.format(new Date(baseline.evidence.executed_at))} UTC
+            </time>{" "}
+            (run <span className="lab-run-id">{shortRunId(baseline.evidence.run_id)}</span>).
+          </p>
         )}
+        {baselineHint && <p className="lab-muted lab-baseline-note">{baselineHint}</p>}
       </header>
-      {faultRun && !comparable && (
-        <p className="lab-muted lab-message">
-          {baseline
-            ? "Use a passing baseline with the same scenario configuration, model and requirements."
-            : "Run with No fault or open a passing baseline to compare."}
-        </p>
-      )}
       <div className="lab-telemetry-section">
         <div className="lab-time-row">
           <div className="lab-time-readout">

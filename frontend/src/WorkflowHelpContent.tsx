@@ -204,7 +204,7 @@ export function SimulationHelpContent() {
           <strong>No fault</strong> run at the same delivery time.
         </li>
         <li>
-          Choose <strong>Export evidence</strong> to save the run or its diagnostic as JSON. Use{" "}
+          Choose <strong>Export run evidence</strong> to save the run or its diagnostic as JSON. Use{" "}
           <strong>Open run evidence</strong> to recheck a saved file and replay the readings of a completed run.
           Keep the file to reopen the run after closing the page.
         </li>

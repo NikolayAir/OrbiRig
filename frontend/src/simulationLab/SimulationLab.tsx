@@ -17,7 +17,9 @@ type DisplayedRun = Extract<SimulationResponse, { kind: "evidence" }> & {
   view: number;
 };
 
-type LabState = { run: DisplayedRun | null; baseline: CompletedRun | null } & (
+export type Baseline = { evidence: CompletedRun; source: RunSource };
+
+type LabState = { run: DisplayedRun | null; baseline: Baseline | null } & (
   | { kind: "ready" | "cancelled" }
   | { kind: "loading"; operation: RunSource }
   | { kind: "error"; message: string }
@@ -25,11 +27,25 @@ type LabState = { run: DisplayedRun | null; baseline: CompletedRun | null } & (
 
 const RUN_FILE_LIMIT = { bytes: 128 * 1024, label: "128 KiB" };
 
+function compatibleRuns(baseline: CompletedRun, run: CompletedRun) {
+  const settings = Object.entries(run.configuration);
+  return baseline.scenario_id === run.scenario_id
+    && baseline.schema_version === run.schema_version
+    && baseline.target.id === run.target.id
+    && baseline.target.model_version === run.target.model_version
+    && baseline.target.telemetry_schema_version === run.target.telemetry_schema_version
+    && baseline.requirements_version === run.requirements_version
+    && settings.length === Object.keys(baseline.configuration).length
+    && settings.every(([key, value]) => Object.hasOwn(baseline.configuration, key)
+      && baseline.configuration[key as keyof CompletedRun["configuration"]] === value);
+}
+
 export function SimulationLab({ active }: { active: boolean }) {
   const titleId = useId();
   const faultHintId = useId();
   const attemptHeadingId = useId();
   const [profile, setProfile] = useState<FaultProfile>("none");
+  const [showBaseline, setShowBaseline] = useState(true);
   const [exportFailed, setExportFailed] = useState(false);
   const runButton = useRef<HTMLButtonElement>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
@@ -45,6 +61,8 @@ export function SimulationLab({ active }: { active: boolean }) {
   const controlsLocked = loading || picker.state.kind === "reading";
   const displayed = run?.evidence;
   const completed = displayed?.status === "completed" ? displayed : null;
+  const faultRun = completed !== null && completed.fault_profile !== "none";
+  const comparable = faultRun && baseline !== null && compatibleRuns(baseline.evidence, completed);
   const pendingProfile = run !== null && profile !== run.evidence.fault_profile && profile !== run.selectedProfile;
 
   function start(source: RunSource, execute: (signal: AbortSignal) => Promise<SimulationResponse>) {
@@ -60,7 +78,7 @@ export function SimulationLab({ active }: { active: boolean }) {
         kind: "ready",
         run: { ...result, source, selectedProfile, view: (run?.view ?? 0) + 1 },
         baseline: evidence.fault_profile === "none" && evidence.status === "completed" && evidence.verdict === "PASS"
-          ? evidence : baseline,
+          ? { evidence, source } : baseline,
       };
     });
   }
@@ -144,8 +162,15 @@ export function SimulationLab({ active }: { active: boolean }) {
                   strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
                   <path d="M12 3v12m-5-5 5 5 5-5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
                 </svg>
-                <span>Export evidence</span>
+                <span>Export run evidence</span>
               </button>
+            )}
+            {comparable && (
+              <label className="lab-compare-toggle">
+                <input type="checkbox" checked={showBaseline}
+                  onChange={event => setShowBaseline(event.currentTarget.checked)} />
+                Compare with baseline
+              </label>
             )}
           </div>
           <p className={state.kind === "cancelled" || loading ? "lab-muted lab-message" : "visually-hidden"}
@@ -157,7 +182,13 @@ export function SimulationLab({ active }: { active: boolean }) {
       {completed && run && (
         <>
           {state.kind !== "ready" && <p className="lab-muted lab-message">Showing the previous run.</p>}
-          <Investigation key={run.view} run={completed} source={run.source} baseline={baseline}
+          <Investigation key={run.view} run={completed} source={run.source}
+            baseline={comparable && showBaseline ? baseline : null}
+            baselineHint={faultRun && !comparable
+              ? (baseline
+                ? "The passing baseline has a different scenario configuration, model or requirements version."
+                : "Run with No fault or open a passing No fault run to compare.")
+              : null}
             active={active && !loading} />
         </>
       )}
