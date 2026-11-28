@@ -29,6 +29,7 @@ describe("Telemetry summary", () => {
   it("shows energy in Wh with the complete power balance and baseline differences", () => {
     render(<TelemetrySummary sample={stuck} baselineSample={nominal} configuration={configuration} />);
 
+    expect(screen.getByText("Measured and delivered at 50:00. Net power applies until the next sample.")).toBeVisible();
     expect(screen.getByLabelText("Telemetry measured at 50:00")).toBeVisible();
     expect(metric("Battery energy").getByText("26.3 Wh")).toBeVisible();
     expect(metric("Battery energy").getByText("94,800 J · 26.3% of capacity")).toBeVisible();
@@ -47,6 +48,14 @@ describe("Telemetry summary", () => {
       expect(icon).toHaveAttribute("aria-hidden", "true");
       expect(icon).toHaveAttribute("focusable", "false");
     }
+  });
+
+  it("identifies a fresh delivery at the end of the run as the final sample", () => {
+    const time = configuration.duration_s;
+    const last = { ...nominal, t_s: time, sampled_at_s: time };
+    render(<TelemetrySummary sample={last} baselineSample={undefined} configuration={configuration} />);
+
+    expect(screen.getByText("Measured and delivered at 60:00. Final sample of this run.")).toBeVisible();
   });
 
   it("marks a repeated measurement and withholds differences from a later baseline", () => {
