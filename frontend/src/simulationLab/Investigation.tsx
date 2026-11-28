@@ -10,6 +10,7 @@ import { NUMBER, energyWh, isFresh, timeLabel, totalLoadW } from "./format";
 import { UTC_TIME } from "./RunDetails";
 import { ScenarioParameters } from "./ScenarioParameters";
 import type { Baseline } from "./SimulationLab";
+import { StateTimeline } from "./StateTimeline";
 import { type ChartSeries, TelemetryChart } from "./TelemetryChart";
 import { TelemetrySummary } from "./TelemetrySummary";
 
@@ -223,6 +224,8 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
             )}
             {evidenceTimes.length > 0 && <li><span className="lab-evidence-key" aria-hidden="true" />Supporting samples</li>}
           </ul>
+          <StateTimeline configuration={run.configuration} samples={run.samples} selectedTime={time}
+            evidenceTimes={evidenceTimes} onSeek={seek} />
           <TelemetryChart {...chartProps} title="Battery energy" unit="Wh" minimumCeiling={50}
             series={energySeries} reference={{ value: energyWh(safeThresholdJ), label: "SAFE threshold" }}
             description="Gaps mark deliveries without a new measurement. Use the simulation time slider for exact values." />

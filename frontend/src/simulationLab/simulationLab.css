@@ -743,6 +743,107 @@ input.lab-scrubber[type="range"]:focus {
   grid-column: 2;
 }
 
+.lab-chart-caption > p {
+  font-size: 0.8rem;
+  margin: 0.15rem 0 0;
+}
+
+.lab-state-rows {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.lab-state-row {
+  align-items: center;
+  display: grid;
+  gap: 0.6rem;
+  grid-template-columns: minmax(6.5rem, max-content) minmax(0, 1fr);
+}
+
+.lab-state-label {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
+.lab-state-track {
+  background: var(--soft);
+  block-size: 1.6rem;
+  border: 1px solid var(--line);
+  border-radius: 0.25rem;
+  cursor: crosshair;
+  overflow: hidden;
+  position: relative;
+}
+
+.lab-state-segment {
+  align-items: center;
+  border-inline-end: 1px solid var(--surface);
+  box-sizing: border-box;
+  display: flex;
+  font-size: 0.72rem;
+  font-weight: 650;
+  inset-block: 0;
+  overflow: hidden;
+  padding-inline: 0.35rem;
+  position: absolute;
+  white-space: nowrap;
+}
+
+.lab-state-segment {
+  container-type: inline-size;
+}
+
+/* Leave narrow segments unlabelled rather than showing a fragment of a word. */
+@container (inline-size < 3.25rem) {
+  .lab-state-segment > span {
+    display: none;
+  }
+}
+
+.lab-state-segment[data-state="sunlight"] {
+  background: color-mix(in srgb, var(--positive) 16%, var(--soft));
+  color: var(--positive);
+}
+
+.lab-state-segment[data-state="eclipse"] {
+  background: var(--lab-eclipse);
+  color: var(--selected-ink);
+}
+
+.lab-state-segment[data-state="nominal"],
+.lab-state-segment[data-state="on"] {
+  background: color-mix(in srgb, var(--accent) 24%, var(--soft));
+  color: var(--heading);
+}
+
+.lab-state-segment[data-state="safe"],
+.lab-state-segment[data-state="off"] {
+  background: color-mix(in srgb, var(--muted) 18%, var(--soft));
+  color: var(--heading);
+}
+
+.lab-state-segment[data-state="unobserved"] {
+  background: repeating-linear-gradient(-45deg, var(--soft) 0 4px, color-mix(in srgb, var(--lab-held) 40%, var(--soft)) 4px 6px);
+  color: var(--muted);
+}
+
+.lab-state-evidence {
+  background: color-mix(in srgb, var(--lab-evidence) 30%, transparent);
+  inset-block: 0;
+  pointer-events: none;
+  position: absolute;
+}
+
+.lab-state-cursor {
+  background: var(--heading);
+  inline-size: 2px;
+  inset-block: 0;
+  margin-inline-start: -1px;
+  pointer-events: none;
+  position: absolute;
+}
+
 .lab-x-ticks {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr)) 0px;
@@ -874,6 +975,11 @@ input.lab-scrubber[type="range"]:focus {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .lab-state-row {
+    gap: 0.15rem;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .lab-run-actions {
     grid-column: auto;
     grid-row: 4;
@@ -964,6 +1070,14 @@ input.lab-scrubber[type="range"]:focus {
 
   .lab-legend-swatch {
     border-color: CanvasText;
+  }
+
+  .lab-state-segment {
+    border: 1px solid CanvasText;
+  }
+
+  .lab-state-cursor {
+    background: Highlight;
   }
 
   .lab-check[aria-pressed="true"],

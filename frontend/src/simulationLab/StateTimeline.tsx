@@ -1,0 +1,111 @@
+import { type MouseEvent, useId } from "react";
+
+import type { ScenarioConfiguration, TelemetrySample } from "./contract";
+import { isFresh, timeLabel } from "./format";
+
+interface Segment {
+  start: number;
+  end: number;
+  state: string;
+  label: string;
+}
+
+interface StateTimelineProps {
+  configuration: ScenarioConfiguration;
+  samples: readonly TelemetrySample[];
+  selectedTime: number;
+  evidenceTimes: readonly number[];
+  onSeek: (time: number) => void;
+}
+
+const NOT_OBSERVED = { state: "unobserved", label: "Not observed" };
+
+// Each measured state applies until the next delivery. An interval that begins with a
+// repeated measurement is not observed, so it is never filled with the earlier state.
+function observedSegments(
+  samples: readonly TelemetrySample[],
+  classify: (sample: TelemetrySample) => { state: string; label: string },
+) {
+  const segments: Segment[] = [];
+  samples.forEach((sample, index) => {
+    const end = samples[index + 1]?.t_s ?? sample.t_s;
+    if (end === sample.t_s) return;
+    const { state, label } = isFresh(sample) ? classify(sample) : NOT_OBSERVED;
+    const previous = segments[segments.length - 1];
+    if (previous?.state === state && previous.end === sample.t_s) previous.end = end;
+    else segments.push({ start: sample.t_s, end, state, label });
+  });
+  return segments;
+}
+
+function illuminationSegments({ duration_s: durationS, eclipse_start_s: start, eclipse_end_s: end }: ScenarioConfiguration) {
+  return [
+    { start: 0, end: start, state: "sunlight", label: "Sunlight" },
+    { start, end, state: "eclipse", label: "Eclipse" },
+    { start: end, end: durationS, state: "sunlight", label: "Sunlight" },
+  ].filter(segment => segment.end > segment.start);
+}
+
+export function StateTimeline({ configuration, samples, selectedTime, evidenceTimes, onSeek }: StateTimelineProps) {
+  const titleId = useId();
+  const { duration_s: durationS, sample_period_s: intervalS } = configuration;
+  const percent = (time: number) => `${time / durationS * 100}%`;
+  const rows = [
+    { name: "Illumination", source: "scenario", segments: illuminationSegments(configuration) },
+    {
+      name: "Operating mode", source: "observed",
+      segments: observedSegments(samples, sample => ({ state: sample.mode.toLowerCase(), label: sample.mode })),
+    },
+    {
+      name: "Payload", source: "observed",
+      segments: observedSegments(samples, sample => sample.payload_power_w > 0
+        ? { state: "on", label: `On (${sample.payload_power_w} W)` }
+        : { state: "off", label: "Off" }),
+    },
+  ];
+
+  function seekFromTrack(event: MouseEvent<HTMLDivElement>) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (!rect.width) return;
+    const fraction = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    onSeek(Math.round(fraction * durationS / intervalS) * intervalS);
+  }
+
+  return (
+    <figure className="lab-chart lab-state-timeline" aria-labelledby={titleId}>
+      <figcaption className="lab-chart-caption">
+        <h4 id={titleId}>State timeline</h4>
+        <p className="lab-muted">
+          Illumination follows the scenario. Mode and payload come from fresh measurements, and each applies until
+          the next delivery.
+        </p>
+      </figcaption>
+      <div className="lab-state-rows">
+        {rows.map(row => (
+          <div className="lab-state-row" key={row.name}>
+            <span className="lab-state-label">{row.name}</span>
+            <p className="visually-hidden">
+              {row.name} ({row.source}):{" "}
+              {row.segments.map(segment => `${segment.label} ${timeLabel(segment.start)}–${timeLabel(segment.end)}`)
+                .join(", ")}.
+            </p>
+            <div className="lab-state-track" aria-hidden="true" onClick={seekFromTrack}>
+              {row.segments.map(segment => (
+                <span key={segment.start} className="lab-state-segment" data-state={segment.state}
+                  title={`${segment.label}, ${timeLabel(segment.start)}–${timeLabel(segment.end)}`}
+                  style={{ left: percent(segment.start), width: percent(segment.end - segment.start) }}>
+                  {(segment.end - segment.start) / durationS >= 0.08 && <span>{segment.label}</span>}
+                </span>
+              ))}
+              {evidenceTimes.map(time => (
+                <span key={time} className="lab-state-evidence"
+                  style={{ left: percent(Math.max(0, time - intervalS / 2)), width: percent(intervalS) }} />
+              ))}
+              <span className="lab-state-cursor" style={{ left: percent(selectedTime) }} />
+            </div>
+          </div>
+        ))}
+      </div>
+    </figure>
+  );
+}

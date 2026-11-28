@@ -77,6 +77,9 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   const response = await staleResponse;
   expect(response.status()).toBe(200);
   await expect(lab.getByRole("button", { name: /PWR-001.*UNAVAILABLE/ })).toBeVisible();
+  await expect(lab.getByText(/^Operating mode \(observed\)/)).toHaveText(
+    "Operating mode (observed): NOMINAL 00:00–40:00, SAFE 40:00–41:00, Not observed 41:00–44:00, SAFE 44:00–60:00.",
+  );
   await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).click();
   await expect(timings).toHaveValue("2520");
   await expect(lab.getByText(/Age 120 s at delivery, above the 60 s limit/)).toBeVisible();
