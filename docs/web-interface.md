@@ -28,7 +28,7 @@ For the selected time, the telemetry summary shows battery energy in Wh with the
 
 The state timeline shows illumination from the scenario and the operating mode and payload state from fresh measurements. Intervals that begin with a stale delivery appear as not observed. When a run contains stale deliveries, a telemetry age plot shows each delivery's measurement age against the limit. **Telemetry samples** lists every delivery with its measurement time, age, status and values. Choosing a delivery time moves the replay there.
 
-The result header shows the profile, execution time, run ID and source of a completed run. It lists the number of telemetry deliveries separately from the verification outcome.
+The result header shows the profile, execution time, run ID and source of a completed run. It lists the number of telemetry deliveries separately from the verification outcome. After a simulated run completes, **Run simulation** stays unavailable for the same profile, because the bundled target would produce the same telemetry again.
 
 A `FAIL` verdict means at least one requirement was violated. A check is `UNAVAILABLE` when the required observations are missing. If no check failed and at least one is unavailable, the verdict is `INCONCLUSIVE`. Collection errors and invalid telemetry appear as diagnostics with an empty verdict.
 

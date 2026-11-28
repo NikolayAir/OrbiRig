@@ -185,7 +185,7 @@ describe("Simulation Lab response handling", () => {
       .mockResolvedValueOnce(response(baseline))
       .mockResolvedValueOnce(response(document, status));
 
-    run();
+    openSavedRun(JSON.stringify(baseline));
     const previousVerdict = await screen.findByRole("link", { name: "Verification PASS" });
     const previousTimestamp = screen.getByText("27 Nov 2026, 10:00:00 UTC");
     run();
@@ -296,7 +296,7 @@ describe("Simulation Lab response handling", () => {
       }))
       .mockResolvedValueOnce(response(faultRun));
 
-    run();
+    openSavedRun(JSON.stringify(baseline));
     await screen.findByRole("link", { name: "Verification PASS" });
     run();
     await screen.findByRole("link", { name: "Verification INCONCLUSIVE" });
@@ -308,7 +308,7 @@ describe("Simulation Lab response handling", () => {
     expect(screen.getByText("Baseline 40.0 Wh · no difference", { exact: true })).toBeVisible();
   });
 
-  it("uses the latest passing no-fault run as the baseline", async () => {
+  it("uses a newer passing no-fault simulation in place of a reopened baseline", async () => {
     const laterBaseline: CompletedRun = {
       ...baseline,
       run_id: "8a63b6fb-f8b9-40ea-8203-3ce2cb95cc38",
@@ -321,7 +321,7 @@ describe("Simulation Lab response handling", () => {
       .mockResolvedValueOnce(response(laterBaseline))
       .mockResolvedValueOnce(response(faultRun));
 
-    run();
+    openSavedRun(JSON.stringify(baseline));
     await screen.findByRole("link", { name: "Verification PASS" });
     run();
     await screen.findByText("27 Nov 2026, 11:00:00 UTC");
@@ -506,6 +506,55 @@ describe("Simulation Lab run state", () => {
     fireEvent.click(compare);
     expect(compare).not.toBeChecked();
     expect(screen.queryByText(/Compared with the No fault baseline/)).toBeNull();
+  });
+
+  it("blocks repeating a completed simulation until another profile is selected", async () => {
+    const fetchMock = showLab();
+    fetchMock.mockResolvedValueOnce(response(baseline));
+    const runButton = screen.getByRole("button", { name: "Run simulation" });
+    expect(runButton).toHaveAttribute("aria-disabled", "false");
+    run();
+    await screen.findByRole("link", { name: "Verification PASS" });
+
+    expect(runButton).toHaveAttribute("aria-disabled", "true");
+    expect(runButton).toHaveAttribute("data-completed", "true");
+    expect(runButton).toHaveAccessibleDescription(
+      "Simulation completed. The same profile would produce the same telemetry, so choose another fault profile to run again.",
+    );
+    run();
+    fireEvent.submit(runButton.closest("form")!);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(screen.getByLabelText("Fault profile"), { target: { value: "payload_stuck_on" } });
+    expect(runButton).toHaveAttribute("aria-disabled", "false");
+    expect(runButton).not.toHaveAttribute("data-completed");
+    fireEvent.change(screen.getByLabelText("Fault profile"), { target: { value: "none" } });
+    expect(runButton).toHaveAttribute("aria-disabled", "true");
+
+    fetchMock.mockResolvedValueOnce(response(stuck));
+    fireEvent.change(screen.getByLabelText("Fault profile"), { target: { value: "payload_stuck_on" } });
+    run();
+    await screen.findByRole("link", { name: "Verification FAIL" });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(runButton).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("allows a fresh run beside an opened run or after an unsuccessful attempt", async () => {
+    const fetchMock = showLab();
+    const runButton = screen.getByRole("button", { name: "Run simulation" });
+    fetchMock.mockResolvedValueOnce(response(baseline));
+    const file = new File([JSON.stringify(baseline)], "saved.json", { type: "application/json" });
+    fireEvent.change(screen.getByLabelText("Run evidence file"), { target: { files: [file] } });
+    await screen.findByRole("heading", { name: "Reopened run" });
+    expect(runButton).toHaveAttribute("aria-disabled", "false");
+
+    fetchMock.mockResolvedValueOnce(response({
+      ...scenario, fault_profile: "none", status: "collection_error", verdict: null, samples: [], checks: [],
+      diagnostic: { code: "target_timed_out", message: "The target exceeded its deadline." },
+    }, 502));
+    run();
+    await screen.findByText("No verification result");
+    expect(runButton).toHaveAttribute("aria-disabled", "false");
   });
 
   it("identifies an opened run without a pending profile change", async () => {

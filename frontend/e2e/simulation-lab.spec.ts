@@ -29,6 +29,14 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await run.click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
   await expect(lab.getByRole("heading", { name: "Battery energy (Wh)" })).toBeVisible();
+  // Running the same deterministic profile again would only repeat the result.
+  await expect(run).toHaveAttribute("aria-disabled", "true");
+  await expect(run).toHaveCSS("cursor", "not-allowed");
+  await expect(lab.getByText(/^Simulation completed\. The same profile would produce the same telemetry/)).toBeVisible();
+  // Playwright waits for aria-disabled controls to become enabled, so force the attempted repeat.
+  await run.click({ force: true });
+  await run.press("Enter");
+  await expect(run).toBeFocused();
   const summary = lab.locator(".lab-metrics");
   await expect(summary).toContainText("36.7 Wh");
   await expect(summary).toContainText("132,000 J · 36.7% of capacity");
@@ -39,6 +47,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await lab.getByText("Scenario parameters").click();
 
   await profile.selectOption("payload_stuck_on");
+  await expect(run).toHaveAttribute("aria-disabled", "false");
   await run.click();
   await expect(lab.getByRole("link", { name: "Verification FAIL" })).toBeVisible();
   const shutdown = lab.getByRole("button", { name: /PWR-004.*FAIL/ });

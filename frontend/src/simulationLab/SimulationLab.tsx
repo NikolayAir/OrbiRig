@@ -44,6 +44,7 @@ export function SimulationLab({ active }: { active: boolean }) {
   const titleId = useId();
   const faultHintId = useId();
   const attemptHeadingId = useId();
+  const runStatusId = useId();
   const [profile, setProfile] = useState<FaultProfile>("none");
   const [showBaseline, setShowBaseline] = useState(true);
   const [exportFailed, setExportFailed] = useState(false);
@@ -64,6 +65,9 @@ export function SimulationLab({ active }: { active: boolean }) {
   const faultRun = completed !== null && completed.fault_profile !== "none";
   const comparable = faultRun && baseline !== null && compatibleRuns(baseline.evidence, completed);
   const pendingProfile = run !== null && profile !== run.evidence.fault_profile && profile !== run.selectedProfile;
+  // The bundled target is deterministic: running the displayed profile again would repeat this result.
+  const runCompleted = state.kind === "ready" && run?.source === "simulation"
+    && completed !== null && completed.fault_profile === profile;
 
   function start(source: RunSource, execute: (signal: AbortSignal) => Promise<SimulationResponse>) {
     setExportFailed(false);
@@ -85,7 +89,8 @@ export function SimulationLab({ active }: { active: boolean }) {
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!controlsLocked && picker.clearFeedback()) start("simulation", signal => runEpsSimulation(profile, signal));
+    if (controlsLocked || runCompleted) return;
+    if (picker.clearFeedback()) start("simulation", signal => runEpsSimulation(profile, signal));
   }
 
   function cancel() {
@@ -138,7 +143,9 @@ export function SimulationLab({ active }: { active: boolean }) {
               </select>
             </label>
             <div className="form-actions lab-run-actions">
-              <button ref={runButton} className="primary-action" type="submit" aria-disabled={controlsLocked}>
+              <button ref={runButton} className="primary-action" type="submit"
+                aria-disabled={controlsLocked || runCompleted} data-completed={runCompleted || undefined}
+                aria-describedby={runCompleted ? runStatusId : undefined}>
                 {state.kind === "loading" && state.operation === "simulation" ? "Running…" : "Run simulation"}
               </button>
               {loading && (
@@ -148,6 +155,12 @@ export function SimulationLab({ active }: { active: boolean }) {
               )}
             </div>
             <p className="lab-muted lab-fault-hint" id={faultHintId}>{FAULT_PROFILES[profile].description}</p>
+            {runCompleted && (
+              <p className="action-status lab-run-status" id={runStatusId}>
+                Simulation completed. The same profile would produce the same telemetry, so choose another fault
+                profile to run again.
+              </p>
+            )}
           </form>
           {pendingProfile && (
             <p className="lab-pending-note">

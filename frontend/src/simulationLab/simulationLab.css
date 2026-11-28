@@ -181,6 +181,16 @@
   box-shadow: none;
 }
 
+/* A completed run blocks another identical run until the fault profile changes. */
+.lab-run-actions .primary-action[data-completed] {
+  cursor: not-allowed;
+}
+
+.lab-run-status {
+  font-size: 0.875rem;
+  grid-column: 2 / -1;
+}
+
 .lab-fault-hint {
   font-size: 0.875rem;
   grid-column: 2 / -1;
@@ -1068,7 +1078,8 @@ input.lab-scrubber[type="range"]:focus {
     margin-block-start: 0.2rem;
   }
 
-  .lab-fault-hint {
+  .lab-fault-hint,
+  .lab-run-status {
     grid-column: 1 / -1;
   }
 
