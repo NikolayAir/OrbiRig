@@ -12,7 +12,7 @@ from orbirig.simulation.scenario import (
     SAFE_THRESHOLD_J,
     SAMPLE_PERIOD_S,
 )
-from orbirig.simulation.telemetry import TelemetrySample
+from orbirig.simulation.telemetry import TelemetrySample, validate_delivery_times
 
 REQUIREMENTS_VERSION = 1
 _INITIAL_ENERGY_J = 144_000
@@ -76,6 +76,7 @@ _PAYLOAD = _Requirement(
     "Payload shutdown in SAFE",
     "Every SAFE measurement reports 0 W of payload consumption.",
 )
+_REQUIREMENT_IDS = frozenset(requirement.id for requirement in (_ENERGY, _SAFE, _AGE, _PAYLOAD))
 
 
 def _energy_balance(
@@ -138,7 +139,11 @@ def _energy_balance(
             "Stale deliveries leave some powers, energies and intervals unobserved.",
             stale_times,
         )
-    return _ENERGY.result(CheckOutcome.PASS, "All measured powers and energies agree with the scenario and interval balance.")
+    return _ENERGY.result(
+        CheckOutcome.PASS,
+        "All measured powers and energies agree with the scenario and interval balance.",
+        (initial.t_s, ECLIPSE_START_S, ECLIPSE_END_S, samples[-1].t_s),
+    )
 
 
 def _safe_transition(
@@ -242,7 +247,8 @@ def _payload_shutdown(
 def evaluate_eps_requirements(
     samples: tuple[TelemetrySample, ...],
 ) -> tuple[CheckResult, ...]:
-    """Evaluate the four requirements over a validated EPS telemetry timeline."""
+    """Evaluate the four requirements over a complete, ordered EPS telemetry timeline."""
+    validate_delivery_times(samples)
     stale_times = tuple(sample.t_s for sample in samples if not sample.is_fresh)
     return (
         _energy_balance(samples, stale_times),
@@ -253,6 +259,15 @@ def evaluate_eps_requirements(
 
 
 def verification_verdict(checks: tuple[CheckResult, ...]) -> SimulationVerdict:
+    """Aggregate one result for each EPS requirement."""
+    if (
+        len(checks) != len(_REQUIREMENT_IDS)
+        or {check.requirement_id for check in checks} != _REQUIREMENT_IDS
+    ):
+        raise ValueError("expected one result for each EPS requirement")
+    if any(not isinstance(check.outcome, CheckOutcome) for check in checks):
+        raise ValueError("unsupported EPS check outcome")
+
     outcomes = {check.outcome for check in checks}
     if CheckOutcome.FAIL in outcomes:
         return SimulationVerdict.FAIL

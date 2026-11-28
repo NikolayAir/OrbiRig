@@ -8,6 +8,8 @@ The scenario defines the expectations. The selected fault is recorded as provena
 
 The checks for power, energy and mode use measurements taken in their delivery slots. A repeated measurement can meet the age limit while leaving the physical state at its delivery time unknown.
 
+Direct evaluation applies the same delivery-time validation as the telemetry reader. The reader accepts documents up to 64 KiB.
+
 | Requirement | Evaluation |
 | --- | --- |
 | PWR-001 | Check starting energy of 144,000 J, energy within 0–360,000 J and the clamped balance between consecutive fresh measurements. Check solar generation against the eclipse schedule, base load against mode, and payload power in NOMINAL. |
@@ -15,13 +17,21 @@ The checks for power, energy and mode use measurements taken in their delivery s
 | PWR-003 | Every delivery must have a measurement age of at most 60 s. |
 | PWR-004 | Every fresh SAFE measurement must report 0 W payload consumption. |
 
-Individual checks report `PASS`, `FAIL` or `UNAVAILABLE`. A demonstrated violation takes precedence over gaps in the supporting observations. The verdict is `FAIL` when any check fails, `INCONCLUSIVE` when some checks are unavailable and none fail, and `PASS` when all pass. The balance uses the measured load in SAFE, so a correctly reported stuck load can fail the payload check while the energy balance passes.
+Individual checks report `PASS`, `FAIL` or `UNAVAILABLE`. A verdict requires one result for each requirement. A demonstrated violation takes precedence over gaps in the supporting observations. The verdict is `FAIL` when any check fails, `INCONCLUSIVE` when some checks are unavailable and none fail, and `PASS` when every check passes. The balance uses the measured load in SAFE, so a correctly reported stuck load can fail the payload check while the energy balance passes.
 
 | Fault profile | PWR-001 | PWR-002 | PWR-003 | PWR-004 | Verdict |
 | --- | --- | --- | --- | --- | --- |
 | `none` | PASS | PASS | PASS | PASS | PASS |
 | `payload_stuck_on` | PASS | PASS | PASS | FAIL | FAIL |
 | `stale_telemetry` | UNAVAILABLE | UNAVAILABLE | FAIL | UNAVAILABLE | FAIL |
+
+## Supporting deliveries
+
+`evidence_times_s` lists unique delivery times in chronological order. The times identify the readings used to explain a result in replay.
+
+- `PASS` links representative readings. PWR-001 links the start, eclipse entry, eclipse exit and end of the run. PWR-004 links the first fresh SAFE reading, which shows 0 W of payload draw. A run that stays in NOMINAL has no SAFE readings to link.
+- `FAIL` links the readings that establish the reported violation, including both ends of an interval when the balance fails.
+- `UNAVAILABLE` links the deliveries where fresh readings are missing, or the final reading when the SAFE deadline falls after the run.
 
 ## Versioned run evidence
 
@@ -43,6 +53,6 @@ A run file is a UTF-8 JSON object. Its form and versions are specific to simulat
 | `checks` | Four check objects in requirement order, or an empty array for an unsuccessful attempt. |
 | `diagnostic` | `null` for a completed run. An unsuccessful attempt has an object with a controlled `code` and `message`. |
 
-Each check has a `requirement_id`, `title`, `outcome`, `expected`, `actual` and `evidence_times_s`. The last field lists the delivery times of supporting observations, such as an affected interval, an over-age report or a gap. A check may have an empty list.
+Each check has a `requirement_id`, `title`, `outcome`, `expected`, `actual` and `evidence_times_s`. The [supporting deliveries](#supporting-deliveries) section explains how those times are selected. The list may be empty.
 
 Inspection accepts at most 128 KiB. It rejects duplicate fields at any depth, unsupported versions, configuration changes and stored checks or verdicts that disagree with the recomputed results. Consistent saved FAIL results can be reopened. Unsuccessful attempts are checked against the permitted status and diagnostic combinations. The metadata records the configured invocation. The format provides no signature or proof of origin.

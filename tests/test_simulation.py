@@ -1,7 +1,9 @@
 """Independent EPS observations and verification workflow regressions."""
 
 import json
+from dataclasses import replace
 from datetime import UTC, datetime
+from typing import cast
 
 import pytest
 
@@ -12,8 +14,14 @@ from orbirig.simulation.evidence import (
     deserialize_simulation_run,
     serialize_simulation_run,
 )
+from orbirig.simulation.requirements import (
+    CheckOutcome,
+    evaluate_eps_requirements,
+    verification_verdict,
+)
 from orbirig.simulation.scenario import FaultProfile, SimulationRequest
 from orbirig.simulation.telemetry import (
+    MAX_TELEMETRY_BYTES,
     TelemetryValidationError,
     deserialize_eps_telemetry,
 )
@@ -81,6 +89,9 @@ def test_baseline_and_stuck_payload_have_independent_outcomes() -> None:
 
     assert _outcomes(clean) == dict.fromkeys(("PWR-001", "PWR-002", "PWR-003", "PWR-004"), "PASS")
     assert clean.verdict == "PASS"
+    assert tuple(check.evidence_times_s for check in clean.checks) == (
+        (0, 600, 3000, 3600), (2400,), (0,), (2400,),
+    )
     assert _outcomes(stuck) == {
         "PWR-001": "PASS", "PWR-002": "PASS", "PWR-003": "PASS", "PWR-004": "FAIL",
     }
@@ -107,7 +118,8 @@ def test_stale_reports_count_for_age_and_leave_measurement_gaps(
     }
     assert run.verdict == verdict
     assert run.checks[2].evidence_times_s == (last_stale_time,)
-    assert run.checks[0].evidence_times_s == tuple(range(2460, last_stale_time + 1, 60))
+    gaps = tuple(range(2460, last_stale_time + 1, 60))
+    assert tuple(run.checks[index].evidence_times_s for index in (0, 1, 3)) == (gaps, gaps, gaps)
 
 
 def test_stale_values_are_never_used_as_fresh_violations() -> None:
@@ -120,6 +132,58 @@ def test_stale_values_are_never_used_as_fresh_violations() -> None:
     assert [check.outcome for check in run.checks] == [
         "UNAVAILABLE", "UNAVAILABLE", "PASS", "UNAVAILABLE",
     ]
+
+
+@pytest.mark.parametrize(
+    "indices",
+    [
+        (),
+        range(60),
+        (1, 0, *range(2, 61)),
+        (*range(60), 59),
+    ],
+    ids=("empty", "missing-last", "reordered", "duplicate"),
+)
+def test_direct_evaluation_requires_complete_ordered_deliveries(indices) -> None:
+    samples = deserialize_eps_telemetry(_json_bytes(_telemetry()))
+
+    with pytest.raises(TelemetryValidationError, match="61 delivery times in order"):
+        evaluate_eps_requirements(tuple(samples[index] for index in indices))
+
+
+def test_verdict_requires_one_result_per_requirement() -> None:
+    checks = _verified().checks
+    invalid_sets = (
+        (),
+        checks[:-1],
+        (*checks[:-1], checks[0]),
+        (*checks[:-1], replace(checks[-1], requirement_id="PWR-005")),
+    )
+
+    for incomplete in invalid_sets:
+        with pytest.raises(ValueError, match="one result for each EPS requirement"):
+            verification_verdict(incomplete)
+
+
+def test_verdict_rejects_unsupported_outcomes() -> None:
+    checks = _verified().checks
+    invalid_check = replace(checks[-1], outcome=cast(CheckOutcome, "UNKNOWN"))
+
+    with pytest.raises(ValueError, match="unsupported EPS check outcome"):
+        verification_verdict((*checks[:-1], invalid_check))
+
+
+@pytest.mark.parametrize(("last_mode", "evidence_times"), [("SAFE", (3600,)), ("NOMINAL", ())])
+def test_payload_pass_references_only_observed_safe_deliveries(last_mode, evidence_times) -> None:
+    samples = _eps_samples()
+    for sample in samples:
+        sample["mode"] = "NOMINAL"
+    samples[-1]["mode"] = last_mode
+
+    check = _verified(samples).checks[3]
+
+    assert check.outcome == "PASS"
+    assert check.evidence_times_s == evidence_times
 
 
 @pytest.mark.parametrize("energy_j", [-1, 360_001])
@@ -298,6 +362,45 @@ def test_telemetry_rejects_missing_deliveries_and_fields() -> None:
 def test_telemetry_rejects_non_utf8_or_non_strict_json(raw: bytes) -> None:
     with pytest.raises(TelemetryValidationError, match="strict UTF-8 JSON"):
         deserialize_eps_telemetry(raw)
+
+
+def test_telemetry_accepts_the_byte_limit_and_rejects_larger_documents() -> None:
+    raw = _json_bytes(_telemetry())
+    at_limit = raw.ljust(MAX_TELEMETRY_BYTES, b" ")
+
+    assert len(at_limit) == MAX_TELEMETRY_BYTES
+    assert deserialize_eps_telemetry(at_limit) == deserialize_eps_telemetry(raw)
+    with pytest.raises(TelemetryValidationError, match="telemetry exceeds the byte limit"):
+        deserialize_eps_telemetry(at_limit + b" ")
+
+
+@pytest.mark.parametrize("profile", tuple(FaultProfile))
+def test_simulation_request_parses_supported_profiles(profile: FaultProfile) -> None:
+    request = SimulationRequest.from_document({"scenario_id": "eps_eclipse", "fault_profile": profile.value})
+
+    assert request == SimulationRequest("eps_eclipse", profile)
+
+
+@pytest.mark.parametrize(
+    "document",
+    [
+        [],
+        {"scenario_id": "eps_eclipse"},
+        {"scenario_id": "eps_eclipse", "fault_profile": "none", "extra": 1},
+        {"scenario_id": "other", "fault_profile": "none"},
+        {"scenario_id": True, "fault_profile": "none"},
+        {"scenario_id": "eps_eclipse", "fault_profile": "unknown"},
+        {"scenario_id": "eps_eclipse", "fault_profile": False},
+    ],
+)
+def test_simulation_request_rejects_invalid_documents(document: object) -> None:
+    with pytest.raises(ValueError):
+        SimulationRequest.from_document(document)
+
+
+def test_simulation_request_constructor_requires_a_typed_fault_profile() -> None:
+    with pytest.raises(TypeError, match="fault_profile must be a FaultProfile"):
+        SimulationRequest("eps_eclipse", cast(FaultProfile, "none"))
 
 
 def test_canonical_run_roundtrip_recomputes_results_independently_of_fault() -> None:
