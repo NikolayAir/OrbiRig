@@ -6,18 +6,20 @@ import { preventRepeatedRequestAction } from "../formHelpers";
 import { useCancellableRequest } from "../useCancellableRequest";
 import { inspectEpsRun, runEpsSimulation } from "./api";
 import { FAULT_PROFILES, type CompletedRun, type FaultProfile, type SimulationResponse } from "./contract";
-import { Investigation } from "./Investigation";
+import { Investigation, type RunSource } from "./Investigation";
 import { RunDetails } from "./RunDetails";
 import "./simulationLab.css";
 
 type DisplayedRun = Extract<SimulationResponse, { kind: "evidence" }> & {
-  source: "simulation" | "saved";
+  source: RunSource;
+  // The selection when this run appeared, so a later change can be reported as pending.
+  selectedProfile: FaultProfile;
   view: number;
 };
 
 type LabState = { run: DisplayedRun | null; baseline: CompletedRun | null } & (
   | { kind: "ready" | "cancelled" }
-  | { kind: "loading"; operation: "simulation" | "saved" }
+  | { kind: "loading"; operation: RunSource }
   | { kind: "error"; message: string }
 );
 
@@ -35,20 +37,19 @@ export function SimulationLab({ active }: { active: boolean }) {
   const { state } = request;
   const { run, baseline } = state;
   const loading = state.kind === "loading";
-  // A reopened file keeps its own profile, so only a simulated result can be out of date.
-  const resultProfileDiffers = run?.source === "simulation" && run.evidence.fault_profile !== profile;
   const picker = useEvidenceFilePicker(
     () => false,
     text => start("saved", signal => inspectEpsRun(text, signal)),
     { limit: RUN_FILE_LIMIT, active },
   );
   const controlsLocked = loading || picker.state.kind === "reading";
+  const displayed = run?.evidence;
+  const completed = displayed?.status === "completed" ? displayed : null;
+  const pendingProfile = run !== null && profile !== run.evidence.fault_profile && profile !== run.selectedProfile;
 
-  function start(
-    source: DisplayedRun["source"],
-    execute: (signal: AbortSignal) => Promise<SimulationResponse>,
-  ) {
+  function start(source: RunSource, execute: (signal: AbortSignal) => Promise<SimulationResponse>) {
     setExportFailed(false);
+    const selectedProfile = profile;
     void request.run({ kind: "loading", operation: source, run, baseline }, async signal => {
       const result = await execute(signal);
       if (!signal.aborted && document.activeElement === cancelButton.current) runButton.current?.focus();
@@ -57,7 +58,7 @@ export function SimulationLab({ active }: { active: boolean }) {
       const { evidence } = result;
       return {
         kind: "ready",
-        run: { ...result, source, view: (run?.view ?? 0) + 1 },
+        run: { ...result, source, selectedProfile, view: (run?.view ?? 0) + 1 },
         baseline: evidence.fault_profile === "none" && evidence.status === "completed" && evidence.verdict === "PASS"
           ? evidence : baseline,
       };
@@ -88,8 +89,8 @@ export function SimulationLab({ active }: { active: boolean }) {
     announcement = state.operation === "saved" ? "Checking saved run evidence." : "Running simulation.";
   } else if (state.kind === "cancelled") {
     announcement = "Request cancelled.";
-  } else if (state.kind === "ready" && run?.evidence.status === "completed") {
-    announcement = `${run.source === "saved" ? "Run evidence checked." : "Simulation completed."} Verification ${run.evidence.verdict}.`;
+  } else if (state.kind === "ready" && completed) {
+    announcement = `${run?.source === "saved" ? "Run evidence checked." : "Simulation completed."} Verification ${completed.verdict}.`;
   }
 
   return (
@@ -128,6 +129,12 @@ export function SimulationLab({ active }: { active: boolean }) {
             </div>
             <p className="lab-muted lab-fault-hint" id={faultHintId}>{FAULT_PROFILES[profile].description}</p>
           </form>
+          {pendingProfile && (
+            <p className="lab-pending-note">
+              <strong>{FAULT_PROFILES[profile].label}</strong> is selected but has not run yet. The result below is
+              still for <strong>{FAULT_PROFILES[run.evidence.fault_profile].label}</strong>.
+            </p>
+          )}
           <div className="lab-evidence-actions" role="group" aria-label="Run evidence">
             <EvidenceFilePicker picker={picker} fieldLabel="run evidence" disabled={loading}
               openLabel="Open run evidence" fileLabel="Run evidence file" openedMessage="" />
@@ -144,33 +151,30 @@ export function SimulationLab({ active }: { active: boolean }) {
           <p className={state.kind === "cancelled" || loading ? "lab-muted lab-message" : "visually-hidden"}
             role="status" aria-atomic="true">{announcement}</p>
           {state.kind === "error" && <p className="lab-error lab-message" role="alert">{state.message}</p>}
-          {state.kind === "ready" && resultProfileDiffers && (
-            <p className="lab-muted lab-message">Run simulation to apply the selected profile.</p>
-          )}
           {exportFailed && <p role="alert" className="lab-error lab-message">Could not prepare the JSON download.</p>}
         </>
       )}
-      {run?.evidence.status === "completed" && (
+      {completed && run && (
         <>
           {state.kind !== "ready" && <p className="lab-muted lab-message">Showing the previous run.</p>}
-          <Investigation key={run.view} run={run.evidence} baseline={baseline} reopened={run.source === "saved"}
+          <Investigation key={run.view} run={completed} source={run.source} baseline={baseline}
             active={active && !loading} />
         </>
       )}
-      {active && run && run.evidence.status !== "completed" && (
-        <section className="lab-message" aria-labelledby={attemptHeadingId}>
-          {(state.kind !== "ready" || resultProfileDiffers) && (
-            <p className="lab-muted lab-message">Showing the previous attempt.</p>
-          )}
-          <header className="lab-result-header">
-            <div>
-              <h3 id={attemptHeadingId}>{run.source === "saved" ? "Reopened run" : "Run attempt"}</h3>
-              <RunDetails run={run.evidence} />
-            </div>
-          </header>
+      {active && run && displayed && displayed.status !== "completed" && (
+        <section className="lab-attempt" aria-labelledby={attemptHeadingId}>
+          {state.kind !== "ready" && <p className="lab-muted lab-message">Showing the previous attempt.</p>}
+          <div className="lab-result-title">
+            <h3 id={attemptHeadingId}>{run.source === "saved" ? "Reopened run" : "Run attempt"}</h3>
+            <span className="lab-status">No verification result</span>
+          </div>
+          <RunDetails run={displayed} />
           <p className="lab-error lab-message" role="alert">
-            <strong>{run.evidence.status === "invalid_telemetry" ? "Invalid telemetry." : "Collection error."}</strong>
-            {" "}{run.evidence.diagnostic.message}
+            <strong>{displayed.status === "invalid_telemetry" ? "Invalid telemetry." : "Collection error."}</strong>
+            {" "}{displayed.diagnostic.message}
+          </p>
+          <p className="lab-muted">
+            No telemetry was accepted, so no requirement was checked.
           </p>
         </section>
       )}

@@ -44,6 +44,14 @@ const baseline: CompletedRun = {
   })),
 };
 
+const faultRun: CompletedRun = {
+  ...baseline,
+  fault_profile: "payload_stuck_on",
+  verdict: "FAIL",
+  checks: baseline.checks.map(check =>
+    check.requirement_id === "PWR-004" ? { ...check, outcome: "FAIL" } : check),
+};
+
 function response(document: unknown, status = 200) {
   return new Response(JSON.stringify(document), { status });
 }
@@ -82,8 +90,10 @@ describe("Simulation Lab response handling", () => {
 
     run();
     expect(await screen.findByRole("alert")).toHaveTextContent(label + " " + message);
+    expect(screen.getByText("No verification result")).toBeVisible();
     expect(screen.getByRole("button", { name: "Export evidence" })).toBeVisible();
     expect(screen.queryByText("Verification requirements")).toBeNull();
+    expect(screen.queryByRole("link", { name: /^Verification/ })).toBeNull();
   });
 
   it.each([
@@ -114,10 +124,11 @@ describe("Simulation Lab response handling", () => {
     });
 
     const attempt = within(screen.getByRole("region", { name: "Run attempt" }));
-    expect(attempt.getByText("Showing the previous attempt.")).toBeVisible();
     expect(attempt.getByText(/^No fault/)).toBeVisible();
     expect(attempt.getByText("27 Nov 2026, 10:00:00 UTC")).toHaveAttribute("datetime", scenario.executed_at);
-    expect(screen.getByText("Run simulation to apply the selected profile.")).toBeVisible();
+    expect(screen.getByText(/is selected but has not run yet/)).toHaveTextContent(
+      "Stale telemetry is selected but has not run yet. The result below is still for No fault.",
+    );
     expect(screen.getByRole("alert")).toHaveTextContent("The target exceeded its deadline.");
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
@@ -260,14 +271,6 @@ describe("Simulation Lab response handling", () => {
     expect(screen.queryByRole("link", { name: /^Verification / })).toBeNull();
   });
 
-  const faultRun: CompletedRun = {
-    ...baseline,
-    fault_profile: "payload_stuck_on",
-    verdict: "FAIL",
-    checks: baseline.checks.map(check =>
-      check.requirement_id === "PWR-004" ? { ...check, outcome: "FAIL" } : check),
-  };
-
   it("keeps comparison unavailable with different model versions", async () => {
     showLab()
       .mockResolvedValueOnce(response(baseline))
@@ -348,7 +351,7 @@ describe("Simulation Lab response handling", () => {
     expect(url).toBe("/api/simulation/eps/inspect");
     expect(init?.body).toBe(savedJson);
     expect(screen.getByRole("combobox", { name: "Fault profile" })).toHaveValue("none");
-    expect(screen.queryByText("Run simulation to apply the selected profile.")).toBeNull();
+    expect(screen.queryByText(/is selected but has not run yet/)).toBeNull();
   });
 
   it("uses a reopened passing no-fault run as the baseline for a new fault run", async () => {
@@ -444,5 +447,52 @@ describe("Simulation Lab response handling", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Request cancelled.");
     expect(previousVerdict).toBeVisible();
     expect(screen.queryByRole("heading", { name: "Reopened run" })).toBeNull();
+  });
+});
+
+describe("Simulation Lab run state", () => {
+  const stuck: CompletedRun = {
+    ...faultRun,
+    run_id: "4c0d9f3e-1111-4a2b-8c3d-000000000002",
+    executed_at: "2026-11-27T10:05:00Z",
+  };
+
+  function identity() {
+    return within(screen.getByLabelText("Displayed run"));
+  }
+
+  it("keeps the displayed run separate from a newly selected profile", async () => {
+    const fetchMock = showLab();
+    fetchMock.mockResolvedValueOnce(response(baseline));
+    run();
+    await screen.findByRole("link", { name: "Verification PASS" });
+    expect(identity().getByText("No fault")).toBeVisible();
+    expect(screen.queryByText(/is selected but has not run yet/)).toBeNull();
+
+    fireEvent.change(screen.getByLabelText("Fault profile"), { target: { value: "payload_stuck_on" } });
+    expect(screen.getByText(/is selected but has not run yet/)).toHaveTextContent(
+      "Payload stuck on is selected but has not run yet. The result below is still for No fault.",
+    );
+    expect(identity().getByText("No fault")).toBeVisible();
+
+    fetchMock.mockResolvedValueOnce(response(stuck));
+    run();
+    await screen.findByRole("link", { name: "Verification FAIL" });
+    expect(screen.queryByText(/is selected but has not run yet/)).toBeNull();
+    expect(identity().getByText("Payload stuck on")).toBeVisible();
+  });
+
+  it("identifies an opened run without a pending profile change", async () => {
+    const fetchMock = showLab();
+    fetchMock.mockResolvedValueOnce(response(stuck));
+    const file = new File([JSON.stringify(stuck)], "saved.json", { type: "application/json" });
+    fireEvent.change(screen.getByLabelText("Run evidence file"), { target: { files: [file] } });
+
+    expect(await screen.findByRole("heading", { name: "Reopened run" })).toBeVisible();
+    expect(identity().getByText("Opened from a file and rechecked")).toBeVisible();
+    expect(identity().getByText("Payload stuck on")).toBeVisible();
+    expect(screen.getByLabelText("Fault profile")).toHaveValue("none");
+    expect(screen.queryByText(/is selected but has not run yet/)).toBeNull();
+    expect(fetchMock).toHaveBeenCalledWith("/api/simulation/eps/inspect", expect.anything());
   });
 });

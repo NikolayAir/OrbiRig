@@ -1,13 +1,15 @@
 import { useEffect, useId, useRef, useState } from "react";
 
-import type { CompletedRun, RequirementResult, TelemetrySample } from "./contract";
-import { RunDetails } from "./RunDetails";
+import { FAULT_PROFILES, type CompletedRun, type RequirementResult, type TelemetrySample } from "./contract";
+import { UTC_TIME } from "./RunDetails";
 import { type ChartSeries, TelemetryChart } from "./TelemetryChart";
+
+export type RunSource = "simulation" | "saved";
 
 interface InvestigationProps {
   run: CompletedRun;
   baseline: CompletedRun | null;
-  reopened: boolean;
+  source: RunSource;
   active: boolean;
 }
 
@@ -39,6 +41,24 @@ function measuredModeChanges(samples: readonly TelemetrySample[]) {
   return changes;
 }
 
+function outcomeCounts(checks: readonly RequirementResult[]) {
+  const count = (outcome: RequirementResult["outcome"]) => checks.filter(check => check.outcome === outcome).length;
+  return { passed: count("PASS"), failed: count("FAIL"), unavailable: count("UNAVAILABLE"), total: checks.length };
+}
+
+function verificationSummary(checks: readonly RequirementResult[]) {
+  const { passed, failed, unavailable, total } = outcomeCounts(checks);
+  if (passed === total) return `${passed} of ${total} requirements passed.`;
+  const parts = [
+    failed && `${failed} of ${total} failed`,
+    unavailable && `${unavailable} could not be decided from the telemetry`,
+    passed && `${passed} passed`,
+  ].filter(Boolean);
+  return `${parts.join(", ")}.`.replace(/^./, first => first.toUpperCase());
+}
+
+const shortRunId = (runId: string) => runId.slice(0, 8);
+
 function compatibleRuns(baseline: CompletedRun, run: CompletedRun) {
   const settings = Object.entries(run.configuration);
   return baseline.scenario_id === run.scenario_id
@@ -52,7 +72,7 @@ function compatibleRuns(baseline: CompletedRun, run: CompletedRun) {
       && baseline.configuration[key as keyof CompletedRun["configuration"]] === value);
 }
 
-export function Investigation({ run, baseline, reopened, active }: InvestigationProps) {
+export function Investigation({ run, baseline, source, active }: InvestigationProps) {
   const headingId = useId();
   const sliderId = useId();
   const requirementsId = useId();
@@ -128,15 +148,37 @@ export function Investigation({ run, baseline, reopened, active }: Investigation
   return (
     <section className="lab-investigation" aria-labelledby={headingId}>
       <header className="lab-result-header">
-        <div>
-          <div className="lab-result-title">
-            <h3 id={headingId}>{reopened ? "Reopened run" : "Run result"}</h3>
-            <a className="lab-status lab-outcome-link" data-status={run.verdict} href={`#${requirementsId}`}>
-              Verification {run.verdict}
-            </a>
-          </div>
-          <RunDetails run={run} />
+        <div className="lab-result-title">
+          <h3 id={headingId}>{source === "saved" ? "Reopened run" : "Run result"}</h3>
+          <a className="lab-status lab-outcome-link" data-status={run.verdict} href={`#${requirementsId}`}>
+            Verification {run.verdict}
+          </a>
         </div>
+        <dl className="lab-run-identity" aria-label="Displayed run">
+          <div>
+            <dt>Fault profile</dt>
+            <dd>{FAULT_PROFILES[run.fault_profile].label}</dd>
+          </div>
+          <div>
+            <dt>Source</dt>
+            <dd>{source === "saved" ? "Opened from a file and rechecked" : "Run in this session"}</dd>
+          </div>
+          <div>
+            <dt>Executed</dt>
+            <dd>
+              <time dateTime={run.executed_at}>{UTC_TIME.format(new Date(run.executed_at))} UTC</time>
+              {" · "}run <span className="lab-run-id">{shortRunId(run.run_id)}</span>
+            </dd>
+          </div>
+          <div>
+            <dt>Simulation</dt>
+            <dd>Completed with {run.samples.length} telemetry deliveries</dd>
+          </div>
+          <div>
+            <dt>Verification</dt>
+            <dd>{verificationSummary(run.checks)}</dd>
+          </div>
+        </dl>
         {comparable && (
           <button type="button" className="secondary-action lab-compare-button" aria-pressed={showBaseline}
             onClick={() => setShowBaseline(shown => !shown)}>

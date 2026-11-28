@@ -56,7 +56,7 @@ afterEach(() => {
 
 describe("Simulation Lab replay", () => {
   it("waits while the Lab is hidden or busy and stops at the final delivery", () => {
-    const { rerender } = render(<Investigation run={run} baseline={null} reopened={false} active />);
+    const { rerender } = render(<Investigation run={run} baseline={null} source="simulation" active />);
     expect(slider()).toHaveProperty("value", "240");
 
     fireEvent.click(screen.getByRole("button", { name: "Play replay" }));
@@ -64,12 +64,12 @@ describe("Simulation Lab replay", () => {
     waitSteps(1);
     expect(slider()).toHaveProperty("value", "60");
 
-    rerender(<Investigation run={run} baseline={null} reopened={false} active={false} />);
+    rerender(<Investigation run={run} baseline={null} source="simulation" active={false} />);
     waitSteps(5);
     expect(slider()).toHaveProperty("value", "60");
     expect(screen.getByRole("button", { name: "Pause replay" })).toBeDefined();
 
-    rerender(<Investigation run={run} baseline={null} reopened={false} active />);
+    rerender(<Investigation run={run} baseline={null} source="simulation" active />);
     waitSteps(1);
     expect(slider()).toHaveProperty("value", "120");
     waitSteps(5);
@@ -78,7 +78,7 @@ describe("Simulation Lab replay", () => {
   });
 
   it("stops replay at the earliest delivery cited by a selected requirement", () => {
-    render(<Investigation run={run} baseline={null} reopened={false} active />);
+    render(<Investigation run={run} baseline={null} source="simulation" active />);
     fireEvent.click(screen.getByRole("button", { name: "Play replay" }));
     waitSteps(1);
 

@@ -22,7 +22,6 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   page.on("request", request => {
     if (new URL(request.url()).pathname === RUN_PATH && request.method() === "POST") executions++;
   });
-
   await run.click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
   await expect(lab.getByRole("heading", { name: "Battery energy (Wh)" })).toBeVisible();
@@ -52,6 +51,10 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await expect(baselineLine).toBeVisible();
 
   await profile.selectOption("stale_telemetry");
+  await expect(lab.getByText(/is selected but has not run yet/)).toHaveText(
+    "Stale telemetry is selected but has not run yet. The result below is still for Payload stuck on.",
+  );
+  await expect(lab.getByLabel("Displayed run")).toContainText("Payload stuck on");
   const staleResponse = page.waitForResponse(response => new URL(response.url()).pathname === RUN_PATH);
   await run.click();
   const response = await staleResponse;
@@ -77,6 +80,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   const downloadPending = page.waitForEvent("download");
   await actions.getByRole("button", { name: "Export evidence" }).click();
   const download = await downloadPending;
+  const staleRun = JSON.parse(await response.text());
   expect(download.suggestedFilename()).toBe("orbirig-simulation-run.json");
   const file = await download.path();
   const saved = await readFile(file);
@@ -97,6 +101,11 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   expect((await checked).status()).toBe(200);
   await expect(lab.getByRole("heading", { name: "Reopened run" })).toBeVisible();
   await expect(lab.getByRole("link", { name: "Verification FAIL" })).toBeVisible();
+  const identity = lab.getByLabel("Displayed run");
+  await expect(identity).toContainText("Stale telemetry");
+  await expect(identity).toContainText(`run ${staleRun.run_id.slice(0, 8)}`);
+  await expect(identity).toContainText("Opened from a file and rechecked");
+  await expect(identity).toContainText("Completed with 61 telemetry deliveries");
   await lab.getByRole("button", { name: "Play replay" }).click();
   await expect(timings).not.toHaveValue("3600");
   await expect(timings).not.toHaveValue("0");
