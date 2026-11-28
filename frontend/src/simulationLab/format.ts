@@ -3,16 +3,19 @@ import type { TelemetrySample } from "./contract";
 export const NUMBER = new Intl.NumberFormat("en-GB");
 const ONE_DECIMAL = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const JOULES_PER_WH = 3_600;
+// A displayed quantity and its unit belong on the same line.
+const UNIT_SPACE = "\u00a0";
 
 export const energyWh = (energyJ: number) => energyJ / JOULES_PER_WH;
-export const formatWh = (energyJ: number) => `${ONE_DECIMAL.format(energyWh(energyJ))} Wh`;
-export const formatJ = (energyJ: number) => `${NUMBER.format(energyJ)} J`;
+export const formatWh = (energyJ: number) => `${ONE_DECIMAL.format(energyWh(energyJ))}${UNIT_SPACE}Wh`;
+export const formatJ = (energyJ: number) => `${NUMBER.format(energyJ)}${UNIT_SPACE}J`;
+export const formatW = (powerW: number) => `${powerW}${UNIT_SPACE}W`;
 export const formatPercent = (part: number, whole: number) => `${ONE_DECIMAL.format(part / whole * 100)}%`;
 
 // Use a true minus sign so negative values read correctly in assistive technology and print.
 export function formatSigned(value: number, unit: string, format = (amount: number) => NUMBER.format(amount)) {
-  if (value === 0) return `0 ${unit}`;
-  return `${value > 0 ? "+" : "−"}${format(Math.abs(value))} ${unit}`;
+  if (value === 0) return `0${UNIT_SPACE}${unit}`;
+  return `${value > 0 ? "+" : "−"}${format(Math.abs(value))}${UNIT_SPACE}${unit}`;
 }
 
 export const formatSignedWh = (energyJ: number) =>

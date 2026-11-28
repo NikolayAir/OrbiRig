@@ -1,9 +1,7 @@
-import type { ReactNode } from "react";
-
 import { OutlineIcon, type OutlineIconName } from "../OutlineIcon";
 import type { ScenarioConfiguration, TelemetrySample } from "./contract";
 import {
-  ageS, formatJ, formatPercent, formatSigned, formatSignedWh, formatWh, isFresh, netPowerW, timeLabel, totalLoadW,
+  ageS, formatJ, formatPercent, formatSigned, formatSignedWh, formatW, formatWh, isFresh, netPowerW, timeLabel, totalLoadW,
 } from "./format";
 
 interface TelemetrySummaryProps {
@@ -16,7 +14,7 @@ interface Metric {
   label: string;
   icon: OutlineIconName;
   value: string;
-  detail?: ReactNode;
+  detail?: string;
   baseline?: string;
   // Selected minus baseline; omitted for categories such as the operating mode.
   difference?: { value: number; text: string };
@@ -55,8 +53,8 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
     {
       label: "Solar generation",
       icon: "sun",
-      value: `${sample.solar_power_w} W`,
-      baseline: base && `${base.solar_power_w} W`,
+      value: formatW(sample.solar_power_w),
+      baseline: base && formatW(base.solar_power_w),
       difference: base && {
         value: sample.solar_power_w - base.solar_power_w,
         text: formatSigned(sample.solar_power_w - base.solar_power_w, "W"),
@@ -65,9 +63,9 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
     {
       label: "Total load",
       icon: "plug",
-      value: `${totalLoadW(sample)} W`,
-      detail: <>Base {sample.base_load_w} W + payload {sample.payload_power_w} W</>,
-      baseline: base && `${totalLoadW(base)} W (payload ${base.payload_power_w} W)`,
+      value: formatW(totalLoadW(sample)),
+      detail: `Base ${formatW(sample.base_load_w)} + payload ${formatW(sample.payload_power_w)}`,
+      baseline: base && `${formatW(totalLoadW(base))} (payload ${formatW(base.payload_power_w)})`,
       difference: base && {
         value: totalLoadW(sample) - totalLoadW(base),
         text: formatSigned(totalLoadW(sample) - totalLoadW(base), "W"),

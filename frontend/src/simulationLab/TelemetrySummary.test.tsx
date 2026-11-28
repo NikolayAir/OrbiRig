@@ -36,6 +36,7 @@ describe("Telemetry summary", () => {
     expect(metric("Total load").getByText("22 W")).toBeVisible();
     expect(metric("Total load").getByText("Base 10 W + payload 12 W")).toBeVisible();
     expect(metric("Total load").getByText("Baseline 10 W (payload 0 W) · Δ +12 W")).toBeVisible();
+    expect(metric("Total load").getByText(/Δ \+12 W/).textContent).toContain("+12\u00a0W");
     expect(metric("Net power").getByText("+38 W")).toBeVisible();
     expect(metric("Net power").getByText("Charging")).toBeVisible();
     expect(metric("Net power").getByText("Baseline +50 W · Δ −12 W")).toBeVisible();

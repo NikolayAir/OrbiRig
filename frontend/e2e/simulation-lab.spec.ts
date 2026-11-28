@@ -295,6 +295,33 @@ test("keeps requirement names and statuses readable with enlarged text", async (
   expect(splitWords).toEqual([]);
 });
 
+test("keeps a signed baseline difference with its unit at 320px with Large text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  const lab = await openLab(page);
+  await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+  const run = lab.getByRole("button", { name: "Run simulation" });
+  await run.click();
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  await lab.getByLabel("Fault profile").selectOption("payload_stuck_on");
+  await run.click();
+  await lab.getByRole("button", { name: /PWR-004.*FAIL/ }).click();
+
+  const row = lab.getByText("Baseline 10 W (payload 0 W) · Δ +12 W", { exact: true });
+  await expect(row).toBeVisible();
+  const boxes = await row.evaluate(element => {
+    const quantity = "+12\u00a0W";
+    const node = [...element.childNodes].find(child => child.nodeType === Node.TEXT_NODE && child.textContent?.includes(quantity));
+    if (!node?.textContent) return 0;
+    const start = node.textContent.indexOf(quantity);
+    const range = document.createRange();
+    range.setStart(node, start);
+    range.setEnd(node, start + quantity.length);
+    return range.getClientRects().length;
+  });
+  expect(boxes).toBe(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
 for (const { width, scale, columns } of [
   { width: 1440, scale: 100, columns: 3 },
   { width: 1024, scale: 100, columns: 3 },
