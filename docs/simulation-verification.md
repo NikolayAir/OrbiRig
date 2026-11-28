@@ -56,3 +56,16 @@ A run file is a UTF-8 JSON object. Its form and versions are specific to simulat
 Each check has a `requirement_id`, `title`, `outcome`, `expected`, `actual` and `evidence_times_s`. The [supporting deliveries](#supporting-deliveries) section explains how those times are selected. The list may be empty.
 
 Inspection accepts at most 128 KiB. It rejects duplicate fields at any depth, unsupported versions, configuration changes and stored checks or verdicts that disagree with the recomputed results. Consistent saved FAIL results can be reopened. Unsuccessful attempts are checked against the permitted status and diagnostic combinations. The metadata records the configured invocation. The format provides no signature or proof of origin.
+
+### Version compatibility
+
+Run file versions are independent of the package version. When a released contract changes, update the version for the part that changed.
+
+| Field | What changes its contract |
+| --- | --- |
+| `schema_version` | Changes to the run file's fields or their meaning, including saved status and diagnostic values. |
+| `requirements_version` | Changes to the independent checks, verdict rules or the stored check results they produce. |
+| `target.model_version` | Changes to the simulator's model or the behaviour it reports for the same scenario and fault profile. |
+| `target.telemetry_schema_version` | Changes to the target's telemetry fields, units or their interpretation. |
+
+Reopening compares saved values with the reconstructed document. Stored check titles, descriptions, delivery references and diagnostic messages are part of that comparison. Even a wording edit can make a saved file fail validation. Supporting an older version requires reconstructing the document according to that version's contract.
