@@ -139,7 +139,11 @@ def _energy_balance(
             "Stale deliveries leave some powers, energies and intervals unobserved.",
             stale_times,
         )
-    return _ENERGY.result(CheckOutcome.PASS, "All measured powers and energies agree with the scenario and interval balance.")
+    return _ENERGY.result(
+        CheckOutcome.PASS,
+        "All measured powers and energies agree with the scenario and interval balance.",
+        (initial.t_s, ECLIPSE_START_S, ECLIPSE_END_S, samples[-1].t_s),
+    )
 
 
 def _safe_transition(

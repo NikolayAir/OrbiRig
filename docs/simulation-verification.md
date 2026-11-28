@@ -24,3 +24,11 @@ Individual checks report `PASS`, `FAIL` or `UNAVAILABLE`. A verdict requires one
 | `none` | PASS | PASS | PASS | PASS | PASS |
 | `payload_stuck_on` | PASS | PASS | PASS | FAIL | FAIL |
 | `stale_telemetry` | UNAVAILABLE | UNAVAILABLE | FAIL | UNAVAILABLE | FAIL |
+
+## Supporting deliveries
+
+`evidence_times_s` lists unique delivery times in chronological order. The times identify the readings used to explain a result in replay.
+
+- `PASS` links representative readings. PWR-001 links the start, eclipse entry, eclipse exit and end of the run. PWR-004 links the first fresh SAFE reading, which shows 0 W of payload draw. A run that stays in NOMINAL has no SAFE readings to link.
+- `FAIL` links the readings that establish the reported violation, including both ends of an interval when the balance fails.
+- `UNAVAILABLE` links the deliveries where fresh readings are missing, or the final reading when the SAFE deadline falls after the run.

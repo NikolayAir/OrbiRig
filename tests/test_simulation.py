@@ -85,6 +85,9 @@ def test_baseline_and_stuck_payload_have_independent_outcomes() -> None:
 
     assert _outcomes(clean) == dict.fromkeys(("PWR-001", "PWR-002", "PWR-003", "PWR-004"), "PASS")
     assert clean.verdict == "PASS"
+    assert tuple(check.evidence_times_s for check in clean.checks) == (
+        (0, 600, 3000, 3600), (2400,), (0,), (2400,),
+    )
     assert _outcomes(stuck) == {
         "PWR-001": "PASS", "PWR-002": "PASS", "PWR-003": "PASS", "PWR-004": "FAIL",
     }
@@ -110,7 +113,8 @@ def test_stale_reports_count_for_age_and_leave_measurement_gaps(
     }
     assert run.verdict == verdict
     assert run.checks[2].evidence_times_s == (last_stale_time,)
-    assert run.checks[0].evidence_times_s == tuple(range(2460, last_stale_time + 1, 60))
+    gaps = tuple(range(2460, last_stale_time + 1, 60))
+    assert tuple(run.checks[index].evidence_times_s for index in (0, 1, 3)) == (gaps, gaps, gaps)
 
 
 def test_stale_values_are_never_used_as_fresh_violations() -> None:
@@ -162,6 +166,19 @@ def test_verdict_rejects_unsupported_outcomes() -> None:
 
     with pytest.raises(ValueError, match="unsupported EPS check outcome"):
         verification_verdict((*checks[:-1], invalid_check))
+
+
+@pytest.mark.parametrize(("last_mode", "evidence_times"), [("SAFE", (3600,)), ("NOMINAL", ())])
+def test_payload_pass_references_only_observed_safe_deliveries(last_mode, evidence_times) -> None:
+    samples = _eps_samples()
+    for sample in samples:
+        sample["mode"] = "NOMINAL"
+    samples[-1]["mode"] = last_mode
+
+    check = _verified(samples).checks[3]
+
+    assert check.outcome == "PASS"
+    assert check.evidence_times_s == evidence_times
 
 
 @pytest.mark.parametrize("energy_j", [-1, 360_001])
