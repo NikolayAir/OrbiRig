@@ -27,6 +27,19 @@ Time is in seconds, power in watts and stored energy in joules. A watt-second is
 
 The baseline gains 18,000 J in the first 600 s, reaches 162,000 J at eclipse entry and drains at 30 W until it reaches 108,000 J at 2,400 s. It then draws 10 W for the remaining 600 s of eclipse, leaving 102,000 J at 3,000 s. At 3,600 s it has 132,000 J and is still in SAFE.
 
+The base load stands for every consumer other than the payload. It is 18 W in NOMINAL and 10 W in SAFE, so entering SAFE sheds the 12 W payload and 8 W of base load: the total load falls from 30 W to 10 W. The model does not name the consumers behind the base load.
+
+The test suite derives the checkpoint energies in closed form from the parameters recorded in run evidence, integrating each constant-power phase once. This is independent of both the target's 60 s loop and the verifier's interval check.
+
+## Assumptions and limitations
+
+The model is a simplified, deterministic test target, not a high-fidelity or flight-qualified power simulation, and OrbiRig's checks are not a standards-compliant verification process.
+
+- The battery is an ideal energy store with no charge or discharge losses, voltage, current, temperature or ageing. State of charge is stored energy divided by the fixed capacity.
+- Eclipse is a fixed interval with an instant change between 0 W and 60 W. There is no orbit geometry, penumbra, attitude or degradation in solar generation.
+- Generation and loads are constant within each 60 s interval. Mode and payload changes, including SAFE entry, happen only at sample times, so the threshold is compared with the energy sampled at those times.
+- Telemetry carries integer values. The stale telemetry fault repeats a complete earlier measurement; it does not model partial, corrupted or out-of-order delivery.
+
 ## Fault profiles
 
 | Profile | Effect |

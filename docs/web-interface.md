@@ -36,6 +36,8 @@ The Lab keeps the last result when you switch workflows. Selecting a different *
 
 Choose **Cancel request** to stop waiting in the browser. A simulation that has already started can continue on the server, which handles one run at a time. If the server is busy with a run, the Lab keeps the previous result visible and asks you to try again shortly.
 
+![Stale telemetry at 42 minutes: repeated values and their age, the state timeline, energy, power and age plots, and the failed freshness requirement with its supporting deliveries](images/orbirig-simulation-lab.png)
+
 See the [EPS simulation verification guide](simulation-verification.md) for the model, HTTP endpoints and run format.
 
 ## Verify an observation
