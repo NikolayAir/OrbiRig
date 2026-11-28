@@ -396,6 +396,51 @@ test("aligns state tracks, simultaneous events and replay markers across viewpor
   }
 });
 
+test("keeps delivery times visible while scrolling and seeks to a supporting row by keyboard", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const lab = await openLab(page);
+  await page.getByRole("combobox", { name: "Color theme" }).selectOption("night");
+  await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+  await lab.getByLabel("Fault profile").selectOption("stale_telemetry");
+  await lab.getByRole("button", { name: "Run simulation" }).click();
+  await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).click();
+  await lab.getByText(/^Telemetry samples/).press("Enter");
+
+  const deliveries = lab.getByRole("region", { name: "Telemetry deliveries" });
+  await page.keyboard.press("Tab");
+  await expect(deliveries).toBeFocused();
+  await expect(deliveries).toHaveCSS("outline-style", "solid");
+  await deliveries.press("ArrowRight");
+  await expect.poll(() => deliveries.evaluate(region => region.scrollLeft)).toBeGreaterThan(0);
+
+  const supporting = deliveries.getByRole("button", { name: "Show 43:00 in the plots" });
+  await supporting.press("Enter");
+  await expect(supporting).toBeFocused();
+  await expect(lab.getByRole("slider", { name: "Simulation time" })).toHaveValue("2580");
+  await expect(deliveries.locator('tr[aria-current="true"]')).toHaveAttribute("data-evidence", "true");
+
+  const scrollToNetPower = () => deliveries.evaluate(region => {
+    region.scrollLeft = region.scrollWidth;
+    const bounds = region.getBoundingClientRect();
+    const delivered = region.querySelector("thead th:first-child")!.getBoundingClientRect();
+    const current = region.querySelector('tr[aria-current="true"] th')!.getBoundingClientRect();
+    const net = region.querySelector("thead th:last-child")!.getBoundingClientRect();
+    return { left: bounds.left, top: bounds.top, delivered: delivered.left, header: delivered.top,
+      current: current.left, available: net.left - delivered.right };
+  });
+  const pinned = await scrollToNetPower();
+  expect(pinned.delivered).toBeCloseTo(pinned.left, 1);
+  expect(pinned.current).toBeCloseTo(pinned.left, 1);
+  expect(pinned.header).toBeCloseTo(pinned.top, 1);
+  expect(pinned.available).toBeGreaterThan(0);
+
+  await page.setViewportSize({ width: 320, height: 900 });
+  const narrow = await scrollToNetPower();
+  expect(narrow.delivered).toBeLessThan(narrow.left);
+  expect(narrow.header).toBeCloseTo(narrow.top, 1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
 for (const { width, scale, columns } of [
   { width: 1440, scale: 100, columns: 3 },
   { width: 1024, scale: 100, columns: 3 },

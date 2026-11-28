@@ -1,3 +1,5 @@
+import type { KeyboardEvent } from "react";
+
 import { OutlineIcon } from "../OutlineIcon";
 import type { ScenarioConfiguration, TelemetrySample } from "./contract";
 import { NUMBER, ageS, energyWh, formatSigned, isFresh, netPowerW, timeLabel, totalLoadW } from "./format";
@@ -17,6 +19,18 @@ function deliveryStatus(sample: TelemetrySample, limitS: number) {
   return ageS(sample) > limitS ? "Stale, over age limit" : "Stale, within age limit";
 }
 
+function scrollDeliveries(event: KeyboardEvent<HTMLDivElement>) {
+  const { currentTarget, target, key } = event;
+  if (target !== currentTarget || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (key !== "ArrowLeft" && key !== "ArrowRight") return;
+  if (currentTarget.scrollWidth <= currentTarget.clientWidth) return;
+
+  // Some browsers do not scroll a focused region horizontally with arrow keys.
+  event.preventDefault();
+  const direction = key === "ArrowLeft" ? -1 : 1;
+  currentTarget.scrollLeft += direction * currentTarget.clientWidth / 3;
+}
+
 export function TelemetryTable({ configuration, samples, selectedTime, evidenceTimes, onSeek }: TelemetryTableProps) {
   const limitS = configuration.max_telemetry_age_s;
   const stale = samples.filter(sample => !isFresh(sample)).length;
@@ -30,7 +44,8 @@ export function TelemetryTable({ configuration, samples, selectedTime, evidenceT
       <p className="lab-muted">
         Each row is one delivery in the order received. A stale row repeats the values measured at an earlier time.
       </p>
-      <div className="lab-table-scroll">
+      <div className="lab-table-scroll" role="region" aria-label="Telemetry deliveries" tabIndex={0}
+        onKeyDown={scrollDeliveries}>
         <table>
           <thead>
             <tr>

@@ -1026,13 +1026,20 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-table-scroll {
+  container: telemetry-scroll / inline-size;
   max-block-size: 26rem;
   overflow: auto;
 }
 
+.lab-table-scroll:focus-visible {
+  outline: 2px solid var(--focus-edge);
+  outline-offset: 2px;
+}
+
 .lab-telemetry-table table {
-  border-collapse: collapse;
+  border-spacing: 0;
   font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
   inline-size: 100%;
   white-space: nowrap;
 }
@@ -1049,6 +1056,7 @@ input.lab-scrubber[type="range"]:focus {
   color: var(--muted);
   inset-block-start: 0;
   position: sticky;
+  z-index: 2;
 }
 
 .lab-telemetry-table :is(th, td):nth-child(-n + 5) {
@@ -1056,17 +1064,35 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-telemetry-table tr[data-fresh="false"] {
-  background: color-mix(in srgb, var(--lab-held) 14%, transparent);
+  --lab-table-row-background: color-mix(in srgb, var(--lab-held) 14%, var(--surface));
+  background: var(--lab-table-row-background);
   font-style: italic;
 }
 
-.lab-telemetry-table tr[data-evidence] {
+.lab-telemetry-table tr[data-evidence] > th {
   box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .lab-telemetry-table tr[aria-current="true"] {
-  background: var(--selected-soft);
+  --lab-table-row-background: var(--selected-soft);
+  background: var(--lab-table-row-background);
   color: var(--selected-ink);
+}
+
+@container telemetry-scroll (min-width: 12rem) {
+  .lab-telemetry-table tr > th:first-child {
+    inset-inline-start: 0;
+  }
+
+  .lab-telemetry-table thead th:first-child {
+    z-index: 3;
+  }
+
+  .lab-telemetry-table tbody th {
+    background: var(--lab-table-row-background, var(--surface));
+    position: sticky;
+    z-index: 1;
+  }
 }
 
 .lab-table-time {
