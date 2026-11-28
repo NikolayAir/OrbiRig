@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { OutlineIcon, type OutlineIconName } from "../OutlineIcon";
 import type { ScenarioConfiguration, TelemetrySample } from "./contract";
 import {
   ageS, formatJ, formatPercent, formatSigned, formatSignedWh, formatWh, isFresh, netPowerW, timeLabel, totalLoadW,
@@ -13,6 +14,7 @@ interface TelemetrySummaryProps {
 
 interface Metric {
   label: string;
+  icon: OutlineIconName;
   value: string;
   detail?: ReactNode;
   baseline?: string;
@@ -35,6 +37,7 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
   const metrics: Metric[] = [
     {
       label: "Battery energy",
+      icon: "battery",
       value: formatWh(sample.battery_energy_j),
       detail: `${formatJ(sample.battery_energy_j)} · ${formatPercent(sample.battery_energy_j, configuration.battery_capacity_j)} of capacity`,
       baseline: base && formatWh(base.battery_energy_j),
@@ -43,9 +46,15 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
         text: formatSignedWh(sample.battery_energy_j - base.battery_energy_j),
       },
     },
-    { label: "Operating mode", value: sample.mode, baseline: base?.mode },
+    {
+      label: "Operating mode",
+      icon: "shield",
+      value: sample.mode,
+      baseline: base?.mode,
+    },
     {
       label: "Solar generation",
+      icon: "sun",
       value: `${sample.solar_power_w} W`,
       baseline: base && `${base.solar_power_w} W`,
       difference: base && {
@@ -55,6 +64,7 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
     },
     {
       label: "Total load",
+      icon: "plug",
       value: `${totalLoadW(sample)} W`,
       detail: <>Base {sample.base_load_w} W + payload {sample.payload_power_w} W</>,
       baseline: base && `${totalLoadW(base)} W (payload ${base.payload_power_w} W)`,
@@ -65,6 +75,7 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
     },
     {
       label: "Net power",
+      icon: "lightning",
       value: formatSigned(netPowerW(sample), "W"),
       detail: netDirection(netPowerW(sample)),
       baseline: base && formatSigned(netPowerW(base), "W"),
@@ -95,7 +106,10 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
           : `Repeated telemetry from ${timeLabel(sample.sampled_at_s)}, delivered at ${timeLabel(sample.t_s)}`}>
         {metrics.map(metric => (
           <div key={metric.label}>
-            <dt>{metric.label}</dt>
+            <dt>
+              <OutlineIcon name={metric.icon} className="lab-metric-icon" />
+              {metric.label}
+            </dt>
             <dd className="lab-metric-value">
               {metric.value}
               {!fresh && <span className="lab-metric-flag">Repeated</span>}

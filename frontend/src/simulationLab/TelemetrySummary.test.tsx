@@ -41,6 +41,11 @@ describe("Telemetry summary", () => {
     expect(metric("Net power").getByText("Baseline +50 W · Δ −12 W")).toBeVisible();
     expect(metric("Solar generation").getByText("Baseline 60 W · no difference")).toBeVisible();
     expect(screen.queryByText("Repeated")).toBeNull();
+    for (const label of ["Battery energy", "Operating mode", "Solar generation", "Total load", "Net power"]) {
+      const icon = screen.getByText(label, { selector: "dt" }).querySelector("svg");
+      expect(icon).toHaveAttribute("aria-hidden", "true");
+      expect(icon).toHaveAttribute("focusable", "false");
+    }
   });
 
   it("marks a repeated measurement and withholds differences from a later baseline", () => {

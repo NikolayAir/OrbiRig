@@ -238,16 +238,25 @@
 }
 
 .lab-run-identity dt {
+  align-items: flex-start;
   color: var(--muted);
+  display: flex;
   font-size: 0.75rem;
   font-weight: 650;
+  gap: 0.35em;
   letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
   text-transform: uppercase;
 }
 
 .lab-run-identity dd {
   color: var(--heading);
   margin: 0.1rem 0 0;
+}
+
+.lab-run-reference {
+  color: var(--muted);
+  display: block;
 }
 
 .lab-run-id {
@@ -260,12 +269,22 @@
   margin: 0.6rem 0 0;
 }
 
-.lab-baseline-note .lab-legend-line {
-  --series-colour: var(--muted);
-  --legend-pattern: dashed;
+.lab-section-icon,
+.lab-state-icon,
+.lab-annotation-icon,
+.lab-delivery-icon {
+  block-size: 0.9em;
+  color: var(--muted);
+  inline-size: 0.9em;
+  margin-inline-end: 0.4em;
+  vertical-align: -0.12em;
+}
 
-  margin-inline-end: 0.5rem;
-  vertical-align: middle;
+.lab-state-icon,
+.lab-annotation-icon,
+.lab-delivery-icon {
+  block-size: 0.8em;
+  inline-size: 0.8em;
 }
 
 .lab-attempt {
@@ -436,13 +455,29 @@ input.lab-scrubber[type="range"]:focus {
   background: var(--soft);
   border: 1px solid var(--line);
   border-radius: 0.5rem;
+  overflow-wrap: anywhere;
   padding: 0.55rem 0.7rem;
 }
 
 .lab-metrics dt {
+  align-items: flex-start;
   color: var(--muted);
+  display: flex;
   font-size: 0.8rem;
+  gap: 0.35em;
   margin: 0;
+}
+
+.lab-metric-icon,
+.lab-meta-icon {
+  block-size: 1em;
+  flex: none;
+  inline-size: 1em;
+  margin-block-start: 0.25em;
+}
+
+.lab-meta-icon {
+  font-size: 0.7rem;
 }
 
 .lab-metrics dd {

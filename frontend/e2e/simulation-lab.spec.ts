@@ -80,6 +80,8 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await expect(compare).toBeChecked();
   await expect(lab.getByText(/Compared with the No fault baseline executed at/)).toContainText("from this session");
   await expect(baselineLine).toBeVisible();
+  await expect(lab.locator(".lab-baseline-note .lab-annotation-icon")).toBeVisible();
+  await expect(lab.locator('.lab-chart .lab-legend-line[data-series="baseline"]')).toHaveCSS("border-block-start-style", "dashed");
   await compare.click();
   await expect(compare).not.toBeChecked();
   await expect(summary).not.toContainText("Baseline");
@@ -171,7 +173,8 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await expect(lab.getByRole("link", { name: "Verification FAIL" })).toBeVisible();
   const identity = lab.getByLabel("Displayed run");
   await expect(identity).toContainText("Stale telemetry");
-  await expect(identity).toContainText(`run ${staleRun.run_id.slice(0, 8)}`);
+  await expect(identity.locator(".lab-run-reference")).toHaveText(`Run ${staleRun.run_id.slice(0, 8)}`);
+  await expect(identity.locator(".lab-run-reference")).toHaveCSS("display", "block");
   await expect(identity).toContainText("Opened from a file and rechecked");
   await expect(identity).toContainText("Completed with 61 telemetry deliveries");
   await lab.getByRole("button", { name: "Play replay" }).click();
@@ -391,6 +394,11 @@ for (const width of [390, 1440]) {
     await lab.getByRole("button", { name: "Run simulation" }).click();
     await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).click();
     await lab.getByText(/^Telemetry samples/).click();
+    const metricIcons = lab.locator(".lab-metric-icon");
+    const metaIcons = lab.locator(".lab-meta-icon");
+    await expect(metricIcons).toHaveCount(5);
+    await expect(metaIcons).toHaveCount(5);
+    await expect(lab.locator('.lab-section-icon[aria-hidden="true"][focusable="false"]')).toHaveCount(7);
 
     const theme = page.getByRole("combobox", { name: "Color theme" });
     const size = page.getByRole("combobox", { name: "Text size" });
@@ -399,15 +407,23 @@ for (const width of [390, 1440]) {
       '.lab-status[data-status="UNAVAILABLE"]', '.lab-status[data-status="FAIL"]', ".lab-compare-toggle",
       '.lab-state-segment[data-state="eclipse"] > span', '.lab-state-segment[data-state="sunlight"] > span',
       '.lab-telemetry-table tr[data-fresh="false"] td', '.lab-telemetry-table tr[aria-current="true"] td',
-      ".lab-run-identity dd", ".lab-sample-links .lab-muted",
+      ".lab-run-identity dt", ".lab-run-identity dd", ".lab-run-reference", ".lab-metrics dt", ".lab-sample-links .lab-muted",
     ];
-    for (const [palette, scheme] of [["day", "light"], ["night", "dark"], ["system", "dark"]] as const) {
+    for (const [palette, scheme] of [["day", "light"], ["night", "dark"], ["system", "light"], ["system", "dark"]] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       await theme.selectOption(palette);
       await expect(page.locator("html")).toHaveAttribute("data-theme", scheme === "dark" ? "night" : "day");
       for (const textSize of ["small", "medium", "large"]) {
         await size.selectOption(textSize);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        const metricSize = await metricIcons.first().evaluate(icon => ({
+          width: icon.getBoundingClientRect().width,
+          label: parseFloat(getComputedStyle(icon.parentElement!).fontSize),
+        }));
+        const metaSize = await metaIcons.first().evaluate(icon => icon.getBoundingClientRect().width);
+        expect(Math.abs(metricSize.width - metricSize.label)).toBeLessThan(0.1);
+        expect(metaSize).toBeGreaterThan(0);
+        expect(metaSize).toBeLessThan(metricSize.width);
         for (const selector of readable) {
           const ratios = await lab.locator(selector).evaluateAll(visibleTextContrast);
           // Narrow timeline segments leave their labels out on phones.

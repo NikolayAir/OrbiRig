@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 
-import { StatusIcon } from "../OutlineIcon";
+import { OutlineIcon, StatusIcon } from "../OutlineIcon";
 import {
   FAULT_PROFILES,
   type CompletedRun,
@@ -154,32 +154,32 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
         </div>
         <dl className="lab-run-identity" aria-label="Displayed run">
           <div>
-            <dt>Fault profile</dt>
+            <dt><OutlineIcon name="settings-2" className="lab-meta-icon" />Fault profile</dt>
             <dd>{FAULT_PROFILES[run.fault_profile].label}</dd>
           </div>
           <div>
-            <dt>Source</dt>
+            <dt><OutlineIcon name="file-input" className="lab-meta-icon" />Source</dt>
             <dd>{source === "saved" ? "Opened from a file and rechecked" : "Run in this session"}</dd>
           </div>
           <div>
-            <dt>Executed</dt>
+            <dt><OutlineIcon name="clock" className="lab-meta-icon" />Executed</dt>
             <dd>
               <time dateTime={run.executed_at}>{UTC_TIME.format(new Date(run.executed_at))} UTC</time>
-              {" · "}run <span className="lab-run-id">{shortRunId(run.run_id)}</span>
+              <span className="lab-run-reference">Run <span className="lab-run-id">{shortRunId(run.run_id)}</span></span>
             </dd>
           </div>
           <div>
-            <dt>Simulation</dt>
+            <dt><OutlineIcon name="activity" className="lab-meta-icon" />Simulation</dt>
             <dd>Completed with {run.samples.length} telemetry deliveries</dd>
           </div>
           <div>
-            <dt>Verification</dt>
+            <dt><OutlineIcon name="list-checks" className="lab-meta-icon" />Verification</dt>
             <dd>{verificationSummary(run.checks)}</dd>
           </div>
         </dl>
         {baseline && (
           <p className="lab-baseline-note">
-            <span className="lab-legend-line" data-series="baseline" aria-hidden="true" />
+            <OutlineIcon name="comparison" className="lab-annotation-icon" />
             Compared with the No fault baseline executed at{" "}
             <time dateTime={baseline.evidence.executed_at}>
               {UTC_TIME.format(new Date(baseline.evidence.executed_at))} UTC
@@ -230,14 +230,14 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
           </ul>
           <StateTimeline configuration={run.configuration} samples={run.samples} selectedTime={time}
             evidenceTimes={evidenceTimes} onSeek={seek} />
-          <TelemetryChart {...chartProps} title="Battery energy" unit="Wh" minimumCeiling={50}
+          <TelemetryChart {...chartProps} title="Battery energy" titleIcon="battery-medium" unit="Wh" minimumCeiling={50}
             series={energySeries} reference={{ value: energyWh(safeThresholdJ), label: "SAFE threshold" }}
             description="Gaps mark deliveries without a new measurement. Use the simulation time slider for exact values." />
-          <TelemetryChart {...chartProps} title="Generated and consumed power" unit="W"
+          <TelemetryChart {...chartProps} title="Generated and consumed power" titleIcon="chart-combined" unit="W"
             minimumCeiling={60} series={powerSeries}
             description="Base load and payload bands add up to the total load. Use the simulation time slider for exact values." />
           {heldTimes.length > 0 && (
-            <TelemetryChart {...chartProps} title="Telemetry age at delivery" unit="s"
+            <TelemetryChart {...chartProps} title="Telemetry age at delivery" titleIcon="clock" unit="s"
               minimumCeiling={run.configuration.max_telemetry_age_s * 2}
               series={[{ kind: "bars", label: "Measurement age", tone: "age", samples: run.samples, value: ageS }]}
               reference={{ value: run.configuration.max_telemetry_age_s, label: "Age limit" }}

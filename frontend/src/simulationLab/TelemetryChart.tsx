@@ -1,4 +1,5 @@
 import { type MouseEvent, useId } from "react";
+import { OutlineIcon, type OutlineIconName } from "../OutlineIcon";
 import type { ScenarioConfiguration, TelemetrySample } from "./contract";
 import { isFresh } from "./format";
 
@@ -19,6 +20,7 @@ export type ChartSeries = LineSeries | BandSeries | BarSeries;
 interface ChartProps {
   configuration: ScenarioConfiguration;
   title: string;
+  titleIcon: OutlineIconName;
   unit: "Wh" | "W" | "s";
   description: string;
   minimumCeiling: number;
@@ -102,7 +104,7 @@ function axisValue(value: number) {
 }
 
 export function TelemetryChart({
-  configuration, title, unit, description, minimumCeiling, series, selectedTime, heldTimes, modeTimes, evidenceTimes,
+  configuration, title, titleIcon, unit, description, minimumCeiling, series, selectedTime, heldTimes, modeTimes, evidenceTimes,
   reference, onSeek,
 }: ChartProps) {
   const titleId = useId();
@@ -139,7 +141,9 @@ export function TelemetryChart({
   return (
     <figure className="lab-chart" aria-labelledby={titleId}>
       <figcaption className="lab-chart-caption">
-        <h4 id={titleId}>{title} ({unit})</h4>
+        <h4 id={titleId}>
+          <OutlineIcon name={titleIcon} className="lab-section-icon" />{title} ({unit})
+        </h4>
         <ul className="lab-legend" aria-label={`${title} series`}>
           {series.map(trace => (
             <li key={trace.tone}>

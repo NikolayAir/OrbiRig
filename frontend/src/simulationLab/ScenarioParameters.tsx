@@ -1,3 +1,4 @@
+import { OutlineIcon } from "../OutlineIcon";
 import type { ScenarioConfiguration } from "./contract";
 import { NUMBER, formatJ, formatPercent, formatWh, timeLabel } from "./format";
 
@@ -12,7 +13,7 @@ export function ScenarioParameters({ configuration }: { configuration: ScenarioC
 
   return (
     <details className="lab-parameters">
-      <summary>Scenario parameters</summary>
+      <summary><OutlineIcon name="sliders" className="lab-section-icon" />Scenario parameters</summary>
       <p className="lab-muted">
         These values are recorded in the run evidence. The requirements check the telemetry against them.
       </p>

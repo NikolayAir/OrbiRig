@@ -4,7 +4,7 @@ import { downloadEvidence } from "../downloadEvidence";
 import { EvidenceFilePicker, useEvidenceFilePicker } from "../EvidenceFilePicker";
 import { focusAndScrollToResult } from "../feedbackScroll";
 import { preventRepeatedRequestAction } from "../formHelpers";
-import { StatusIcon } from "../OutlineIcon";
+import { OutlineIcon, StatusIcon } from "../OutlineIcon";
 import { useAbandonResultFocus } from "../useAbandonResultFocus";
 import { useCancellableRequest } from "../useCancellableRequest";
 import { inspectEpsRun, runEpsSimulation } from "./api";
@@ -213,10 +213,7 @@ export function SimulationLab({ active }: { active: boolean }) {
               openLabel="Open run evidence" fileLabel="Run evidence file" openedMessage="" />
             {run && (
               <button type="button" className="secondary-action" onClick={exportRun}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-                  strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-                  <path d="M12 3v12m-5-5 5 5 5-5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
-                </svg>
+                <OutlineIcon name="download" />
                 <span>Export run evidence</span>
               </button>
             )}

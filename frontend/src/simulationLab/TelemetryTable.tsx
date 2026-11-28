@@ -1,3 +1,4 @@
+import { OutlineIcon } from "../OutlineIcon";
 import type { ScenarioConfiguration, TelemetrySample } from "./contract";
 import { NUMBER, ageS, energyWh, formatSigned, isFresh, netPowerW, timeLabel, totalLoadW } from "./format";
 
@@ -22,7 +23,10 @@ export function TelemetryTable({ configuration, samples, selectedTime, evidenceT
 
   return (
     <details className="lab-parameters lab-telemetry-table">
-      <summary>Telemetry samples ({samples.length} deliveries{stale > 0 ? `, ${stale} stale` : ""})</summary>
+      <summary>
+        <OutlineIcon name="table" className="lab-section-icon" />
+        Telemetry samples ({samples.length} deliveries{stale > 0 ? `, ${stale} stale` : ""})
+      </summary>
       <p className="lab-muted">
         Each row is one delivery in the order received. A stale row repeats the values measured at an earlier time.
       </p>

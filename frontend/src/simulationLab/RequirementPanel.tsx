@@ -1,4 +1,4 @@
-import { StatusIcon } from "../OutlineIcon";
+import { OutlineIcon, StatusIcon } from "../OutlineIcon";
 import type { CompletedRun, RequirementResult, TelemetrySample } from "./contract";
 import { NUMBER, ageS, formatWh, isFresh, timeLabel, totalLoadW } from "./format";
 
@@ -40,7 +40,9 @@ export function RequirementPanel({ run, headingId, selected, onSelect, onShowDel
 
   return (
     <section className="lab-requirements" aria-labelledby={headingId}>
-      <h4 id={headingId} tabIndex={-1}>Verification requirements</h4>
+      <h4 id={headingId} tabIndex={-1}>
+        <OutlineIcon name="list-checks" className="lab-section-icon" />Verification requirements
+      </h4>
       <p className="lab-muted lab-check-hint">
         <strong className="lab-status" data-status={run.verdict}>
           <StatusIcon status={run.verdict} />{run.verdict}
@@ -81,6 +83,7 @@ export function RequirementPanel({ run, headingId, selected, onSelect, onShowDel
                 {supporting.map(sample => (
                   <li key={sample.t_s}>
                     <button type="button" className="lab-marker-button" onClick={() => onShowDelivery(sample.t_s)}>
+                      <OutlineIcon name="crosshair" className="lab-delivery-icon" />
                       Go to {timeLabel(sample.t_s)} ({NUMBER.format(sample.t_s)} s)
                     </button>
                     <span className="lab-muted">{describeDelivery(sample)}</span>
