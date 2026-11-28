@@ -274,6 +274,7 @@
 
 .lab-section-icon,
 .lab-parameter-icon,
+.lab-table-heading-icon,
 .lab-state-icon,
 .lab-annotation-icon,
 .lab-delivery-icon {
@@ -285,6 +286,7 @@
 }
 
 .lab-parameter-icon,
+.lab-table-heading-icon,
 .lab-state-icon,
 .lab-annotation-icon,
 .lab-delivery-icon {
@@ -1079,6 +1081,15 @@ input.lab-scrubber[type="range"]:focus {
   color: var(--selected-ink);
 }
 
+.lab-telemetry-table td[data-over-limit] {
+  color: var(--negative);
+  font-weight: 650;
+}
+
+.lab-table-heading-icon {
+  display: none;
+}
+
 @container telemetry-scroll (min-width: 12rem) {
   .lab-telemetry-table tr > th:first-child {
     inset-inline-start: 0;
@@ -1092,6 +1103,12 @@ input.lab-scrubber[type="range"]:focus {
     background: var(--lab-table-row-background, var(--surface));
     position: sticky;
     z-index: 1;
+  }
+}
+
+@container telemetry-scroll (min-width: 40rem) {
+  .lab-table-heading-icon {
+    display: inline-block;
   }
 }
 

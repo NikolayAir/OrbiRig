@@ -413,6 +413,15 @@ test("keeps delivery times visible while scrolling and seeks to a supporting row
   await deliveries.press("ArrowRight");
   await expect.poll(() => deliveries.evaluate(region => region.scrollLeft)).toBeGreaterThan(0);
 
+  const clean = deliveries.getByRole("cell", { name: "Fresh", exact: true }).first();
+  const withinLimit = deliveries.getByRole("cell", { name: "Stale, within age limit" });
+  const overLimit = deliveries.getByRole("cell", { name: "Stale, over age limit" });
+  await expect(clean.locator("svg")).toHaveCount(0);
+  await expect(withinLimit.locator('svg[aria-hidden="true"]')).toHaveCount(1);
+  await expect(withinLimit).not.toHaveAttribute("data-over-limit");
+  await expect(overLimit.locator('svg[aria-hidden="true"]')).toHaveCount(2);
+  await expect(deliveries.locator("td[data-over-limit]")).toHaveCount(2);
+
   const supporting = deliveries.getByRole("button", { name: "Show 43:00 in the plots" });
   await supporting.press("Enter");
   await expect(supporting).toBeFocused();
@@ -556,6 +565,10 @@ for (const { width, parameterColumns } of [
       .getByText("Eclipse 10:00–50:00", { exact: true });
     await expect(eclipseLegend.locator('svg[aria-hidden="true"][focusable="false"]')).toHaveCount(1);
     const eclipseTrack = lab.locator('.lab-state-segment[data-state="eclipse"]');
+    const tableHeadings = lab.locator('.lab-table-heading-icon[aria-hidden="true"][focusable="false"]');
+    await expect(tableHeadings).toHaveCount(5);
+    if (width === 390) await expect(tableHeadings.first()).toBeHidden();
+    if (width === 1440) await expect(tableHeadings.first()).toBeVisible();
 
     const theme = page.getByRole("combobox", { name: "Color theme" });
     const size = page.getByRole("combobox", { name: "Text size" });
