@@ -14,7 +14,9 @@ const run: CompletedRun = {
   fault_profile: "payload_stuck_on",
   configuration: {
     duration_s: 240, sample_period_s: 60, eclipse_start_s: 60, eclipse_end_s: 180,
-    battery_capacity_j: 360_000, safe_threshold_j: 108_000,
+    battery_capacity_j: 360_000, initial_energy_j: 144_000, safe_threshold_j: 108_000,
+    sunlight_solar_power_w: 60, nominal_base_load_w: 18, safe_base_load_w: 10,
+    nominal_payload_power_w: 12, max_telemetry_age_s: 60,
   },
   target: { id: "orbirig_eps", model_version: 1, telemetry_schema_version: 1 },
   requirements_version: 1,

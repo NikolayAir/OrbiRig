@@ -9,14 +9,18 @@ from orbirig.simulation.scenario import (
     BATTERY_CAPACITY_J,
     ECLIPSE_END_S,
     ECLIPSE_START_S,
+    INITIAL_ENERGY_J,
+    MAX_TELEMETRY_AGE_S,
+    NOMINAL_BASE_LOAD_W,
+    NOMINAL_PAYLOAD_POWER_W,
+    SAFE_BASE_LOAD_W,
     SAFE_THRESHOLD_J,
     SAMPLE_PERIOD_S,
+    SUNLIGHT_SOLAR_POWER_W,
 )
 from orbirig.simulation.telemetry import TelemetrySample, validate_delivery_times
 
 REQUIREMENTS_VERSION = 1
-_INITIAL_ENERGY_J = 144_000
-_MAX_AGE_S = 60
 
 
 class CheckOutcome(StrEnum):
@@ -56,20 +60,21 @@ class _Requirement:
 _ENERGY = _Requirement(
     "PWR-001",
     "Eclipse power and energy balance",
-    "Stored energy starts at 144000 J, stays within 0 to 360000 J and follows "
-    "the clamped interval power balance. Eclipse and sunlight deliver 0 W and 60 W of solar power. "
-    "NOMINAL draws 18 W base and 12 W payload, and SAFE draws 10 W base.",
+    f"Stored energy starts at {INITIAL_ENERGY_J} J, stays within 0 to {BATTERY_CAPACITY_J} J and follows "
+    f"the clamped interval power balance. Eclipse and sunlight deliver 0 W and {SUNLIGHT_SOLAR_POWER_W} W "
+    f"of solar power. NOMINAL draws {NOMINAL_BASE_LOAD_W} W base and {NOMINAL_PAYLOAD_POWER_W} W payload, "
+    f"and SAFE draws {SAFE_BASE_LOAD_W} W base.",
 )
 _SAFE = _Requirement(
     "PWR-002",
     "SAFE entry and latch",
-    "Start in NOMINAL. Enter SAFE upon reaching 108000 J or lower or by the next sample. "
+    f"Start in NOMINAL. Enter SAFE upon reaching {SAFE_THRESHOLD_J} J or lower or by the next sample. "
     "Once entered, SAFE remains latched.",
 )
 _AGE = _Requirement(
     "PWR-003",
     "Telemetry age",
-    "Every delivery has a measurement age of 60 s or less.",
+    f"Every delivery has a measurement age of {MAX_TELEMETRY_AGE_S} s or less.",
 )
 _PAYLOAD = _Requirement(
     "PWR-004",
@@ -106,14 +111,14 @@ def _energy_balance(
             )
 
     initial = samples[0]
-    if initial.battery_energy_j != _INITIAL_ENERGY_J:
+    if initial.battery_energy_j != INITIAL_ENERGY_J:
         return _ENERGY.result(
             CheckOutcome.FAIL, f"Initial stored energy was {initial.battery_energy_j} J.", (0,),
         )
     for sample in samples:
         if not sample.is_fresh:
             continue
-        solar_w = 0 if ECLIPSE_START_S <= sample.t_s < ECLIPSE_END_S else 60
+        solar_w = 0 if ECLIPSE_START_S <= sample.t_s < ECLIPSE_END_S else SUNLIGHT_SOLAR_POWER_W
         if sample.solar_power_w != solar_w:
             return _ENERGY.result(
                 CheckOutcome.FAIL,
@@ -121,13 +126,13 @@ def _energy_balance(
                 f"The scenario calls for {solar_w} W.",
                 (sample.t_s,),
             )
-        base_w = 18 if sample.mode is OperatingMode.NOMINAL else 10
+        base_w = NOMINAL_BASE_LOAD_W if sample.mode is OperatingMode.NOMINAL else SAFE_BASE_LOAD_W
         if sample.base_load_w != base_w:
             return _ENERGY.result(
                 CheckOutcome.FAIL, f"{sample.mode} base load was {sample.base_load_w} W at {sample.t_s} s.",
                 (sample.t_s,),
             )
-        if sample.mode is OperatingMode.NOMINAL and sample.payload_power_w != 12:
+        if sample.mode is OperatingMode.NOMINAL and sample.payload_power_w != NOMINAL_PAYLOAD_POWER_W:
             return _ENERGY.result(
                 CheckOutcome.FAIL, f"NOMINAL payload drew {sample.payload_power_w} W at {sample.t_s} s.",
                 (sample.t_s,),
@@ -208,7 +213,7 @@ def _safe_transition(
 
 def _telemetry_age(samples: tuple[TelemetrySample, ...]) -> CheckResult:
     oldest = max(samples, key=lambda sample: sample.age_s)
-    overdue_times = tuple(sample.t_s for sample in samples if sample.age_s > _MAX_AGE_S)
+    overdue_times = tuple(sample.t_s for sample in samples if sample.age_s > MAX_TELEMETRY_AGE_S)
     return _AGE.result(
         CheckOutcome.FAIL if overdue_times else CheckOutcome.PASS,
         f"The maximum telemetry age was {oldest.age_s} s.",

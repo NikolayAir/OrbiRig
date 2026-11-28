@@ -61,7 +61,7 @@ A run file is a UTF-8 JSON object. Its form and versions are specific to simulat
 | `run_id` | Canonical lowercase UUID v4 identifying the attempt. |
 | `executed_at` | UTC execution start time. Canonical output uses `Z`. |
 | `scenario_id`, `fault_profile` | The configured scenario and fault. |
-| `configuration` | Scenario parameters for the timeline and plots. Integer fields are `duration_s`, `sample_period_s`, `eclipse_start_s`, `eclipse_end_s`, `battery_capacity_j` and `safe_threshold_j`. |
+| `configuration` | The scenario parameters that the checks applied. Integer timeline fields are `duration_s`, `sample_period_s`, `eclipse_start_s` and `eclipse_end_s`. Energy fields are `battery_capacity_j`, `initial_energy_j` and `safe_threshold_j`. Power fields are `sunlight_solar_power_w`, `nominal_base_load_w`, `safe_base_load_w` and `nominal_payload_power_w`; eclipse generation and SAFE payload consumption are 0 W. `max_telemetry_age_s` is the PWR-003 age limit. |
 | `target` | Object `{"id":"orbirig_eps","model_version":1,"telemetry_schema_version":1}`. |
 | `requirements_version` | Integer `1` for the independent requirements. |
 | `status` | `"completed"`, `"collection_error"` or `"invalid_telemetry"`. |
