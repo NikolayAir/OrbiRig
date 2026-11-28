@@ -230,7 +230,7 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
           </ul>
           <StateTimeline configuration={run.configuration} samples={run.samples} selectedTime={time}
             evidenceTimes={evidenceTimes} onSeek={seek} />
-          <TelemetryChart {...chartProps} title="Battery energy" titleIcon="battery-medium" unit="Wh" minimumCeiling={50}
+          <TelemetryChart {...chartProps} title="Battery energy" titleIcon="battery" unit="Wh" minimumCeiling={50}
             series={energySeries} reference={{ value: energyWh(safeThresholdJ), label: "SAFE threshold" }}
             description="Gaps mark deliveries without a new measurement. Use the simulation time slider for exact values." />
           <TelemetryChart {...chartProps} title="Generated and consumed power" titleIcon="chart-combined" unit="W"

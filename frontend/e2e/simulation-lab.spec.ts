@@ -322,6 +322,77 @@ test("keeps a signed baseline difference with its unit at 320px with Large text"
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
 
+test("aligns state tracks, simultaneous events and replay markers across viewport sizes", async ({ page }) => {
+  const lab = await openLab(page);
+  await lab.getByRole("button", { name: "Run simulation" }).click();
+  await lab.getByRole("button", { name: /PWR-004.*PASS/ }).click();
+  const slider = lab.getByRole("slider", { name: "Simulation time" });
+  const timeline = lab.getByRole("figure", { name: "State timeline" });
+  await expect(slider).toHaveValue("2400");
+  await expect(timeline.locator(".lab-state-evidence")).toHaveCount(3);
+  const axis = timeline.locator(".lab-state-axis");
+  await expect(axis.locator("span")).toHaveText(["00:00", "30:00", "60:00"]);
+
+  const size = page.getByRole("combobox", { name: "Text size" });
+  for (const textSize of ["small", "medium", "large"]) {
+    await size.selectOption(textSize);
+    for (const width of [1440, 1024, 768, 640, 480, 390, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      const rows = await timeline.locator(".lab-state-row").evaluateAll(elements => elements.map(row => {
+        const track = row.querySelector(".lab-state-track")!;
+        const bounds = track.getBoundingClientRect();
+        const style = getComputedStyle(track);
+        const label = row.querySelector(".lab-state-label")!.getBoundingClientRect();
+        const cursor = track.querySelector(".lab-state-cursor")!.getBoundingClientRect();
+        const band = track.querySelector(".lab-state-evidence")!.getBoundingClientRect();
+        const transition = track.querySelector('[data-state="safe"], [data-state="off"]')?.getBoundingClientRect();
+        return {
+          left: bounds.left, right: bounds.right, top: bounds.top, bottom: bounds.bottom,
+          timeStart: bounds.left + parseFloat(style.borderLeftWidth),
+          timeEnd: bounds.right - parseFloat(style.borderRightWidth),
+          labelLeft: label.left, labelRight: label.right, labelBottom: label.bottom,
+          cursor: cursor.left + cursor.width / 2, bandLeft: band.left, bandRight: band.right,
+          transition: transition?.left,
+        };
+      }));
+
+      const first = rows[0];
+      const position = (time: number) => first.timeStart + time / 3600 * (first.timeEnd - first.timeStart);
+      const layout = `${width}px with ${textSize} text`;
+      const { left, right } = await axis.evaluate(element => element.getBoundingClientRect().toJSON());
+      expect(left, layout).toBe(first.left);
+      expect(right, layout).toBe(first.right);
+      // The 40:00 SAFE entry and payload shutdown share the selected one-minute delivery slot.
+      for (const row of rows) {
+        expect(row.left, layout).toBe(first.left);
+        expect(row.right, layout).toBe(first.right);
+        expect(row.cursor, layout).toBeCloseTo(position(2400), 1);
+        expect(row.bandLeft, layout).toBeCloseTo(position(2370), 1);
+        expect(row.bandRight, layout).toBeCloseTo(position(2430), 1);
+        if (width <= 480) {
+          expect(row.labelLeft, layout).toBe(row.left);
+          expect(row.labelBottom, layout).toBeLessThan(row.top);
+        } else {
+          expect(row.labelRight, layout).toBeLessThan(row.left);
+          expect(row.labelBottom, layout).toBeLessThanOrEqual(row.bottom);
+        }
+      }
+      expect(rows[1].transition, layout).toBeCloseTo(position(2400), 1);
+      expect(rows[2].transition, layout).toBeCloseTo(position(2400), 1);
+    }
+  }
+
+  await page.setViewportSize({ width: 768, height: 900 });
+  const tracks = timeline.locator(".lab-state-track");
+  const safeMarker = lab.getByRole("button", { name: "SAFE observed at 40:00" });
+  for (const track of await tracks.all()) {
+    await track.click();
+    await expect(slider).toHaveValue("1800");
+    await safeMarker.click();
+    await expect(slider).toHaveValue("2400");
+  }
+});
+
 for (const { width, scale, columns } of [
   { width: 1440, scale: 100, columns: 3 },
   { width: 1024, scale: 100, columns: 3 },
@@ -432,7 +503,7 @@ for (const width of [390, 1440]) {
     const readable = [
       ".lab-metric-flag", ".lab-metrics .lab-metric-value", ".lab-metric-baseline", ".lab-sample-status, .lab-held-note",
       '.lab-status[data-status="UNAVAILABLE"]', '.lab-status[data-status="FAIL"]', ".lab-compare-toggle",
-      '.lab-state-segment[data-state="eclipse"] > span', '.lab-state-segment[data-state="sunlight"] > span',
+      ".lab-state-axis", '.lab-state-segment[data-state="eclipse"] > span', '.lab-state-segment[data-state="sunlight"] > span',
       '.lab-telemetry-table tr[data-fresh="false"] td', '.lab-telemetry-table tr[aria-current="true"] td',
       ".lab-run-identity dt", ".lab-run-identity dd", ".lab-run-reference", ".lab-metrics dt", ".lab-sample-links .lab-muted",
     ];

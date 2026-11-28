@@ -57,6 +57,8 @@ export function StateTimeline({ configuration, samples, selectedTime, evidenceTi
   const titleId = useId();
   const { duration_s: durationS, sample_period_s: intervalS } = configuration;
   const percent = (time: number) => `${time / durationS * 100}%`;
+  const intervalPosition = (start: number, end: number) => ({ left: percent(start), width: percent(end - start) });
+  const halfStep = intervalS / 2;
   const rows = [
     { name: "Illumination", icon: "sun", source: "scenario", segments: illuminationSegments(configuration) },
     {
@@ -70,9 +72,10 @@ export function StateTimeline({ configuration, samples, selectedTime, evidenceTi
   ] as const;
 
   function seekFromTrack(event: MouseEvent<HTMLDivElement>) {
-    const rect = event.currentTarget.getBoundingClientRect();
-    if (!rect.width) return;
-    const fraction = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    const track = event.currentTarget;
+    if (!track.clientWidth) return;
+    const x = event.clientX - track.getBoundingClientRect().left - track.clientLeft;
+    const fraction = Math.max(0, Math.min(1, x / track.clientWidth));
     onSeek(Math.round(fraction * durationS / intervalS) * intervalS);
   }
 
@@ -100,18 +103,21 @@ export function StateTimeline({ configuration, samples, selectedTime, evidenceTi
               {row.segments.map(segment => (
                 <span key={segment.start} className="lab-state-segment" data-state={segment.state}
                   title={`${segment.label}, ${timeLabel(segment.start)}–${timeLabel(segment.end)}`}
-                  style={{ left: percent(segment.start), width: percent(segment.end - segment.start) }}>
+                  style={intervalPosition(segment.start, segment.end)}>
                   {(segment.end - segment.start) / durationS >= 0.08 && <span>{segment.label}</span>}
                 </span>
               ))}
               {evidenceTimes.map(time => (
                 <span key={time} className="lab-state-evidence"
-                  style={{ left: percent(Math.max(0, time - intervalS / 2)), width: percent(intervalS) }} />
+                  style={intervalPosition(Math.max(0, time - halfStep), Math.min(durationS, time + halfStep))} />
               ))}
               <span className="lab-state-cursor" style={{ left: percent(selectedTime) }} />
             </div>
           </div>
         ))}
+        <div className="lab-state-axis" aria-hidden="true">
+          {[0, durationS / 2, durationS].map(time => <span key={time}>{timeLabel(time)}</span>)}
+        </div>
       </div>
     </figure>
   );
