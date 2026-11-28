@@ -33,6 +33,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await expect(summary).toContainText("36.7 Wh");
   await expect(summary).toContainText("132,000 J · 36.7% of capacity");
   await lab.getByText("Scenario parameters").click();
+  await expect(lab.getByRole("heading", { name: "Telemetry age at delivery (s)" })).toHaveCount(0);
   await expect(lab.getByText("30 W: base 18 W and payload 12 W")).toBeVisible();
   await expect(lab.getByText(/Entering SAFE sheds the 12 W payload and 8 W of base load/)).toBeVisible();
   await lab.getByText("Scenario parameters").click();
@@ -80,6 +81,9 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await expect(lab.getByText(/^Operating mode \(observed\)/)).toHaveText(
     "Operating mode (observed): NOMINAL 00:00–40:00, SAFE 40:00–41:00, Not observed 41:00–44:00, SAFE 44:00–60:00.",
   );
+  const ageBars = lab.locator(".lab-series-bar");
+  await expect(ageBars).toHaveCount(3);
+  await expect(lab.locator('.lab-series-bar[data-over-limit="true"]')).toHaveCount(2);
   await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).click();
   await expect(timings).toHaveValue("2520");
   await expect(lab.getByText(/Age 120 s at delivery, above the 60 s limit/)).toBeVisible();

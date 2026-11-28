@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { ScenarioConfiguration, TelemetrySample } from "./contract";
 import { StateTimeline } from "./StateTimeline";
+import { TelemetryChart } from "./TelemetryChart";
 
 const configuration = {
   duration_s: 300, sample_period_s: 60, eclipse_start_s: 60, eclipse_end_s: 240, max_telemetry_age_s: 60,
@@ -34,5 +35,23 @@ describe("State timeline", () => {
     expect(screen.getByText(/^Payload \(observed\)/)).toHaveTextContent(
       "Payload (observed): On (12 W) 00:00–02:00, Off 02:00–03:00, Not observed 03:00–05:00.",
     );
+  });
+});
+
+describe("Telemetry age plot", () => {
+  it("draws every delivery and marks only ages above the limit", () => {
+    const { container } = render(
+      <TelemetryChart configuration={{ ...configuration, eclipse_start_s: 0, eclipse_end_s: 60 }}
+        title="Telemetry age at delivery" unit="s" description="Test." minimumCeiling={120}
+        series={[{ label: "Measurement age", tone: "age", samples, value: value => value.t_s - value.sampled_at_s,
+          bars: true }]}
+        reference={{ value: 60, label: "Age limit" }} selectedTime={0} heldTimes={[]} modeTimes={[]}
+        evidenceTimes={[]} onSeek={() => undefined} />,
+    );
+    const bars = Array.from(container.querySelectorAll(".lab-series-bar"),
+      bar => [bar.getAttribute("height"), bar.getAttribute("data-over-limit")]);
+    // The 0 to 125 s axis uses 1.2 px per second on the 150 px plot.
+    expect(bars).toEqual([["72", "false"], ["144", "true"]]);
+    expect(screen.getByText("Above the limit")).toBeInTheDocument();
   });
 });

@@ -844,6 +844,23 @@ input.lab-scrubber[type="range"]:focus {
   position: absolute;
 }
 
+.lab-series-bar {
+  fill: var(--accent);
+}
+
+.lab-series-bar[data-over-limit="true"] {
+  fill: var(--negative);
+}
+
+.lab-legend-swatch[data-series="age"] {
+  background: var(--accent);
+}
+
+.lab-legend-swatch[data-series="over-limit"] {
+  background: var(--negative);
+  border-color: var(--negative);
+}
+
 .lab-x-ticks {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr)) 0px;
@@ -1070,6 +1087,14 @@ input.lab-scrubber[type="range"]:focus {
 
   .lab-legend-swatch {
     border-color: CanvasText;
+  }
+
+  .lab-series-bar {
+    fill: CanvasText;
+  }
+
+  .lab-series-bar[data-over-limit="true"] {
+    fill: Highlight;
   }
 
   .lab-state-segment {

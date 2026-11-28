@@ -6,7 +6,7 @@ import {
   type RequirementResult,
   type TelemetrySample,
 } from "./contract";
-import { NUMBER, energyWh, isFresh, timeLabel, totalLoadW } from "./format";
+import { NUMBER, ageS, energyWh, isFresh, timeLabel, totalLoadW } from "./format";
 import { UTC_TIME } from "./RunDetails";
 import { ScenarioParameters } from "./ScenarioParameters";
 import type { Baseline } from "./SimulationLab";
@@ -232,6 +232,13 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
           <TelemetryChart {...chartProps} title="Generated and consumed power" unit="W"
             minimumCeiling={60} series={powerSeries}
             description="Base load and payload bands add up to the total load. Use the simulation time slider for exact values." />
+          {heldTimes.length > 0 && (
+            <TelemetryChart {...chartProps} title="Telemetry age at delivery" unit="s"
+              minimumCeiling={run.configuration.max_telemetry_age_s * 2}
+              series={[{ label: "Measurement age", tone: "age", samples: run.samples, value: ageS, bars: true }]}
+              reference={{ value: run.configuration.max_telemetry_age_s, label: "Age limit" }}
+              description={`Each bar is the time from measurement to delivery. Deliveries above ${run.configuration.max_telemetry_age_s} s exceed the age limit.`} />
+          )}
         </div>
         <section className="lab-requirements" aria-labelledby={requirementsId}>
           <h4 id={requirementsId} tabIndex={-1}>Verification requirements</h4>

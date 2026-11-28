@@ -2,7 +2,7 @@ import { type MouseEvent, useId } from "react";
 import type { ScenarioConfiguration, TelemetrySample } from "./contract";
 import { isFresh } from "./format";
 
-export type SeriesTone = "current" | "baseline" | "solar" | "load" | "baseline-load" | "base" | "payload";
+export type SeriesTone = "current" | "baseline" | "solar" | "load" | "baseline-load" | "base" | "payload" | "age";
 
 export interface ChartSeries {
   label: string;
@@ -12,12 +12,14 @@ export interface ChartSeries {
   stepped?: boolean;
   // Fill a stepped band from this lower value up to value(), stacking it on another band.
   areaFrom?: (sample: TelemetrySample) => number;
+  // Draw one bar per delivery, including deliveries that repeat an earlier measurement.
+  bars?: boolean;
 }
 
 interface ChartProps {
   configuration: ScenarioConfiguration;
   title: string;
-  unit: "Wh" | "W";
+  unit: "Wh" | "W" | "s";
   description: string;
   minimumCeiling: number;
   series: readonly ChartSeries[];
@@ -33,7 +35,7 @@ const WIDTH = 600;
 const HEIGHT = 150;
 
 function yTicks(series: ChartProps["series"], minimumCeiling: number) {
-  const values = series.flatMap(line => line.samples.filter(isFresh).map(line.value));
+  const values = series.flatMap(line => line.samples.filter(sample => line.bars || isFresh(sample)).map(line.value));
   const low = Math.min(0, ...values);
   const high = Math.max(minimumCeiling, ...values);
   const roughStep = (high - low) / 5;
@@ -114,7 +116,9 @@ export function TelemetryChart({
   const x = (time: number) => time / durationS * WIDTH;
   const selectedIndex = selectedTime / intervalS;
   const areas = series.filter(line => line.areaFrom);
-  const lines = series.filter(line => !line.areaFrom);
+  const bars = series.filter(line => line.bars);
+  const lines = series.filter(line => !line.areaFrom && !line.bars);
+  const barWidth = x(intervalS) * 0.45;
 
   function slot(time: number) {
     const halfStep = intervalS / 2;
@@ -138,11 +142,15 @@ export function TelemetryChart({
         <ul className="lab-legend" aria-label={`${title} series`}>
           {series.map(line => (
             <li key={line.tone}>
-              <span className={line.areaFrom ? "lab-legend-swatch" : "lab-legend-line"} data-series={line.tone}
+              <span className={line.areaFrom || line.bars ? "lab-legend-swatch" : "lab-legend-line"}
+                data-series={line.tone}
                 aria-hidden="true" />
               {line.label}
             </li>
           ))}
+          {reference && bars.length > 0 && (
+            <li><span className="lab-legend-swatch" data-series="over-limit" aria-hidden="true" />Above the limit</li>
+          )}
           {reference && (
             <li><span className="lab-legend-line lab-reference-key" aria-hidden="true" />{reference.label}</li>
           )}
@@ -182,6 +190,14 @@ export function TelemetryChart({
             <path key={area.tone} className="lab-series-area" data-series={area.tone}
               fill={area.tone === "payload" ? `url(#${hatchId})` : undefined} d={areaPath(area, x, y)} />
           ))}
+          {bars.flatMap(bar => bar.samples.map(sample => {
+            const value = bar.value(sample);
+            return value > 0 && (
+              <rect key={`${bar.tone}-${sample.t_s}`} className="lab-series-bar" data-series={bar.tone}
+                data-over-limit={reference !== undefined && value > reference.value}
+                x={x(sample.t_s) - barWidth / 2} width={barWidth} y={y(value)} height={y(0) - y(value)} />
+            );
+          }))}
           {reference && (
             <line className="lab-reference-line" x1={0} x2={WIDTH}
               y1={y(reference.value)} y2={y(reference.value)} />
