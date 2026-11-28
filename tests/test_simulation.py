@@ -3,6 +3,7 @@
 import json
 from dataclasses import replace
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import cast
 
 import pytest
@@ -29,6 +30,12 @@ from orbirig.simulation.telemetry import (
 RUN_ID = "00000000-0000-4000-8000-000000000001"
 EXECUTED_AT = datetime(2026, 11, 27, 10, 0, tzinfo=UTC)
 REQUEST = SimulationRequest("eps_eclipse", FaultProfile.NONE)
+
+
+@pytest.fixture(scope="module")
+def version_one_run_results() -> dict:
+    path = Path(__file__).with_name("fixtures") / "simulation-run-v1-results.json"
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def _eps_samples(*, stuck_payload: bool = False) -> list[dict[str, object]]:
@@ -439,6 +446,33 @@ def test_canonical_run_roundtrip_recomputes_results_independently_of_fault() -> 
     assert replay.verdict == "FAIL"
 
 
+def test_inconclusive_run_roundtrip_preserves_canonical_checks(version_one_run_results) -> None:
+    samples = _eps_samples()
+    _stale(samples, 2460, 2400)
+    run = _verified(samples)
+    canonical = serialize_simulation_run(run)
+    document = json.loads(canonical)
+
+    assert document["status"] == "completed"
+    assert document["verdict"] == "INCONCLUSIVE"
+    assert document["checks"] == version_one_run_results["inconclusive_checks"]
+    reopened = deserialize_simulation_run(canonical.encode("utf-8"))
+    assert reopened == run
+    assert serialize_simulation_run(reopened) == canonical
+
+
+def test_run_evidence_accepts_the_byte_limit_and_rejects_larger_files() -> None:
+    run = _verified()
+    raw = serialize_simulation_run(run).encode("utf-8")
+    limit = 128 * 1024
+    at_limit = raw.ljust(limit, b" ")
+
+    assert len(at_limit) == limit
+    assert deserialize_simulation_run(at_limit) == run
+    with pytest.raises(SimulationEvidenceError, match="run evidence exceeds the byte limit"):
+        deserialize_simulation_run(at_limit + b" ")
+
+
 @pytest.mark.parametrize(
     "field,value",
     [
@@ -476,16 +510,20 @@ def test_replay_rejects_edited_observations_and_derived_check_values() -> None:
         deserialize_simulation_run(_json_bytes(document))
 
 
-@pytest.mark.parametrize(
-    "code,status",
-    [(DiagnosticCode.TARGET_TIMED_OUT, "collection_error"),
-     (DiagnosticCode.INVALID_TELEMETRY, "invalid_telemetry")],
-)
-def test_unsuccessful_runs_roundtrip_without_fabricating_a_verdict(code, status) -> None:
+@pytest.mark.parametrize("code", tuple(DiagnosticCode))
+def test_unsuccessful_runs_roundtrip_without_fabricating_a_verdict(
+    code: DiagnosticCode, version_one_run_results,
+) -> None:
     run = SimulationRun(RUN_ID, EXECUTED_AT, REQUEST, diagnostic=code)
     raw = serialize_simulation_run(run).encode()
     document = json.loads(raw)
+    status = "invalid_telemetry" if code is DiagnosticCode.INVALID_TELEMETRY else "collection_error"
+
     assert document["status"] == status
+    assert document["diagnostic"] == {
+        "code": code.value,
+        "message": version_one_run_results["diagnostic_messages"][code.value],
+    }
     assert document["samples"] == document["checks"] == []
     assert document["verdict"] is None
     assert deserialize_simulation_run(raw) == run

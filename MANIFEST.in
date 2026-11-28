@@ -1,7 +1,8 @@
 include scripts/verify_distributions.py
 include scripts/check_installed_core.py
-# Extracted source archives must also contain the program run by subprocess tests.
+# Extracted source archives must also contain these test fixtures.
 include tests/fixtures/subprocess_observation_peer.py
+include tests/fixtures/simulation-run-v1-results.json
 # Stateful integration tests also run the independent example target from the archive.
 include examples/stateful_target.py
 # Optional cross-language tests need source files, never .NET build output.
