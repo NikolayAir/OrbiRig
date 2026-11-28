@@ -622,10 +622,37 @@ input.lab-scrubber[type="range"]:focus {
   --legend-pattern: dashed;
 }
 
-.lab-chart [data-series="payload"] {
+.lab-chart [data-series="baseline-load"] {
   --series-colour: var(--muted);
-  --series-dash: 2 4;
-  --legend-pattern: dotted;
+  --series-dash: 6 4;
+  --legend-pattern: dashed;
+}
+
+.lab-legend-swatch {
+  border: 1px solid var(--accent);
+  border-radius: 0.15rem;
+  display: inline-block;
+  flex: none;
+  block-size: 0.8rem;
+  inline-size: 1.2rem;
+}
+
+.lab-legend-swatch[data-series="base"] {
+  background: color-mix(in srgb, var(--muted) 32%, transparent);
+  border-color: var(--muted);
+}
+
+.lab-legend-swatch[data-series="payload"] {
+  background: repeating-linear-gradient(-45deg, var(--accent) 0 1px, transparent 1px 4px);
+}
+
+.lab-series-area[data-series="base"] {
+  fill: color-mix(in srgb, var(--muted) 32%, transparent);
+}
+
+.lab-hatch-line {
+  stroke: var(--accent);
+  stroke-width: 1.4;
 }
 
 .lab-reference-key {
@@ -924,6 +951,19 @@ input.lab-scrubber[type="range"]:focus {
   .lab-eclipse-band,
   .lab-held-band {
     fill: Highlight;
+  }
+
+  .lab-series-area[data-series="base"] {
+    fill: none;
+    stroke: GrayText;
+  }
+
+  .lab-hatch-line {
+    stroke: GrayText;
+  }
+
+  .lab-legend-swatch {
+    border-color: CanvasText;
   }
 
   .lab-check[aria-pressed="true"],

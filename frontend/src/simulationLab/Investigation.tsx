@@ -6,7 +6,7 @@ import {
   type RequirementResult,
   type TelemetrySample,
 } from "./contract";
-import { NUMBER, energyWh, isFresh, timeLabel } from "./format";
+import { NUMBER, energyWh, isFresh, timeLabel, totalLoadW } from "./format";
 import { UTC_TIME } from "./RunDetails";
 import { ScenarioParameters } from "./ScenarioParameters";
 import type { Baseline } from "./SimulationLab";
@@ -85,12 +85,20 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
   if (comparison) {
     energySeries.unshift({ label: "Baseline", tone: "baseline", samples: comparison.samples, value: storedWh });
   }
+  // Stack the payload on the base load so the bands add up to the total load line.
   const powerSeries: ChartSeries[] = [
-    { label: "Solar", tone: "solar", samples: run.samples, value: value => value.solar_power_w, stepped: true },
-    { label: "Total load", tone: "load", samples: run.samples,
-      value: value => value.base_load_w + value.payload_power_w, stepped: true },
-    { label: "Payload", tone: "payload", samples: run.samples, value: value => value.payload_power_w, stepped: true },
+    { label: "Base load", tone: "base", samples: run.samples, value: value => value.base_load_w,
+      areaFrom: () => 0, stepped: true },
+    { label: "Payload", tone: "payload", samples: run.samples, value: totalLoadW,
+      areaFrom: value => value.base_load_w, stepped: true },
+    { label: "Solar generation", tone: "solar", samples: run.samples, value: value => value.solar_power_w,
+      stepped: true },
+    { label: "Total load", tone: "load", samples: run.samples, value: totalLoadW, stepped: true },
   ];
+  if (comparison) {
+    powerSeries.push({ label: "Baseline total load", tone: "baseline-load", samples: comparison.samples,
+      value: totalLoadW, stepped: true });
+  }
 
   useEffect(() => {
     if (!playing || !active) return;
@@ -216,9 +224,11 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
             {evidenceTimes.length > 0 && <li><span className="lab-evidence-key" aria-hidden="true" />Supporting samples</li>}
           </ul>
           <TelemetryChart {...chartProps} title="Battery energy" unit="Wh" minimumCeiling={50}
-            series={energySeries} reference={{ value: energyWh(safeThresholdJ), label: "SAFE threshold" }} />
+            series={energySeries} reference={{ value: energyWh(safeThresholdJ), label: "SAFE threshold" }}
+            description="Gaps mark deliveries without a new measurement. Use the simulation time slider for exact values." />
           <TelemetryChart {...chartProps} title="Generated and consumed power" unit="W"
-            minimumCeiling={60} series={powerSeries} />
+            minimumCeiling={60} series={powerSeries}
+            description="Base load and payload bands add up to the total load. Use the simulation time slider for exact values." />
         </div>
         <section className="lab-requirements" aria-labelledby={requirementsId}>
           <h4 id={requirementsId} tabIndex={-1}>Verification requirements</h4>

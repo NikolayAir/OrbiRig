@@ -42,7 +42,7 @@ afterEach(cleanup);
 describe("Telemetry chart gaps", () => {
   it("breaks the battery line and only marks a fresh measurement at the selected time", () => {
     const energyChart = (selectedTime: number) => (
-      <TelemetryChart {...chartProps} title="Battery energy" unit="Wh" minimumCeiling={50}
+      <TelemetryChart {...chartProps} title="Battery energy" unit="Wh" description="Test." minimumCeiling={50}
         series={[{ label: "Selected run", tone: "current", samples, value: sample => sample.battery_energy_j / 3600 }]}
         selectedTime={selectedTime} />
     );
@@ -66,7 +66,7 @@ describe("Telemetry chart gaps", () => {
 
   it("plots the last fresh power through its interval before leaving a gap", () => {
     render(
-      <TelemetryChart {...chartProps} title="Power" unit="W" minimumCeiling={60}
+      <TelemetryChart {...chartProps} title="Power" unit="W" description="Test." minimumCeiling={60}
         series={[{ label: "Total load", tone: "load", samples,
           value: sample => sample.base_load_w + sample.payload_power_w, stepped: true }]}
         selectedTime={2400} />,
@@ -79,5 +79,27 @@ describe("Telemetry chart gaps", () => {
     expect(beforeGap.slice(-6)).toEqual(["H", "400", "V", "125", "H", "410"]);
     expect(afterGap.slice(2, 5)).toEqual(["125", "H", "450"]);
     expect(Number(afterGap[1])).toBeCloseTo(440);
+  });
+
+  it("stacks a band between its lower and upper values without filling the gap", () => {
+    const bandSamples = [
+      { ...samples[0], base_load_w: 18 },
+      { ...samples[1], base_load_w: 10 },
+      { ...samples[2], sampled_at_s: 60, base_load_w: 10 },
+      { ...samples[3], base_load_w: 10 },
+      { ...samples[4], base_load_w: 10 },
+    ];
+    render(
+      <TelemetryChart {...chartProps} configuration={{ ...chartProps.configuration, duration_s: 240,
+        eclipse_start_s: 0, eclipse_end_s: 60 }} title="Power" unit="W" description="Test." minimumCeiling={20}
+        series={[{ label: "Base load", tone: "base", samples: bandSamples,
+          value: sample => sample.base_load_w, stepped: true, areaFrom: () => 0 }]}
+        heldTimes={[120]} modeTimes={[]} selectedTime={0} />,
+    );
+    const powerPlot = screen.getByRole("img", { name: /Power in W/ });
+    expect(powerPlot.querySelector("path.lab-series-area")?.getAttribute("d")).toBe(
+      "M 0 15 L 150 15 L 150 75 L 300 75 L 300 150 L 150 150 L 150 150 L 0 150 Z "
+      + "M 450 75 L 600 75 L 600 75 L 600 75 L 600 150 L 600 150 L 600 150 L 450 150 Z",
+    );
   });
 });
