@@ -28,7 +28,6 @@ from orbirig.simulation.telemetry import (
     TELEMETRY_FORMAT_VERSION,
     TelemetrySample,
     parse_samples,
-    validate_delivery_times,
 )
 
 RUN_SCHEMA_VERSION = 1
@@ -109,7 +108,6 @@ class SimulationRun:
         validate_execution_metadata(execution_id=self.run_id, executed_at=self.executed_at)
 
         if self.diagnostic is None:
-            validate_delivery_times(self.samples)
             checks = evaluate_eps_requirements(self.samples)
             object.__setattr__(self, "status", RunStatus.COMPLETED)
             object.__setattr__(self, "checks", checks)

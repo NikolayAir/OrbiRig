@@ -151,6 +151,13 @@ def test_direct_evaluation_requires_complete_ordered_deliveries(indices) -> None
         evaluate_eps_requirements(tuple(samples[index] for index in indices))
 
 
+def test_completed_run_rejects_an_incomplete_timeline() -> None:
+    samples = deserialize_eps_telemetry(_json_bytes(_telemetry()))
+
+    with pytest.raises(TelemetryValidationError, match="61 delivery times in order"):
+        SimulationRun(RUN_ID, EXECUTED_AT, REQUEST, samples=samples[:-1])
+
+
 def test_verdict_requires_one_result_per_requirement() -> None:
     checks = _verified().checks
     invalid_sets = (
