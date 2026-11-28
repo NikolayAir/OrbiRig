@@ -85,6 +85,7 @@ def test_energy_is_limited_at_both_capacity_bounds(energy_j, net_power_w, expect
 
 def test_stale_telemetry_replays_the_complete_first_safe_measurement(tmp_path):
     samples = _telemetry(tmp_path, "stale_telemetry")["samples"]
+    replayed_times_s = (2_460, 2_520, 2_580)
     assert [sample["t_s"] for sample in samples] == list(range(0, 3_601, 60))
     assert [sample["sampled_at_s"] for sample in samples] == [
         *range(0, 2_460, 60), 2_400, 2_400, 2_400, *range(2_640, 3_601, 60),
@@ -94,8 +95,13 @@ def test_stale_telemetry_replays_the_complete_first_safe_measurement(tmp_path):
         "t_s": 2_400, "sampled_at_s": 2_400, "battery_energy_j": 108_000,
         "solar_power_w": 0, "base_load_w": 10, "payload_power_w": 0, "mode": "SAFE",
     }
-    for delivery_s in (2_400, 2_460, 2_520, 2_580):
+    for delivery_s in (2_400, *replayed_times_s):
         assert by_time[delivery_s] == {**first_safe, "t_s": delivery_s}
+
+    baseline = _telemetry(tmp_path, "none")["samples"]
+    for sample, baseline_sample in zip(samples, baseline, strict=True):
+        if sample["t_s"] not in replayed_times_s:
+            assert sample == baseline_sample, f"Unexpected change at {sample['t_s']} s"
 
     # Four 60 s intervals elapse before the next fresh measurement.
     assert by_time[2_640] == {
