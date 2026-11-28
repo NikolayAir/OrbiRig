@@ -215,7 +215,10 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
       <div className="lab-evidence-layout">
         <div className="lab-plots">
           <ul className="lab-timeline-key" aria-label="Timeline markers">
-            <li><span className="lab-eclipse-key" aria-hidden="true" />Eclipse {timeLabel(eclipseStartS)}–{timeLabel(eclipseEndS)}</li>
+            <li>
+              <OutlineIcon name="eclipse" className="lab-eclipse-icon" />
+              Eclipse {timeLabel(eclipseStartS)}–{timeLabel(eclipseEndS)}
+            </li>
             {changes.map(change => (
               <li key={change.t_s}>
                 <button type="button" className="lab-marker-button" onClick={() => seek(change.t_s)}>

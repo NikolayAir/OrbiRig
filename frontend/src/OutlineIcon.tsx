@@ -13,6 +13,13 @@ const ICONS = {
   cpu: <path d="M6 6h12v12H6zM9 9h6v6H9zM9 3v3m6-3v3m-6 12v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3" />,
   crosshair: <>{CIRCLE}<path d="M12 3v5m0 8v5M3 12h5m8 0h5" /></>,
   download: <path d="M12 3v12m-5-5 5 5 5-5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />,
+  eclipse: <>
+    <circle cx="12" cy="12" r="5.25" fill="var(--lab-eclipse-disc)" stroke="none" />
+    <circle cx="12" cy="12" r="5.9" stroke="var(--lab-eclipse-ring)" strokeWidth="1.1" />
+    <circle cx="12" cy="12" r="8.15" stroke="var(--lab-eclipse-corona)" strokeWidth="0.75" />
+    <path stroke="var(--lab-eclipse-corona)" strokeWidth="0.9"
+      d="M12 1v1.6m0 18.8V23M1 12h1.6m18.8 0H23M4.2 4.2l1.15 1.15M18.65 18.65l1.15 1.15M19.8 4.2l-1.15 1.15M5.35 18.65l-1.15 1.15" />
+  </>,
   "file-input": <path d="M14 3H6a1 1 0 0 0-1 1v3m0 10v3a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1V9l-6-6Zm0 0v6h6M2 12h10m-3-3 3 3-3 3" />,
   info: <>{CIRCLE}<path d="M12 11v5m0-8h.01" /></>,
   layers: <path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5" />,

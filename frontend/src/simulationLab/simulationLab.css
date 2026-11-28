@@ -203,6 +203,9 @@
 
 .lab-investigation {
   --lab-eclipse: color-mix(in srgb, var(--selected-soft) 72%, var(--soft));
+  --lab-eclipse-disc: color-mix(in srgb, var(--lab-eclipse) 16%, black);
+  --lab-eclipse-corona: color-mix(in srgb, var(--muted) 75%, var(--lab-eclipse));
+  --lab-eclipse-ring: color-mix(in srgb, var(--lab-eclipse-corona) 65%, white);
   --lab-held: var(--control-line);
   --lab-evidence: var(--accent);
   --lab-plot-height: clamp(8rem, 15cqi, 10rem);
@@ -624,7 +627,6 @@ input.lab-scrubber[type="range"]:focus {
   gap: 0.4rem;
 }
 
-.lab-eclipse-key,
 .lab-held-key,
 .lab-evidence-key {
   border: 1px solid var(--control-line);
@@ -635,10 +637,14 @@ input.lab-scrubber[type="range"]:focus {
   block-size: 0.8rem;
 }
 
-.lab-eclipse-key,
 .lab-eclipse-band {
-  background: var(--lab-eclipse);
   fill: var(--lab-eclipse);
+}
+
+.lab-eclipse-icon {
+  block-size: 1.2rem;
+  flex: none;
+  inline-size: 1.2rem;
 }
 
 .lab-held-key {

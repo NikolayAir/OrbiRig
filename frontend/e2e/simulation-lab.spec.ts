@@ -497,6 +497,10 @@ for (const width of [390, 1440]) {
     await expect(metricIcons).toHaveCount(5);
     await expect(metaIcons).toHaveCount(5);
     await expect(lab.locator('.lab-section-icon[aria-hidden="true"][focusable="false"]')).toHaveCount(7);
+    const eclipseLegend = lab.getByRole("list", { name: "Timeline markers" })
+      .getByText("Eclipse 10:00–50:00", { exact: true });
+    await expect(eclipseLegend.locator('svg[aria-hidden="true"][focusable="false"]')).toHaveCount(1);
+    const eclipseTrack = lab.locator('.lab-state-segment[data-state="eclipse"]');
 
     const theme = page.getByRole("combobox", { name: "Color theme" });
     const size = page.getByRole("combobox", { name: "Text size" });
@@ -504,6 +508,7 @@ for (const width of [390, 1440]) {
       ".lab-metric-flag", ".lab-metrics .lab-metric-value", ".lab-metric-baseline", ".lab-sample-status, .lab-held-note",
       '.lab-status[data-status="UNAVAILABLE"]', '.lab-status[data-status="FAIL"]', ".lab-compare-toggle",
       ".lab-state-axis", '.lab-state-segment[data-state="eclipse"] > span', '.lab-state-segment[data-state="sunlight"] > span',
+      ".lab-timeline-key > li:first-child",
       '.lab-telemetry-table tr[data-fresh="false"] td', '.lab-telemetry-table tr[aria-current="true"] td',
       ".lab-run-identity dt", ".lab-run-identity dd", ".lab-run-reference", ".lab-metrics dt", ".lab-sample-links .lab-muted",
     ];
@@ -522,6 +527,8 @@ for (const width of [390, 1440]) {
         expect(Math.abs(metricSize.width - metricSize.label)).toBeLessThan(0.1);
         expect(metaSize).toBeGreaterThan(0);
         expect(metaSize).toBeLessThan(metricSize.width);
+        const eclipseShade = await eclipseTrack.evaluate(segment => getComputedStyle(segment).backgroundColor);
+        await expect(lab.locator(".lab-eclipse-band").first()).toHaveCSS("fill", eclipseShade);
         for (const selector of readable) {
           const ratios = await lab.locator(selector).evaluateAll(visibleTextContrast);
           // Narrow timeline segments leave their labels out on phones.
