@@ -38,6 +38,8 @@ The Lab keeps the last result when you switch workflows. Selecting a different *
 
 **Open run evidence** is unavailable while a request is pending. If the request is still pending after half a second, **Cancel request** appears and can stop the browser from waiting. A simulation that has already started can continue on the server, which handles one run at a time. If the server is busy with a run, the Lab keeps the previous result visible and asks you to try again shortly.
 
+If the Lab cannot reach the simulation service, it shows a connection message and keeps the previous result available while you try again.
+
 ![Stale telemetry at 42 minutes: repeated values and their age, the state timeline, energy, power and age plots, and the failed freshness requirement with its supporting deliveries](images/orbirig-simulation-lab.png)
 
 See the [EPS simulation verification guide](simulation-verification.md) for the model, HTTP endpoints and run format.

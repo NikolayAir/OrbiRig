@@ -137,6 +137,10 @@ function isRunEvidence(value: unknown): value is RunEvidence {
       : typeof value.diagnostic.code === "string" && COLLECTION_ERROR_CODES.has(value.diagnostic.code));
 }
 
+const UNREACHABLE = "The simulation service could not be reached. Check that the server is running and try again.";
+// A proxy or gateway answers with one of these when the Python service does not respond.
+const GATEWAY_STATUSES = [502, 503, 504];
+
 async function requestSimulation(
   operation: "run" | "inspect", body: string, signal: AbortSignal, profile?: FaultProfile,
 ): Promise<SimulationResponse> {
@@ -151,14 +155,18 @@ async function requestSimulation(
     const evidenceJson = await response.text();
     if (response.status === 200 || (response.status === 502 && !inspecting)) {
       let evidence: unknown;
-      try { evidence = JSON.parse(evidenceJson); } catch { /* Checked below. */ }
+      let isJson = true;
+      try { evidence = JSON.parse(evidenceJson); } catch { isJson = false; }
       if (isRunEvidence(evidence)
         && (inspecting || (evidence.fault_profile === profile
           && (response.status === 200) === (evidence.status === "completed")))) {
         return { kind: "evidence", evidence, evidenceJson };
       }
+      // The API reports a failed collection as JSON evidence. A text or HTML 502 comes from a proxy.
+      if (response.status === 502 && !isJson) return { kind: "error", message: UNREACHABLE };
       return { kind: "error", message: "The server did not return compatible run evidence." };
     }
+    if (GATEWAY_STATUSES.includes(response.status)) return { kind: "error", message: UNREACHABLE };
     if (response.status === 429 && !inspecting) {
       return { kind: "error", message: "A simulation is already running. Try again shortly." };
     }
@@ -175,7 +183,7 @@ async function requestSimulation(
         : "The server could not complete the simulation request. Try running it again.",
     };
   } catch {
-    return { kind: "error", message: "The simulation service could not be reached." };
+    return { kind: "error", message: UNREACHABLE };
   }
 }
 

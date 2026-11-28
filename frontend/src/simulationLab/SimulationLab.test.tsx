@@ -500,6 +500,55 @@ describe("Simulation Lab response handling", () => {
   });
 });
 
+describe("Simulation Lab unavailable service", () => {
+  const unreachable = "The simulation service could not be reached. Check that the server is running and try again.";
+
+  it.each([
+    ["a text 502 from a proxy", "Bad Gateway", 502, "text/plain"],
+    ["an HTML 502 from a gateway", "<html><body>502</body></html>", 502, "text/html"],
+    ["an empty 502", "", 502, "text/plain"],
+    ["a 503", "Service Unavailable", 503, "text/plain"],
+    ["a 504", "", 504, "text/plain"],
+  ])("explains %s as an unreachable service", async (_name, body, status, type) => {
+    const fetchMock = showLab();
+    fetchMock.mockResolvedValueOnce(new Response(body, { status, headers: { "Content-Type": type } }));
+    run();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(unreachable);
+    expect(alert).not.toHaveTextContent("compatible run evidence");
+    // Nothing was run, so the same request can be tried again.
+    expect(screen.getByRole("button", { name: "Run simulation" })).toHaveAttribute("aria-disabled", "false");
+  });
+
+  it("still reports a JSON 502 that is not run evidence as incompatible", async () => {
+    showLab().mockResolvedValueOnce(response({ detail: "unexpected" }, 502));
+    run();
+    expect(await screen.findByRole("alert")).toHaveTextContent("The server did not return compatible run evidence.");
+  });
+
+  it("explains an unreachable service when opening a saved run", async () => {
+    showLab().mockResolvedValueOnce(new Response("Bad Gateway", { status: 502, headers: { "Content-Type": "text/plain" } }));
+    const file = new File(["{}"], "saved.json", { type: "application/json" });
+    fireEvent.change(screen.getByLabelText("Run evidence file"), { target: { files: [file] } });
+    expect(await screen.findByRole("alert")).toHaveTextContent(unreachable);
+  });
+
+  it("keeps the displayed result when the service becomes unreachable", async () => {
+    const fetchMock = showLab();
+    fetchMock.mockResolvedValueOnce(response(baseline));
+    run();
+    await screen.findByRole("link", { name: "Verification PASS" });
+
+    fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    fireEvent.change(screen.getByLabelText("Fault profile"), { target: { value: "payload_stuck_on" } });
+    run();
+    expect(await screen.findByRole("alert")).toHaveTextContent(unreachable);
+    expect(screen.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+    expect(screen.getByText("Showing the previous run.")).toBeVisible();
+  });
+});
+
 describe("Simulation Lab run state", () => {
   const stuck: CompletedRun = {
     ...faultRun,
@@ -726,7 +775,7 @@ describe("Simulation Lab result navigation", () => {
     run();
 
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("The simulation service could not be reached.");
+    expect(alert).toHaveTextContent("The simulation service could not be reached. Check that the server is running");
     await waitFor(() => expect(alert).toHaveFocus());
     expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "nearest" });
   });

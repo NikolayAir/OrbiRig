@@ -549,3 +549,30 @@ test("does not scroll when the user moves elsewhere before the run finishes", as
   await expect(theme).toBeFocused();
   await expect(lab.getByRole("heading", { name: "Run result" })).not.toBeFocused();
 });
+
+test("says the service is unreachable instead of reporting incompatible evidence", async ({ page }) => {
+  const lab = await openLab(page);
+  const run = lab.getByRole("button", { name: "Run simulation" });
+  const unreachable = "The simulation service could not be reached. Check that the server is running and try again.";
+
+  // A development proxy or gateway answers for a missing server with a plain-text 502.
+  await page.route(`**${RUN_PATH}`, route => route.fulfill({
+    status: 502, contentType: "text/plain", body: "Bad Gateway",
+  }));
+  await run.click();
+  await expect(lab.getByRole("alert")).toHaveText(unreachable);
+  await expect(lab.getByRole("link", { name: /^Verification/ })).toHaveCount(0);
+
+  // The same message covers a connection that fails outright.
+  await page.unroute(`**${RUN_PATH}`);
+  await page.route(`**${RUN_PATH}`, route => route.abort("connectionrefused"));
+  await run.click();
+  await expect(lab.getByRole("alert")).toHaveText(unreachable);
+
+  // Nothing was run, so the same request works as soon as the service answers.
+  await page.unroute(`**${RUN_PATH}`);
+  await expect(run).toHaveAttribute("aria-disabled", "false");
+  await run.click();
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  await expect(lab.getByRole("alert")).toHaveCount(0);
+});
