@@ -206,6 +206,7 @@
   --lab-eclipse-disc: color-mix(in srgb, var(--lab-eclipse) 16%, black);
   --lab-eclipse-corona: color-mix(in srgb, var(--muted) 75%, var(--lab-eclipse));
   --lab-eclipse-ring: color-mix(in srgb, var(--lab-eclipse-corona) 65%, white);
+  --lab-sun-disc: color-mix(in srgb, var(--lab-eclipse-ring) 58%, white);
   --lab-held: var(--control-line);
   --lab-evidence: var(--accent);
   --lab-plot-height: clamp(8rem, 15cqi, 10rem);

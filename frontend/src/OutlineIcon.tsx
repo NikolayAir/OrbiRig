@@ -1,5 +1,7 @@
 const CIRCLE = <circle cx="12" cy="12" r="9" />;
 const SHIELD = <path d="M12 22s7-3.5 7-10V5l-7-3-7 3v7c0 6.5 7 10 7 10Z" />;
+const SOLAR_RAYS = "M12 1v1.6m0 18.8V23M1 12h1.6m18.8 0H23"
+  + "M4.2 4.2l1.15 1.15M18.65 18.65l1.15 1.15M19.8 4.2l-1.15 1.15M5.35 18.65l-1.15 1.15";
 
 const ICONS = {
   activity: <path d="M2 12h5l3-7 4 14 3-7h5" />,
@@ -17,8 +19,7 @@ const ICONS = {
     <circle cx="12" cy="12" r="5.25" fill="var(--lab-eclipse-disc)" stroke="none" />
     <circle cx="12" cy="12" r="5.9" stroke="var(--lab-eclipse-ring)" strokeWidth="1.1" />
     <circle cx="12" cy="12" r="8.15" stroke="var(--lab-eclipse-corona)" strokeWidth="0.75" />
-    <path stroke="var(--lab-eclipse-corona)" strokeWidth="0.9"
-      d="M12 1v1.6m0 18.8V23M1 12h1.6m18.8 0H23M4.2 4.2l1.15 1.15M18.65 18.65l1.15 1.15M19.8 4.2l-1.15 1.15M5.35 18.65l-1.15 1.15" />
+    <path d={SOLAR_RAYS} stroke="var(--lab-eclipse-corona)" strokeWidth="0.9" />
   </>,
   "file-input": <path d="M14 3H6a1 1 0 0 0-1 1v3m0 10v3a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1V9l-6-6Zm0 0v6h6M2 12h10m-3-3 3 3-3 3" />,
   info: <>{CIRCLE}<path d="M12 11v5m0-8h.01" /></>,
@@ -35,8 +36,8 @@ const ICONS = {
   "shield-x": <>{SHIELD}<path d="m9.5 9.5 5 5m0-5-5 5" /></>,
   sliders: <path d="M3 6h6m4 0h8M11 3v6M3 12h2m4 0h12M7 9v6M3 18h12m4 0h2M17 15v6" />,
   sun: <>
-    <circle cx="12" cy="12" r="4" />
-    <path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4m0-12.8L17 7M7 17l-1.4 1.4" />
+    <circle cx="12" cy="12" r="5.65" fill="var(--lab-sun-disc)" stroke="var(--lab-eclipse-corona)" strokeWidth="1.1" />
+    <path d={SOLAR_RAYS} strokeWidth="1" />
   </>,
   table: <path d="M4 4h16v16H4zM4 10h16M4 15h16m-9-5v10" />,
   timer: <>
@@ -52,6 +53,7 @@ export function OutlineIcon({ name, className }: { name: OutlineIconName; classN
   return (
     <svg className={className} width="18" height="18" viewBox="0 0 24 24" fill="none"
       stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+      style={name === "sun" ? { transform: "scale(1.12)" } : undefined}
       aria-hidden="true" focusable="false">
       {ICONS[name]}
     </svg>
