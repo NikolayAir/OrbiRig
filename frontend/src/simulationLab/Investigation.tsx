@@ -7,6 +7,7 @@ import {
   type TelemetrySample,
 } from "./contract";
 import { NUMBER, ageS, energyWh, isFresh, timeLabel, totalLoadW } from "./format";
+import { RequirementPanel } from "./RequirementPanel";
 import { UTC_TIME } from "./RunDetails";
 import { ScenarioParameters } from "./ScenarioParameters";
 import type { Baseline } from "./SimulationLab";
@@ -223,7 +224,7 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
             {heldTimes.length > 0 && (
               <li><span className="lab-held-key" aria-hidden="true" />Stale deliveries (repeated measurements)</li>
             )}
-            {evidenceTimes.length > 0 && <li><span className="lab-evidence-key" aria-hidden="true" />Supporting samples</li>}
+            {evidenceTimes.length > 0 && <li><span className="lab-evidence-key" aria-hidden="true" />Supporting deliveries</li>}
           </ul>
           <StateTimeline configuration={run.configuration} samples={run.samples} selectedTime={time}
             evidenceTimes={evidenceTimes} onSeek={seek} />
@@ -241,44 +242,11 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
               description={`Each bar is the time from measurement to delivery. Deliveries above ${run.configuration.max_telemetry_age_s} s exceed the age limit.`} />
           )}
         </div>
-        <section className="lab-requirements" aria-labelledby={requirementsId}>
-          <h4 id={requirementsId} tabIndex={-1}>Verification requirements</h4>
-          <ul className="lab-checks">
-            {run.checks.map(check => (
-              <li key={check.requirement_id}>
-                <button type="button" className="lab-check" aria-pressed={selectedCheck === check}
-                  onClick={() => selectCheck(check)}>
-                  <span><small>{check.requirement_id}</small><strong>{check.title}</strong></span>
-                  <span className="lab-status" data-status={check.outcome}>{check.outcome}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          {selectedCheck ? (
-            <div className="lab-check-details" aria-label="Selected requirement evidence">
-              <dl>
-                <div><dt>Expected</dt><dd>{selectedCheck.expected}</dd></div>
-                <div><dt>Observed</dt><dd>{selectedCheck.actual}</dd></div>
-              </dl>
-              {evidenceTimes.length > 0 && (
-                <ul className="lab-sample-links" aria-label="Supporting delivery times">
-                  {evidenceTimes.map(deliveryTime => (
-                    <li key={deliveryTime}>
-                      <button type="button" className="lab-marker-button" onClick={() => {
-                        seek(deliveryTime);
-                        slider.current?.focus();
-                      }}>
-                        Go to {NUMBER.format(deliveryTime)} s
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          ) : (
-            <p className="lab-muted lab-check-hint">Select a requirement to see its expected and observed values.</p>
-          )}
-        </section>
+        <RequirementPanel run={run} headingId={requirementsId} selected={selectedCheck} onSelect={selectCheck}
+          onShowDelivery={deliveryTime => {
+            seek(deliveryTime);
+            slider.current?.focus();
+          }} />
       </div>
       <TelemetryTable configuration={run.configuration} samples={run.samples} selectedTime={time}
         evidenceTimes={evidenceTimes} onSeek={seek} />

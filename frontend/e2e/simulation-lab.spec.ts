@@ -77,7 +77,11 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await run.click();
   const response = await staleResponse;
   expect(response.status()).toBe(200);
-  await expect(lab.getByRole("button", { name: /PWR-001.*UNAVAILABLE/ })).toBeVisible();
+  await lab.getByRole("button", { name: /PWR-001.*UNAVAILABLE/ }).click();
+  await expect(timings).toHaveValue("2460");
+  await expect(lab.getByRole("group", { name: "PWR-001 evidence" })).toContainText(
+    "UNAVAILABLE shows neither correct nor incorrect behaviour of the simulated spacecraft.",
+  );
   await expect(lab.getByText(/^Operating mode \(observed\)/)).toHaveText(
     "Operating mode (observed): NOMINAL 00:00–40:00, SAFE 40:00–41:00, Not observed 41:00–44:00, SAFE 44:00–60:00.",
   );
@@ -94,7 +98,11 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await expect(timings).toHaveValue("2520");
   await expect(lab.getByText(/Age 120 s at delivery, above the 60 s limit/)).toBeVisible();
   await expect(lab.getByText("Baseline 29.7 Wh · difference unavailable", { exact: true })).toBeVisible();
-  await lab.getByRole("button", { name: "Go to 2,580 s" }).click();
+  const freshness = lab.getByRole("group", { name: "PWR-003 evidence" });
+  await expect(freshness).toContainText("Every delivery has a measurement age of 60 s or less.");
+  await expect(freshness).toContainText("The maximum telemetry age was 180 s.");
+  await expect(lab.locator('.lab-telemetry-table tr[data-evidence="true"]')).toHaveCount(2);
+  await freshness.getByRole("button", { name: "Go to 43:00 (2,580 s)" }).click();
   await expect(timings).toBeFocused();
   await expect(timings).toHaveValue("2580");
   await expect(lab.getByText(/Age 180 s at delivery/)).toBeVisible();

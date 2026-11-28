@@ -18,7 +18,7 @@ Use **Fault profile** to choose a normal run or a problem for the simulator to r
 
 1. Select **No fault** and choose **Run simulation** to see a passing baseline.
 2. Select **Payload stuck on** to keep the spacecraft's payload equipment drawing power in SAFE, or **Stale telemetry** to make the simulator repeat the first reading taken in SAFE. Choose **Run simulation** again.
-3. Use the verdict link to open the requirement list. Select a check to compare what OrbiRig expected with what it found in the readings. If the check cites readings, the Lab moves to the earliest one, and the **Go to** buttons open each of them.
+3. Use the verdict link to open the requirement list. Select a check to see its acceptance criterion, the observed values and what the outcome means. If the check cites readings, the Lab moves to the earliest supporting delivery. The plots, state timeline and telemetry table highlight every supporting delivery.
 4. Use the **Simulation time** slider, the arrow buttons or **Play replay** to follow the run, or click a plot to move to the nearest delivery. If a delivery repeats an earlier measurement, the Lab shows when it was taken and how old it was at delivery, and the plots leave a gap.
 5. After a fault run, **Compare with baseline** shows or hides the baseline readings at the selected delivery time and the baseline line on the battery plot. While comparison is on, the result names the baseline's source, UTC execution time and run ID. The Lab keeps the latest passing **No fault** run on the current page and compares runs with matching scenario settings, model and requirements.
 6. Choose **Export run evidence** to download the JSON exactly as the server returned it. The file name includes the fault profile and the first eight characters of the run ID. A collection error or invalid telemetry can be exported with its diagnostic.
@@ -30,7 +30,7 @@ The state timeline shows illumination from the scenario and the operating mode a
 
 The result header shows the profile, execution time, run ID and source of a completed run. It lists the number of telemetry deliveries separately from the verification outcome.
 
-A `FAIL` verdict means at least one requirement was violated. When checks remain unresolved and no violation was observed, the verdict is `INCONCLUSIVE`. Collection errors and invalid telemetry appear as diagnostics with an empty verdict.
+A `FAIL` verdict means at least one requirement was violated. A check is `UNAVAILABLE` when the required observations are missing. If no check failed and at least one is unavailable, the verdict is `INCONCLUSIVE`. Collection errors and invalid telemetry appear as diagnostics with an empty verdict.
 
 The Lab keeps the last result when you switch workflows. Selecting a different **Fault profile** leaves the previous result visible with the name of the profile that produced it. Choose **Run simulation** to use the new selection. Export a run to keep it after closing or reloading the page.
 
