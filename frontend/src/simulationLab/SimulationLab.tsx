@@ -1,7 +1,8 @@
-import { type SubmitEvent, useId, useRef, useState } from "react";
+import { type SubmitEvent, useEffect, useId, useRef, useState } from "react";
 
 import { downloadEvidence } from "../downloadEvidence";
 import { EvidenceFilePicker, useEvidenceFilePicker } from "../EvidenceFilePicker";
+import { focusAndScrollToResult } from "../feedbackScroll";
 import { preventRepeatedRequestAction } from "../formHelpers";
 import { useCancellableRequest } from "../useCancellableRequest";
 import { inspectEpsRun, runEpsSimulation } from "./api";
@@ -53,6 +54,10 @@ export function SimulationLab({ active }: { active: boolean }) {
   const [exportFailed, setExportFailed] = useState(false);
   const runButton = useRef<HTMLButtonElement>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
+  const resultArea = useRef<HTMLDivElement>(null);
+  const errorAlert = useRef<HTMLParagraphElement>(null);
+  // A run or file check that should bring its result into view when it finishes.
+  const pendingScroll = useRef(false);
   const request = useCancellableRequest<LabState>({ kind: "ready", run: null, baseline: null });
   const { state } = request;
   const { run, baseline } = state;
@@ -75,8 +80,40 @@ export function SimulationLab({ active }: { active: boolean }) {
   const runCompleted = state.kind === "ready" && run?.source === "simulation"
     && completed !== null && completed.fault_profile === profile;
 
+  useEffect(() => {
+    if (!pendingScroll.current || state.kind === "loading") return;
+    // Consume a hidden or cancelled completion too, so returning to the Lab later does not move the page.
+    pendingScroll.current = false;
+    if (!active || state.kind === "cancelled") return;
+    if (state.kind === "error") {
+      // The message sits beside the controls, so scroll only if it is out of view.
+      if (errorAlert.current) focusAndScrollToResult(errorAlert.current, errorAlert.current, "nearest");
+    } else if (resultArea.current) {
+      focusAndScrollToResult(resultArea.current, resultArea.current.querySelector<HTMLElement>("h3"));
+    }
+  }, [active, state]);
+
+  useEffect(() => {
+    function giveUpScroll(event: Event) {
+      // The pending request's own controls, including the file button, do not mean the user moved on.
+      if (event.target instanceof Element && event.target.closest(".lab-run-actions, .evidence-editor-heading")) return;
+      pendingScroll.current = false;
+    }
+    document.addEventListener("focusin", giveUpScroll);
+    document.addEventListener("pointerdown", giveUpScroll);
+    document.addEventListener("click", giveUpScroll, true);
+    window.addEventListener("blur", giveUpScroll);
+    return () => {
+      document.removeEventListener("focusin", giveUpScroll);
+      document.removeEventListener("pointerdown", giveUpScroll);
+      document.removeEventListener("click", giveUpScroll, true);
+      window.removeEventListener("blur", giveUpScroll);
+    };
+  }, []);
+
   function start(source: RunSource, execute: (signal: AbortSignal) => Promise<SimulationResponse>) {
     setExportFailed(false);
+    pendingScroll.current = true;
     const selectedProfile = profile;
     void request.run({ kind: "loading", operation: source, run, baseline }, async signal => {
       const result = await execute(signal);
@@ -196,43 +233,49 @@ export function SimulationLab({ active }: { active: boolean }) {
           </div>
           <p className={state.kind === "cancelled" || slowRequest ? "lab-muted lab-message" : "visually-hidden"}
             role="status" aria-atomic="true">{announcement}</p>
-          {state.kind === "error" && <p className="lab-error lab-message" role="alert">{state.message}</p>}
+          {state.kind === "error" && (
+            <p ref={errorAlert} tabIndex={-1} className="lab-error lab-message" role="alert">{state.message}</p>
+          )}
           {exportFailed && <p role="alert" className="lab-error lab-message">Could not prepare the JSON download.</p>}
         </>
       )}
-      {completed && run && (
-        <>
-          {(slowRequest || state.kind === "error" || state.kind === "cancelled") && (
-            <p className="lab-muted lab-message">Showing the previous run.</p>
+      {displayed && (
+        <div ref={resultArea} className="lab-result-area">
+          {completed && run && (
+            <>
+              {(slowRequest || state.kind === "error" || state.kind === "cancelled") && (
+                <p className="lab-muted lab-message">Showing the previous run.</p>
+              )}
+              <Investigation key={run.view} run={completed} source={run.source}
+                baseline={comparable && showBaseline ? baseline : null}
+                baselineHint={faultRun && !comparable
+                  ? (baseline
+                    ? "The passing baseline has a different scenario configuration, model or requirements version."
+                    : "Run with No fault or open a passing No fault run to compare.")
+                  : null}
+                active={active && !loading} />
+            </>
           )}
-          <Investigation key={run.view} run={completed} source={run.source}
-            baseline={comparable && showBaseline ? baseline : null}
-            baselineHint={faultRun && !comparable
-              ? (baseline
-                ? "The passing baseline has a different scenario configuration, model or requirements version."
-                : "Run with No fault or open a passing No fault run to compare.")
-              : null}
-            active={active && !loading} />
-        </>
-      )}
-      {active && run && displayed && displayed.status !== "completed" && (
-        <section className="lab-attempt" aria-labelledby={attemptHeadingId}>
-          {(slowRequest || state.kind === "error" || state.kind === "cancelled") && (
-            <p className="lab-muted lab-message">Showing the previous attempt.</p>
+          {active && run && displayed.status !== "completed" && (
+            <section className="lab-attempt" aria-labelledby={attemptHeadingId}>
+              {(slowRequest || state.kind === "error" || state.kind === "cancelled") && (
+                <p className="lab-muted lab-message">Showing the previous attempt.</p>
+              )}
+              <div className="lab-result-title">
+                <h3 id={attemptHeadingId} tabIndex={-1}>{run.source === "saved" ? "Reopened run" : "Run attempt"}</h3>
+                <span className="lab-status">No verification result</span>
+              </div>
+              <RunDetails run={displayed} />
+              <p className="lab-error lab-message" role="alert">
+                <strong>{displayed.status === "invalid_telemetry" ? "Invalid telemetry." : "Collection error."}</strong>
+                {" "}{displayed.diagnostic.message}
+              </p>
+              <p className="lab-muted">
+                No telemetry was accepted, so no requirement was checked.
+              </p>
+            </section>
           )}
-          <div className="lab-result-title">
-            <h3 id={attemptHeadingId}>{run.source === "saved" ? "Reopened run" : "Run attempt"}</h3>
-            <span className="lab-status">No verification result</span>
-          </div>
-          <RunDetails run={displayed} />
-          <p className="lab-error lab-message" role="alert">
-            <strong>{displayed.status === "invalid_telemetry" ? "Invalid telemetry." : "Collection error."}</strong>
-            {" "}{displayed.diagnostic.message}
-          </p>
-          <p className="lab-muted">
-            No telemetry was accepted, so no requirement was checked.
-          </p>
-        </section>
+        </div>
       )}
     </section>
   );

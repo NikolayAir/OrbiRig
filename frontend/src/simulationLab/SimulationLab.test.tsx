@@ -1,5 +1,5 @@
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CompletedRun } from "./contract";
 import { SimulationLab } from "./SimulationLab";
@@ -66,6 +66,18 @@ function showLab() {
 function run() {
   fireEvent.click(screen.getByRole("button", { name: "Run simulation" }));
 }
+
+const scrollIntoView = vi.fn();
+const matchMedia = vi.fn();
+
+beforeEach(() => {
+  // jsdom has no layout; Playwright checks the real scrolling.
+  scrollIntoView.mockReset();
+  Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, value: scrollIntoView });
+  matchMedia.mockReset();
+  matchMedia.mockReturnValue({ matches: false });
+  vi.stubGlobal("matchMedia", matchMedia);
+});
 
 afterEach(() => {
   cleanup();
@@ -657,5 +669,134 @@ describe("Simulation Lab progress", () => {
     act(() => vi.advanceTimersByTime(1_000));
     expect(screen.queryByRole("button", { name: "Cancel request" })).toBeNull();
     expect(screen.queryByText("Showing the previous run.")).toBeNull();
+  });
+});
+
+describe("Simulation Lab result navigation", () => {
+  function pendingResponse() {
+    const fetchMock = showLab();
+    let respond!: (reply: Response) => void;
+    fetchMock.mockReturnValueOnce(new Promise<Response>(resolve => { respond = resolve; }));
+    return { fetchMock, respond: (document: unknown, status = 200) => respond(response(document, status)) };
+  }
+
+  it("moves focus to the result heading and scrolls to it after a run", async () => {
+    showLab().mockResolvedValueOnce(response(baseline));
+    run();
+
+    const heading = await screen.findByRole("heading", { name: "Run result" });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
+    expect(scrollIntoView.mock.contexts[0]).toContainElement(heading);
+    expect(scrollIntoView.mock.contexts[0]).toHaveClass("lab-result-area");
+  });
+
+  it("jumps without animation when reduced motion is preferred", async () => {
+    matchMedia.mockReturnValue({ matches: true });
+    showLab().mockResolvedValueOnce(response(baseline));
+    run();
+
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "auto", block: "start" }));
+    expect(matchMedia).toHaveBeenCalledWith("(prefers-reduced-motion: reduce)");
+  });
+
+  it("scrolls to a run opened from a file and to an unsuccessful attempt", async () => {
+    const fetchMock = showLab();
+    fetchMock.mockResolvedValueOnce(response(faultRun));
+    const file = new File([JSON.stringify(faultRun)], "saved.json", { type: "application/json" });
+    fireEvent.change(screen.getByLabelText("Run evidence file"), { target: { files: [file] } });
+    const reopened = await screen.findByRole("heading", { name: "Reopened run" });
+    await waitFor(() => expect(reopened).toHaveFocus());
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+
+    fetchMock.mockResolvedValueOnce(response({
+      ...scenario, fault_profile: "none", status: "collection_error", verdict: null, samples: [], checks: [],
+      diagnostic: { code: "target_timed_out", message: "The target exceeded its deadline." },
+    }, 502));
+    run();
+    const attempt = await screen.findByRole("heading", { name: "Run attempt" });
+    await waitFor(() => expect(attempt).toHaveFocus());
+    expect(scrollIntoView).toHaveBeenCalledTimes(2);
+    expect(scrollIntoView).toHaveBeenLastCalledWith({ behavior: "smooth", block: "start" });
+  });
+
+  it("focuses a request error and scrolls only if it is out of view", async () => {
+    showLab().mockRejectedValueOnce(new Error("offline"));
+    run();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("The simulation service could not be reached.");
+    await waitFor(() => expect(alert).toHaveFocus());
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "nearest" });
+  });
+
+  it("gives up when the user moves elsewhere before the result arrives", async () => {
+    const { respond } = pendingResponse();
+    run();
+    const select = screen.getByLabelText("Fault profile");
+    select.focus();
+    await act(async () => respond(baseline));
+
+    expect(screen.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    expect(select).toHaveFocus();
+    expect(screen.getByRole("heading", { name: "Run result" })).not.toHaveFocus();
+  });
+
+  it.each([
+    ["pointer press", (target: Element) => fireEvent.pointerDown(target)],
+    ["click", (target: Element) => fireEvent.click(target)],
+  ])("gives up after a %s outside the run controls", async (_name, interact) => {
+    const { respond } = pendingResponse();
+    run();
+    interact(screen.getByText("Simulation Lab"));
+    await act(async () => respond(baseline));
+
+    expect(screen.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it("keeps scrolling when the user repeats the pending action or presses the file button", async () => {
+    const { respond } = pendingResponse();
+    run();
+    const runButton = screen.getByRole("button", { name: "Run simulation" });
+    fireEvent.pointerDown(runButton);
+    fireEvent.click(runButton);
+    fireEvent.click(screen.getByRole("button", { name: "Open run evidence" }));
+    await act(async () => respond(baseline));
+
+    expect(screen.getByRole("heading", { name: "Run result" })).toHaveFocus();
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not move the page for a result that finishes while the Lab is hidden", async () => {
+    const fetchMock = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", fetchMock);
+    let respond!: (reply: Response) => void;
+    fetchMock.mockReturnValueOnce(new Promise<Response>(resolve => { respond = resolve; }));
+    const view = render(<SimulationLab active />);
+    run();
+    view.rerender(<SimulationLab active={false} />);
+    await act(async () => respond(response(baseline)));
+    view.rerender(<SimulationLab active />);
+
+    expect(await screen.findByRole("heading", { name: "Run result" })).not.toHaveFocus();
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it("returns focus to Run simulation without scrolling after a cancelled request", async () => {
+    vi.useFakeTimers();
+    try {
+      pendingResponse();
+      run();
+      act(() => vi.advanceTimersByTime(500));
+      fireEvent.click(screen.getByRole("button", { name: "Cancel request" }));
+
+      expect(screen.getByRole("button", { name: "Run simulation" })).toHaveFocus();
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

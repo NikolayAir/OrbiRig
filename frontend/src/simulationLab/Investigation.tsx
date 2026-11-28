@@ -146,7 +146,7 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
     <section className="lab-investigation" aria-labelledby={headingId}>
       <header className="lab-result-header">
         <div className="lab-result-title">
-          <h3 id={headingId}>{source === "saved" ? "Reopened run" : "Run result"}</h3>
+          <h3 id={headingId} tabIndex={-1}>{source === "saved" ? "Reopened run" : "Run result"}</h3>
           <a className="lab-status lab-outcome-link" data-status={run.verdict} href={`#${requirementsId}`}>
             Verification {run.verdict}
           </a>

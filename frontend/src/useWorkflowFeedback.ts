@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
+import { focusAndScrollToResult } from "./feedbackScroll";
 import type { InspectionState, VerificationState, Workflow } from "./workflowTypes";
 import {
   INSPECTION_CANCELLED,
@@ -52,7 +53,10 @@ function useCompletionFeedback(
       announce(cancelledMessage);
       return;
     }
-    focusAndScrollToFeedback(targets.containerRef.current);
+    focusAndScrollToResult(
+      targets.containerRef.current,
+      targets.containerRef.current.querySelector<HTMLElement>("h2, [role='alert']"),
+    );
     announce(completedAnnouncement);
   }, [active, state, targets, cancelledMessage, completedAnnouncement, announce]);
 }
@@ -110,14 +114,4 @@ export function useWorkflowFeedback(
     INSPECTION_CANCELLED, inspectionAnnouncement(inspection), setAnnouncement,
   );
   return { announcement, setAnnouncement, verificationTargets, inspectionTargets };
-}
-
-function focusAndScrollToFeedback(feedback: HTMLDivElement) {
-  // Move keyboard focus without causing the browser to scroll immediately.
-  // The scroll below chooses a smooth movement or an immediate jump according
-  // to the user's reduced-motion setting.
-  feedback.querySelector<HTMLElement>("h2, [role='alert']")?.focus({ preventScroll: true });
-  const reducedMotion = typeof window.matchMedia === "function"
-    && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  feedback.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
 }

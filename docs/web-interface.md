@@ -30,6 +30,8 @@ The state timeline shows illumination from the scenario and the operating mode a
 
 The result header shows the profile, execution time, run ID and source of a completed run. It lists the number of telemetry deliveries separately from the verification outcome. After a simulated run completes, **Run simulation** stays unavailable for the same profile, because the bundled target would produce the same telemetry again.
 
+When a run or an opened file has been checked, the Lab moves keyboard focus to the result heading and brings the result into view, without animation if your browser asks for reduced motion. If you have moved to another control, opened help or switched workflows since starting, it leaves the page where it is.
+
 A `FAIL` verdict means at least one requirement was violated. A check is `UNAVAILABLE` when the required observations are missing. If no check failed and at least one is unavailable, the verdict is `INCONCLUSIVE`. Collection errors and invalid telemetry appear as diagnostics with an empty verdict.
 
 The Lab keeps the last result when you switch workflows. Selecting a different **Fault profile** leaves the previous result visible with the name of the profile that produced it. Choose **Run simulation** to use the new selection. Export a run to keep it after closing or reloading the page.

@@ -147,7 +147,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   const fileField = lab.getByLabel("Run evidence file");
   await fileField.setInputFiles(file);
   expect((await checked).status()).toBe(200);
-  await expect(lab.getByRole("heading", { name: "Reopened run" })).toBeVisible();
+  await expect(lab.getByRole("heading", { name: "Reopened run" })).toBeFocused();
   await expect(lab.getByRole("link", { name: "Verification FAIL" })).toBeVisible();
   const identity = lab.getByLabel("Displayed run");
   await expect(identity).toContainText("Stale telemetry");
@@ -499,4 +499,53 @@ test("shows Cancel request only for a run that is still pending", async ({ page 
   await expect(lab.getByRole("status")).toHaveText("Request cancelled.");
   await expect(run).toBeFocused();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+});
+
+for (const motion of ["reduce", "no-preference"] as const) {
+  test(`brings a finished run into view and focuses its heading with ${motion} motion`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await page.setViewportSize({ width: 390, height: 700 });
+    const lab = await openLab(page);
+    const heading = lab.getByRole("heading", { name: "Run result" });
+    const runButton = lab.getByRole("button", { name: "Run simulation" });
+    await runButton.scrollIntoViewIfNeeded();
+    const before = await page.evaluate(() => window.scrollY);
+    // The result starts below the run form, outside the window.
+    await expect(heading).toHaveCount(0);
+
+    await runButton.click();
+    await expect(heading).toBeFocused();
+    // Smooth movement takes a moment; reduced motion jumps at once.
+    await expect(heading).toBeInViewport();
+    await expect.poll(async () => (await heading.boundingBox())!.y).toBeLessThan(200);
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(before);
+    await expect(heading).toHaveCSS("outline-style", "solid");
+  });
+}
+
+test("does not scroll when the user moves elsewhere before the run finishes", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 390, height: 700 });
+  const lab = await openLab(page);
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  // Keep the real Python response; delay only its delivery to the browser.
+  await page.route(`**${RUN_PATH}`, async route => {
+    const reply = await route.fetch();
+    await gate;
+    await route.fulfill({ response: reply });
+  });
+
+  await lab.getByRole("button", { name: "Run simulation" }).click();
+  const theme = page.getByRole("combobox", { name: "Color theme" });
+  await theme.focus();
+  const scrollY = await page.evaluate(() => window.scrollY);
+  const responded = page.waitForResponse(reply => new URL(reply.url()).pathname === RUN_PATH);
+  release();
+  await (await responded).finished();
+
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
+  await expect(theme).toBeFocused();
+  await expect(lab.getByRole("heading", { name: "Run result" })).not.toBeFocused();
 });

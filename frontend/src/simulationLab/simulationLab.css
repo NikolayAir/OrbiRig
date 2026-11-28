@@ -341,9 +341,17 @@
 }
 
 .lab-outcome-link:focus-visible,
-.lab-requirements h4:focus {
+.lab-requirements h4:focus,
+.lab-result-title h3:focus,
+.lab-error[role="alert"]:focus {
   outline: 2px solid var(--focus-edge);
   outline-offset: 3px;
+}
+
+/* Leave room above a result that is scrolled into view. */
+.lab-result-area,
+.lab-error[role="alert"] {
+  scroll-margin-block-start: 1rem;
 }
 
 .lab-check[aria-pressed="true"] {
