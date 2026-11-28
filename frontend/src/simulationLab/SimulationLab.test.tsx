@@ -305,7 +305,7 @@ describe("Simulation Lab response handling", () => {
     run();
     await screen.findByRole("link", { name: "Verification FAIL" });
     expect(screen.getByRole("checkbox", { name: "Compare with baseline" })).toBeChecked();
-    expect(screen.getByText("Baseline 144,000 J", { exact: true })).toBeVisible();
+    expect(screen.getByText("Baseline 40.0 Wh · no difference", { exact: true })).toBeVisible();
   });
 
   it("uses the latest passing no-fault run as the baseline", async () => {
@@ -329,8 +329,8 @@ describe("Simulation Lab response handling", () => {
     fireEvent.change(screen.getByLabelText("Fault profile"), { target: { value: "payload_stuck_on" } });
     run();
     await screen.findByRole("link", { name: "Verification FAIL" });
-    expect(screen.getByText("Baseline 142,000 J", { exact: true })).toBeVisible();
-    expect(screen.queryByText("Baseline 144,000 J", { exact: true })).toBeNull();
+    expect(screen.getByText("Baseline 39.4 Wh · Δ +0.6 Wh", { exact: true })).toBeVisible();
+    expect(screen.queryByText("Baseline 40.0 Wh · no difference", { exact: true })).toBeNull();
   });
 
   function openSavedRun(text: string) {
@@ -373,7 +373,7 @@ describe("Simulation Lab response handling", () => {
     run();
     await screen.findByRole("link", { name: "Verification FAIL" });
     expect(screen.getByRole("checkbox", { name: "Compare with baseline" })).toBeChecked();
-    expect(screen.getByText("Baseline 132,000 J", { exact: true })).toBeVisible();
+    expect(screen.getByText("Baseline 36.7 Wh · Δ +3.3 Wh", { exact: true })).toBeVisible();
     const reference = screen.getByText(/Compared with the No fault baseline opened from a file at/);
     expect(reference).toHaveTextContent("(run d3fbf72a).");
     expect(within(reference).getByText("27 Nov 2026, 10:00:00 UTC"))

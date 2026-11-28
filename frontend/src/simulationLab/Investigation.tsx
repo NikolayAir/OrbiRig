@@ -6,9 +6,11 @@ import {
   type RequirementResult,
   type TelemetrySample,
 } from "./contract";
+import { NUMBER, energyWh, isFresh, timeLabel } from "./format";
 import { UTC_TIME } from "./RunDetails";
 import type { Baseline } from "./SimulationLab";
 import { type ChartSeries, TelemetryChart } from "./TelemetryChart";
+import { TelemetrySummary } from "./TelemetrySummary";
 
 export type RunSource = "simulation" | "saved";
 
@@ -22,17 +24,9 @@ interface InvestigationProps {
   active: boolean;
 }
 
-const NUMBER = new Intl.NumberFormat("en-GB");
 const REPLAY_STEP_MS = 200;
 
-const energyWh = (sample: TelemetrySample) => sample.battery_energy_j / 3_600;
-const batteryPercent = (sample: TelemetrySample, capacityJ: number) =>
-  `${(sample.battery_energy_j / capacityJ * 100).toFixed(1)}%`;
-
-function timeLabel(seconds: number) {
-  const minutes = Math.floor(seconds / 60);
-  return `${String(minutes).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
-}
+const storedWh = (sample: TelemetrySample) => energyWh(sample.battery_energy_j);
 
 function elapsedText(seconds: number) {
   const minutes = seconds / 60;
@@ -43,7 +37,7 @@ function measuredModeChanges(samples: readonly TelemetrySample[]) {
   const changes: TelemetrySample[] = [];
   let mode: TelemetrySample["mode"] | undefined;
   for (const sample of samples) {
-    if (sample.sampled_at_s !== sample.t_s) continue;
+    if (!isFresh(sample)) continue;
     if (mode !== sample.mode && (mode !== undefined || sample.mode === "SAFE")) changes.push(sample);
     mode = sample.mode;
   }
@@ -73,24 +67,22 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
   const sliderId = useId();
   const requirementsId = useId();
   const slider = useRef<HTMLInputElement>(null);
-  const { sample_period_s: intervalS, duration_s: durationS, battery_capacity_j: capacityJ,
-    safe_threshold_j: safeThresholdJ, eclipse_start_s: eclipseStartS, eclipse_end_s: eclipseEndS } = run.configuration;
+  const { sample_period_s: intervalS, duration_s: durationS, safe_threshold_j: safeThresholdJ,
+    eclipse_start_s: eclipseStartS, eclipse_end_s: eclipseEndS } = run.configuration;
   const [time, setTime] = useState(durationS);
   const [playing, setPlaying] = useState(false);
   const [selectedCheck, setSelectedCheck] = useState<RequirementResult | null>(null);
   const comparison = baseline?.evidence ?? null;
   const sample = run.samples[time / intervalS];
   const baselineSample = comparison?.samples.find(value => value.t_s === time);
-  const held = sample.sampled_at_s !== sample.t_s;
-  const age = sample.t_s - sample.sampled_at_s;
-  const heldTimes = run.samples.filter(value => value.sampled_at_s !== value.t_s).map(value => value.t_s);
+  const heldTimes = run.samples.filter(value => !isFresh(value)).map(value => value.t_s);
   const changes = measuredModeChanges(run.samples);
   const evidenceTimes = selectedCheck?.evidence_times_s ?? [];
   const energySeries: ChartSeries[] = [
-    { label: "Selected run", tone: "current", samples: run.samples, value: energyWh },
+    { label: "Selected run", tone: "current", samples: run.samples, value: storedWh },
   ];
   if (comparison) {
-    energySeries.unshift({ label: "Baseline", tone: "baseline", samples: comparison.samples, value: energyWh });
+    energySeries.unshift({ label: "Baseline", tone: "baseline", samples: comparison.samples, value: storedWh });
   }
   const powerSeries: ChartSeries[] = [
     { label: "Solar", tone: "solar", samples: run.samples, value: value => value.solar_power_w, stepped: true },
@@ -203,39 +195,7 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
         <input ref={slider} id={sliderId} className="lab-scrubber" type="range" min={0} max={durationS} step={intervalS}
           value={time} aria-valuetext={elapsedText(time)}
           onChange={event => seek(Number(event.currentTarget.value))} />
-        {held && (
-          <p className="lab-held-note">
-            Held measurement from <strong>{timeLabel(sample.sampled_at_s)}</strong> · Age {age} s at delivery
-          </p>
-        )}
-        <dl className="lab-metrics" aria-label={held ? "Held telemetry values" : "Current sample telemetry"}>
-          <div>
-            <dt>Battery</dt>
-            <dd>{batteryPercent(sample, capacityJ)}</dd>
-            <dd>{NUMBER.format(sample.battery_energy_j)} J</dd>
-            {baselineSample && <dd>Baseline {NUMBER.format(baselineSample.battery_energy_j)} J</dd>}
-          </div>
-          <div>
-            <dt>Operating mode</dt>
-            <dd>{sample.mode}</dd>
-            {baselineSample && <dd>Baseline {baselineSample.mode}</dd>}
-          </div>
-          <div>
-            <dt>Payload</dt>
-            <dd>{sample.payload_power_w} W</dd>
-            {baselineSample && <dd>Baseline {baselineSample.payload_power_w} W</dd>}
-          </div>
-          <div>
-            <dt>Solar generation</dt>
-            <dd>{sample.solar_power_w} W</dd>
-            {baselineSample && <dd>Baseline {baselineSample.solar_power_w} W</dd>}
-          </div>
-          <div>
-            <dt>Base load</dt>
-            <dd>{sample.base_load_w} W</dd>
-            {baselineSample && <dd>Baseline {baselineSample.base_load_w} W</dd>}
-          </div>
-        </dl>
+        <TelemetrySummary sample={sample} baselineSample={baselineSample} configuration={run.configuration} />
       </div>
       <div className="lab-evidence-layout">
         <div className="lab-plots">
@@ -248,11 +208,13 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
                 </button>
               </li>
             ))}
-            {heldTimes.length > 0 && <li><span className="lab-held-key" aria-hidden="true" />Held deliveries</li>}
+            {heldTimes.length > 0 && (
+              <li><span className="lab-held-key" aria-hidden="true" />Stale deliveries (repeated measurements)</li>
+            )}
             {evidenceTimes.length > 0 && <li><span className="lab-evidence-key" aria-hidden="true" />Supporting samples</li>}
           </ul>
           <TelemetryChart {...chartProps} title="Battery energy" unit="Wh" minimumCeiling={50}
-            series={energySeries} reference={{ value: safeThresholdJ / 3_600, label: "SAFE threshold" }} />
+            series={energySeries} reference={{ value: energyWh(safeThresholdJ), label: "SAFE threshold" }} />
           <TelemetryChart {...chartProps} title="Generated and consumed power" unit="W"
             minimumCeiling={60} series={powerSeries} />
         </div>

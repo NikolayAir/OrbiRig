@@ -29,6 +29,9 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await run.click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
   await expect(lab.getByRole("heading", { name: "Battery energy (Wh)" })).toBeVisible();
+  const summary = lab.locator(".lab-metrics");
+  await expect(summary).toContainText("36.7 Wh");
+  await expect(summary).toContainText("132,000 J · 36.7% of capacity");
 
   await profile.selectOption("payload_stuck_on");
   await run.click();
@@ -37,10 +40,8 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await shutdown.click();
   await expect(lab.getByText("Payload consumed 12 W in SAFE at 2400 s.")).toBeVisible();
   await expect(timings).toHaveValue("2400");
-  const payload = lab.getByLabel("Current sample telemetry").locator("div")
-    .filter({ has: page.getByText("Payload", { exact: true }) });
-  await expect(payload.getByText("12 W", { exact: true })).toBeVisible();
-  await expect(payload.getByText("Baseline 0 W", { exact: true })).toBeVisible();
+  await expect(summary).toContainText("Base 10 W + payload 12 W");
+  await expect(summary).toContainText("Baseline 10 W (payload 0 W) · Δ +12 W");
   const compare = actions.getByRole("checkbox", { name: "Compare with baseline" });
   const baselineLine = lab.getByRole("img", { name: /Battery energy in Wh/ }).locator('path[data-series="baseline"]');
   await expect(compare).toBeChecked();
@@ -48,12 +49,12 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await expect(baselineLine).toBeVisible();
   await compare.click();
   await expect(compare).not.toBeChecked();
-  await expect(lab.getByText("Baseline 108,000 J", { exact: true })).toHaveCount(0);
+  await expect(summary).not.toContainText("Baseline");
   await expect(baselineLine).toHaveCount(0);
   await compare.press("Space");
   await expect(compare).toBeChecked();
   await expect(timings).toHaveValue("2400");
-  await expect(lab.getByText("Baseline 108,000 J", { exact: true })).toBeVisible();
+  await expect(summary).toContainText("Baseline 30.0 Wh · no difference");
   await expect(baselineLine).toBeVisible();
 
   // The open, export and compare actions share one row on a wide screen.
@@ -74,13 +75,14 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await expect(lab.getByRole("button", { name: /PWR-001.*UNAVAILABLE/ })).toBeVisible();
   await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).click();
   await expect(timings).toHaveValue("2520");
-  await expect(lab.getByText("Age 120 s at delivery", { exact: false })).toBeVisible();
-  await expect(lab.getByText("Baseline 106,800 J", { exact: true })).toBeVisible();
+  await expect(lab.getByText(/Age 120 s at delivery, above the 60 s limit/)).toBeVisible();
+  await expect(lab.getByText("Baseline 29.7 Wh · difference unavailable", { exact: true })).toBeVisible();
   await lab.getByRole("button", { name: "Go to 2,580 s" }).click();
   await expect(timings).toBeFocused();
   await expect(timings).toHaveValue("2580");
-  await expect(lab.getByText("Age 180 s at delivery", { exact: false })).toBeVisible();
-  await expect(lab.getByText("Baseline 106,200 J", { exact: true })).toBeVisible();
+  await expect(lab.getByText(/Age 180 s at delivery/)).toBeVisible();
+  await expect(lab.getByText("Baseline 29.5 Wh · difference unavailable", { exact: true })).toBeVisible();
+  await expect(lab.getByLabel("Repeated telemetry from 40:00, delivered at 43:00")).toBeVisible();
 
   const actionButtons = actions.getByRole("button");
   await expect(actionButtons).toHaveText(["Open run evidence", "Export run evidence"]);
@@ -105,7 +107,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await page.getByRole("button", { name: "Show Simulation Lab" }).click();
   await expect(lab.getByRole("button", { name: /PWR-003.*FAIL/ })).toBeVisible();
   await expect(timings).toHaveValue("2580");
-  await expect(lab.getByText("Baseline 106,200 J", { exact: true })).toBeVisible();
+  await expect(lab.getByText("Baseline 29.5 Wh · difference unavailable", { exact: true })).toBeVisible();
 
   const checked = page.waitForResponse(reply => new URL(reply.url()).pathname === OPEN_PATH);
   const fileField = lab.getByLabel("Run evidence file");
@@ -197,10 +199,10 @@ test("replays recorded EPS measurements on the simulation timeline", async ({ pa
   await lab.getByRole("button", { name: "Run simulation" }).click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
   await expect(timings).toHaveValue("3600");
-  await expect(lab.getByText("132,000 J", { exact: true })).toBeVisible();
+  await expect(lab.getByText("132,000 J · 36.7% of capacity", { exact: true })).toBeVisible();
   await timings.press("Home");
   await expect(timings).toHaveValue("0");
-  await expect(lab.getByText("144,000 J", { exact: true })).toBeVisible();
+  await expect(lab.getByText("144,000 J · 40.0% of capacity", { exact: true })).toBeVisible();
   await timings.press("ArrowRight");
   await expect(timings).toHaveAttribute("aria-valuetext", "1 minute elapsed (60 seconds)");
 
