@@ -877,10 +877,9 @@ button {
   border-top-left-radius: 0;
 }
 
-@container workflow-selector (min-width: 66rem) {
+@container workflow-selector (min-width: 48rem) {
   .workflow-switcher {
-    /* Keep the second choice on the midpoint shared by the command forms. */
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 0.8fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .workflow-choice {

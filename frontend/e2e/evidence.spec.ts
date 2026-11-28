@@ -80,7 +80,7 @@ test("page identity shows the product name, version and mark", async ({ page }) 
   await expect(page.locator(".brand-name")).toHaveText("OrbiRig");
   await expect(page.locator(".brand-version")).toHaveText(/^v\d+\.\d+\.\d+\S*$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Check recorded command results",
+    "Verify spacecraft behaviour",
   );
   const mark = page.locator(".brand img");
   const icon = page.locator('link[rel="icon"][type="image/svg+xml"]');

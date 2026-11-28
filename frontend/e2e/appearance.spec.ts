@@ -197,7 +197,7 @@ test("scales the heading, fields, examples and help with a persistent text size"
   await expect(size).toHaveValue("medium");
   await theme.selectOption("night");
 
-  const heading = page.getByRole("heading", { name: "Check recorded command results" });
+  const heading = page.getByRole("heading", { name: "Verify spacecraft behaviour" });
   const scenario = page.getByRole("combobox", { name: "Scenario" });
   const editor = page.getByRole("textbox", { name: "Observation evidence JSON" });
   const examples = page.getByRole("button", { name: "Load example", exact: true });

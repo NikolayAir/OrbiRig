@@ -93,13 +93,15 @@ export function SimulationLab({ active }: { active: boolean }) {
   }
 
   return (
-    <section className="simulation-lab" aria-labelledby={titleId}>
+    <section className="workflow-panel simulation-lab" id="simulation-workflow" aria-labelledby={titleId}>
       {active && (
         <>
-          <header className="lab-intro">
+          <div className="workflow-heading">
             <h2 id={titleId}>Simulation Lab</h2>
-            <p>Run a simplified spacecraft power scenario and trace verification results to the telemetry.</p>
-          </header>
+          </div>
+          <p className="lab-description">
+            Run a simplified spacecraft power scenario and trace each verification result to the telemetry behind it.
+          </p>
           <form className="lab-run-controls" onKeyDown={preventRepeatedRequestAction} onSubmit={submit}>
             <p className="lab-field">
               <strong>Scenario</strong>

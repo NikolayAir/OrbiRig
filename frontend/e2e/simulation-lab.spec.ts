@@ -224,6 +224,52 @@ test("keeps requirement names and statuses readable with enlarged text", async (
   expect(splitWords).toEqual([]);
 });
 
+for (const { width, scale, columns } of [
+  { width: 1440, scale: 100, columns: 3 },
+  { width: 1024, scale: 100, columns: 3 },
+  { width: 1440, scale: 200, columns: 2 },
+  { width: 768, scale: 100, columns: 2 },
+  { width: 390, scale: 100, columns: 1 },
+]) {
+  test(`Simulation Lab shares the workflow panel layout at ${width}px with ${scale}% text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    if (scale === 200) await page.addStyleTag({ content: ":root { font-size: 200%; }" });
+
+    const panelLayout = (name: string) => page.getByRole("region", { name, exact: true }).evaluate(panel => {
+      const row = panel.querySelector(".workflow-heading")!;
+      const heading = row.querySelector("h2")!;
+      const bounds = panel.getBoundingClientRect();
+      return {
+        left: bounds.left, right: bounds.right,
+        headingInset: heading.getBoundingClientRect().top - bounds.top,
+        divider: row.getBoundingClientRect().bottom - bounds.top,
+        headingSize: getComputedStyle(heading).fontSize,
+        radius: getComputedStyle(panel).borderBottomLeftRadius,
+      };
+    });
+    const verification = await panelLayout("Verify observation");
+    await page.getByRole("button", { name: "Show Simulation Lab" }).click();
+    const lab = await panelLayout("Simulation Lab");
+    expect({ ...lab, headingInset: 0, divider: 0 }).toEqual({ ...verification, headingInset: 0, divider: 0 });
+    // Load example wraps below the Verify observation heading on narrow screens.
+    if (columns > 1) {
+      expect(lab.headingInset).toBeCloseTo(verification.headingInset, 1);
+      expect(lab.divider).toBeCloseTo(verification.divider, 1);
+    }
+
+    const choices = await page.locator(".workflow-choice").evaluateAll(buttons =>
+      buttons.map(button => button.getBoundingClientRect().toJSON()));
+    const firstRow = choices.filter(choice => Math.abs(choice.top - choices[0].top) < 1);
+    expect(firstRow).toHaveLength(columns);
+    if (columns === 3) {
+      for (const choice of choices) expect(choice.width).toBeCloseTo(choices[0].width, 0);
+    }
+    for (const choice of choices) expect(choice.right).toBeLessThanOrEqual(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  });
+}
+
 test("keeps Lab controls usable with enlarged text and exposes help by keyboard", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 770 });
   const lab = await openLab(page);
