@@ -4,7 +4,7 @@ OrbiRig checks telemetry from the independent electrical power subsystem (EPS) s
 
 ## Independent checks
 
-The scenario defines the expectations. Every run supplies all 61 delivery slots in order. Time and measurement fields must be exact integers. Powers and energy must be exact JSON integers within ±(2⁵³ − 1). This permits physically incorrect values as observations for verification. The reader rejects missing deliveries and malformed telemetry.
+The scenario defines the expectations. The selected fault is recorded as provenance. Every run supplies all 61 delivery slots in order. Time and measurement fields must be exact integers. Powers and energy must be exact JSON integers within ±(2⁵³ − 1). This permits physically incorrect values as observations for verification. The reader rejects missing deliveries and malformed telemetry.
 
 The checks for power, energy and mode use measurements taken in their delivery slots. A repeated measurement can meet the age limit while leaving the physical state at its delivery time unknown.
 
@@ -32,3 +32,40 @@ Individual checks report `PASS`, `FAIL` or `UNAVAILABLE`. A verdict requires one
 - `PASS` links representative readings. PWR-001 links the start, eclipse entry, eclipse exit and end of the run. PWR-004 links the first fresh SAFE reading, which shows 0 W of payload draw. A run that stays in NOMINAL has no SAFE readings to link.
 - `FAIL` links the readings that establish the reported violation, including both ends of an interval when the balance fails.
 - `UNAVAILABLE` links the deliveries where fresh readings are missing, or the final reading when the SAFE deadline falls after the run.
+
+## Versioned run evidence
+
+A run file is a UTF-8 JSON object. Its form and versions are specific to simulations.
+
+| Field | Type and meaning |
+| --- | --- |
+| `schema_version` | Integer `1` for the run format. |
+| `document_type` | String `"simulation_run"`. |
+| `run_id` | Canonical lowercase UUID v4 identifying the attempt. |
+| `executed_at` | UTC execution start time. Canonical output uses `Z`. |
+| `scenario_id`, `fault_profile` | The configured scenario and fault. |
+| `configuration` | Scenario parameters for the timeline and plots. Integer fields are `duration_s`, `sample_period_s`, `eclipse_start_s`, `eclipse_end_s`, `battery_capacity_j` and `safe_threshold_j`. |
+| `target` | Object `{"id":"orbirig_eps","model_version":1,"telemetry_schema_version":1}`. |
+| `requirements_version` | Integer `1` for the independent requirements. |
+| `status` | `"completed"`, `"collection_error"` or `"invalid_telemetry"`. |
+| `verdict` | `"PASS"`, `"FAIL"` or `"INCONCLUSIVE"` for a completed run. Unsuccessful attempts have `null`. |
+| `samples` | Ordered telemetry samples, or an empty array for an unsuccessful attempt. See the [target protocol](eps-simulator.md#process-interface) for sample fields. |
+| `checks` | Four check objects in requirement order, or an empty array for an unsuccessful attempt. |
+| `diagnostic` | `null` for a completed run. An unsuccessful attempt has an object with a controlled `code` and `message`. |
+
+Each check has a `requirement_id`, `title`, `outcome`, `expected`, `actual` and `evidence_times_s`. The [supporting deliveries](#supporting-deliveries) section explains how those times are selected. The list may be empty.
+
+Inspection accepts at most 128 KiB. It rejects duplicate fields at any depth, unsupported versions, configuration changes and stored checks or verdicts that disagree with the recomputed results. Consistent saved FAIL results can be reopened. Unsuccessful attempts are checked against the permitted status and diagnostic combinations. The metadata records the configured invocation. The format provides no signature or proof of origin.
+
+### Version compatibility
+
+Run file versions are independent of the package version. When a released contract changes, update the version for the part that changed.
+
+| Field | What changes its contract |
+| --- | --- |
+| `schema_version` | Changes to the run file's fields or their meaning, including saved status and diagnostic values. |
+| `requirements_version` | Changes to the independent checks, verdict rules or the stored check results they produce. |
+| `target.model_version` | Changes to the simulator's model or the behaviour it reports for the same scenario and fault profile. |
+| `target.telemetry_schema_version` | Changes to the target's telemetry fields, units or their interpretation. |
+
+Reopening compares saved values with the reconstructed document. Stored check titles, descriptions, delivery references and diagnostic messages are part of that comparison. Even a wording edit can make a saved file fail validation. Supporting an older version requires reconstructing the document according to that version's contract.

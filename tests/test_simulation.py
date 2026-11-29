@@ -1,15 +1,22 @@
-"""Independent checks of synthetic EPS measurements."""
+"""Independent EPS observations and verification workflow regressions."""
 
 import json
 from dataclasses import replace
-from typing import NamedTuple, cast
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import cast
 
 import pytest
 
+from orbirig.simulation.evidence import (
+    DiagnosticCode,
+    SimulationEvidenceError,
+    SimulationRun,
+    deserialize_simulation_run,
+    serialize_simulation_run,
+)
 from orbirig.simulation.requirements import (
     CheckOutcome,
-    CheckResult,
-    SimulationVerdict,
     evaluate_eps_requirements,
     verification_verdict,
 )
@@ -20,10 +27,15 @@ from orbirig.simulation.telemetry import (
     deserialize_eps_telemetry,
 )
 
+RUN_ID = "00000000-0000-4000-8000-000000000001"
+EXECUTED_AT = datetime(2026, 11, 27, 10, 0, tzinfo=UTC)
+REQUEST = SimulationRequest("eps_eclipse", FaultProfile.NONE)
 
-class _Verification(NamedTuple):
-    checks: tuple[CheckResult, ...]
-    verdict: SimulationVerdict
+
+@pytest.fixture(scope="module")
+def version_one_run_results() -> dict:
+    path = Path(__file__).with_name("fixtures") / "simulation-run-v1-results.json"
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def _eps_samples(*, stuck_payload: bool = False) -> list[dict[str, object]]:
@@ -65,17 +77,16 @@ def _json_bytes(document: object) -> bytes:
     return json.dumps(document, separators=(",", ":")).encode("utf-8")
 
 
-def _verified(samples: list[dict[str, object]] | None = None) -> _Verification:
+def _verified(samples: list[dict[str, object]] | None = None) -> SimulationRun:
     parsed = deserialize_eps_telemetry(_json_bytes(_telemetry(samples)))
-    checks = evaluate_eps_requirements(parsed)
-    return _Verification(checks, verification_verdict(checks))
+    return SimulationRun(RUN_ID, EXECUTED_AT, REQUEST, samples=parsed)
 
 
 def _stale(samples: list[dict[str, object]], time_s: int, measured_at_s: int) -> None:
     samples[time_s // 60] = {**samples[measured_at_s // 60], "t_s": time_s}
 
 
-def _outcomes(run: _Verification) -> dict[str, str]:
+def _outcomes(run: SimulationRun) -> dict[str, str]:
     return {check.requirement_id: check.outcome.value for check in run.checks}
 
 
@@ -93,6 +104,7 @@ def test_baseline_and_stuck_payload_have_independent_outcomes() -> None:
     }
     assert stuck.verdict == "FAIL"
     assert stuck.checks[3].evidence_times_s == (2400,)
+    assert stuck.request == clean.request
 
 
 @pytest.mark.parametrize(
@@ -144,6 +156,13 @@ def test_direct_evaluation_requires_complete_ordered_deliveries(indices) -> None
 
     with pytest.raises(TelemetryValidationError, match="61 delivery times in order"):
         evaluate_eps_requirements(tuple(samples[index] for index in indices))
+
+
+def test_completed_run_rejects_an_incomplete_timeline() -> None:
+    samples = deserialize_eps_telemetry(_json_bytes(_telemetry()))
+
+    with pytest.raises(TelemetryValidationError, match="61 delivery times in order"):
+        SimulationRun(RUN_ID, EXECUTED_AT, REQUEST, samples=samples[:-1])
 
 
 def test_verdict_requires_one_result_per_requirement() -> None:
@@ -396,3 +415,123 @@ def test_simulation_request_rejects_invalid_documents(document: object) -> None:
 def test_simulation_request_constructor_requires_a_typed_fault_profile() -> None:
     with pytest.raises(TypeError, match="fault_profile must be a FaultProfile"):
         SimulationRequest("eps_eclipse", cast(FaultProfile, "none"))
+
+
+def test_canonical_run_roundtrip_recomputes_results_independently_of_fault() -> None:
+    observed_run = _verified(_eps_samples(stuck_payload=True))
+    canonical = serialize_simulation_run(observed_run)
+    document = json.loads(canonical)
+    assert list(document) == [
+        "schema_version", "document_type", "run_id", "executed_at", "scenario_id", "fault_profile",
+        "configuration", "target", "requirements_version", "status", "verdict", "samples", "checks", "diagnostic",
+    ]
+    assert document["configuration"] == {
+        "duration_s": 3600, "sample_period_s": 60, "eclipse_start_s": 600, "eclipse_end_s": 3000,
+        "battery_capacity_j": 360_000, "safe_threshold_j": 108_000,
+    }
+    assert document["target"] == {
+        "id": "orbirig_eps", "model_version": 1, "telemetry_schema_version": 1,
+    }
+    assert document["executed_at"] == "2026-11-27T10:00:00Z"
+    assert list(document["checks"][0]) == [
+        "requirement_id", "title", "outcome", "expected", "actual", "evidence_times_s",
+    ]
+    assert canonical.endswith("\n")
+    assert serialize_simulation_run(deserialize_simulation_run(canonical.encode())) == canonical
+
+    document["fault_profile"] = "stale_telemetry"
+    replay = deserialize_simulation_run(_json_bytes(document))
+    assert replay.request.fault_profile == "stale_telemetry"
+    assert replay.checks == observed_run.checks
+    assert replay.verdict == "FAIL"
+
+
+def test_inconclusive_run_roundtrip_preserves_canonical_checks(version_one_run_results) -> None:
+    samples = _eps_samples()
+    _stale(samples, 2460, 2400)
+    run = _verified(samples)
+    canonical = serialize_simulation_run(run)
+    document = json.loads(canonical)
+
+    assert document["status"] == "completed"
+    assert document["verdict"] == "INCONCLUSIVE"
+    assert document["checks"] == version_one_run_results["inconclusive_checks"]
+    reopened = deserialize_simulation_run(canonical.encode("utf-8"))
+    assert reopened == run
+    assert serialize_simulation_run(reopened) == canonical
+
+
+def test_run_evidence_accepts_the_byte_limit_and_rejects_larger_files() -> None:
+    run = _verified()
+    raw = serialize_simulation_run(run).encode("utf-8")
+    limit = 128 * 1024
+    at_limit = raw.ljust(limit, b" ")
+
+    assert len(at_limit) == limit
+    assert deserialize_simulation_run(at_limit) == run
+    with pytest.raises(SimulationEvidenceError, match="run evidence exceeds the byte limit"):
+        deserialize_simulation_run(at_limit + b" ")
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("schema_version", True), ("requirements_version", 2), ("status", "pending"),
+        ("verdict", "FAIL"), ("run_id", "edited-id"),
+        ("executed_at", "2026-11-27T10:00:00+01:00"), ("document_type", "execution"),
+        ("target", {"id": "orbirig_eps", "model_version": True, "telemetry_schema_version": 1}),
+        ("diagnostic", {"code": "target_timed_out", "message": "Edited."}),
+        ("configuration", {"sample_period_s": 120}),
+    ],
+)
+def test_replay_rejects_unsupported_metadata_and_contradictions(field: str, value: object) -> None:
+    document = json.loads(serialize_simulation_run(_verified()))
+    document[field] = value
+
+    with pytest.raises(SimulationEvidenceError):
+        deserialize_simulation_run(_json_bytes(document))
+
+
+def test_replay_rejects_edited_observations_and_derived_check_values() -> None:
+    raw = serialize_simulation_run(_verified())
+    document = json.loads(raw)
+    document["samples"][1]["battery_energy_j"] += 1
+    with pytest.raises(SimulationEvidenceError, match="canonical run"):
+        deserialize_simulation_run(_json_bytes(document))
+
+    document = json.loads(raw)
+    document["checks"][2]["evidence_times_s"] = [False]
+    with pytest.raises(SimulationEvidenceError, match="canonical run"):
+        deserialize_simulation_run(_json_bytes(document))
+
+    document = json.loads(raw)
+    document["checks"][3]["outcome"] = "FAIL"
+    with pytest.raises(SimulationEvidenceError, match="canonical run"):
+        deserialize_simulation_run(_json_bytes(document))
+
+
+@pytest.mark.parametrize("code", tuple(DiagnosticCode))
+def test_unsuccessful_runs_roundtrip_without_fabricating_a_verdict(
+    code: DiagnosticCode, version_one_run_results,
+) -> None:
+    run = SimulationRun(RUN_ID, EXECUTED_AT, REQUEST, diagnostic=code)
+    raw = serialize_simulation_run(run).encode()
+    document = json.loads(raw)
+    status = "invalid_telemetry" if code is DiagnosticCode.INVALID_TELEMETRY else "collection_error"
+
+    assert document["status"] == status
+    assert document["diagnostic"] == {
+        "code": code.value,
+        "message": version_one_run_results["diagnostic_messages"][code.value],
+    }
+    assert document["samples"] == document["checks"] == []
+    assert document["verdict"] is None
+    assert deserialize_simulation_run(raw) == run
+
+    for field, value in [
+        ("verdict", "FAIL"), ("samples", [{}]), ("checks", [{}]), ("diagnostic", None),
+        ("status", "invalid_telemetry" if status == "collection_error" else "collection_error"),
+    ]:
+        edited = {**document, field: value}
+        with pytest.raises(SimulationEvidenceError):
+            deserialize_simulation_run(_json_bytes(edited))

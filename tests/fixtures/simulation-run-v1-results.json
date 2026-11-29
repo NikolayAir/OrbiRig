@@ -1,0 +1,45 @@
+{
+  "inconclusive_checks": [
+    {
+      "requirement_id": "PWR-001",
+      "title": "Eclipse power and energy balance",
+      "outcome": "UNAVAILABLE",
+      "expected": "Stored energy starts at 144000 J, stays within 0 to 360000 J and follows the clamped interval power balance. Eclipse and sunlight deliver 0 W and 60 W of solar power. NOMINAL draws 18 W base and 12 W payload, and SAFE draws 10 W base.",
+      "actual": "Stale deliveries leave some powers, energies and intervals unobserved.",
+      "evidence_times_s": [2460]
+    },
+    {
+      "requirement_id": "PWR-002",
+      "title": "SAFE entry and latch",
+      "outcome": "UNAVAILABLE",
+      "expected": "Start in NOMINAL. Enter SAFE upon reaching 108000 J or lower or by the next sample. Once entered, SAFE remains latched.",
+      "actual": "Stale deliveries leave SAFE entry or latch persistence unobserved.",
+      "evidence_times_s": [2460]
+    },
+    {
+      "requirement_id": "PWR-003",
+      "title": "Telemetry age",
+      "outcome": "PASS",
+      "expected": "Every delivery has a measurement age of 60 s or less.",
+      "actual": "The maximum telemetry age was 60 s.",
+      "evidence_times_s": [2460]
+    },
+    {
+      "requirement_id": "PWR-004",
+      "title": "Payload shutdown in SAFE",
+      "outcome": "UNAVAILABLE",
+      "expected": "Every SAFE measurement reports 0 W of payload consumption.",
+      "actual": "Stale deliveries leave mode and payload consumption unobserved.",
+      "evidence_times_s": [2460]
+    }
+  ],
+  "diagnostic_messages": {
+    "target_unavailable": "The bundled EPS target is unavailable.",
+    "target_start_failed": "The EPS target could not be started.",
+    "target_timed_out": "The EPS target exceeded its execution deadline.",
+    "target_output_limit": "The EPS target exceeded its stdout limit.",
+    "target_exit_failed": "The EPS target exited unsuccessfully.",
+    "target_io_failed": "Communication with the EPS target failed.",
+    "invalid_telemetry": "The EPS target returned invalid telemetry."
+  }
+}
