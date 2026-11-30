@@ -6,6 +6,7 @@ include scripts/run_allure.py
 include tests/fixtures/subprocess_observation_peer.py
 include tests/fixtures/simulation-run-v1-results.json
 include tests/simulation_support.py
+include tests/conftest.py
 # Stateful integration tests also run the independent example target from the archive.
 include examples/stateful_target.py
 # Optional cross-language tests need source files, never .NET build output.
