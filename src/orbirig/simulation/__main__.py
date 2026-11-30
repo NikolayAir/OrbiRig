@@ -12,6 +12,8 @@ from orbirig._cli_support import (
 )
 from orbirig.simulation.evidence import (
     MAX_RUN_EVIDENCE_BYTES,
+    SimulationEvidenceError,
+    SimulationRun,
     deserialize_simulation_run,
     serialize_simulation_run,
 )
@@ -41,6 +43,39 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _write_run(run: SimulationRun) -> int:
+    payload = serialize_simulation_run(run).encode("utf-8")
+    try:
+        write_stdout(payload)
+    except OSError as exc:
+        return output_error(exc)
+    return {
+        SimulationVerdict.PASS: 0,
+        SimulationVerdict.FAIL: 1,
+        SimulationVerdict.INCONCLUSIVE: 5,
+        None: 3,
+    }[run.verdict]
+
+
+def _run_command(args: argparse.Namespace) -> int:
+    request = SimulationRequest(scenario_id=args.scenario, fault_profile=FaultProfile(args.fault))
+    return _write_run(run_eps_simulation(request))
+
+
+def _inspect_command(path: Path) -> int:
+    try:
+        with path.open("rb") as evidence_file:
+            raw = evidence_file.read(MAX_RUN_EVIDENCE_BYTES + 1)
+    except OSError as exc:
+        return error(3, f"cannot read run evidence: {exc}")
+
+    try:
+        run = deserialize_simulation_run(raw)
+    except SimulationEvidenceError as exc:
+        return error(2, f"invalid run evidence: {exc}")
+    return _write_run(run)
+
+
 def main(argv: list[str] | None = None) -> int:
     try:
         try:
@@ -49,29 +84,8 @@ def main(argv: list[str] | None = None) -> int:
             return output_error(exc)
 
         if args.command == "run":
-            request = SimulationRequest(scenario_id=args.scenario, fault_profile=FaultProfile(args.fault))
-            run = run_eps_simulation(request)
-        else:
-            try:
-                with args.file.open("rb") as evidence_file:
-                    raw = evidence_file.read(MAX_RUN_EVIDENCE_BYTES + 1)
-            except OSError as exc:
-                return error(3, f"cannot read run evidence: {exc}")
-            try:
-                run = deserialize_simulation_run(raw)
-            except ValueError as exc:
-                return error(2, f"invalid run evidence: {exc}")
-
-        try:
-            write_stdout(serialize_simulation_run(run).encode("utf-8"))
-        except OSError as exc:
-            return output_error(exc)
-        return {
-            SimulationVerdict.PASS: 0,
-            SimulationVerdict.FAIL: 1,
-            SimulationVerdict.INCONCLUSIVE: 5,
-            None: 3,
-        }[run.verdict]
+            return _run_command(args)
+        return _inspect_command(args.file)
     except Exception:
         return internal_error()
 

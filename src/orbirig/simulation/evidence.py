@@ -7,7 +7,11 @@ from enum import StrEnum
 from uuid import UUID
 
 from orbirig._strict_json import _load_strict_json, _StrictJSONError
-from orbirig.models import parse_utc_timestamp, validate_execution_metadata
+from orbirig.models import (
+    InvalidExecutionMetadataError,
+    parse_utc_timestamp,
+    validate_execution_metadata,
+)
 from orbirig.simulation.requirements import (
     REQUIREMENTS_VERSION,
     CheckResult,
@@ -27,6 +31,7 @@ from orbirig.simulation.scenario import (
 from orbirig.simulation.telemetry import (
     TELEMETRY_FORMAT_VERSION,
     TelemetrySample,
+    TelemetryValidationError,
     parse_samples,
 )
 
@@ -174,12 +179,16 @@ def _reconstruct_run(document: dict[str, object]) -> SimulationRun:
     timestamp = document["executed_at"]
     if type(run_id) is not str or type(timestamp) is not str:
         raise SimulationEvidenceError("run_id and executed_at must be strings")
-    request = SimulationRequest.from_document({
-        "scenario_id": document["scenario_id"],
-        "fault_profile": document["fault_profile"],
-    })
+    try:
+        request = SimulationRequest.from_document({
+            "scenario_id": document["scenario_id"],
+            "fault_profile": document["fault_profile"],
+        })
+        status = RunStatus(document["status"])
+    except ValueError as exc:
+        raise SimulationEvidenceError("invalid scenario, fault profile or run status") from exc
+
     executed_at = parse_utc_timestamp(timestamp)
-    status = RunStatus(document["status"])
     if status is RunStatus.COMPLETED:
         return SimulationRun(
             run_id, executed_at, request, samples=parse_samples(document["samples"]),
@@ -188,9 +197,11 @@ def _reconstruct_run(document: dict[str, object]) -> SimulationRun:
     diagnostic = document["diagnostic"]
     if type(diagnostic) is not dict:
         raise SimulationEvidenceError("unsuccessful runs require a diagnostic")
-    return SimulationRun(
-        run_id, executed_at, request, diagnostic=DiagnosticCode(diagnostic.get("code")),
-    )
+    try:
+        code = DiagnosticCode(diagnostic.get("code"))
+    except ValueError as exc:
+        raise SimulationEvidenceError("unsupported diagnostic code") from exc
+    return SimulationRun(run_id, executed_at, request, diagnostic=code)
 
 
 def deserialize_simulation_run(raw: bytes) -> SimulationRun:
@@ -219,7 +230,7 @@ def deserialize_simulation_run(raw: bytes) -> SimulationRun:
 
     try:
         run = _reconstruct_run(document)
-    except ValueError as exc:
+    except (SimulationEvidenceError, InvalidExecutionMetadataError, TelemetryValidationError) as exc:
         raise SimulationEvidenceError("simulation-run inputs are invalid") from exc
 
     canonical = _run_document(run)
