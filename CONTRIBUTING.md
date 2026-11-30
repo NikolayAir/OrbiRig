@@ -84,6 +84,37 @@ Behave describes the 3 supported command scenarios in Given/When/Then steps: the
 
 Pyright checks the package, tests, Behave steps, examples and scripts against Python 3.12 language and typing rules. CI uses the Node.js version from `.node-version` to run the type checker.
 
+### Optional Allure test reports
+
+Use Allure when you want to inspect a pytest failure or compare comparable local
+runs. Allure Report 3 uses the project's Node.js toolchain. Install the pinned
+report generator separately from the frontend and enable the Python reporting
+group when needed.
+
+```bash
+uv sync --locked --extra test --extra dev --extra web --group allure
+npm ci --prefix scripts/allure
+uv run --no-sync python scripts/run_allure.py -- tests/test_simulation_http.py
+```
+
+Omit the arguments after the script name to report the complete pytest suite. To
+include the independent C# target, use the same .NET opt-in as for
+[ordinary interoperability tests](docs/dotnet-stateful-target.md#automated-checks).
+Each launch prints its own directory under `build/allure/`. Replace
+`run-XXXXXX` with that directory's name to open the report on localhost.
+
+```bash
+npm --prefix scripts/allure run open -- --host 127.0.0.1 ../../build/allure/run-XXXXXX/report
+```
+
+To compare successive launches, pass `--previous-run run-XXXXXX` before `--` and
+use the same pytest options and environment. A completed report carries up to 20
+history entries. Raw results from each launch stay in their own directory. The
+runner preserves pytest's exit status when tests fail. If pytest passes and
+report generation fails, the runner exits with code 2 and prints the raw results
+path. The ordinary pytest command and the Behave and browser reports are
+available independently.
+
 ### Distribution checks
 
 Run the distribution check from the repository root.

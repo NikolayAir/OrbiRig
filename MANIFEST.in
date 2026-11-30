@@ -1,5 +1,7 @@
 include scripts/verify_distributions.py
 include scripts/check_installed_core.py
+# The runner tests load the optional Allure script from the source archive.
+include scripts/run_allure.py
 # Extracted source archives must also contain these test support files.
 include tests/fixtures/subprocess_observation_peer.py
 include tests/fixtures/simulation-run-v1-results.json
