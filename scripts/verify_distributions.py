@@ -23,6 +23,7 @@ PACKAGE_FILES = frozenset(
     f"{name}.py"
     for name in (
         "orbirig/__init__",
+        "orbirig/_cli_support",
         "orbirig/_strict_json",
         "orbirig/cli",
         "orbirig/evidence",

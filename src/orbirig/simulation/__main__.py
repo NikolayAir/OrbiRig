@@ -1,10 +1,15 @@
 """Run the EPS target or replay saved run evidence from the command line."""
 
 import argparse
-import traceback
 from pathlib import Path
 
-from orbirig.cli import _ArgumentParser, _error, _output_error, _write_stdout
+from orbirig._cli_support import (
+    ArgumentParser,
+    error,
+    internal_error,
+    output_error,
+    write_stdout,
+)
 from orbirig.simulation.evidence import (
     MAX_RUN_EVIDENCE_BYTES,
     deserialize_simulation_run,
@@ -20,7 +25,7 @@ from orbirig.simulation.scenario import (
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = _ArgumentParser(
+    parser = ArgumentParser(
         prog="python -m orbirig.simulation",
         description="Run the EPS scenario or replay its saved evidence.",
         allow_abbrev=False,
@@ -41,7 +46,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             args = _parser().parse_args(argv)
         except OSError as exc:
-            return _output_error(exc)
+            return output_error(exc)
 
         if args.command == "run":
             request = SimulationRequest(scenario_id=args.scenario, fault_profile=FaultProfile(args.fault))
@@ -51,16 +56,16 @@ def main(argv: list[str] | None = None) -> int:
                 with args.file.open("rb") as evidence_file:
                     raw = evidence_file.read(MAX_RUN_EVIDENCE_BYTES + 1)
             except OSError as exc:
-                return _error(3, f"cannot read run evidence: {exc}")
+                return error(3, f"cannot read run evidence: {exc}")
             try:
                 run = deserialize_simulation_run(raw)
             except ValueError as exc:
-                return _error(2, f"invalid run evidence: {exc}")
+                return error(2, f"invalid run evidence: {exc}")
 
         try:
-            _write_stdout(serialize_simulation_run(run).encode("utf-8"))
+            write_stdout(serialize_simulation_run(run).encode("utf-8"))
         except OSError as exc:
-            return _output_error(exc)
+            return output_error(exc)
         return {
             SimulationVerdict.PASS: 0,
             SimulationVerdict.FAIL: 1,
@@ -68,9 +73,7 @@ def main(argv: list[str] | None = None) -> int:
             None: 3,
         }[run.verdict]
     except Exception:
-        _error(4, "unexpected internal error")
-        traceback.print_exc()
-        return 4
+        return internal_error()
 
 
 if __name__ == "__main__":
