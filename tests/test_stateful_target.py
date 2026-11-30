@@ -84,7 +84,8 @@ def _raw(state_file: Path, command: bytes = SAFE_COMMAND, *, fail_after_commit: 
     )
 
 
-def test_separate_processes_preserve_state_and_produce_a_continuous_passing_sequence(state_file):
+def test_separate_processes_preserve_state_and_produce_a_continuous_passing_sequence(state_file, allure_report):
+    allure_report.describe("Independent targets", "Python target preserves state between commands")
     first = _execute(state_file, ScenarioId.NOMINAL_TO_SAFE_MODE, "to-safe")
     assert json.loads(state_file.read_bytes()) == {"operating_mode": "SAFE"}
     second = _execute(state_file, ScenarioId.SAFE_TO_NOMINAL_MODE, "to-nominal")
@@ -115,6 +116,7 @@ def test_separate_processes_preserve_state_and_produce_a_continuous_passing_sequ
     assert boundary.observed_operating_mode is OperatingMode.SAFE
     assert boundary.passed is True
     saved = serialize_verified_execution_sequence_evidence(sequence)
+    allure_report.attach_json("Verified Python command sequence", saved)
     assert deserialize_verified_execution_sequence_evidence(saved) == sequence
 
 
