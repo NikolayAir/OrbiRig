@@ -411,6 +411,8 @@ def sdist_files(wheel_files):
         "scripts/verify_distributions.py": b"Build checker",
         "scripts/check_installed_core.py": b"Installed core checker",
         "tests/fixtures/subprocess_observation_peer.py": b"Subprocess observation peer",
+        "tests/fixtures/simulation-run-v1-results.json": b"{}",
+        "tests/simulation_support.py": b"Independent simulated telemetry",
         "examples/stateful_target.py": b"Independent stateful target",
         "examples/dotnet_stateful_target/Program.cs": b"Independent C# target",
         "examples/dotnet_stateful_target/StatefulTarget.csproj": b".NET project",
@@ -419,6 +421,8 @@ def sdist_files(wheel_files):
         "docs/examples/nominal-to-safe.json": b"{}",
         "docs/examples/verified-execution.json": b"{}",
         "docs/examples/verified-sequence.json": b"{}",
+        "docs/eps-simulator.md": b"EPS model and target protocol",
+        "docs/simulation-verification.md": b"EPS verification guide",
         "PKG-INFO": wheel_files[f"orbirig-{PROJECT['version']}.dist-info/METADATA"],
     })
     return files
@@ -442,9 +446,12 @@ def test_sdist_checker_accepts_required_files(sdist_files, tmp_path):
 @pytest.mark.parametrize("content", [None, b""], ids=["missing", "empty"])
 @pytest.mark.parametrize("name", [
     "src/orbirig/evidence.py", "src/orbirig/_strict_json.py", "src/orbirig/cli.py",
+    "src/orbirig/_cli_support.py",
     "pyproject.toml", "LICENSE",
     "scripts/verify_distributions.py", "scripts/check_installed_core.py",
     "tests/fixtures/subprocess_observation_peer.py",
+    "tests/fixtures/simulation-run-v1-results.json",
+    "tests/simulation_support.py",
     "examples/stateful_target.py",
     "examples/dotnet_stateful_target/Program.cs",
     "examples/dotnet_stateful_target/StatefulTarget.csproj",
@@ -453,6 +460,8 @@ def test_sdist_checker_accepts_required_files(sdist_files, tmp_path):
     "docs/examples/nominal-to-safe.json",
     "docs/examples/verified-execution.json",
     "docs/examples/verified-sequence.json",
+    "docs/eps-simulator.md", "docs/simulation-verification.md",
+    "src/orbirig_eps_target/__main__.py",
 ])
 def test_sdist_checker_rejects_missing_or_empty_required_files(
     sdist_files, tmp_path, name, content,

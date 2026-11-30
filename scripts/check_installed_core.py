@@ -12,6 +12,22 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 
+def _check_broken_stdout(arguments: list[str]) -> None:
+    reader, writer = os.pipe()
+    # Close the pipe's read end before starting the child process.
+    # With no reader, sending output must fail. Closing it before launch
+    # removes any dependency on process timing (a race condition).
+    os.close(reader)
+    with os.fdopen(writer, "wb") as output:
+        broken_pipe = subprocess.run(
+            arguments, stdout=output, stderr=subprocess.PIPE, timeout=10, check=False,
+        )
+    assert broken_pipe.returncode == 3, broken_pipe.stderr
+    assert b"cannot write stdout" in broken_pipe.stderr
+    assert b"Traceback" not in broken_pipe.stderr
+    assert b"Exception ignored" not in broken_pipe.stderr
+
+
 def check_cli(distribution: importlib.metadata.Distribution) -> None:
     """Exercise the generated console script with independent recorded input."""
     from orbirig.evidence import (
@@ -160,20 +176,40 @@ def check_cli(distribution: importlib.metadata.Distribution) -> None:
 
     file.write_text(json.dumps(observation), encoding="utf-8")
     for invocation in (arguments, [str(command), "--help"], [str(command), "verify-observation", "--help"]):
-        reader, writer = os.pipe()
-        # Close the pipe's read end before starting the child process.
-        # With no reader, sending output must fail. Closing it before launch
-        # removes any dependency on process timing (a race condition).
-        os.close(reader)
-        with os.fdopen(writer, "wb") as output:
-            broken_pipe = subprocess.run(
-                invocation, stdout=output, stderr=subprocess.PIPE, timeout=10, check=False,
-            )
-        assert broken_pipe.returncode == 3, broken_pipe.stderr
-        assert b"cannot write stdout" in broken_pipe.stderr
-        assert b"Traceback" not in broken_pipe.stderr
-        assert b"Exception ignored" not in broken_pipe.stderr
+        _check_broken_stdout(invocation)
     print("Installed CLI: PASS, FAIL, input errors, file errors, help and broken pipe passed", flush=True)
+
+
+def check_simulation() -> None:
+    """Run the bundled target and reopen its evidence using the installed module."""
+    from orbirig.simulation.evidence import deserialize_simulation_run
+
+    command = [sys.executable, "-I", "-m", "orbirig.simulation"]
+    for profile, code, verdict, final_energy, failed_checks in (
+        ("none", 0, "PASS", 132_000, []),
+        ("payload_stuck_on", 1, "FAIL", 117_600, ["PWR-004"]),
+        ("stale_telemetry", 1, "FAIL", 132_000, ["PWR-003"]),
+    ):
+        result = subprocess.run(
+            [*command, "run", "--scenario", "eps_eclipse", "--fault", profile],
+            capture_output=True, timeout=10, check=False,
+        )
+        assert result.returncode == code and not result.stderr, (result.returncode, result.stderr)
+        run = deserialize_simulation_run(result.stdout)
+        assert run.status == "completed" and run.verdict == verdict
+        assert run.request.fault_profile == profile
+        assert run.samples[-1].battery_energy_j == final_energy
+        assert [check.requirement_id for check in run.checks if check.outcome == "FAIL"] == failed_checks
+        evidence = Path("installed simulation run.json")
+        evidence.write_bytes(result.stdout)
+        reopened = subprocess.run(
+            [*command, "inspect", str(evidence)], capture_output=True, timeout=10, check=False,
+        )
+        assert reopened.returncode == code and not reopened.stderr, reopened.stderr
+        assert reopened.stdout == result.stdout
+        evidence.unlink()
+    _check_broken_stdout([*command, "run", "--scenario", "eps_eclipse", "--fault", "none"])
+    print("Installed EPS simulation: baseline, both faults, replay and broken pipe passed", flush=True)
 
 
 def main() -> None:
@@ -264,6 +300,7 @@ def main() -> None:
         serialize_verified_execution_evidence(failed)
     ) == failed
     check_cli(distribution)
+    check_simulation()
     for name, module in tuple(sys.modules.items()):
         if name == "orbirig" or name.startswith("orbirig."):
             assert module.__file__ is not None

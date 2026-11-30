@@ -2,6 +2,8 @@
 
 Use `orbirig verify-observation` to check a local observation JSON file against the [scenario you choose](verification.md#supported-scenarios). The command writes a [verified execution record](evidence-formats.md#verified-execution-evidence) with the original observation, expected and actual values for each check, and an overall `PASS` or `FAIL` outcome.
 
+For eclipse runs and their saved telemetry, use the [simulation module commands](simulation-verification.md#run-and-replay).
+
 ## Install
 
 The CLI requires Python 3.12–3.15. With [uv](https://docs.astral.sh/uv/getting-started/installation/) installed, run the setup command from the repository root.

@@ -1,10 +1,25 @@
 # EPS simulation verification
 
-OrbiRig checks telemetry from the independent electrical power subsystem (EPS) simulator against the fixed eclipse scenario. The [target model and subprocess protocol](eps-simulator.md) describe the simplified model. Measurements use seconds, joules and watts. A delivery time describes when the target reports a measurement. Its measurement time may be earlier.
+OrbiRig starts a separate electrical power subsystem (EPS) simulator, collects one telemetry document and checks it against the fixed eclipse scenario. The [target model and subprocess protocol](eps-simulator.md) describe the simplified model. Measurements use seconds, joules and watts. A delivery time describes when the target reports a measurement. Its measurement time may be earlier.
+
+## Run and replay
+
+Install the project with `uv sync --locked`, then save a run.
+
+```sh
+uv run --no-sync python -m orbirig.simulation run --scenario eps_eclipse --fault none > run.json
+uv run --no-sync python -m orbirig.simulation inspect run.json
+```
+
+Replace `none` with `payload_stuck_on` to keep the payload drawing power in SAFE, or `stale_telemetry` to repeat an earlier measurement. Inspection checks the saved document and recomputes the verdict from its observations. It reads only the saved file.
+
+Both commands write canonical JSON to standard output when they have a run record. Exit codes are 0 for PASS, 1 for FAIL, 5 for INCONCLUSIVE, 2 for invalid input, 3 for I/O errors or an unsuccessful attempt, and 4 for an unexpected internal error. These module commands are available from a Python installation of OrbiRig.
+
+The collector starts a five-second deadline before launching the bundled target. It accepts a response only if it reads stdout and confirms a successful exit before that deadline. The operating system can take longer to create the process. Stopping the bundled target closes its end of stdout, which lets the collector join the reader.
 
 ## Independent checks
 
-The scenario defines the expectations. The selected fault is recorded as provenance. Every run supplies all 61 delivery slots in order. Time and measurement fields must be exact integers. Powers and energy must be exact JSON integers within ±(2⁵³ − 1). This permits physically incorrect values as observations for verification. The reader rejects missing deliveries and malformed telemetry.
+The scenario defines the expectations. The selected fault is recorded as provenance. Valid telemetry supplies all 61 delivery slots in order. Time and measurement fields must be exact integers. Powers and energy must be exact JSON integers within ±(2⁵³ − 1). This permits physically incorrect values as observations for verification. Missing deliveries or malformed telemetry produce an invalid-telemetry attempt.
 
 The checks for power, energy and mode use measurements taken in their delivery slots. A repeated measurement can meet the age limit while leaving the physical state at its delivery time unknown.
 
