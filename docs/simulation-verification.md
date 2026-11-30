@@ -15,6 +15,8 @@ Replace `none` with `payload_stuck_on` to keep the payload drawing power in SAFE
 
 Both commands write canonical JSON to standard output when they have a run record. Exit codes are 0 for PASS, 1 for FAIL, 5 for INCONCLUSIVE, 2 for invalid input, 3 for I/O errors or an unsuccessful attempt, and 4 for an unexpected internal error. These module commands are available from a Python installation of OrbiRig.
 
+The collector starts a five-second deadline before launching the bundled target and applies the remaining time to reading stdout and waiting for exit. The operating system can take longer to create the process. Stopping the bundled target closes its end of stdout, which lets the collector join the reader.
+
 ## Independent checks
 
 The scenario defines the expectations. The selected fault is recorded as provenance. Every run supplies all 61 delivery slots in order. Time and measurement fields must be exact integers. Powers and energy must be exact JSON integers within ±(2⁵³ − 1). This permits physically incorrect values as observations for verification. Missing deliveries or malformed telemetry produce an invalid-telemetry attempt.

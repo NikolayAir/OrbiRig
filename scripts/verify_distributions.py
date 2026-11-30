@@ -193,6 +193,8 @@ def check_sdist(path: Path, project: dict) -> None:
         "pyproject.toml", "README.md", "LICENSE",
         "scripts/verify_distributions.py", "scripts/check_installed_core.py",
         "tests/fixtures/subprocess_observation_peer.py",
+        "tests/fixtures/simulation-run-v1-results.json",
+        "tests/simulation_support.py",
         "examples/stateful_target.py",
         "examples/dotnet_stateful_target/Program.cs",
         "examples/dotnet_stateful_target/StatefulTarget.csproj",

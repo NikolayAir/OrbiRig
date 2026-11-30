@@ -48,20 +48,12 @@ def _read_stdout(stream: IO[bytes]) -> bytes:
     return bytes(captured)
 
 
-def _collect_eps_output(request: SimulationRequest) -> bytes:
-    payload = (
-        json.dumps(
-            asdict(request),
-            separators=(",", ":"),
-        ).encode("utf-8")
-        + b"\n"
-    )
-    deadline = monotonic() + _TARGET_TIMEOUT_S
+def _start_eps_target() -> subprocess.Popen[bytes]:
     try:
         target_entry_point = _TARGET_ROOT / _TARGET_MODULE / "__main__.py"
         if not target_entry_point.is_file():
             raise _CollectionError(DiagnosticCode.TARGET_UNAVAILABLE)
-        process = subprocess.Popen(
+        return subprocess.Popen(
             (sys.executable, "-I", "-S", "-B", "-c", _TARGET_LAUNCHER, str(_TARGET_ROOT)),
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
@@ -72,10 +64,14 @@ def _collect_eps_output(request: SimulationRequest) -> bytes:
     except OSError as exc:
         raise _CollectionError(DiagnosticCode.TARGET_START_FAILED) from exc
 
+
+def _exchange_eps_output(
+    process: subprocess.Popen[bytes], payload: bytes, deadline: float,
+) -> bytes:
+    assert process.stdin is not None and process.stdout is not None
     # A pipe reader makes the same byte limit usable on Windows and POSIX.
     # Stop at the first excess byte, even if the target stays alive and keeps writing.
-    with process, ThreadPoolExecutor(max_workers=1) as readers:
-        assert process.stdin is not None and process.stdout is not None
+    with ThreadPoolExecutor(max_workers=1) as readers:
         try:
             output = readers.submit(_read_stdout, process.stdout)
             with process.stdin as sender:
@@ -86,15 +82,28 @@ def _collect_eps_output(request: SimulationRequest) -> bytes:
                 raise _CollectionError(DiagnosticCode.TARGET_OUTPUT_LIMIT)
             if process.wait(timeout=max(0, deadline - monotonic())) != 0:
                 raise _CollectionError(DiagnosticCode.TARGET_EXIT_FAILED)
+            return stdout
         except (TimeoutError, subprocess.TimeoutExpired) as exc:
             raise _CollectionError(DiagnosticCode.TARGET_TIMED_OUT) from exc
         except OSError as exc:
             raise _CollectionError(DiagnosticCode.TARGET_IO_FAILED) from exc
         finally:
+            # Stop the bundled target before joining the reader so stdout reaches EOF.
             if process.poll() is None:
                 process.kill()
 
-    return stdout
+
+def _collect_eps_output(request: SimulationRequest) -> bytes:
+    payload = (
+        json.dumps(
+            asdict(request),
+            separators=(",", ":"),
+        ).encode("utf-8")
+        + b"\n"
+    )
+    deadline = monotonic() + _TARGET_TIMEOUT_S
+    with _start_eps_target() as process:
+        return _exchange_eps_output(process, payload, deadline)
 
 
 def run_eps_simulation(request: SimulationRequest) -> SimulationRun:
