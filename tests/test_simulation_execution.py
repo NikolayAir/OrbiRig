@@ -1,7 +1,10 @@
 """Exercise the EPS subprocess exchange with controlled target programmes."""
 
+import io
 import subprocess
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
 from simulation_support import _json_bytes, _telemetry
@@ -128,6 +131,48 @@ def test_collection_requires_exit_before_the_deadline_even_after_valid_stdout(
         _emit(_json_bytes(_telemetry())) + "import os\nos.close(1)\nEvent().wait(10)\n",
     )
     monkeypatch.setattr(execution, "_TARGET_TIMEOUT_S", 0.5)
+
+    run = execution.run_eps_simulation(REQUEST)
+
+    _assert_unsuccessful(run, RunStatus.COLLECTION_ERROR, DiagnosticCode.TARGET_TIMED_OUT)
+
+
+@pytest.mark.parametrize(
+    ("ready_at", "exit_observed_at"),
+    [
+        pytest.param(5.0, 5.0, id="already-ready-at-deadline"),
+        pytest.param(4.0, 5.25, id="deadline-elapses-while-waiting-for-exit"),
+    ],
+)
+def test_ready_telemetry_is_rejected_if_exit_is_observed_at_or_after_deadline(
+    monkeypatch, ready_at: float, exit_observed_at: float,
+) -> None:
+    now = 0.0
+    output: Future[bytes] = Future()
+    output.set_result(_json_bytes(_telemetry()))
+    readers = MagicMock(spec=ThreadPoolExecutor)
+    readers.__enter__.return_value.submit.return_value = output
+
+    process = MagicMock(spec=subprocess.Popen)
+    process.__enter__.return_value = process
+    process.stdin = io.BytesIO()
+    process.stdout = io.BytesIO()
+    process.poll.return_value = 0
+
+    def start():
+        nonlocal now
+        now = ready_at
+        return process
+
+    def wait_for_exit(*, timeout: float) -> int:
+        nonlocal now
+        now = exit_observed_at
+        return 0
+
+    process.wait.side_effect = wait_for_exit
+    monkeypatch.setattr(execution, "monotonic", lambda: now)
+    monkeypatch.setattr(execution, "_start_eps_target", start)
+    monkeypatch.setattr(execution, "ThreadPoolExecutor", lambda **_kwargs: readers)
 
     run = execution.run_eps_simulation(REQUEST)
 

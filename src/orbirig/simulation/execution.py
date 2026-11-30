@@ -82,6 +82,9 @@ def _exchange_eps_output(
                 raise _CollectionError(DiagnosticCode.TARGET_OUTPUT_LIMIT)
             if process.wait(timeout=max(0, deadline - monotonic())) != 0:
                 raise _CollectionError(DiagnosticCode.TARGET_EXIT_FAILED)
+            # Completed operations can succeed even with a zero timeout.
+            if monotonic() >= deadline:
+                raise _CollectionError(DiagnosticCode.TARGET_TIMED_OUT)
             return stdout
         except (TimeoutError, subprocess.TimeoutExpired) as exc:
             raise _CollectionError(DiagnosticCode.TARGET_TIMED_OUT) from exc

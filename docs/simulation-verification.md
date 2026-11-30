@@ -15,7 +15,7 @@ Replace `none` with `payload_stuck_on` to keep the payload drawing power in SAFE
 
 Both commands write canonical JSON to standard output when they have a run record. Exit codes are 0 for PASS, 1 for FAIL, 5 for INCONCLUSIVE, 2 for invalid input, 3 for I/O errors or an unsuccessful attempt, and 4 for an unexpected internal error. These module commands are available from a Python installation of OrbiRig.
 
-The collector starts a five-second deadline before launching the bundled target and applies the remaining time to reading stdout and waiting for exit. The operating system can take longer to create the process. Stopping the bundled target closes its end of stdout, which lets the collector join the reader.
+The collector starts a five-second deadline before launching the bundled target. It accepts a response only if it reads stdout and confirms a successful exit before that deadline. The operating system can take longer to create the process. Stopping the bundled target closes its end of stdout, which lets the collector join the reader.
 
 ## Independent checks
 
