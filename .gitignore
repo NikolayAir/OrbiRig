@@ -27,6 +27,7 @@ env/
 !.env.example
 
 # Testing and quality-tool caches
+scripts/allure/node_modules/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
