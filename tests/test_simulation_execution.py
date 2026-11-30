@@ -41,6 +41,30 @@ def _assert_unsuccessful(run: SimulationRun, status: RunStatus, diagnostic: Diag
 
 
 @pytest.fixture
+def started_targets(monkeypatch) -> list[subprocess.Popen[bytes]]:
+    started: list[subprocess.Popen[bytes]] = []
+    original_start = execution._start_eps_target
+
+    def track_start() -> subprocess.Popen[bytes]:
+        process = original_start()
+        started.append(process)
+        return process
+
+    monkeypatch.setattr(execution, "_start_eps_target", track_start)
+    return started
+
+
+def _assert_target_stopped(started_targets: list[subprocess.Popen[bytes]]) -> None:
+    assert len(started_targets) == 1
+    target = started_targets[0]
+    # The peer exits with code zero on its own. Polling here could reap it.
+    assert target.returncode is not None, "collector did not reap the target"
+    assert target.returncode != 0, "target completed naturally"
+    assert target.stdin is not None and target.stdin.closed
+    assert target.stdout is not None and target.stdout.closed
+
+
+@pytest.fixture
 def output_at_limit() -> bytes:
     return _json_bytes(_telemetry()).ljust(65_536)
 
@@ -61,13 +85,14 @@ def test_collection_sends_the_fixed_request_and_accepts_output_at_limit(
 
 
 def test_collection_rejects_output_above_limit_while_target_is_running(
-    monkeypatch, tmp_path, output_at_limit,
+    monkeypatch, tmp_path, output_at_limit, started_targets,
 ) -> None:
     _install_peer(monkeypatch, tmp_path, _emit(output_at_limit + b" ") + "Event().wait(10)\n")
 
     run = execution.run_eps_simulation(REQUEST)
 
     _assert_unsuccessful(run, RunStatus.COLLECTION_ERROR, DiagnosticCode.TARGET_OUTPUT_LIMIT)
+    _assert_target_stopped(started_targets)
 
 
 def test_collection_reports_a_missing_bundle(monkeypatch, tmp_path) -> None:
@@ -91,40 +116,32 @@ def test_collection_reports_a_target_start_failure(monkeypatch, tmp_path) -> Non
     _assert_unsuccessful(run, RunStatus.COLLECTION_ERROR, DiagnosticCode.TARGET_START_FAILED)
 
 
-def test_collection_reports_an_io_failure_and_stops_the_target(monkeypatch, tmp_path) -> None:
+def test_collection_reports_an_io_failure_and_stops_the_target(monkeypatch, tmp_path, started_targets) -> None:
     _install_peer(monkeypatch, tmp_path, "Event().wait(10)\n")
-    started: list[subprocess.Popen[bytes]] = []
-    original_start = execution._start_eps_target
-
-    def track_start() -> subprocess.Popen[bytes]:
-        process = original_start()
-        started.append(process)
-        return process
 
     def fail_to_read(*args):
         raise OSError("could not read stdout")
 
-    monkeypatch.setattr(execution, "_start_eps_target", track_start)
     monkeypatch.setattr(execution, "_read_stdout", fail_to_read)
 
     run = execution.run_eps_simulation(REQUEST)
 
     _assert_unsuccessful(run, RunStatus.COLLECTION_ERROR, DiagnosticCode.TARGET_IO_FAILED)
-    assert len(started) == 1
-    assert started[0].poll() not in (None, 0)
+    _assert_target_stopped(started_targets)
 
 
-def test_collection_times_out_while_reading(monkeypatch, tmp_path) -> None:
+def test_collection_times_out_while_reading(monkeypatch, tmp_path, started_targets) -> None:
     _install_peer(monkeypatch, tmp_path, "Event().wait(10)\n")
     monkeypatch.setattr(execution, "_TARGET_TIMEOUT_S", 0.5)
 
     run = execution.run_eps_simulation(REQUEST)
 
     _assert_unsuccessful(run, RunStatus.COLLECTION_ERROR, DiagnosticCode.TARGET_TIMED_OUT)
+    _assert_target_stopped(started_targets)
 
 
 def test_collection_requires_exit_before_the_deadline_even_after_valid_stdout(
-    monkeypatch, tmp_path,
+    monkeypatch, tmp_path, started_targets,
 ) -> None:
     _install_peer(
         monkeypatch, tmp_path,
@@ -135,6 +152,7 @@ def test_collection_requires_exit_before_the_deadline_even_after_valid_stdout(
     run = execution.run_eps_simulation(REQUEST)
 
     _assert_unsuccessful(run, RunStatus.COLLECTION_ERROR, DiagnosticCode.TARGET_TIMED_OUT)
+    _assert_target_stopped(started_targets)
 
 
 @pytest.mark.parametrize(
