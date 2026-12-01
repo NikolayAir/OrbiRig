@@ -69,6 +69,15 @@ test("keeps Lab controls usable with enlarged text and exposes help by keyboard"
   await lab.getByRole("button", { name: "Run simulation" }).click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  // A reading that needs more lines than it has words was split inside a word.
+  const splitReadings = await lab.getByLabel("Current sample telemetry").locator("dt, dd").evaluateAll(items =>
+    items.filter(item => {
+      const range = document.createRange();
+      range.selectNodeContents(item);
+      const lines = new Set([...range.getClientRects()].map(rect => Math.round(rect.bottom))).size;
+      return lines > (item.textContent ?? "").trim().split(/\s+/).length;
+    }).map(item => item.textContent));
+  expect(splitReadings).toEqual([]);
 
   await page.getByRole("button", { name: "In the browser" }).click();
   const labTab = page.getByRole("tab", { name: "Simulation Lab" });

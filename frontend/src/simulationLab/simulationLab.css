@@ -621,6 +621,13 @@ input.lab-scrubber[type="range"]:focus {
   }
 }
 
+/* With enlarged text on a narrow screen, two columns would split readings inside words. */
+@container (max-width: 16rem) {
+  .lab-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (forced-colors: active) {
   .lab-series-line,
   .lab-cursor-line {
