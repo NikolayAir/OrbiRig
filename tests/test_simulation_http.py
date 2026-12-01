@@ -6,6 +6,7 @@ from threading import Event
 
 import httpx
 import pytest
+from anyio.to_thread import current_default_thread_limiter
 from fastapi.testclient import TestClient
 from simulation_support import (
     _emit,
@@ -85,9 +86,12 @@ def test_http_rejects_unsupported_requests_without_starting_target(
     assert response.json()["detail"]["code"] == ("request_too_large" if status == 413 else "invalid_request")
 
 
-def test_http_busy_request_is_rejected_while_event_loop_remains_responsive(monkeypatch) -> None:
+@pytest.mark.parametrize("cancel_first", [False, True], ids=["active-request", "cancelled-request"])
+def test_http_busy_request_is_rejected_before_waiting_for_worker(monkeypatch, cancel_first: bool) -> None:
     entered = Event()
     release = Event()
+    finished = Event()
+    run_response = web._run_response
     result = SimulationRun(
         "00000000-0000-4000-8000-000000000001",
         datetime(2026, 11, 27, 10, 0, tzinfo=UTC),
@@ -102,23 +106,42 @@ def test_http_busy_request_is_rejected_while_event_loop_remains_responsive(monke
         assert release.wait(timeout=5)
         return result
 
+    def record_completion(request: SimulationRequest):
+        try:
+            return run_response(request)
+        finally:
+            finished.set()
+
+    async def unexpected_dispatch(*args, **kwargs) -> None:
+        pytest.fail("A busy request must be rejected before it waits for a worker.")
+
     monkeypatch.setattr(web, "run_eps_simulation", hold_worker)
+    monkeypatch.setattr(web, "_run_response", record_completion)
 
     async def simultaneous_requests() -> None:
+        current_default_thread_limiter().total_tokens = 1
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://orbirig.test",
         ) as client:
             first = asyncio.create_task(client.post(ENDPOINT, json=HTTP_REQUEST))
             try:
                 assert await asyncio.to_thread(entered.wait, 5)
+                if cancel_first:
+                    first.cancel()
+                    with pytest.raises(asyncio.CancelledError):
+                        await first
                 assert (await client.get("/openapi.json")).status_code == 200
+                monkeypatch.setattr(web, "run_in_threadpool", unexpected_dispatch)
                 busy = await client.post(ENDPOINT, json=HTTP_REQUEST)
                 assert busy.status_code == 429
                 assert busy.json()["detail"]["code"] == "simulation_busy"
             finally:
                 release.set()
-                response = await first
-            assert response.status_code == 200
+                if first.cancelled():
+                    assert await asyncio.to_thread(finished.wait, 5)
+                else:
+                    response = await first
+                    assert response.status_code == 200
 
     asyncio.run(simultaneous_requests())
 

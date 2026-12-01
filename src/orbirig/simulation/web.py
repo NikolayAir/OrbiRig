@@ -50,10 +50,14 @@ def _evidence_response(run: SimulationRun, status: HTTPStatus = HTTPStatus.OK) -
     return Response(content=serialize_simulation_run(run), status_code=status, media_type="application/json")
 
 
+def _simulation_busy_error() -> HTTPException:
+    return _error(HTTPStatus.TOO_MANY_REQUESTS, "simulation_busy", "A simulation is already running.")
+
+
 def _run_response(request: SimulationRequest) -> Response:
-    # The worker holds the permit until collection ends, including after client disconnects.
+    # The worker holds the lock until the run ends, even if the request is cancelled.
     if not _RUN_LOCK.acquire(blocking=False):
-        raise _error(HTTPStatus.TOO_MANY_REQUESTS, "simulation_busy", "A simulation is already running.")
+        raise _simulation_busy_error()
     try:
         run = run_eps_simulation(request)
     finally:
@@ -75,6 +79,9 @@ async def run_simulation(request: Request) -> Response:
             "invalid_request",
             "Supply the eps_eclipse scenario_id and one supported fault_profile.",
         ) from None
+    # An active run can occupy the last available worker.
+    if _RUN_LOCK.locked():
+        raise _simulation_busy_error()
     return await run_in_threadpool(_run_response, configuration)
 
 
