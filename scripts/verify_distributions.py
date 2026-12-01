@@ -41,6 +41,7 @@ PACKAGE_FILES = frozenset(
         "orbirig/simulation/requirements",
         "orbirig/simulation/scenario",
         "orbirig/simulation/telemetry",
+        "orbirig/simulation/web",
         "orbirig_eps_target/__init__",
         "orbirig_eps_target/__main__",
     )

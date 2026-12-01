@@ -1,6 +1,9 @@
-"""Independently constructed eclipse telemetry for simulation tests."""
+"""Shared telemetry data and subprocess helpers for simulation tests."""
 
 import json
+from pathlib import Path
+
+from orbirig.simulation import execution
 
 
 def _eps_samples(*, stuck_payload: bool = False) -> list[dict[str, object]]:
@@ -40,3 +43,24 @@ def _telemetry(samples: list[dict[str, object]] | None = None) -> dict[str, obje
 
 def _json_bytes(document: object) -> bytes:
     return json.dumps(document, separators=(",", ":")).encode("utf-8")
+
+
+def _stale(samples: list[dict[str, object]], time_s: int, measured_at_s: int) -> None:
+    samples[time_s // 60] = {**samples[measured_at_s // 60], "t_s": time_s}
+
+
+def _install_peer(monkeypatch, tmp_path: Path, script: str) -> None:
+    peer_package = tmp_path / "orbirig_eps_target"
+    peer_package.mkdir(exist_ok=True)
+    (peer_package / "__init__.py").touch()
+    (peer_package / "__main__.py").write_text(
+        "import json\nimport sys\nfrom threading import Event\n"
+        "request = json.load(sys.stdin)\n"
+        + script,
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(execution, "_TARGET_ROOT", tmp_path)
+
+
+def _emit(raw: bytes) -> str:
+    return f"sys.stdout.buffer.write({raw!r})\nsys.stdout.buffer.flush()\n"

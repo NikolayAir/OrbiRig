@@ -84,3 +84,16 @@ Run file versions are independent of the package version. When a released contra
 | `target.telemetry_schema_version` | Changes to the target's telemetry fields, units or their interpretation. |
 
 Reopening compares saved values with the reconstructed document. Stored check titles, descriptions, delivery references and diagnostic messages are part of that comparison. Even a wording edit can make a saved file fail validation. Supporting an older version requires reconstructing the document according to that version's contract.
+
+## HTTP
+
+Both endpoints accept raw UTF-8 JSON with `Content-Type: application/json`.
+
+- `POST /api/simulation/eps/run` accepts exactly `scenario_id` and `fault_profile` with a 256-byte body limit. For example, send `{"scenario_id":"eps_eclipse","fault_profile":"none"}`. HTTP 200 returns canonical evidence for a completed run with a verdict of `PASS`, `FAIL` or `INCONCLUSIVE`. HTTP 502 returns run evidence with a collection or telemetry diagnostic and no verdict.
+- `POST /api/simulation/eps/inspect` accepts a saved run document up to 128 KiB. HTTP 200 returns canonical evidence after validation and recomputation. It can return a valid record of an unsuccessful attempt. Unusable evidence returns HTTP 422 with `detail.code` set to `invalid_evidence`.
+
+Unsupported content types return HTTP 415. Oversized requests return HTTP 413. Invalid run requests return HTTP 422. Each of these errors has a `detail` object with a code and message.
+
+The server runs only its bundled EPS target with a fixed timeline and three fault profiles. Each server process has one slot for a pending or active run. The server reserves it after validating the request and before waiting for a worker. A request receives HTTP 429 if the slot is already occupied. If the request handler exits before a worker takes over, it releases the slot and skips the run. Once the worker takes over, it holds the slot until the run finishes, even if the request handler is cancelled.
+
+The [five-second collection deadline](#run-and-replay) starts just before the worker launches the target. The collector accepts up to 64 KiB of stdout and requires both the complete output and a successful exit before that deadline. Launch, timeout, output limit, non-zero exit and I/O errors have separate diagnostics. A successful process with unusable telemetry has the `invalid_telemetry` diagnostic. A disconnected client may not receive a result even if its run completes. There are no automatic retries or server-side run history.

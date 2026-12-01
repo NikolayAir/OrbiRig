@@ -1,0 +1,301 @@
+"""Exercise the HTTP interface for eclipse simulation and run evidence."""
+
+import asyncio
+from datetime import UTC, datetime
+from functools import partial
+from threading import Event
+
+import httpx
+import pytest
+from anyio.to_thread import current_default_thread_limiter
+from fastapi.testclient import TestClient
+from simulation_support import (
+    _emit,
+    _eps_samples,
+    _install_peer,
+    _json_bytes,
+    _stale,
+    _telemetry,
+)
+
+from orbirig.simulation import execution, web
+from orbirig.simulation.evidence import (
+    RunStatus,
+    SimulationRun,
+    deserialize_simulation_run,
+    serialize_simulation_run,
+)
+from orbirig.simulation.scenario import FaultProfile, SimulationRequest
+from orbirig.simulation.telemetry import deserialize_eps_telemetry
+from orbirig.web import app
+
+REQUEST = SimulationRequest("eps_eclipse", FaultProfile.NONE)
+HTTP_REQUEST = {"scenario_id": "eps_eclipse", "fault_profile": "none"}
+ENDPOINT = "/api/simulation/eps/run"
+INSPECT_ENDPOINT = "/api/simulation/eps/inspect"
+
+
+def test_http_keeps_fail_verdict_and_reopens_diagnostic_records(
+    monkeypatch, tmp_path,
+) -> None:
+    _install_peer(monkeypatch, tmp_path, _emit(_json_bytes(_telemetry(_eps_samples(stuck_payload=True)))))
+    with TestClient(app) as client:
+        completed = client.post(ENDPOINT, json=HTTP_REQUEST)
+        assert completed.status_code == 200
+        run = deserialize_simulation_run(completed.content)
+        assert run.verdict == "FAIL"
+        assert completed.text == serialize_simulation_run(run)
+
+        _install_peer(monkeypatch, tmp_path, _emit(b"{}"))
+        invalid = client.post(ENDPOINT, json=HTTP_REQUEST)
+        assert invalid.status_code == 502
+        assert invalid.json()["diagnostic"]["code"] == "invalid_telemetry"
+        run = deserialize_simulation_run(invalid.content)
+        assert run.status is RunStatus.INVALID_TELEMETRY
+        assert run.verdict is None
+
+        monkeypatch.setattr(execution, "_TARGET_ROOT", tmp_path / "missing")
+        failure = client.post(ENDPOINT, json=HTTP_REQUEST)
+        assert failure.status_code == 502
+        assert failure.json()["diagnostic"]["code"] == "target_unavailable"
+        run = deserialize_simulation_run(failure.content)
+        assert run.status is RunStatus.COLLECTION_ERROR
+        assert run.verdict is None
+
+        for record in (invalid, failure):
+            restored = client.post(
+                INSPECT_ENDPOINT, content=record.content, headers={"Content-Type": "application/json"},
+            )
+            assert restored.status_code == 200
+            assert restored.content == record.content
+
+
+@pytest.mark.parametrize(
+    "payload,media_type,status",
+    [
+        (_json_bytes(HTTP_REQUEST), "text/plain", 415),
+        (b" " * 257, "application/json", 413),
+        (b"\xff", "application/json", 422),
+        (b'{"scenario_id":"eps_eclipse","fault_profile":"none","fault_profile":"none"}', "application/json", 422),
+        (_json_bytes({**HTTP_REQUEST, "argv": ["python"]}), "application/json", 422),
+        (_json_bytes({"scenario_id": "eps_eclipse"}), "application/json", 422),
+        (_json_bytes({**HTTP_REQUEST, "scenario_id": "other"}), "application/json", 422),
+        (_json_bytes({**HTTP_REQUEST, "fault_profile": "other"}), "application/json", 422),
+    ],
+)
+def test_http_rejects_unsupported_requests_without_starting_target(
+    monkeypatch, payload: bytes, media_type: str, status: int,
+) -> None:
+    def unexpected_launch(*args, **kwargs):
+        pytest.fail("invalid requests must not execute the target")
+
+    monkeypatch.setattr(web, "run_eps_simulation", unexpected_launch)
+    with TestClient(app) as client:
+        response = client.post(ENDPOINT, content=payload, headers={"Content-Type": media_type})
+    assert response.status_code == status
+    assert response.json()["detail"]["code"] == ("request_too_large" if status == 413 else "invalid_request")
+
+
+def test_http_rejects_another_run_while_the_first_waits_for_a_worker(monkeypatch) -> None:
+    dispatch = web.run_in_threadpool
+
+    async def overlapping_requests() -> None:
+        first_queued = asyncio.Event()
+        second_queued = asyncio.Event()
+
+        async def track_dispatch(function, *args):
+            if first_queued.is_set():
+                second_queued.set()
+            else:
+                first_queued.set()
+            return await dispatch(function, *args)
+
+        monkeypatch.setattr(web, "run_in_threadpool", track_dispatch)
+        limiter = current_default_thread_limiter()
+        limiter.total_tokens = 1
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://orbirig.test",
+        ) as client:
+            # Occupy the only worker token until both requests have reached admission.
+            async with limiter:
+                first = asyncio.create_task(client.post(ENDPOINT, json=HTTP_REQUEST))
+                await asyncio.wait_for(first_queued.wait(), timeout=5)
+                second = asyncio.create_task(client.post(ENDPOINT, json=HTTP_REQUEST))
+                queued = asyncio.create_task(second_queued.wait())
+                try:
+                    done, _ = await asyncio.wait((second, queued), timeout=5, return_when=asyncio.FIRST_COMPLETED)
+                    assert done, "The second request did not respond or reach the worker queue."
+                finally:
+                    queued.cancel()
+                    await asyncio.gather(queued, return_exceptions=True)
+
+            completed, busy = await asyncio.gather(first, second)
+            assert completed.status_code == 200
+            assert busy.status_code == 429
+            assert not second_queued.is_set()
+            assert busy.json()["detail"]["code"] == "simulation_busy"
+
+    asyncio.run(overlapping_requests())
+
+
+def test_http_cancelled_before_worker_starts_releases_slot(monkeypatch) -> None:
+    dispatch = web.run_in_threadpool
+    run_simulation = web.run_eps_simulation
+    launched: list[SimulationRequest] = []
+
+    def record_run(request: SimulationRequest) -> SimulationRun:
+        launched.append(request)
+        return run_simulation(request)
+
+    monkeypatch.setattr(web, "run_eps_simulation", record_run)
+
+    async def cancel_before_run_starts() -> None:
+        reached_dispatch = asyncio.Event()
+        queued_worker = None
+
+        async def hold_dispatch(function, *args) -> None:
+            nonlocal queued_worker
+            queued_worker = partial(function, *args)
+            reached_dispatch.set()
+            await asyncio.Future()
+
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://orbirig.test",
+        ) as client:
+            with monkeypatch.context() as first_request:
+                first_request.setattr(web, "run_in_threadpool", hold_dispatch)
+                first = asyncio.create_task(client.post(ENDPOINT, json=HTTP_REQUEST))
+                try:
+                    await asyncio.wait_for(reached_dispatch.wait(), timeout=5)
+                finally:
+                    first.cancel()
+                    with pytest.raises(asyncio.CancelledError):
+                        await first
+
+            following = await client.post(ENDPOINT, json=HTTP_REQUEST)
+            assert following.status_code == 200
+            assert queued_worker is not None
+            # A callback already handed to a worker can arrive after cancellation.
+            await dispatch(queued_worker)
+            assert launched == [REQUEST]
+
+    asyncio.run(cancel_before_run_starts())
+
+
+@pytest.mark.parametrize("cancel_first", [False, True], ids=["active-request", "cancelled-request"])
+def test_http_busy_request_is_rejected_before_waiting_for_worker(monkeypatch, cancel_first: bool) -> None:
+    entered = Event()
+    release = Event()
+    finished = Event()
+    dispatch = web.run_in_threadpool
+    result = SimulationRun(
+        "00000000-0000-4000-8000-000000000001",
+        datetime(2026, 11, 27, 10, 0, tzinfo=UTC),
+        REQUEST,
+        samples=deserialize_eps_telemetry(_json_bytes(_telemetry())),
+    )
+
+    def hold_worker(request: SimulationRequest) -> SimulationRun:
+        assert request == REQUEST
+        entered.set()
+        assert release.wait(timeout=5)
+        return result
+
+    async def record_completion(function, *args):
+        def run_and_signal():
+            try:
+                return function(*args)
+            finally:
+                finished.set()
+
+        return await dispatch(run_and_signal)
+
+    async def unexpected_dispatch(*args, **kwargs) -> None:
+        pytest.fail("A busy request must be rejected before it waits for a worker.")
+
+    monkeypatch.setattr(web, "run_eps_simulation", hold_worker)
+    monkeypatch.setattr(web, "run_in_threadpool", record_completion)
+
+    async def simultaneous_requests() -> None:
+        current_default_thread_limiter().total_tokens = 1
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://orbirig.test",
+        ) as client:
+            first = asyncio.create_task(client.post(ENDPOINT, json=HTTP_REQUEST))
+            try:
+                assert await asyncio.to_thread(entered.wait, 5)
+                if cancel_first:
+                    first.cancel()
+                    with pytest.raises(asyncio.CancelledError):
+                        await first
+                assert (await client.get("/openapi.json")).status_code == 200
+                with monkeypatch.context() as busy_request:
+                    busy_request.setattr(web, "run_in_threadpool", unexpected_dispatch)
+                    busy = await client.post(ENDPOINT, json=HTTP_REQUEST)
+                assert busy.status_code == 429
+                assert busy.json()["detail"]["code"] == "simulation_busy"
+            finally:
+                release.set()
+                if first.cancelled():
+                    assert await asyncio.to_thread(finished.wait, 5)
+                else:
+                    response = await first
+                    assert response.status_code == 200
+
+            following = await client.post(ENDPOINT, json=HTTP_REQUEST)
+            assert following.status_code == 200
+
+    asyncio.run(simultaneous_requests())
+
+
+@pytest.mark.parametrize(
+    "profile,verdict,outcomes,final_energy_j",
+    [
+        ("none", "PASS", ("PASS", "PASS", "PASS", "PASS"), 132_000),
+        ("payload_stuck_on", "FAIL", ("PASS", "PASS", "PASS", "FAIL"), 117_600),
+        ("stale_telemetry", "FAIL", ("UNAVAILABLE", "UNAVAILABLE", "FAIL", "UNAVAILABLE"), 132_000),
+    ],
+)
+def test_http_runs_the_bundled_target_and_reopens_its_evidence(
+    monkeypatch, profile, verdict, outcomes, final_energy_j,
+) -> None:
+    with TestClient(app) as client:
+        response = client.post(ENDPOINT, json={**HTTP_REQUEST, "fault_profile": profile})
+        assert response.status_code == 200
+        document = response.json()
+        assert document["status"] == "completed"
+        assert document["verdict"] == verdict
+        assert [item["outcome"] for item in document["checks"]] == list(outcomes)
+        assert document["samples"][-1]["battery_energy_j"] == final_energy_j
+
+        expected = _eps_samples(stuck_payload=profile == "payload_stuck_on")
+        if profile == "stale_telemetry":
+            for time_s in (2460, 2520, 2580):
+                _stale(expected, time_s, 2400)
+            assert document["checks"][2]["evidence_times_s"] == [2520, 2580]
+        assert document["samples"] == expected
+
+        def unexpected_launch(*args, **kwargs):
+            pytest.fail("reopening must not launch a target")
+
+        monkeypatch.setattr(web, "run_eps_simulation", unexpected_launch)
+        restored = client.post(INSPECT_ENDPOINT, content=response.content, headers={"Content-Type": "application/json"})
+        assert restored.status_code == 200
+        assert restored.content == response.content
+
+        document["checks"][0]["actual"] = "Edited check."
+        forged = client.post(INSPECT_ENDPOINT, json=document)
+        assert forged.status_code == 422
+        assert forged.json()["detail"]["code"] == "invalid_evidence"
+
+
+@pytest.mark.parametrize("status,raw", [
+    (422, b'{"target":{"id":"twice","id":"orbirig_eps"}}'),
+    (422, b"\xff"),
+    (413, b" " * (128 * 1024 + 1)),
+])
+def test_reopening_rejects_unusable_evidence(status: int, raw: bytes) -> None:
+    with TestClient(app) as client:
+        response = client.post(INSPECT_ENDPOINT, content=raw, headers={"Content-Type": "application/json"})
+    assert response.status_code == status
+    assert "verdict" not in response.json()

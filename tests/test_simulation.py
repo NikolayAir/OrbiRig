@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
-from simulation_support import _eps_samples, _json_bytes, _telemetry
+from simulation_support import _eps_samples, _json_bytes, _stale, _telemetry
 
 from orbirig.simulation.evidence import (
     DiagnosticCode,
@@ -42,10 +42,6 @@ def version_one_run_results() -> dict:
 def _verified(samples: list[dict[str, object]] | None = None) -> SimulationRun:
     parsed = deserialize_eps_telemetry(_json_bytes(_telemetry(samples)))
     return SimulationRun(RUN_ID, EXECUTED_AT, REQUEST, samples=parsed)
-
-
-def _stale(samples: list[dict[str, object]], time_s: int, measured_at_s: int) -> None:
-    samples[time_s // 60] = {**samples[measured_at_s // 60], "t_s": time_s}
 
 
 def _outcomes(run: SimulationRun) -> dict[str, str]:
