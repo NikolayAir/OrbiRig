@@ -2,6 +2,7 @@
 
 import asyncio
 from datetime import UTC, datetime
+from functools import partial
 from threading import Event
 
 import httpx
@@ -95,12 +96,98 @@ def test_http_rejects_unsupported_requests_without_starting_target(
     assert response.json()["detail"]["code"] == ("request_too_large" if status == 413 else "invalid_request")
 
 
+def test_http_rejects_another_run_while_the_first_waits_for_a_worker(monkeypatch) -> None:
+    dispatch = web.run_in_threadpool
+
+    async def overlapping_requests() -> None:
+        first_queued = asyncio.Event()
+        second_queued = asyncio.Event()
+
+        async def track_dispatch(function, *args):
+            if first_queued.is_set():
+                second_queued.set()
+            else:
+                first_queued.set()
+            return await dispatch(function, *args)
+
+        monkeypatch.setattr(web, "run_in_threadpool", track_dispatch)
+        limiter = current_default_thread_limiter()
+        limiter.total_tokens = 1
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://orbirig.test",
+        ) as client:
+            # Occupy the only worker token until both requests have reached admission.
+            async with limiter:
+                first = asyncio.create_task(client.post(ENDPOINT, json=HTTP_REQUEST))
+                await asyncio.wait_for(first_queued.wait(), timeout=5)
+                second = asyncio.create_task(client.post(ENDPOINT, json=HTTP_REQUEST))
+                queued = asyncio.create_task(second_queued.wait())
+                try:
+                    done, _ = await asyncio.wait((second, queued), timeout=5, return_when=asyncio.FIRST_COMPLETED)
+                    assert done, "The second request did not respond or reach the worker queue."
+                finally:
+                    queued.cancel()
+                    await asyncio.gather(queued, return_exceptions=True)
+
+            completed, busy = await asyncio.gather(first, second)
+            assert completed.status_code == 200
+            assert busy.status_code == 429
+            assert not second_queued.is_set()
+            assert busy.json()["detail"]["code"] == "simulation_busy"
+
+    asyncio.run(overlapping_requests())
+
+
+def test_http_cancelled_before_worker_starts_releases_slot(monkeypatch) -> None:
+    dispatch = web.run_in_threadpool
+    run_simulation = web.run_eps_simulation
+    launched: list[SimulationRequest] = []
+
+    def record_run(request: SimulationRequest) -> SimulationRun:
+        launched.append(request)
+        return run_simulation(request)
+
+    monkeypatch.setattr(web, "run_eps_simulation", record_run)
+
+    async def cancel_before_run_starts() -> None:
+        reached_dispatch = asyncio.Event()
+        queued_worker = None
+
+        async def hold_dispatch(function, *args) -> None:
+            nonlocal queued_worker
+            queued_worker = partial(function, *args)
+            reached_dispatch.set()
+            await asyncio.Future()
+
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://orbirig.test",
+        ) as client:
+            with monkeypatch.context() as first_request:
+                first_request.setattr(web, "run_in_threadpool", hold_dispatch)
+                first = asyncio.create_task(client.post(ENDPOINT, json=HTTP_REQUEST))
+                try:
+                    await asyncio.wait_for(reached_dispatch.wait(), timeout=5)
+                finally:
+                    first.cancel()
+                    with pytest.raises(asyncio.CancelledError):
+                        await first
+
+            following = await client.post(ENDPOINT, json=HTTP_REQUEST)
+            assert following.status_code == 200
+            assert queued_worker is not None
+            # A callback already handed to a worker can arrive after cancellation.
+            await dispatch(queued_worker)
+            assert launched == [REQUEST]
+
+    asyncio.run(cancel_before_run_starts())
+
+
 @pytest.mark.parametrize("cancel_first", [False, True], ids=["active-request", "cancelled-request"])
 def test_http_busy_request_is_rejected_before_waiting_for_worker(monkeypatch, cancel_first: bool) -> None:
     entered = Event()
     release = Event()
     finished = Event()
-    run_response = web._run_response
+    dispatch = web.run_in_threadpool
     result = SimulationRun(
         "00000000-0000-4000-8000-000000000001",
         datetime(2026, 11, 27, 10, 0, tzinfo=UTC),
@@ -110,22 +197,24 @@ def test_http_busy_request_is_rejected_before_waiting_for_worker(monkeypatch, ca
 
     def hold_worker(request: SimulationRequest) -> SimulationRun:
         assert request == REQUEST
-        assert not entered.is_set()
         entered.set()
         assert release.wait(timeout=5)
         return result
 
-    def record_completion(request: SimulationRequest):
-        try:
-            return run_response(request)
-        finally:
-            finished.set()
+    async def record_completion(function, *args):
+        def run_and_signal():
+            try:
+                return function(*args)
+            finally:
+                finished.set()
+
+        return await dispatch(run_and_signal)
 
     async def unexpected_dispatch(*args, **kwargs) -> None:
         pytest.fail("A busy request must be rejected before it waits for a worker.")
 
     monkeypatch.setattr(web, "run_eps_simulation", hold_worker)
-    monkeypatch.setattr(web, "_run_response", record_completion)
+    monkeypatch.setattr(web, "run_in_threadpool", record_completion)
 
     async def simultaneous_requests() -> None:
         current_default_thread_limiter().total_tokens = 1
@@ -140,8 +229,9 @@ def test_http_busy_request_is_rejected_before_waiting_for_worker(monkeypatch, ca
                     with pytest.raises(asyncio.CancelledError):
                         await first
                 assert (await client.get("/openapi.json")).status_code == 200
-                monkeypatch.setattr(web, "run_in_threadpool", unexpected_dispatch)
-                busy = await client.post(ENDPOINT, json=HTTP_REQUEST)
+                with monkeypatch.context() as busy_request:
+                    busy_request.setattr(web, "run_in_threadpool", unexpected_dispatch)
+                    busy = await client.post(ENDPOINT, json=HTTP_REQUEST)
                 assert busy.status_code == 429
                 assert busy.json()["detail"]["code"] == "simulation_busy"
             finally:
@@ -151,6 +241,9 @@ def test_http_busy_request_is_rejected_before_waiting_for_worker(monkeypatch, ca
                 else:
                     response = await first
                     assert response.status_code == 200
+
+            following = await client.post(ENDPOINT, json=HTTP_REQUEST)
+            assert following.status_code == 200
 
     asyncio.run(simultaneous_requests())
 

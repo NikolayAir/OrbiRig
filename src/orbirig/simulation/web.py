@@ -20,6 +20,7 @@ from orbirig.simulation.scenario import SimulationRequest
 
 router = APIRouter(prefix="/api/simulation/eps")
 _MAX_REQUEST_BYTES = 256
+# A primitive lock lets the worker release the slot reserved by the handler.
 _RUN_LOCK = Lock()
 
 
@@ -50,21 +51,43 @@ def _evidence_response(run: SimulationRun, status: HTTPStatus = HTTPStatus.OK) -
     return Response(content=serialize_simulation_run(run), status_code=status, media_type="application/json")
 
 
-def _simulation_busy_error() -> HTTPException:
-    return _error(HTTPStatus.TOO_MANY_REQUESTS, "simulation_busy", "A simulation is already running.")
-
-
 def _run_response(request: SimulationRequest) -> Response:
-    # The worker holds the lock until the run ends, even if the request is cancelled.
-    if not _RUN_LOCK.acquire(blocking=False):
-        raise _simulation_busy_error()
-    try:
-        run = run_eps_simulation(request)
-    finally:
-        _RUN_LOCK.release()
-
+    run = run_eps_simulation(request)
     status = HTTPStatus.OK if run.status is RunStatus.COMPLETED else HTTPStatus.BAD_GATEWAY
     return _evidence_response(run, status)
+
+
+async def _run_in_reserved_slot(request: SimulationRequest) -> Response:
+    claim_lock = Lock()
+    claimed = False
+
+    def claim_cleanup() -> bool:
+        # Either the worker starts or the request exits first. Only the winner releases the slot.
+        nonlocal claimed
+        with claim_lock:
+            if claimed:
+                return False
+            claimed = True
+            return True
+
+    def run_reserved() -> Response | None:
+        if not claim_cleanup():
+            return None
+        try:
+            return _run_response(request)
+        finally:
+            _RUN_LOCK.release()
+
+    if not _RUN_LOCK.acquire(blocking=False):
+        raise _error(HTTPStatus.TOO_MANY_REQUESTS, "simulation_busy", "A simulation is already running.")
+    try:
+        response = await run_in_threadpool(run_reserved)
+        # A deferred callback returns None only after its handler stops awaiting it.
+        assert response is not None
+        return response
+    finally:
+        if claim_cleanup():
+            _RUN_LOCK.release()
 
 
 @router.post("/run")
@@ -79,10 +102,7 @@ async def run_simulation(request: Request) -> Response:
             "invalid_request",
             "Supply the eps_eclipse scenario_id and one supported fault_profile.",
         ) from None
-    # An active run can occupy the last available worker.
-    if _RUN_LOCK.locked():
-        raise _simulation_busy_error()
-    return await run_in_threadpool(_run_response, configuration)
+    return await _run_in_reserved_slot(configuration)
 
 
 @router.post("/inspect")
