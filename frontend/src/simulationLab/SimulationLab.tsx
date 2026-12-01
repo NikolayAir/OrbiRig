@@ -1,5 +1,6 @@
 import { type SubmitEvent, useId, useRef, useState } from "react";
 
+import { preventRepeatedRequestAction } from "../formHelpers";
 import { useCancellableRequest } from "../useCancellableRequest";
 import { runEpsSimulation } from "./api";
 import { FAULT_PROFILES, type FaultProfile, type SimulationResponse } from "./contract";
@@ -64,7 +65,7 @@ export function SimulationLab({ active }: { active: boolean }) {
             <h2 id={titleId}>Simulation Lab</h2>
             <p>Run a simplified spacecraft power scenario and review its verification results.</p>
           </header>
-          <form className="lab-run-controls" onSubmit={submit}>
+          <form className="lab-run-controls" onKeyDown={preventRepeatedRequestAction} onSubmit={submit}>
             <p className="lab-field">
               <strong>Scenario</strong>
               <span>Eclipse and SAFE mode</span>
