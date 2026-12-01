@@ -186,16 +186,31 @@ export function SimulationHelpContent() {
   return (
     <>
       <ol>
-        <li>Open <strong>Simulation Lab</strong> and run with <strong>No fault</strong> to record a baseline.</li>
-        <li>Choose a fault profile and run again to see its verification results.</li>
-        <li>Choose a verification requirement to read the expected behaviour and the observations behind its result.</li>
+        <li>
+          In <strong>Simulation Lab</strong>, set <strong>Fault profile</strong> to <strong>No fault</strong> and choose{" "}
+          <strong>Run simulation</strong> for a normal run.
+        </li>
+        <li>
+          Choose <strong>Payload stuck on</strong> to keep the payload drawing power in SAFE or{" "}
+          <strong>Stale telemetry</strong> to repeat the first reading taken in SAFE. Then run again.
+        </li>
+        <li>Open the verdict link to reach the requirement list. Select a check to see its expected and observed values.</li>
       </ol>
       <p>
-        <strong>FAIL</strong> means a requirement was violated. When the available telemetry leaves one or more
-        checks unresolved and there is no observed violation, the verdict is <strong>INCONCLUSIVE</strong>.
+        <strong>PASS</strong> means the readings meet every requirement. <strong>FAIL</strong> means a requirement was
+        violated. When the available telemetry leaves one or more checks unresolved and there is no observed violation,
+        the verdict is <strong>INCONCLUSIVE</strong>.
         Collection errors and invalid telemetry have no verification verdict.
       </p>
-      <p><DocLink href={LINKS.simulation}>EPS scenario and simulation evidence</DocLink></p>
+      <p>
+        <strong>Cancel request</strong> stops the browser from waiting. A run that has already started can continue on
+        the server. The Lab keeps the last result when you choose a different profile or switch workflows.
+      </p>
+      <ul className="workflow-help-links">
+        <li><DocLink href={LINKS.simulationQuickStart}>Simulation Lab quick start and diagrams</DocLink></li>
+        <li><DocLink href={LINKS.simulation}>EPS scenario and simulation evidence</DocLink></li>
+        <li><DocLink href={LINKS.simulationCommands}>Run or recheck from the terminal</DocLink></li>
+      </ul>
     </>
   );
 }

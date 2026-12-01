@@ -51,6 +51,18 @@ test("keeps Lab controls usable with enlarged text and exposes help by keyboard"
   await expect(inspectTab).toBeFocused();
   await inspectTab.press("End");
   await expect(labTab).toBeFocused();
-  await expect(page.getByRole("tabpanel", { name: "Simulation Lab" }))
-    .toContainText("record a baseline");
+  const guidance = page.getByRole("tabpanel", { name: "Simulation Lab" });
+  await expect(guidance).toContainText("Run simulation for a normal run");
+  await expect(guidance).toContainText("Stale telemetry to repeat the first reading taken in SAFE.");
+  await expect(guidance).toContainText("Open the verdict link to reach the requirement list.");
+  await expect(guidance).toContainText("Cancel request stops the browser from waiting.");
+  const quickStart = guidance.getByRole("link", { name: /Simulation Lab quick start and diagrams/ });
+  await expect(quickStart).toHaveAttribute("href", /\/README\.md#run-an-eclipse-simulation$/);
+  await expect(quickStart).toHaveAttribute("target", "_blank");
+  await quickStart.scrollIntoViewIfNeeded();
+  await expect(quickStart).toBeInViewport();
+  const terminal = guidance.getByRole("link", { name: /Run or recheck from the terminal/ });
+  await expect(terminal).toHaveAttribute("href", /\/simulation-verification\.md#run-and-replay$/);
+  await terminal.scrollIntoViewIfNeeded();
+  await expect(terminal).toBeInViewport();
 });
