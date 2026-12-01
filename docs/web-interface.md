@@ -14,10 +14,13 @@ On narrow screens, **Open JSON file** appears as a folder icon beside the JSON f
 
 Open **Simulation Lab** to run a simplified battery and power scenario through a simulated eclipse. The target reports the power it produces and consumes, the battery's stored energy, and whether it is in NOMINAL or SAFE.
 
-1. Run with **No fault** to record a passing baseline.
-2. Choose **Payload stuck on** to keep the payload drawing power in SAFE, or **Stale telemetry** to repeat the first SAFE measurement. Run again and choose a requirement to see its expectation.
+1. Select **No fault** and choose **Run simulation** to see a passing baseline.
+2. Select **Payload stuck on** to keep the payload drawing power in SAFE, or **Stale telemetry** to repeat the first SAFE measurement. Choose **Run simulation** again.
+3. Use the verdict link to go to the requirement list, then select a check to compare its expected and observed values.
 
-An inconclusive result has unresolved checks. Collection errors and invalid telemetry have no verification verdict.
+A `FAIL` verdict means at least one requirement was violated. When checks remain unresolved and no violation was observed, the verdict is `INCONCLUSIVE`. Collection errors and invalid telemetry appear as diagnostics with an empty verdict.
+
+Choose **Cancel request** to stop waiting in the browser. A run that has already started can finish on the server and hold its run slot until then. When you switch workflows, the Lab keeps the last result available for your return.
 
 See the [EPS simulation verification guide](simulation-verification.md) for the model, HTTP endpoints and run format.
 
