@@ -53,11 +53,13 @@ test("replays recorded EPS measurements on the simulation timeline", async ({ pa
   await expect(timings).toHaveValue("3600");
   await expect(lab.getByText("132,000 J", { exact: true })).toBeVisible();
   await timings.press("Home");
+  await expect(timings).toHaveValue("0");
   await expect(lab.getByText("144,000 J", { exact: true })).toBeVisible();
   await timings.press("ArrowRight");
   await expect(timings).toHaveAttribute("aria-valuetext", "1 minute elapsed (60 seconds)");
 
   await timings.press("End");
+  await expect(timings).toHaveValue("3600");
   await lab.getByRole("button", { name: "Play replay" }).click();
   await expect(timings).not.toHaveValue("3600");
   await expect(timings).not.toHaveValue("0");
