@@ -7,8 +7,11 @@ import {
   type ScenarioConfiguration,
   type SimulationResponse,
   type TelemetrySample,
+  type VerificationVerdict,
 } from "./contract";
 
+const EPS_TARGET_ID = "orbirig_eps";
+const EPS_TELEMETRY_SCHEMA_VERSION = 1;
 const EPS_REQUIREMENTS_VERSION = 1;
 const EPS_REQUIREMENT_IDS = ["PWR-001", "PWR-002", "PWR-003", "PWR-004"] as const;
 
@@ -68,8 +71,14 @@ function isCheck(value: unknown, configuration: ScenarioConfiguration): value is
     && new Set(value.evidence_times_s).size === value.evidence_times_s.length;
 }
 
-// Check the shape and references required to render a server response.
-// Python validates observations and determines every check and verdict.
+function hasConsistentVerdict(checks: readonly RequirementResult[], verdict: VerificationVerdict): boolean {
+  if (checks.some(check => check.outcome === "FAIL")) return verdict === "FAIL";
+  if (checks.some(check => check.outcome === "UNAVAILABLE")) return verdict === "INCONCLUSIVE";
+  return verdict === "PASS";
+}
+
+// Check the response contract and consistency of the reported results.
+// Python evaluates the observations and supplies the checks and verdict.
 function isRunEvidence(value: unknown): value is RunEvidence {
   if (!isObject(value) || !Array.isArray(value.samples) || !Array.isArray(value.checks)) return false;
   const samples: unknown[] = value.samples;
@@ -81,8 +90,8 @@ function isRunEvidence(value: unknown): value is RunEvidence {
     && typeof value.fault_profile === "string" && Object.hasOwn(FAULT_PROFILES, value.fault_profile)
     && isText(value.run_id) && isText(value.executed_at) && value.executed_at.endsWith("Z")
     && Number.isFinite(Date.parse(value.executed_at))
-    && isConfiguration(configuration) && isObject(target) && isText(target.id)
-    && isPositiveInteger(target.model_version) && isPositiveInteger(target.telemetry_schema_version)
+    && isConfiguration(configuration) && isObject(target) && target.id === EPS_TARGET_ID
+    && isPositiveInteger(target.model_version) && target.telemetry_schema_version === EPS_TELEMETRY_SCHEMA_VERSION
     && value.requirements_version === EPS_REQUIREMENTS_VERSION)) return false;
 
   if (value.status === "completed") {
@@ -91,8 +100,9 @@ function isRunEvidence(value: unknown): value is RunEvidence {
       && samples.length === configuration.duration_s / configuration.sample_period_s + 1
       && samples.every((sample, index) => isSample(sample, index, configuration))
       && checks.length === EPS_REQUIREMENT_IDS.length
-      && checks.every((check, index) => isCheck(check, configuration)
-        && check.requirement_id === EPS_REQUIREMENT_IDS[index]);
+      && checks.every(check => isCheck(check, configuration))
+      && checks.every((check, index) => check.requirement_id === EPS_REQUIREMENT_IDS[index])
+      && hasConsistentVerdict(checks, value.verdict);
   }
 
   return (value.status === "collection_error" || value.status === "invalid_telemetry")

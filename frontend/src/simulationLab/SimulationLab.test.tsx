@@ -103,6 +103,37 @@ describe("Simulation Lab response handling", () => {
   });
 
   const [firstCheck, ...remainingChecks] = baseline.checks;
+  const unavailableChecks = [{ ...firstCheck, outcome: "UNAVAILABLE" }, ...remainingChecks];
+
+  it("shows a consistent INCONCLUSIVE verdict from a compatible newer model", async () => {
+    showLab().mockResolvedValueOnce(response({
+      ...baseline,
+      target: { ...baseline.target, model_version: 2 },
+      verdict: "INCONCLUSIVE",
+      checks: unavailableChecks,
+    }));
+
+    run();
+    expect(await screen.findByRole("link", { name: "Verification INCONCLUSIVE" })).toBeVisible();
+    expect(screen.getByRole("button", { name: /PWR-001.*UNAVAILABLE/ })).toBeVisible();
+  });
+
+  it("reports a busy slot and keeps the previous run visible", async () => {
+    showLab()
+      .mockResolvedValueOnce(response(baseline))
+      .mockResolvedValueOnce(response({
+        detail: { code: "simulation_busy", message: "A simulation is already running." },
+      }, 429));
+
+    run();
+    const previousVerdict = await screen.findByRole("link", { name: "Verification PASS" });
+    run();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("A simulation is already running. Try again shortly.");
+    expect(screen.getByText("Showing the previous run.")).toBeVisible();
+    expect(previousVerdict).toBeVisible();
+  });
+
   it.each([
     {
       problem: "a delivery outside the run",
@@ -115,11 +146,34 @@ describe("Simulation Lab response handling", () => {
     },
     { problem: "checks in the wrong order", changes: { checks: [...baseline.checks].reverse() } },
     { problem: "an unsupported requirements version", changes: { requirements_version: 2 } },
+    {
+      problem: "a PASS verdict with a failed check",
+      changes: { checks: [{ ...firstCheck, outcome: "FAIL" }, ...remainingChecks] },
+    },
+    { problem: "a PASS verdict with an unavailable check", changes: { checks: unavailableChecks } },
+    { problem: "a FAIL verdict when every check passed", changes: { verdict: "FAIL" } },
+    {
+      problem: "an INCONCLUSIVE verdict with both a failure and an unavailable check",
+      changes: {
+        verdict: "INCONCLUSIVE",
+        checks: [
+          { ...firstCheck, outcome: "UNAVAILABLE" },
+          { ...remainingChecks[0], outcome: "FAIL" },
+          ...remainingChecks.slice(1),
+        ],
+      },
+    },
+    {
+      problem: "an unsupported telemetry schema version",
+      changes: { target: { ...baseline.target, telemetry_schema_version: 99 } },
+    },
+    { problem: "a different target ID", changes: { target: { ...baseline.target, id: "another_target" } } },
+    { problem: "a different fault profile", changes: { fault_profile: "payload_stuck_on" } },
   ])("rejects a completed reply with $problem", async ({ changes }) => {
     showLab().mockResolvedValueOnce(response({ ...baseline, ...changes }));
 
     run();
     expect(await screen.findByRole("alert")).toHaveTextContent("did not return compatible run evidence");
-    expect(screen.queryByRole("link", { name: "Verification PASS" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /^Verification / })).toBeNull();
   });
 });
