@@ -1,6 +1,6 @@
 # Web interface
 
-In the [OrbiRig web interface](https://orbirig-evidence-inspector.onrender.com/), use **Verify observation** to check a recorded command result against a **scenario**, the behaviour you expect. Use **Inspect evidence** to review an **evidence** document, which is JSON containing an observation or saved verification results. Both workflows use recorded data.
+In the [OrbiRig web interface](https://orbirig-evidence-inspector.onrender.com/), use **Verify observation** to check a recorded command result against a **scenario**, the behaviour you expect. Use **Inspect evidence** to review an **evidence** document, which is JSON containing an observation or saved verification results. Use **Simulation Lab** to run the bundled eclipse simulator and review its requirement checks.
 
 The browser sends submitted JSON to the server for checking. On the public site, use only non-sensitive example data.
 
@@ -12,15 +12,19 @@ On narrow screens, **Open JSON file** appears as a folder icon beside the JSON f
 
 ## Simulation Lab
 
-Open **Simulation Lab** to run a simplified battery and power scenario through a simulated eclipse. The target reports the power it produces and consumes, the battery's stored energy, and whether it is in NOMINAL or SAFE.
+Open **Simulation Lab** to check how a simplified spacecraft uses power during an eclipse. The simulator reports the power the spacecraft produces and consumes, the energy stored in its battery and whether it is in normal operation (`NOMINAL`) or a protective mode (`SAFE`).
+
+Use **Fault profile** to choose a normal run or a problem for the simulator to reproduce. OrbiRig checks each run against the same requirements.
 
 1. Select **No fault** and choose **Run simulation** to see a passing baseline.
-2. Select **Payload stuck on** to keep the payload drawing power in SAFE, or **Stale telemetry** to repeat the first SAFE measurement. Choose **Run simulation** again.
-3. Use the verdict link to go to the requirement list, then select a check to compare its expected and observed values.
+2. Select **Payload stuck on** to keep the spacecraft's payload equipment drawing power in SAFE, or **Stale telemetry** to make the simulator repeat the first reading taken in SAFE. Choose **Run simulation** again.
+3. Use the verdict link to open the requirement list. Select a check to compare what OrbiRig expected with what it found in the readings.
 
 A `FAIL` verdict means at least one requirement was violated. When checks remain unresolved and no violation was observed, the verdict is `INCONCLUSIVE`. Collection errors and invalid telemetry appear as diagnostics with an empty verdict.
 
-Choose **Cancel request** to stop waiting in the browser. A run that has already started can finish on the server and hold its run slot until then. When you switch workflows, the Lab keeps the last result available for your return.
+The Lab keeps the last result when you switch workflows. Selecting a different **Fault profile** leaves the previous result visible with the name of the profile that produced it. Choose **Run simulation** to use the new selection.
+
+Choose **Cancel request** to stop waiting in the browser. A simulation that has already started can continue on the server, which handles one run at a time. If the server is busy with a run, the Lab keeps the previous result visible and asks you to try again shortly.
 
 See the [EPS simulation verification guide](simulation-verification.md) for the model, HTTP endpoints and run format.
 
@@ -87,6 +91,8 @@ Use **Show failures and related records** to see failed records and both records
 Changing the page or filter closes the open details. Changing the filter also takes you to the first page. Starting another inspection clears the filter and returns to the first page.
 
 ## Inputs and results
+
+These actions apply to the **Verify observation** and **Inspect evidence** forms.
 
 - **Edit inputs.** Changing a value or the selected evidence type clears the current result and prompts a new check. Changing the evidence type keeps the JSON text. Switching workflows keeps each form's inputs, results and sequence view.
 - **Replace inputs with an example.** OrbiRig asks before replacing edits. Choose **Cancel** to keep them. Loading the same values keeps a completed result.
@@ -164,7 +170,9 @@ The build uses [Vite 8's default browser targets](https://v8.vite.dev/guide/buil
 
 ## HTTP API
 
-All 4 endpoints use `POST`:
+Use `POST /api/simulation/eps/run` to start an eclipse simulation and `POST /api/simulation/eps/inspect` to recheck a saved run. Their response codes and request limits are in the [simulation HTTP guide](simulation-verification.md#http).
+
+The following `POST` routes handle recorded command observations and their evidence.
 
 | Endpoint | Request content type | Body |
 | --- | --- | --- |
@@ -236,7 +244,7 @@ Invalid observation messages use the same field-level diagnostics. Metadata erro
 
 ### Request size limit
 
-Each endpoint limits the complete body to **4 MiB (4,194,304 bytes), inclusive**. Verification counts the encoded JSON wrapper and embedded evidence string. Inspection counts the submitted UTF-8 bytes. This HTTP limit does not apply to the Python evidence APIs.
+The four routes in the table above each accept a request body of up to **4 MiB (4,194,304 bytes)**. Verification counts the encoded JSON wrapper and embedded evidence string. Inspection counts the submitted UTF-8 bytes. This HTTP limit does not apply to the Python evidence APIs.
 
 Saved evidence can be larger than the verification request. The API checks that the saved UTF-8 JSON also fits within 4 MiB, so **Inspect evidence** can reopen it. If a long **Execution ID** makes the saved document exceed the limit, verification returns HTTP `422` with `invalid_execution_metadata` and asks you to shorten the ID.
 

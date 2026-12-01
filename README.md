@@ -1,17 +1,19 @@
 # OrbiRig
 
-OrbiRig is a tool for checking recorded command results against expected behaviour. You choose a **scenario** that defines what you expect and provide an **observation** containing the command and what the program reported. OrbiRig shows the expected and actual values for each check, so you can see why the result is `PASS` or `FAIL`.
+OrbiRig is a verification tool for simplified spacecraft scenarios. You can check a recorded command result or run the bundled eclipse simulator. Each check shows what OrbiRig expected and what it found in the recorded data.
 
-The three supported scenarios use a simplified, non-operational spacecraft model. It has two operating modes, `NOMINAL` for normal operation and `SAFE` for a protective mode. OrbiRig checks the mode before and after the command, the acknowledgement (whether the command was accepted or rejected), and **telemetry**, a separate report of the operating mode.
+For a command check, choose a **scenario** that defines the expected behaviour. Provide an **observation** containing the command and what the program reported.
 
-**Evidence** is a JSON document (structured text) that stores an observation, a verified record or a sequence of verified records. A verified record keeps the observation, chosen scenario and check results together, so you can review the same evidence later.
+The command scenarios describe a simplified, non-operational spacecraft with two operating modes. `NOMINAL` is normal operation, and `SAFE` is a protective mode. OrbiRig checks the modes before and after the command, the **acknowledgement** (whether the program reported accepting or rejecting the command) and **telemetry** (a separate report of the operating mode).
+
+**Evidence** is a JSON document (structured text) for an observation, a verified execution, a sequence of verified executions or a simulation run. A verified execution keeps the observation, chosen scenario and check results together so you can review them later. A completed simulation record keeps the readings and verification results. If OrbiRig cannot collect usable readings, the record carries a diagnostic that explains the problem.
 
 ## What you can do with OrbiRig
 
 | Interface | Tasks |
 | --- | --- |
-| [Browser](https://orbirig-evidence-inspector.onrender.com/) | Verify an observation or inspect saved observations, verified executions and sequences. |
-| [Command line](docs/cli.md) | Verify an observation file and save the result as JSON. |
+| [Browser](https://orbirig-evidence-inspector.onrender.com/) | Verify an observation or inspect saved observations, verified executions and sequences. Run an eclipse simulation and review its checks in [Simulation Lab](docs/web-interface.md#simulation-lab). |
+| [Command line](docs/cli.md) | Verify an observation file and save the result as JSON. Run a simulation and recheck a saved run with the [simulation commands](docs/simulation-verification.md#run-and-replay). |
 | [Python API](docs/python.md) | Verify observations and sequences, run reference commands and collect observations from separate programs. |
 
 ## Quick start
@@ -30,6 +32,15 @@ The hosted interface runs on Render's free plan. After 15 minutes of inactivity,
 For other saved files, select the evidence type that matches the file. Each evidence type also has a **Standard example** in **Load example**. After a successful inspection, **Download evidence JSON** saves the document you submitted.
 
 See the [web-interface guide](docs/web-interface.md) to run it locally or use the HTTP endpoints.
+
+### Run an eclipse simulation
+
+Open **Simulation Lab** in the browser. Use **Fault profile** to choose a normal run or a problem for the simulator to reproduce.
+
+1. Select **No fault** and choose **Run simulation**. The Lab shows **Verification PASS** for this baseline run.
+2. Select **Payload stuck on** and run again. Choose **Verification FAIL**, then select **Payload shutdown in SAFE**. The check shows an expected draw of 0 W and an observed draw of 12 W.
+
+For the available profiles and how to read their results, see the [Simulation Lab guide](docs/web-interface.md#simulation-lab).
 
 ### Verify a file from the command line
 
@@ -53,7 +64,7 @@ The [CLI guide](docs/cli.md) explains how to save a record, check a telemetry mi
 
 ## How verification works
 
-The browser, command line and Python API use the same verification rules. The simplified diagram shows how the Python core validates a recorded observation before running the four checks.
+The browser, command line and Python API use the same rules to verify command observations. The diagram shows how the Python core validates a recorded observation before running the four checks.
 
 ```mermaid
 ---
@@ -91,7 +102,7 @@ Each verification check (called an **invariant** in the API) keeps the expected 
 
 Enter an execution ID (a label for the command run) and its time in UTC. The verified record keeps these details with the observation, scenario, four checks and outcome.
 
-The table shows the two verification outcomes and the errors that can prevent a result.
+A completed command verification returns `PASS` or `FAIL`. Input and collection errors can prevent a result.
 
 | Status | Meaning |
 | --- | --- |
@@ -124,6 +135,7 @@ The [Python stateful target](docs/stateful-target.md) and optional [C#/.NET 10 t
 | Check command results from a program that preserves state between runs | [Stateful test target](docs/stateful-target.md) |
 | Verify an independent C#/.NET program and detect stale telemetry | [.NET stateful target](docs/dotnet-stateful-target.md) |
 | Use or run the browser interface and HTTP endpoints | [Web interface](docs/web-interface.md) |
+| Understand the eclipse checks or run the simulator from a terminal | [EPS simulation verification](docs/simulation-verification.md) |
 | Check JSON formats, execution IDs and timestamps | [Evidence format reference](docs/evidence-formats.md) |
 | Set up development and run tests | [Contributing and development](CONTRIBUTING.md) |
 
