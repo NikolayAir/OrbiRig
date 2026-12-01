@@ -113,3 +113,52 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 320, height: 600 
     });
   }
 }
+
+test("Simulation Lab keeps a request cancelled while Enter is held", async ({ page }) => {
+  const endpoint = "/api/simulation/eps/run";
+  await page.goto("/");
+  await page.getByRole("button", { name: "Show Simulation Lab" }).click();
+  const lab = page.getByRole("region", { name: "Simulation Lab" });
+  const run = lab.getByRole("button", { name: "Run simulation" });
+  const cancel = lab.getByRole("button", { name: "Cancel request" });
+
+  let runs = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith(endpoint)) runs += 1;
+  });
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  let received!: () => void;
+  const responseReady = new Promise<void>((resolve) => { received = resolve; });
+  // Keep the first browser request pending after Python completes the run.
+  await page.route(`**${endpoint}`, async (route) => {
+    const response = await route.fetch();
+    received();
+    await gate;
+    if (route.request().failure() === null) await route.fulfill({ response });
+  }, { times: 1 });
+
+  try {
+    await run.focus();
+    await page.keyboard.press("Enter");
+    await responseReady;
+    await cancel.focus();
+    const aborted = page.waitForEvent("requestfailed", { predicate: (request) => request.url().endsWith(endpoint) });
+    await page.keyboard.down("Enter");
+    expect((await aborted).failure()).not.toBeNull();
+    await expect(run).toBeFocused();
+
+    await page.keyboard.down("Enter");
+    await expect(lab.getByRole("status")).toHaveText("Request cancelled.");
+    await page.keyboard.up("Enter");
+    release();
+    await page.unrouteAll({ behavior: "wait" });
+
+    await page.keyboard.press("Enter");
+    await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+    expect(runs).toBe(2);
+  } finally {
+    release();
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  }
+});

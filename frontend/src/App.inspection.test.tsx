@@ -246,11 +246,11 @@ describe("App inspection", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("exec-web-001")).toBeInTheDocument();
     expect(screen.getByText("2026-08-17T10:15:30Z")).toBeInTheDocument();
-    expect(screen.getAllByText("Scenario")).toHaveLength(1);
     expect(screen.getByText("nominal_to_safe_mode")).toBeInTheDocument();
     expect(screen.getByText("SET_OPERATING_MODE")).toBeInTheDocument();
 
     const result = within(screen.getByRole("region", { name: "Verified execution" }));
+    expect(result.getAllByText("Scenario")).toHaveLength(1);
     const invariantItems = result.getAllByRole("listitem");
     expect(invariantItems).toHaveLength(4);
     expect(

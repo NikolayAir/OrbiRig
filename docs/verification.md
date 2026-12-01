@@ -2,11 +2,11 @@
 
 Choose a **scenario** to tell OrbiRig what you expect. Provide an **observation** containing what the program reported. OrbiRig compares the two and gives an expected and actual value for each check. **Evidence** is the JSON document that stores an observation or saved verification results.
 
-The same approach applies when checking a recorded result from a software test or a data pipeline. Decide what the expected values should be separately from the data you are checking, then keep both sets of values with the result. OrbiRig applies this approach to the operating-mode scenarios described here.
+The same approach applies when checking a recorded result from a software test or a data pipeline. Decide what the expected values should be separately from the data you are checking, then keep both sets of values with the result. This guide covers the operating-mode command scenarios. For the eclipse checks on power, battery energy, operating mode and measurement age, see the [simulation verification guide](simulation-verification.md#independent-checks).
 
 ## What an observation records
 
-The three supported scenarios use a simplified spacecraft model with two **operating modes**. `NOMINAL` means normal operation and `SAFE` means a protective mode. The model represents these states and changes between them.
+The three command scenarios use a simplified spacecraft model with two **operating modes**. `NOMINAL` means normal operation and `SAFE` means a protective mode. The model represents these states and changes between them.
 
 An observation records these values.
 

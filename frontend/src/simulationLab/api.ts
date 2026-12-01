@@ -1,0 +1,149 @@
+import {
+  EPS_SCENARIO_ID,
+  FAULT_PROFILES,
+  type FaultProfile,
+  type RequirementResult,
+  type RunEvidence,
+  type ScenarioConfiguration,
+  type SimulationResponse,
+  type TelemetrySample,
+  type VerificationVerdict,
+} from "./contract";
+
+const EPS_CONFIGURATION = {
+  duration_s: 3600,
+  sample_period_s: 60,
+  eclipse_start_s: 600,
+  eclipse_end_s: 3000,
+  battery_capacity_j: 360_000,
+  safe_threshold_j: 108_000,
+} satisfies ScenarioConfiguration;
+const EPS_TARGET_ID = "orbirig_eps";
+const EPS_TELEMETRY_SCHEMA_VERSION = 1;
+const EPS_REQUIREMENTS_VERSION = 1;
+const EPS_REQUIREMENT_IDS = ["PWR-001", "PWR-002", "PWR-003", "PWR-004"] as const;
+const COLLECTION_ERROR_CODES = new Set([
+  "target_unavailable",
+  "target_start_failed",
+  "target_timed_out",
+  "target_output_limit",
+  "target_exit_failed",
+  "target_io_failed",
+]);
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isText(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function isInteger(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value);
+}
+
+function isPositiveInteger(value: unknown): value is number {
+  return isInteger(value) && value > 0;
+}
+
+function isConfiguration(value: unknown): value is ScenarioConfiguration {
+  return isObject(value)
+    && Object.entries(EPS_CONFIGURATION).every(([key, expected]) => value[key] === expected);
+}
+
+function isDeliveryTime(value: unknown, configuration: ScenarioConfiguration): value is number {
+  return isInteger(value) && value >= 0 && value <= configuration.duration_s
+    && value % configuration.sample_period_s === 0;
+}
+
+function isSample(value: unknown, index: number, configuration: ScenarioConfiguration): value is TelemetrySample {
+  return isObject(value)
+    && value.t_s === index * configuration.sample_period_s
+    && isDeliveryTime(value.sampled_at_s, configuration)
+    && value.sampled_at_s <= value.t_s
+    && isInteger(value.battery_energy_j)
+    && isInteger(value.solar_power_w)
+    && isInteger(value.base_load_w)
+    && isInteger(value.payload_power_w)
+    && (value.mode === "NOMINAL" || value.mode === "SAFE");
+}
+
+function isCheck(value: unknown, configuration: ScenarioConfiguration): value is RequirementResult {
+  return isObject(value)
+    && isText(value.requirement_id) && isText(value.title)
+    && (value.outcome === "PASS" || value.outcome === "FAIL" || value.outcome === "UNAVAILABLE")
+    && isText(value.expected) && isText(value.actual)
+    && Array.isArray(value.evidence_times_s)
+    && value.evidence_times_s.every(time => isDeliveryTime(time, configuration))
+    && new Set(value.evidence_times_s).size === value.evidence_times_s.length;
+}
+
+function hasConsistentVerdict(checks: readonly RequirementResult[], verdict: VerificationVerdict): boolean {
+  if (checks.some(check => check.outcome === "FAIL")) return verdict === "FAIL";
+  if (checks.some(check => check.outcome === "UNAVAILABLE")) return verdict === "INCONCLUSIVE";
+  return verdict === "PASS";
+}
+
+// Check the response contract and consistency of the reported results.
+// Python evaluates the observations and supplies the checks and verdict.
+function isRunEvidence(value: unknown): value is RunEvidence {
+  if (!isObject(value) || !Array.isArray(value.samples) || !Array.isArray(value.checks)) return false;
+  const samples: unknown[] = value.samples;
+  const checks: unknown[] = value.checks;
+  const configuration = value.configuration;
+  const target = value.target;
+  if (!(value.document_type === "simulation_run" && value.schema_version === 1
+    && value.scenario_id === EPS_SCENARIO_ID
+    && typeof value.fault_profile === "string" && Object.hasOwn(FAULT_PROFILES, value.fault_profile)
+    && isText(value.run_id) && isText(value.executed_at) && value.executed_at.endsWith("Z")
+    && Number.isFinite(Date.parse(value.executed_at))
+    && isConfiguration(configuration) && isObject(target) && target.id === EPS_TARGET_ID
+    && isPositiveInteger(target.model_version) && target.telemetry_schema_version === EPS_TELEMETRY_SCHEMA_VERSION
+    && value.requirements_version === EPS_REQUIREMENTS_VERSION)) return false;
+
+  if (value.status === "completed") {
+    return value.diagnostic === null
+      && (value.verdict === "PASS" || value.verdict === "FAIL" || value.verdict === "INCONCLUSIVE")
+      && samples.length === configuration.duration_s / configuration.sample_period_s + 1
+      && samples.every((sample, index) => isSample(sample, index, configuration))
+      && checks.length === EPS_REQUIREMENT_IDS.length
+      && checks.every(check => isCheck(check, configuration))
+      && checks.every((check, index) => check.requirement_id === EPS_REQUIREMENT_IDS[index])
+      && hasConsistentVerdict(checks, value.verdict);
+  }
+
+  return (value.status === "collection_error" || value.status === "invalid_telemetry")
+    && value.verdict === null && samples.length === 0 && checks.length === 0
+    && isObject(value.diagnostic) && isText(value.diagnostic.message)
+    && (value.status === "invalid_telemetry"
+      ? value.diagnostic.code === "invalid_telemetry"
+      : typeof value.diagnostic.code === "string" && COLLECTION_ERROR_CODES.has(value.diagnostic.code));
+}
+
+export async function runEpsSimulation(profile: FaultProfile, signal: AbortSignal): Promise<SimulationResponse> {
+  const body = JSON.stringify({ scenario_id: EPS_SCENARIO_ID, fault_profile: profile });
+  try {
+    const response = await fetch("/api/simulation/eps/run", {
+      method: "POST",
+      signal,
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body,
+    });
+    if (response.status === 200 || response.status === 502) {
+      let evidence: unknown;
+      try { evidence = await response.json(); } catch { /* Checked below. */ }
+      if (isRunEvidence(evidence) && evidence.fault_profile === profile
+        && (response.status === 200) === (evidence.status === "completed")) {
+        return { kind: "evidence", evidence };
+      }
+      return { kind: "error", message: "The server did not return compatible run evidence." };
+    }
+    if (response.status === 429) {
+      return { kind: "error", message: "A simulation is already running. Try again shortly." };
+    }
+    return { kind: "error", message: "The server could not complete the simulation request. Try running it again." };
+  } catch {
+    return { kind: "error", message: "The simulation service could not be reached." };
+  }
+}

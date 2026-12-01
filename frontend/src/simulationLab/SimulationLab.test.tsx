@@ -1,0 +1,211 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { CompletedRun } from "./contract";
+import { SimulationLab } from "./SimulationLab";
+
+const scenario = {
+  document_type: "simulation_run",
+  schema_version: 1,
+  run_id: "d3fbf72a-9a08-41f8-8230-137c391a041a",
+  executed_at: "2026-11-27T10:00:00Z",
+  scenario_id: "eps_eclipse",
+  configuration: {
+    duration_s: 3600, sample_period_s: 60, eclipse_start_s: 600, eclipse_end_s: 3000,
+    battery_capacity_j: 360_000, safe_threshold_j: 108_000,
+  },
+  target: { id: "orbirig_eps", model_version: 1, telemetry_schema_version: 1 },
+  requirements_version: 1,
+} as const;
+
+const measured = {
+  battery_energy_j: 144_000, solar_power_w: 0, base_load_w: 18, payload_power_w: 12, mode: "NOMINAL",
+} as const;
+
+const baseline: CompletedRun = {
+  ...scenario,
+  fault_profile: "none",
+  status: "completed",
+  verdict: "PASS",
+  diagnostic: null,
+  samples: Array.from({ length: 61 }, (_, index) => ({
+    ...measured, t_s: index * 60, sampled_at_s: index * 60,
+  })),
+  checks: [
+    ["PWR-001", "Eclipse power and energy balance"],
+    ["PWR-002", "SAFE entry and latch"],
+    ["PWR-003", "Telemetry age"],
+    ["PWR-004", "Payload shutdown in SAFE"],
+  ].map(([requirement_id, title]) => ({
+    requirement_id, title, outcome: "PASS" as const,
+    expected: "Fixed expectations.", actual: "Recorded observations.", evidence_times_s: [],
+  })),
+};
+
+function response(document: unknown, status = 200) {
+  return new Response(JSON.stringify(document), { status });
+}
+
+function showLab() {
+  const fetchMock = vi.fn<typeof fetch>();
+  vi.stubGlobal("fetch", fetchMock);
+  render(<SimulationLab active />);
+  return fetchMock;
+}
+
+function run() {
+  fireEvent.click(screen.getByRole("button", { name: "Run simulation" }));
+}
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("Simulation Lab response handling", () => {
+  it.each([
+    ["collection_error", "target_unavailable", "Collection error.", "The bundled EPS target is unavailable."],
+    ["collection_error", "target_start_failed", "Collection error.", "The target could not be started."],
+    ["collection_error", "target_timed_out", "Collection error.", "The target exceeded its deadline."],
+    ["collection_error", "target_output_limit", "Collection error.", "The target exceeded its output limit."],
+    ["collection_error", "target_exit_failed", "Collection error.", "The target exited unsuccessfully."],
+    ["collection_error", "target_io_failed", "Collection error.", "Communication with the target failed."],
+    ["invalid_telemetry", "invalid_telemetry", "Invalid telemetry.", "The target returned invalid telemetry."],
+  ])("shows %s with %s as a diagnostic attempt without verification", async (status, code, label, message) => {
+    showLab().mockResolvedValueOnce(response({
+      ...scenario, fault_profile: "none", status, verdict: null, samples: [], checks: [],
+      diagnostic: { code, message },
+    }, 502));
+
+    run();
+    expect(await screen.findByRole("alert")).toHaveTextContent(label + " " + message);
+    expect(screen.queryByText("Verification requirements")).toBeNull();
+  });
+
+  it.each([
+    ["invalid_telemetry", "target_timed_out"],
+    ["collection_error", "invalid_telemetry"],
+    ["collection_error", "unknown_code"],
+  ])("rejects %s with diagnostic code %s", async (status, code) => {
+    showLab().mockResolvedValueOnce(response({
+      ...scenario, fault_profile: "none", status, verdict: null, samples: [], checks: [],
+      diagnostic: { code, message: "A diagnostic from the server." },
+    }, 502));
+
+    run();
+    expect(await screen.findByRole("alert")).toHaveTextContent("did not return compatible run evidence");
+  });
+
+  it("identifies the profile of a previous diagnostic after the selection changes", async () => {
+    const fetchMock = showLab().mockResolvedValueOnce(response({
+      ...scenario, fault_profile: "none", status: "collection_error", verdict: null,
+      samples: [], checks: [],
+      diagnostic: { code: "target_timed_out", message: "The target exceeded its deadline." },
+    }, 502));
+
+    run();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Collection error.");
+    fireEvent.change(screen.getByRole("combobox", { name: "Fault profile" }), {
+      target: { value: "stale_telemetry" },
+    });
+
+    expect(screen.getByText("Showing the previous attempt for No fault.")).toBeVisible();
+    expect(screen.getByText("Run simulation to apply the selected profile.")).toBeVisible();
+    expect(screen.getByRole("alert")).toHaveTextContent("The target exceeded its deadline.");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a verdict with the four requirement checks", async () => {
+    showLab().mockResolvedValueOnce(response(baseline));
+
+    run();
+    expect(await screen.findByRole("link", { name: "Verification PASS" })).toBeVisible();
+    expect(screen.getAllByRole("button", { name: /^PWR-/ })).toHaveLength(4);
+  });
+
+  const [firstCheck, ...remainingChecks] = baseline.checks;
+  const unavailableChecks = [{ ...firstCheck, outcome: "UNAVAILABLE" }, ...remainingChecks];
+
+  it("shows a consistent INCONCLUSIVE verdict from a compatible newer model", async () => {
+    showLab().mockResolvedValueOnce(response({
+      ...baseline,
+      target: { ...baseline.target, model_version: 2 },
+      verdict: "INCONCLUSIVE",
+      checks: unavailableChecks,
+    }));
+
+    run();
+    expect(await screen.findByRole("link", { name: "Verification INCONCLUSIVE" })).toBeVisible();
+    expect(screen.getByRole("button", { name: /PWR-001.*UNAVAILABLE/ })).toBeVisible();
+  });
+
+  it("reports a busy slot and keeps the previous run visible", async () => {
+    showLab()
+      .mockResolvedValueOnce(response(baseline))
+      .mockResolvedValueOnce(response({
+        detail: { code: "simulation_busy", message: "A simulation is already running." },
+      }, 429));
+
+    run();
+    const previousVerdict = await screen.findByRole("link", { name: "Verification PASS" });
+    run();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("A simulation is already running. Try again shortly.");
+    expect(screen.getByText("Showing the previous run.")).toBeVisible();
+    expect(previousVerdict).toBeVisible();
+  });
+
+  it.each([
+    {
+      problem: "a shortened eclipse scenario",
+      changes: {
+        configuration: { ...scenario.configuration, duration_s: 60, eclipse_start_s: 0, eclipse_end_s: 60 },
+        samples: baseline.samples.slice(0, 2),
+      },
+    },
+    {
+      problem: "a different SAFE threshold",
+      changes: { configuration: { ...scenario.configuration, safe_threshold_j: 100_000 } },
+    },
+    {
+      problem: "a delivery outside the run",
+      changes: { checks: [{ ...firstCheck, evidence_times_s: [3660] }, ...remainingChecks] },
+    },
+    { problem: "a missing requirement", changes: { checks: baseline.checks.slice(0, -1) } },
+    {
+      problem: "an unknown requirement",
+      changes: { checks: [{ ...firstCheck, requirement_id: "PWR-005" }, ...remainingChecks] },
+    },
+    { problem: "checks in the wrong order", changes: { checks: [...baseline.checks].reverse() } },
+    { problem: "an unsupported requirements version", changes: { requirements_version: 2 } },
+    {
+      problem: "a PASS verdict with a failed check",
+      changes: { checks: [{ ...firstCheck, outcome: "FAIL" }, ...remainingChecks] },
+    },
+    { problem: "a PASS verdict with an unavailable check", changes: { checks: unavailableChecks } },
+    { problem: "a FAIL verdict when every check passed", changes: { verdict: "FAIL" } },
+    {
+      problem: "an INCONCLUSIVE verdict with both a failure and an unavailable check",
+      changes: {
+        verdict: "INCONCLUSIVE",
+        checks: [
+          { ...firstCheck, outcome: "UNAVAILABLE" },
+          { ...remainingChecks[0], outcome: "FAIL" },
+          ...remainingChecks.slice(1),
+        ],
+      },
+    },
+    {
+      problem: "an unsupported telemetry schema version",
+      changes: { target: { ...baseline.target, telemetry_schema_version: 99 } },
+    },
+    { problem: "a different target ID", changes: { target: { ...baseline.target, id: "another_target" } } },
+    { problem: "a different fault profile", changes: { fault_profile: "payload_stuck_on" } },
+  ])("rejects a completed reply with $problem", async ({ changes }) => {
+    showLab().mockResolvedValueOnce(response({ ...baseline, ...changes }));
+
+    run();
+    expect(await screen.findByRole("alert")).toHaveTextContent("did not return compatible run evidence");
+    expect(screen.queryByRole("link", { name: /^Verification / })).toBeNull();
+  });
+});

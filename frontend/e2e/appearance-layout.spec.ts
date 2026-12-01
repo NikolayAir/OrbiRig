@@ -43,11 +43,12 @@ for (const width of [320, 393, 440, 768, 1024, 1440]) {
           range.selectNodeContents(element);
           return { lines: range.getClientRects().length, box: element.getBoundingClientRect().toJSON() };
         });
-        const button = (await example.boundingBox())!;
+        // Firefox's protocol can report a 44px control a fraction short.
+        const button = await example.evaluate(element => element.getBoundingClientRect().toJSON());
         if (width >= 393) expect(title.lines).toBe(1);
-        const besideTitle = title.lines === 1 && title.box.right <= button.x;
-        expect(besideTitle || title.box.bottom <= button.y).toBe(true);
-        expect(button.x + button.width).toBeLessThanOrEqual(width);
+        const besideTitle = title.lines === 1 && title.box.right <= button.left;
+        expect(besideTitle || title.box.bottom <= button.top).toBe(true);
+        expect(button.right).toBeLessThanOrEqual(width);
         expect(button.height).toBeGreaterThanOrEqual(44);
       });
     }

@@ -111,6 +111,8 @@ Vitest and React Testing Library check interface behaviour. The production build
 
 The `App.*.test.tsx` files group verification, inspection, guidance, examples, completion feedback, request-state and cancellation checks. They all render the real application, sharing [test setup and interaction helpers](frontend/src/test/appTestSupport.tsx). Their [hand-written expected values](frontend/src/test/appFixtures.ts) stay independent of application examples and server responses. [`docLinks.test.ts`](frontend/src/docLinks.test.ts) checks that documentation links in the interface point to existing files and headings. See [browser modules](docs/architecture.md#browser-modules) to locate the corresponding implementation.
 
+The Simulation Lab component tests check that the Lab shows timeouts as collection errors and rejects verdicts that disagree with the reported checks. See [SimulationLab.test.tsx](frontend/src/simulationLab/SimulationLab.test.tsx).
+
 ## Browser tests
 
 Playwright exercises the interface in Chromium, Firefox and WebKit against a real FastAPI backend. If the complete development environment is already installed, skip the sync command below. Otherwise, it installs a browser-test environment with only the `web` extra. From the repository root:
@@ -138,6 +140,7 @@ Fixtures and expected results are written independently of API responses and `Re
 - Observation inspection without a verification outcome, valid saved `FAIL` records with non-ASCII execution IDs, and rejection of contradictory saved outcomes in records and sequences.
 - A sequence with a failed continuity check even though every record passes. The input order differs from sorting by timestamp or execution ID.
 - Downloading and reopening verification and inspection evidence. Inspection tests compare the downloaded bytes with the submitted document, including whole sequences while the view is filtered or paginated.
+- Running each bundled eclipse profile against FastAPI, reviewing a failed requirement, retaining the run across workflow changes and using the Lab with enlarged text at 320 pixels. See [Simulation Lab browser tests](frontend/e2e/simulation-lab.spec.ts).
 
 <details>
 <summary>Keyboard, cancellation and request-text checks</summary>

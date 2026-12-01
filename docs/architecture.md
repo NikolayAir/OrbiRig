@@ -1,6 +1,6 @@
 # Architecture
 
-The Python core owns the scenario rules, JSON validation and verification results. The command line calls it directly. The React/TypeScript interface submits recorded data to the FastAPI adapter and displays its response. You can use the core on its own as a Python library.
+The Python core owns the scenario rules, JSON validation and verification results. The command line calls it directly. The React/TypeScript interface uses FastAPI to submit recorded data or start an eclipse simulation and displays the results. You can use the core on its own as a Python library.
 
 ## Verification flow
 
@@ -62,7 +62,7 @@ To follow the file back into the browser, inspect it as **Verified execution**. 
 | [Evidence JSON](../src/orbirig/evidence.py) | Validate JSON structures and values, reconstruct and compare derived results before serialising verified evidence, and recompute checks and outcomes when reopening it. |
 | [Strict JSON reader](../src/orbirig/_strict_json.py) | Read evidence documents and the HTTP request wrapper. Reject repeated field names, malformed JSON, excessive nesting and integers exceeding Python's configured digit limit. |
 | [Command line](../src/orbirig/cli.py) and [HTTP API](../src/orbirig/web.py) | Read input, call the Python core and return results or errors. These interfaces check recorded data without executing spacecraft commands. |
-| [Browser interface](../frontend/src/App.tsx) | Submit observations or saved evidence to the HTTP API and display results, request errors and cancellation status. |
+| [Browser interface](../frontend/src/App.tsx) | Submit observations or saved evidence, start eclipse simulations and display results, request errors and cancellation status. |
 
 [`ReferenceSpacecraft`](../src/orbirig/reference_sut.py) is a simplified, deterministic test double used to produce repeatable observations. The verifier defines expectations independently of this test double.
 
@@ -70,13 +70,14 @@ The [evidence format reference](evidence-formats.md) lists the stored fields, th
 
 ### Browser modules
 
-[`App.tsx`](../frontend/src/App.tsx) owns navigation and form inputs. It also keeps both request hooks mounted while only the selected panel is displayed. Switching between verification and inspection therefore retains inputs, results and pending requests.
+[`App.tsx`](../frontend/src/App.tsx) owns navigation and the verification and inspection form inputs. Simulation Lab owns its selected profile and run. The request hooks stay mounted when you switch workflows, so each workflow keeps its inputs, results and pending requests.
 
 | Module | Responsibility |
 | --- | --- |
 | [Verification panel](../frontend/src/VerificationPanel.tsx) and [inspection panel](../frontend/src/InspectionPanel.tsx) | Render inputs, actions and feedback from the state passed by `App`. |
-| [API client](../frontend/src/apiClient.ts) and [response checks](../frontend/src/apiResponses.ts) | Send the original evidence text and check HTTP responses for the fields the interface needs. A complete response has four checks per execution. A sequence has at least two records and one continuity result per adjacent pair. Incomplete responses produce a request error. Python calculates the verification results. |
-| [Request tracking](../frontend/src/useCancellableRequest.ts) | Track verification and inspection separately. Abort browser requests on cancellation or when React removes the application from the page, and ignore late responses after cancellation or retry, including after JSON parsing. |
+| [API client](../frontend/src/apiClient.ts) and [response checks](../frontend/src/apiResponses.ts) | Send the original evidence text and validate replies for command verification and evidence inspection. A verified execution has four checks. A verified sequence has at least two records and one continuity result per adjacent pair. Incomplete replies produce a request error. Python calculates the verification results. |
+| [Simulation Lab](../frontend/src/simulationLab/SimulationLab.tsx) and [run results](../frontend/src/simulationLab/Investigation.tsx) | Manage the selected profile and the run request, then show a diagnostic or the verdict and individual requirement checks. |
+| [Request tracking](../frontend/src/useCancellableRequest.ts) | Track each workflow's request separately. Abort browser requests on cancellation or when React removes the application from the page, and ignore late responses after cancellation or retry, including after JSON parsing. |
 | [Completion feedback](../frontend/src/useWorkflowFeedback.ts) | Coordinate announcements, focus and scrolling, giving up automatic focus when the user moves elsewhere. |
 | [Evidence details](../frontend/src/EvidenceDetails.tsx) | Display observations, verification checks and sequence records in the order returned by Python. |
 | [Field help](../frontend/src/FieldHelp.tsx) and [help state](../frontend/src/useVerificationFieldHelp.ts) | Share the field-tooltip markup and manage deliberate opening, dismissal and a single pinned tooltip. |
@@ -94,6 +95,41 @@ A verification download saves the canonical JSON returned by Python. For inspect
 | Change request cancellation or state across workflows | [App](../frontend/src/App.tsx), [request tracking](../frontend/src/useCancellableRequest.ts) | [Request state](../frontend/src/App.request-state.test.tsx), [cancellation](../frontend/src/App.cancellation.test.tsx) |
 | Change how the browser opens or saves a file | [File picker](../frontend/src/EvidenceFilePicker.tsx), [API client](../frontend/src/apiClient.ts), [download helper](../frontend/src/downloadEvidence.ts) | [Opening files](../frontend/src/App.open-file.test.tsx), [inspection downloads](../frontend/e2e/inspection-download.spec.ts) |
 | Change result presentation or sequence paging | [Evidence details](../frontend/src/EvidenceDetails.tsx) | [Result rendering](../frontend/src/EvidenceDetails.test.tsx), [sequence paging](../frontend/e2e/sequence-pagination.spec.ts) |
+| Change Simulation Lab responses or results | [Run client](../frontend/src/simulationLab/api.ts), [run results](../frontend/src/simulationLab/Investigation.tsx) | [Response handling](../frontend/src/simulationLab/SimulationLab.test.tsx), [browser workflow](../frontend/e2e/simulation-lab.spec.ts) |
 | Change theme or text size | [Page startup](../frontend/index.html), [appearance settings](../frontend/src/AppearanceSettings.tsx), [styles](../frontend/src/styles.css) | [Appearance](../frontend/e2e/appearance.spec.ts), [responsive layout](../frontend/e2e/appearance-layout.spec.ts) |
 | Change help instructions | [Help content](../frontend/src/WorkflowHelpContent.tsx) | [Help content and interactions](../frontend/src/App.help.test.tsx) |
 | Change help tabs, focus or scrolling | [Help dialog](../frontend/src/WorkflowHelp.tsx), [scroll calculation](../frontend/src/helpSectionScroll.ts) | [Help interactions](../frontend/src/App.help.test.tsx), [browser layout and focus](../frontend/e2e/help-scaling.spec.ts) |
+
+## EPS simulation
+
+To run a passing baseline and inspect a failed requirement in the browser, follow the [README quick start](../README.md#run-an-eclipse-simulation).
+
+[The bundled EPS model](../src/orbirig_eps_target) runs as a separate standard-library Python process. It receives the selected scenario and fault profile on standard input and sends one telemetry document to the collector. The simulation runner owns the deadline and output limit. The app exposes a fixed choice of profiles for this target.
+
+```mermaid
+---
+config:
+  layout: dagre
+  look: classic
+  flowchart:
+    diagramPadding: 16
+    wrappingWidth: 280
+---
+flowchart TD
+    accTitle: Run and verify an eclipse simulation
+    accDescr: Simulation Lab sends the selected fault profile to the server. For an accepted request, the server starts the bundled simulator in a separate process and collects its readings. Python checks usable telemetry against the fixed eclipse requirements. A completed run record contains the checks and a PASS, FAIL or INCONCLUSIVE verdict. A collection error or invalid telemetry produces a diagnostic run record with an empty verdict. The Lab displays the results supplied by Python.
+    selection["<b>Simulation Lab</b><br/>selected fault profile"] -->|Accepted run request| collect("Start the bundled EPS simulator<br/>and collect its telemetry")
+    collect -->|Usable telemetry| verify("Check readings against the fixed<br/>eclipse requirements in Python")
+    verify --> completed["<b>Completed run record</b><br/>PASS, FAIL or INCONCLUSIVE"]
+    collect --->|Collection error or invalid telemetry| diagnostic["<b>Diagnostic run record</b><br/>empty verdict"]
+    completed --> display("Show the verdict and checks<br/>or the diagnostic in Simulation Lab")
+    diagnostic --> display
+    classDef action fill:#3b82f633
+    class collect,verify,display action
+```
+
+[The simulation core](../src/orbirig/simulation) validates the telemetry timeline and checks the observations against the independently defined [scenario and requirements](simulation-verification.md#independent-checks). Saved runs use a simulation-specific schema. Reopening a run reconstructs the checks from its observations. FastAPI serves canonical run records through the [run and inspection routes](simulation-verification.md#http).
+
+[The Simulation Lab client](../frontend/src/simulationLab/api.ts) calls `POST /api/simulation/eps/run` and checks that the returned record matches the requested fault profile and fixed scenario parameters. It expects the `orbirig_eps` target and version 1 for the run format, telemetry schema and requirements.
+
+A completed record must contain the four required checks in order and a verdict consistent with their outcomes. A diagnostic record must use a supported code that matches its status. For example, `target_timed_out` must have the status `collection_error`. The browser displays the results supplied by Python.

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
-// Each use has its own request and result. App keeps both uses mounted when
-// switching panels, so navigation does not discard inputs or cancel a request.
+// Each use owns its request and result. App keeps these hooks mounted during
+// workflow switches so requests can finish and results remain available.
 export function useCancellableRequest<State>(initialState: State) {
   const [state, setState] = useState(initialState);
   const requestRef = useRef<AbortController | null>(null);

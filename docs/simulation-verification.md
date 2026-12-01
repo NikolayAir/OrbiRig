@@ -2,6 +2,8 @@
 
 OrbiRig starts a separate electrical power subsystem (EPS) simulator, collects one telemetry document and checks it against the fixed eclipse scenario. The [target model and subprocess protocol](eps-simulator.md) describe the simplified model. Measurements use seconds, joules and watts. A delivery time describes when the target reports a measurement. Its measurement time may be earlier.
 
+In the browser, you can start a normal run or reproduce a specific fault, then open the requirement checks behind the verdict. See [Simulation Lab](web-interface.md#simulation-lab).
+
 ## Run and replay
 
 Install the project with `uv sync --locked`, then save a run.

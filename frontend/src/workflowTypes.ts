@@ -10,7 +10,7 @@ export type EvidenceType =
   | "verified-execution"
   | "verified-execution-sequence";
 
-export type Workflow = "verification" | "inspection";
+export type Workflow = "verification" | "inspection" | "simulation";
 
 export type ScenarioId =
   | "nominal_to_safe_mode"
