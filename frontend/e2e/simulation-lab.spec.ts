@@ -7,12 +7,14 @@ async function openLab(page: Page) {
   return page.getByRole("region", { name: "Simulation Lab" });
 }
 
-test("runs all EPS profiles and displays their verification results", async ({ page }) => {
+test("runs all EPS profiles and follows their supporting readings", async ({ page }) => {
   const lab = await openLab(page);
+  const timings = lab.getByRole("slider", { name: "Simulation time" });
   const run = lab.getByRole("button", { name: "Run simulation" });
   const profile = lab.getByLabel("Fault profile");
   await run.click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  await expect(lab.getByRole("heading", { name: "Battery energy (Wh)" })).toBeVisible();
 
   await profile.selectOption("payload_stuck_on");
   await run.click();
@@ -20,11 +22,19 @@ test("runs all EPS profiles and displays their verification results", async ({ p
   const shutdown = lab.getByRole("button", { name: /PWR-004.*FAIL/ });
   await shutdown.click();
   await expect(lab.getByText("Payload consumed 12 W in SAFE at 2400 s.")).toBeVisible();
+  await expect(timings).toHaveValue("2400");
+  await expect(lab.getByText("12 W", { exact: true })).toBeVisible();
 
   await profile.selectOption("stale_telemetry");
   await run.click();
   await expect(lab.getByRole("button", { name: /PWR-001.*UNAVAILABLE/ })).toBeVisible();
-  await expect(lab.getByRole("button", { name: /PWR-003.*FAIL/ })).toBeVisible();
+  await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).click();
+  await expect(timings).toHaveValue("2520");
+  await expect(lab.getByText("Age 120 s at delivery", { exact: false })).toBeVisible();
+  await lab.getByRole("button", { name: "Go to 2,580 s" }).click();
+  await expect(timings).toBeFocused();
+  await expect(timings).toHaveValue("2580");
+  await expect(lab.getByText("Age 180 s at delivery", { exact: false })).toBeVisible();
 
   await page.getByRole("button", { name: "Show Inspect evidence" }).click();
   await expect(page.getByRole("button", { name: "Inspect evidence", exact: true })).toBeVisible();
@@ -32,6 +42,28 @@ test("runs all EPS profiles and displays their verification results", async ({ p
   await expect(page.getByRole("button", { name: "Verify observation", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Show Simulation Lab" }).click();
   await expect(lab.getByRole("button", { name: /PWR-003.*FAIL/ })).toBeVisible();
+  await expect(timings).toHaveValue("2580");
+});
+
+test("replays recorded EPS measurements on the simulation timeline", async ({ page }) => {
+  const lab = await openLab(page);
+  const timings = lab.getByRole("slider", { name: "Simulation time" });
+  await lab.getByRole("button", { name: "Run simulation" }).click();
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  await expect(timings).toHaveValue("3600");
+  await expect(lab.getByText("132,000 J", { exact: true })).toBeVisible();
+  await timings.press("Home");
+  await expect(timings).toHaveValue("0");
+  await expect(lab.getByText("144,000 J", { exact: true })).toBeVisible();
+  await timings.press("ArrowRight");
+  await expect(timings).toHaveAttribute("aria-valuetext", "1 minute elapsed (60 seconds)");
+
+  await timings.press("End");
+  await expect(timings).toHaveValue("3600");
+  await lab.getByRole("button", { name: "Play replay" }).click();
+  await expect(timings).not.toHaveValue("3600");
+  await expect(timings).not.toHaveValue("0");
+  await lab.getByRole("button", { name: "Pause replay" }).click();
 });
 
 test("keeps Lab controls usable with enlarged text and exposes help by keyboard", async ({ page }) => {
@@ -41,6 +73,15 @@ test("keeps Lab controls usable with enlarged text and exposes help by keyboard"
   await lab.getByRole("button", { name: "Run simulation" }).click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  // A reading that needs more lines than it has words was split inside a word.
+  const splitReadings = await lab.getByLabel("Current sample telemetry").locator("dt, dd").evaluateAll(items =>
+    items.filter(item => {
+      const range = document.createRange();
+      range.selectNodeContents(item);
+      const lines = new Set([...range.getClientRects()].map(rect => Math.round(rect.bottom))).size;
+      return lines > (item.textContent ?? "").trim().split(/\s+/).length;
+    }).map(item => item.textContent));
+  expect(splitReadings).toEqual([]);
 
   await page.getByRole("button", { name: "In the browser" }).click();
   const labTab = page.getByRole("tab", { name: "Simulation Lab" });

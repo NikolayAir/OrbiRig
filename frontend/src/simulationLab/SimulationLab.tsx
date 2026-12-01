@@ -64,7 +64,7 @@ export function SimulationLab({ active }: { active: boolean }) {
         <>
           <header className="lab-intro">
             <h2 id={titleId}>Simulation Lab</h2>
-            <p>Run a simplified spacecraft power scenario and review its verification results.</p>
+            <p>Run a simplified spacecraft power scenario and trace verification results to the telemetry.</p>
           </header>
           <form className="lab-run-controls" onKeyDown={preventRepeatedRequestAction} onSubmit={submit}>
             <p className="lab-field">
@@ -103,7 +103,7 @@ export function SimulationLab({ active }: { active: boolean }) {
       {run?.evidence.status === "completed" && (
         <>
           {state.kind !== "ready" && <p className="lab-muted lab-message">Showing the previous run.</p>}
-          <Investigation key={run.view} run={run.evidence} />
+          <Investigation key={run.view} run={run.evidence} active={active && !loading} />
         </>
       )}
       {active && run && run.evidence.status !== "completed" && (
