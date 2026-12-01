@@ -29,10 +29,15 @@ const baseline: CompletedRun = {
   verdict: "PASS",
   diagnostic: null,
   samples: [{ ...measured, t_s: 0, sampled_at_s: 0 }, { ...measured, t_s: 60, sampled_at_s: 60 }],
-  checks: [{
-    requirement_id: "PWR-001", title: "Eclipse power and energy balance", outcome: "PASS",
+  checks: [
+    ["PWR-001", "Eclipse power and energy balance"],
+    ["PWR-002", "SAFE entry and latch"],
+    ["PWR-003", "Telemetry age"],
+    ["PWR-004", "Payload shutdown in SAFE"],
+  ].map(([requirement_id, title]) => ({
+    requirement_id, title, outcome: "PASS" as const,
     expected: "Fixed expectations.", actual: "Recorded observations.", evidence_times_s: [],
-  }],
+  })),
 };
 
 function response(document: unknown, status = 200) {
@@ -70,15 +75,32 @@ describe("Simulation Lab response handling", () => {
     expect(screen.queryByText("Verification requirements")).toBeNull();
   });
 
-  it("rejects incompatible links in a response without displaying its verdict", async () => {
-    showLab().mockResolvedValueOnce(response({
-      ...baseline,
-      checks: [{ ...baseline.checks[0], evidence_times_s: [180] }],
-    }));
+  it("shows a verdict with the four requirement checks", async () => {
+    showLab().mockResolvedValueOnce(response(baseline));
+
+    run();
+    expect(await screen.findByRole("link", { name: "Verification PASS" })).toBeVisible();
+    expect(screen.getAllByRole("button", { name: /^PWR-/ })).toHaveLength(4);
+  });
+
+  const [firstCheck, ...remainingChecks] = baseline.checks;
+  it.each([
+    {
+      problem: "a delivery outside the run",
+      changes: { checks: [{ ...firstCheck, evidence_times_s: [180] }, ...remainingChecks] },
+    },
+    { problem: "a missing requirement", changes: { checks: baseline.checks.slice(0, -1) } },
+    {
+      problem: "an unknown requirement",
+      changes: { checks: [{ ...firstCheck, requirement_id: "PWR-005" }, ...remainingChecks] },
+    },
+    { problem: "checks in the wrong order", changes: { checks: [...baseline.checks].reverse() } },
+    { problem: "an unsupported requirements version", changes: { requirements_version: 2 } },
+  ])("rejects a completed reply with $problem", async ({ changes }) => {
+    showLab().mockResolvedValueOnce(response({ ...baseline, ...changes }));
 
     run();
     expect(await screen.findByRole("alert")).toHaveTextContent("did not return compatible run evidence");
     expect(screen.queryByRole("link", { name: "Verification PASS" })).toBeNull();
   });
-
 });

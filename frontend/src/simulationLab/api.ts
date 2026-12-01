@@ -9,6 +9,9 @@ import {
   type TelemetrySample,
 } from "./contract";
 
+const EPS_REQUIREMENTS_VERSION = 1;
+const EPS_REQUIREMENT_IDS = ["PWR-001", "PWR-002", "PWR-003", "PWR-004"] as const;
+
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -80,16 +83,16 @@ function isRunEvidence(value: unknown): value is RunEvidence {
     && Number.isFinite(Date.parse(value.executed_at))
     && isConfiguration(configuration) && isObject(target) && isText(target.id)
     && isPositiveInteger(target.model_version) && isPositiveInteger(target.telemetry_schema_version)
-    && isPositiveInteger(value.requirements_version))) return false;
+    && value.requirements_version === EPS_REQUIREMENTS_VERSION)) return false;
 
   if (value.status === "completed") {
     return value.diagnostic === null
       && (value.verdict === "PASS" || value.verdict === "FAIL" || value.verdict === "INCONCLUSIVE")
       && samples.length === configuration.duration_s / configuration.sample_period_s + 1
       && samples.every((sample, index) => isSample(sample, index, configuration))
-      && checks.length > 0
-      && checks.every(check => isCheck(check, configuration))
-      && new Set(checks.map(check => check.requirement_id)).size === checks.length;
+      && checks.length === EPS_REQUIREMENT_IDS.length
+      && checks.every((check, index) => isCheck(check, configuration)
+        && check.requirement_id === EPS_REQUIREMENT_IDS[index]);
   }
 
   return (value.status === "collection_error" || value.status === "invalid_telemetry")
