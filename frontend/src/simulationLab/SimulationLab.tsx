@@ -27,6 +27,7 @@ export function SimulationLab({ active }: { active: boolean }) {
   const { state } = request;
   const { run } = state;
   const loading = state.kind === "loading";
+  const resultProfileDiffers = run !== null && run.evidence.fault_profile !== profile;
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -94,20 +95,24 @@ export function SimulationLab({ active }: { active: boolean }) {
           <p className={state.kind === "cancelled" || loading ? "lab-muted lab-message" : "visually-hidden"}
             role="status" aria-atomic="true">{announcement}</p>
           {state.kind === "error" && <p className="lab-error lab-message" role="alert">{state.message}</p>}
+          {state.kind === "ready" && resultProfileDiffers && (
+            <p className="lab-muted lab-message">Run simulation to apply the selected profile.</p>
+          )}
         </>
       )}
       {run?.evidence.status === "completed" && (
         <>
           {state.kind !== "ready" && <p className="lab-muted lab-message">Showing the previous run.</p>}
-          {run.evidence.fault_profile !== profile && state.kind === "ready" && (
-            <p className="lab-muted lab-message">Run simulation to apply the selected profile.</p>
-          )}
           <Investigation key={run.view} run={run.evidence} />
         </>
       )}
       {active && run && run.evidence.status !== "completed" && (
         <div className="lab-message">
-          {state.kind !== "ready" && <p className="lab-muted lab-message">Showing the previous attempt.</p>}
+          {(state.kind !== "ready" || resultProfileDiffers) && (
+            <p className="lab-muted lab-message">
+              Showing the previous attempt for {FAULT_PROFILES[run.evidence.fault_profile].label}.
+            </p>
+          )}
           <p className="lab-error lab-message" role="alert">
             <strong>{run.evidence.status === "invalid_telemetry" ? "Invalid telemetry." : "Collection error."}</strong>
             {" "}{run.evidence.diagnostic.message}

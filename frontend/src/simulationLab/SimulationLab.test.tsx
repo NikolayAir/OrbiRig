@@ -75,6 +75,25 @@ describe("Simulation Lab response handling", () => {
     expect(screen.queryByText("Verification requirements")).toBeNull();
   });
 
+  it("identifies the profile of a previous diagnostic after the selection changes", async () => {
+    const fetchMock = showLab().mockResolvedValueOnce(response({
+      ...scenario, fault_profile: "none", status: "collection_error", verdict: null,
+      samples: [], checks: [],
+      diagnostic: { code: "target_timed_out", message: "The target exceeded its deadline." },
+    }, 502));
+
+    run();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Collection error.");
+    fireEvent.change(screen.getByRole("combobox", { name: "Fault profile" }), {
+      target: { value: "stale_telemetry" },
+    });
+
+    expect(screen.getByText("Showing the previous attempt for No fault.")).toBeVisible();
+    expect(screen.getByText("Run simulation to apply the selected profile.")).toBeVisible();
+    expect(screen.getByRole("alert")).toHaveTextContent("The target exceeded its deadline.");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("shows a verdict with the four requirement checks", async () => {
     showLab().mockResolvedValueOnce(response(baseline));
 
