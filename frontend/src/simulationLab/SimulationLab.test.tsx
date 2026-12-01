@@ -64,9 +64,14 @@ afterEach(() => {
 
 describe("Simulation Lab response handling", () => {
   it.each([
+    ["collection_error", "target_unavailable", "Collection error.", "The bundled EPS target is unavailable."],
+    ["collection_error", "target_start_failed", "Collection error.", "The target could not be started."],
     ["collection_error", "target_timed_out", "Collection error.", "The target exceeded its deadline."],
+    ["collection_error", "target_output_limit", "Collection error.", "The target exceeded its output limit."],
+    ["collection_error", "target_exit_failed", "Collection error.", "The target exited unsuccessfully."],
+    ["collection_error", "target_io_failed", "Collection error.", "Communication with the target failed."],
     ["invalid_telemetry", "invalid_telemetry", "Invalid telemetry.", "The target returned invalid telemetry."],
-  ])("shows %s as a diagnostic attempt without verification", async (status, code, label, message) => {
+  ])("shows %s with %s as a diagnostic attempt without verification", async (status, code, label, message) => {
     showLab().mockResolvedValueOnce(response({
       ...scenario, fault_profile: "none", status, verdict: null, samples: [], checks: [],
       diagnostic: { code, message },
@@ -75,6 +80,20 @@ describe("Simulation Lab response handling", () => {
     run();
     expect(await screen.findByRole("alert")).toHaveTextContent(label + " " + message);
     expect(screen.queryByText("Verification requirements")).toBeNull();
+  });
+
+  it.each([
+    ["invalid_telemetry", "target_timed_out"],
+    ["collection_error", "invalid_telemetry"],
+    ["collection_error", "unknown_code"],
+  ])("rejects %s with diagnostic code %s", async (status, code) => {
+    showLab().mockResolvedValueOnce(response({
+      ...scenario, fault_profile: "none", status, verdict: null, samples: [], checks: [],
+      diagnostic: { code, message: "A diagnostic from the server." },
+    }, 502));
+
+    run();
+    expect(await screen.findByRole("alert")).toHaveTextContent("did not return compatible run evidence");
   });
 
   it("identifies the profile of a previous diagnostic after the selection changes", async () => {

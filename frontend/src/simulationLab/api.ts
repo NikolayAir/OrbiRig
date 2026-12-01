@@ -22,6 +22,14 @@ const EPS_TARGET_ID = "orbirig_eps";
 const EPS_TELEMETRY_SCHEMA_VERSION = 1;
 const EPS_REQUIREMENTS_VERSION = 1;
 const EPS_REQUIREMENT_IDS = ["PWR-001", "PWR-002", "PWR-003", "PWR-004"] as const;
+const COLLECTION_ERROR_CODES = new Set([
+  "target_unavailable",
+  "target_start_failed",
+  "target_timed_out",
+  "target_output_limit",
+  "target_exit_failed",
+  "target_io_failed",
+]);
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -107,7 +115,10 @@ function isRunEvidence(value: unknown): value is RunEvidence {
 
   return (value.status === "collection_error" || value.status === "invalid_telemetry")
     && value.verdict === null && samples.length === 0 && checks.length === 0
-    && isObject(value.diagnostic) && isText(value.diagnostic.code) && isText(value.diagnostic.message);
+    && isObject(value.diagnostic) && isText(value.diagnostic.message)
+    && (value.status === "invalid_telemetry"
+      ? value.diagnostic.code === "invalid_telemetry"
+      : typeof value.diagnostic.code === "string" && COLLECTION_ERROR_CODES.has(value.diagnostic.code));
 }
 
 export async function runEpsSimulation(profile: FaultProfile, signal: AbortSignal): Promise<SimulationResponse> {
