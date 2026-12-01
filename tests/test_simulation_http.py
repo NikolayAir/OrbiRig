@@ -34,7 +34,7 @@ ENDPOINT = "/api/simulation/eps/run"
 INSPECT_ENDPOINT = "/api/simulation/eps/inspect"
 
 
-def test_http_returns_canonical_run_for_failed_checks_and_missing_target(
+def test_http_keeps_fail_verdict_and_reopens_diagnostic_records(
     monkeypatch, tmp_path,
 ) -> None:
     _install_peer(monkeypatch, tmp_path, _emit(_json_bytes(_telemetry(_eps_samples(stuck_payload=True)))))
@@ -48,6 +48,7 @@ def test_http_returns_canonical_run_for_failed_checks_and_missing_target(
         _install_peer(monkeypatch, tmp_path, _emit(b"{}"))
         invalid = client.post(ENDPOINT, json=HTTP_REQUEST)
         assert invalid.status_code == 502
+        assert invalid.json()["diagnostic"]["code"] == "invalid_telemetry"
         run = deserialize_simulation_run(invalid.content)
         assert run.status is RunStatus.INVALID_TELEMETRY
         assert run.verdict is None
@@ -55,9 +56,17 @@ def test_http_returns_canonical_run_for_failed_checks_and_missing_target(
         monkeypatch.setattr(execution, "_TARGET_ROOT", tmp_path / "missing")
         failure = client.post(ENDPOINT, json=HTTP_REQUEST)
         assert failure.status_code == 502
+        assert failure.json()["diagnostic"]["code"] == "target_unavailable"
         run = deserialize_simulation_run(failure.content)
         assert run.status is RunStatus.COLLECTION_ERROR
         assert run.verdict is None
+
+        for record in (invalid, failure):
+            restored = client.post(
+                INSPECT_ENDPOINT, content=record.content, headers={"Content-Type": "application/json"},
+            )
+            assert restored.status_code == 200
+            assert restored.content == record.content
 
 
 @pytest.mark.parametrize(
