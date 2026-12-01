@@ -102,7 +102,31 @@ A verification download saves the canonical JSON returned by Python. For inspect
 
 ## EPS simulation
 
+To run a passing baseline and inspect a failed requirement in the browser, follow the [README quick start](../README.md#run-an-eclipse-simulation).
+
 [The bundled EPS model](../src/orbirig_eps_target) runs as a separate standard-library Python process. It receives the selected scenario and fault profile on standard input and sends one telemetry document to the collector. The simulation runner owns the deadline and output limit. The app exposes a fixed choice of profiles for this target.
+
+```mermaid
+---
+config:
+  layout: dagre
+  look: classic
+  flowchart:
+    diagramPadding: 16
+    wrappingWidth: 280
+---
+flowchart TD
+    accTitle: Run and verify an eclipse simulation
+    accDescr: Simulation Lab sends the selected fault profile to the server. For an accepted request, the server starts the bundled simulator in a separate process and collects its readings. Python checks usable telemetry against the fixed eclipse requirements. A completed run record contains the checks and a PASS, FAIL or INCONCLUSIVE verdict. A collection error or invalid telemetry produces a diagnostic run record with an empty verdict. The Lab displays the results supplied by Python.
+    selection["<b>Simulation Lab</b><br/>selected fault profile"] -->|Accepted run request| collect("Start the bundled EPS simulator<br/>and collect its telemetry")
+    collect -->|Usable telemetry| verify("Check readings against the fixed<br/>eclipse requirements in Python")
+    verify --> completed["<b>Completed run record</b><br/>PASS, FAIL or INCONCLUSIVE"]
+    collect --->|Collection error or invalid telemetry| diagnostic["<b>Diagnostic run record</b><br/>empty verdict"]
+    completed --> display("Show the verdict and checks<br/>or the diagnostic in Simulation Lab")
+    diagnostic --> display
+    classDef action fill:#3b82f633
+    class collect,verify,display action
+```
 
 [The simulation core](../src/orbirig/simulation) validates the telemetry timeline and checks the observations against the independently defined [scenario and requirements](simulation-verification.md#independent-checks). Saved runs use a simulation-specific schema. Reopening a run reconstructs the checks from its observations. FastAPI serves canonical run records through the [run and inspection routes](simulation-verification.md#http).
 

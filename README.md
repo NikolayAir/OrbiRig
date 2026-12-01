@@ -40,7 +40,26 @@ Open **Simulation Lab** in the browser. Use **Fault profile** to choose a normal
 1. Select **No fault** and choose **Run simulation**. The Lab shows **Verification PASS** for this baseline run.
 2. Select **Payload stuck on** and run again. Choose **Verification FAIL**, then select **Payload shutdown in SAFE**. The check shows an expected draw of 0 W and an observed draw of 12 W.
 
-For the available profiles and how to read their results, see the [Simulation Lab guide](docs/web-interface.md#simulation-lab).
+```mermaid
+---
+config:
+  layout: dagre
+  look: classic
+  flowchart:
+    diagramPadding: 16
+    wrappingWidth: 280
+---
+flowchart LR
+    accTitle: Eclipse simulation at a glance
+    accDescr: Simulation Lab runs the eclipse simulator with the selected fault profile. Python verifies usable readings and returns PASS, FAIL or INCONCLUSIVE. A collection error or invalid telemetry produces a diagnostic with an empty verdict.
+    run("<b>Run simulation</b><br/>with the selected<br/>fault profile")
+    run -->|Usable readings| verdict["<b>Python verdict</b><br/>PASS, FAIL or<br/>INCONCLUSIVE"]
+    run -->|Collection or<br/>telemetry error| diagnostic["<b>Diagnostic</b><br/>empty verdict"]
+    classDef action fill:#3b82f633
+    class run action
+```
+
+For the available profiles and how to read their results, see the [Simulation Lab guide](docs/web-interface.md#simulation-lab). For the full path from the run request to the browser result, see the [detailed EPS diagram](docs/architecture.md#eps-simulation).
 
 ### Verify a file from the command line
 
