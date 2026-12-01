@@ -10,6 +10,14 @@ import {
   type VerificationVerdict,
 } from "./contract";
 
+const EPS_CONFIGURATION = {
+  duration_s: 3600,
+  sample_period_s: 60,
+  eclipse_start_s: 600,
+  eclipse_end_s: 3000,
+  battery_capacity_j: 360_000,
+  safe_threshold_j: 108_000,
+} satisfies ScenarioConfiguration;
 const EPS_TARGET_ID = "orbirig_eps";
 const EPS_TELEMETRY_SCHEMA_VERSION = 1;
 const EPS_REQUIREMENTS_VERSION = 1;
@@ -33,15 +41,7 @@ function isPositiveInteger(value: unknown): value is number {
 
 function isConfiguration(value: unknown): value is ScenarioConfiguration {
   return isObject(value)
-    && isPositiveInteger(value.duration_s)
-    && isPositiveInteger(value.sample_period_s)
-    && value.duration_s % value.sample_period_s === 0
-    && isInteger(value.eclipse_start_s) && value.eclipse_start_s >= 0
-    && isInteger(value.eclipse_end_s) && value.eclipse_end_s > value.eclipse_start_s
-    && value.eclipse_end_s <= value.duration_s
-    && isPositiveInteger(value.battery_capacity_j)
-    && isPositiveInteger(value.safe_threshold_j)
-    && value.safe_threshold_j <= value.battery_capacity_j;
+    && Object.entries(EPS_CONFIGURATION).every(([key, expected]) => value[key] === expected);
 }
 
 function isDeliveryTime(value: unknown, configuration: ScenarioConfiguration): value is number {

@@ -11,7 +11,7 @@ const scenario = {
   executed_at: "2026-11-27T10:00:00Z",
   scenario_id: "eps_eclipse",
   configuration: {
-    duration_s: 60, sample_period_s: 60, eclipse_start_s: 0, eclipse_end_s: 60,
+    duration_s: 3600, sample_period_s: 60, eclipse_start_s: 600, eclipse_end_s: 3000,
     battery_capacity_j: 360_000, safe_threshold_j: 108_000,
   },
   target: { id: "orbirig_eps", model_version: 1, telemetry_schema_version: 1 },
@@ -28,7 +28,9 @@ const baseline: CompletedRun = {
   status: "completed",
   verdict: "PASS",
   diagnostic: null,
-  samples: [{ ...measured, t_s: 0, sampled_at_s: 0 }, { ...measured, t_s: 60, sampled_at_s: 60 }],
+  samples: Array.from({ length: 61 }, (_, index) => ({
+    ...measured, t_s: index * 60, sampled_at_s: index * 60,
+  })),
   checks: [
     ["PWR-001", "Eclipse power and energy balance"],
     ["PWR-002", "SAFE entry and latch"],
@@ -136,8 +138,19 @@ describe("Simulation Lab response handling", () => {
 
   it.each([
     {
+      problem: "a shortened eclipse scenario",
+      changes: {
+        configuration: { ...scenario.configuration, duration_s: 60, eclipse_start_s: 0, eclipse_end_s: 60 },
+        samples: baseline.samples.slice(0, 2),
+      },
+    },
+    {
+      problem: "a different SAFE threshold",
+      changes: { configuration: { ...scenario.configuration, safe_threshold_j: 100_000 } },
+    },
+    {
       problem: "a delivery outside the run",
-      changes: { checks: [{ ...firstCheck, evidence_times_s: [180] }, ...remainingChecks] },
+      changes: { checks: [{ ...firstCheck, evidence_times_s: [3660] }, ...remainingChecks] },
     },
     { problem: "a missing requirement", changes: { checks: baseline.checks.slice(0, -1) } },
     {
