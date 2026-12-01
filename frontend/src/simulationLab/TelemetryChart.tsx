@@ -43,15 +43,18 @@ function seriesPath(series: ChartSeries, x: (time: number) => number, y: (value:
   let path = "";
   let previousWasCurrent = false;
   for (const sample of series.samples) {
-    if (isCurrent(sample)) {
-      const position = x(sample.t_s);
-      const height = y(series.value(sample));
-      if (!previousWasCurrent) path += `M ${position} ${height} `;
-      else if (series.stepped) path += `H ${position} V ${height} `;
-      else path += `L ${position} ${height} `;
+    const position = x(sample.t_s);
+    if (!isCurrent(sample)) {
+      // The preceding fresh power measurement applies up to this delivery.
+      if (series.stepped && previousWasCurrent) path += `H ${position} `;
+      previousWasCurrent = false;
+      continue;
     }
-    // Do not extend a power step or connect an energy curve across a held measurement.
-    previousWasCurrent = isCurrent(sample);
+    const height = y(series.value(sample));
+    if (!previousWasCurrent) path += `M ${position} ${height} `;
+    else if (series.stepped) path += `H ${position} V ${height} `;
+    else path += `L ${position} ${height} `;
+    previousWasCurrent = true;
   }
   return path;
 }
