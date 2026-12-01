@@ -30,6 +30,11 @@ function timeLabel(seconds: number) {
   return `${String(minutes).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
+function elapsedText(seconds: number) {
+  const minutes = seconds / 60;
+  return `${minutes} ${minutes === 1 ? "minute" : "minutes"} elapsed (${NUMBER.format(seconds)} seconds)`;
+}
+
 function measuredModeChanges(samples: readonly TelemetrySample[]) {
   const changes: TelemetrySample[] = [];
   let mode: TelemetrySample["mode"] | undefined;
@@ -139,7 +144,7 @@ export function Investigation({ run, active }: InvestigationProps) {
           </div>
         </div>
         <input ref={slider} id={sliderId} className="lab-scrubber" type="range" min={0} max={durationS} step={intervalS}
-          value={time} aria-valuetext={`${time / 60} minutes elapsed (${NUMBER.format(time)} seconds)`}
+          value={time} aria-valuetext={elapsedText(time)}
           onChange={event => seek(Number(event.currentTarget.value))} />
         {held && (
           <p className="lab-held-note">
