@@ -63,7 +63,9 @@ function isPositiveInteger(value: unknown): value is number {
 }
 
 function isConfiguration(value: unknown): value is ScenarioConfiguration {
+  // With equal key counts, finding every expected value also rules out unknown keys.
   return isObject(value)
+    && Object.keys(value).length === Object.keys(EPS_CONFIGURATION).length
     && Object.entries(EPS_CONFIGURATION).every(([key, expected]) => value[key] === expected);
 }
 

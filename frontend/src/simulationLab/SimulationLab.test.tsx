@@ -210,6 +210,10 @@ describe("Simulation Lab response handling", () => {
       changes: { configuration: { ...scenario.configuration, max_telemetry_age_s: 120 } },
     },
     {
+      problem: "an unknown scenario parameter",
+      changes: { configuration: { ...scenario.configuration, extra_setting: 1 } },
+    },
+    {
       problem: "a delivery outside the run",
       changes: { checks: [{ ...firstCheck, evidence_times_s: [3660] }, ...remainingChecks] },
     },
@@ -259,19 +263,10 @@ describe("Simulation Lab response handling", () => {
       check.requirement_id === "PWR-004" ? { ...check, outcome: "FAIL" } : check),
   };
 
-  it.each([
-    {
-      mismatch: "different model versions",
-      reference: baseline,
-      runEvidence: { ...faultRun, target: { ...faultRun.target, model_version: 2 } },
-    },
-    {
-      mismatch: "an additional scenario setting in the baseline",
-      reference: { ...baseline, configuration: { ...baseline.configuration, extra_setting: 1 } },
-      runEvidence: faultRun,
-    },
-  ])("keeps comparison unavailable with $mismatch", async ({ reference, runEvidence }) => {
-    showLab().mockResolvedValueOnce(response(reference)).mockResolvedValueOnce(response(runEvidence));
+  it("keeps comparison unavailable with different model versions", async () => {
+    showLab()
+      .mockResolvedValueOnce(response(baseline))
+      .mockResolvedValueOnce(response({ ...faultRun, target: { ...faultRun.target, model_version: 2 } }));
 
     run();
     await screen.findByRole("link", { name: "Verification PASS" });
