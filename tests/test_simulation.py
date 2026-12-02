@@ -472,6 +472,14 @@ def test_replay_rejects_scenario_parameters_other_than_those_checked(parameter: 
         deserialize_simulation_run(_json_bytes(document))
 
 
+def test_replay_rejects_an_unknown_scenario_parameter() -> None:
+    document = json.loads(serialize_simulation_run(_verified()))
+    document["configuration"]["extra_setting"] = 1
+
+    with pytest.raises(SimulationEvidenceError, match="canonical run"):
+        deserialize_simulation_run(_json_bytes(document))
+
+
 def test_replay_rejects_edited_observations_and_derived_check_values() -> None:
     raw = serialize_simulation_run(_verified())
     document = json.loads(raw)
