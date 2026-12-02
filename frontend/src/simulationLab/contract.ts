@@ -21,7 +21,13 @@ export interface ScenarioConfiguration {
   eclipse_start_s: number;
   eclipse_end_s: number;
   battery_capacity_j: number;
+  initial_energy_j: number;
   safe_threshold_j: number;
+  sunlight_solar_power_w: number;
+  nominal_base_load_w: number;
+  safe_base_load_w: number;
+  nominal_payload_power_w: number;
+  max_telemetry_age_s: number;
 }
 
 export interface TelemetrySample {

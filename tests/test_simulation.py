@@ -385,7 +385,9 @@ def test_canonical_run_roundtrip_recomputes_results_independently_of_fault() -> 
     ]
     assert document["configuration"] == {
         "duration_s": 3600, "sample_period_s": 60, "eclipse_start_s": 600, "eclipse_end_s": 3000,
-        "battery_capacity_j": 360_000, "safe_threshold_j": 108_000,
+        "battery_capacity_j": 360_000, "initial_energy_j": 144_000, "safe_threshold_j": 108_000,
+        "sunlight_solar_power_w": 60, "nominal_base_load_w": 18, "safe_base_load_w": 10,
+        "nominal_payload_power_w": 12, "max_telemetry_age_s": 60,
     }
     assert document["target"] == {
         "id": "orbirig_eps", "model_version": 1, "telemetry_schema_version": 1,
@@ -447,6 +449,34 @@ def test_replay_rejects_unsupported_metadata_and_contradictions(field: str, valu
     document[field] = value
 
     with pytest.raises(SimulationEvidenceError):
+        deserialize_simulation_run(_json_bytes(document))
+
+
+@pytest.mark.parametrize("parameter", [
+    "duration_s", "sample_period_s", "eclipse_start_s", "eclipse_end_s", "battery_capacity_j",
+    "initial_energy_j", "safe_threshold_j", "sunlight_solar_power_w", "nominal_base_load_w",
+    "safe_base_load_w", "nominal_payload_power_w", "max_telemetry_age_s",
+])
+@pytest.mark.parametrize("edit", ["increment", "float", "remove"])
+def test_replay_rejects_scenario_parameters_other_than_those_checked(parameter: str, edit: str) -> None:
+    document = json.loads(serialize_simulation_run(_verified()))
+    configuration = document["configuration"]
+    if edit == "increment":
+        configuration[parameter] += 1
+    elif edit == "float":
+        configuration[parameter] = float(configuration[parameter])
+    else:
+        del configuration[parameter]
+
+    with pytest.raises(SimulationEvidenceError, match="canonical run"):
+        deserialize_simulation_run(_json_bytes(document))
+
+
+def test_replay_rejects_an_unknown_scenario_parameter() -> None:
+    document = json.loads(serialize_simulation_run(_verified()))
+    document["configuration"]["extra_setting"] = 1
+
+    with pytest.raises(SimulationEvidenceError, match="canonical run"):
         deserialize_simulation_run(_json_bytes(document))
 
 

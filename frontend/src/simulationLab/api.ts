@@ -16,7 +16,13 @@ const EPS_CONFIGURATION = {
   eclipse_start_s: 600,
   eclipse_end_s: 3000,
   battery_capacity_j: 360_000,
+  initial_energy_j: 144_000,
   safe_threshold_j: 108_000,
+  sunlight_solar_power_w: 60,
+  nominal_base_load_w: 18,
+  safe_base_load_w: 10,
+  nominal_payload_power_w: 12,
+  max_telemetry_age_s: 60,
 } satisfies ScenarioConfiguration;
 const EPS_TARGET_ID = "orbirig_eps";
 const EPS_TELEMETRY_SCHEMA_VERSION = 1;
@@ -57,7 +63,9 @@ function isPositiveInteger(value: unknown): value is number {
 }
 
 function isConfiguration(value: unknown): value is ScenarioConfiguration {
+  // With equal key counts, finding every expected value also rules out unknown keys.
   return isObject(value)
+    && Object.keys(value).length === Object.keys(EPS_CONFIGURATION).length
     && Object.entries(EPS_CONFIGURATION).every(([key, expected]) => value[key] === expected);
 }
 

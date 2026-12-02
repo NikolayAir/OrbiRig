@@ -24,8 +24,14 @@ from orbirig.simulation.scenario import (
     DURATION_S,
     ECLIPSE_END_S,
     ECLIPSE_START_S,
+    INITIAL_ENERGY_J,
+    MAX_TELEMETRY_AGE_S,
+    NOMINAL_BASE_LOAD_W,
+    NOMINAL_PAYLOAD_POWER_W,
+    SAFE_BASE_LOAD_W,
     SAFE_THRESHOLD_J,
     SAMPLE_PERIOD_S,
+    SUNLIGHT_SOLAR_POWER_W,
     SimulationRequest,
 )
 from orbirig.simulation.telemetry import (
@@ -153,7 +159,13 @@ def _run_document(run: SimulationRun) -> dict[str, object]:
             "eclipse_start_s": ECLIPSE_START_S,
             "eclipse_end_s": ECLIPSE_END_S,
             "battery_capacity_j": BATTERY_CAPACITY_J,
+            "initial_energy_j": INITIAL_ENERGY_J,
             "safe_threshold_j": SAFE_THRESHOLD_J,
+            "sunlight_solar_power_w": SUNLIGHT_SOLAR_POWER_W,
+            "nominal_base_load_w": NOMINAL_BASE_LOAD_W,
+            "safe_base_load_w": SAFE_BASE_LOAD_W,
+            "nominal_payload_power_w": NOMINAL_PAYLOAD_POWER_W,
+            "max_telemetry_age_s": MAX_TELEMETRY_AGE_S,
         },
         "target": {
             "id": _TARGET_ID,

@@ -22,7 +22,9 @@ const samples: TelemetrySample[] = Array.from({ length: 61 }, (_, index) => {
 const chartProps = {
   configuration: {
     duration_s: 3600, sample_period_s: 60, eclipse_start_s: 600, eclipse_end_s: 3000,
-    battery_capacity_j: 360_000, safe_threshold_j: 108_000,
+    battery_capacity_j: 360_000, initial_energy_j: 144_000, safe_threshold_j: 108_000,
+    sunlight_solar_power_w: 60, nominal_base_load_w: 18, safe_base_load_w: 10,
+    nominal_payload_power_w: 12, max_telemetry_age_s: 60,
   },
   heldTimes,
   modeTimes: [2400],
