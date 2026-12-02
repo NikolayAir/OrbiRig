@@ -199,6 +199,10 @@ export function SimulationHelpContent() {
           Use the <strong>Go to</strong> buttons to open the readings it cites.
         </li>
         <li>Move <strong>Simulation time</strong> or choose <strong>Play replay</strong> to follow the readings through the run.</li>
+        <li>
+          After a fault run, use <strong>Compare with baseline</strong> to show or hide readings from a matching passing{" "}
+          <strong>No fault</strong> run at the same delivery time.
+        </li>
       </ol>
       <p>
         <strong>PASS</strong> means the readings meet every requirement. <strong>FAIL</strong> means a requirement was

@@ -1,7 +1,7 @@
 export const EPS_SCENARIO_ID = "eps_eclipse";
 
 export const FAULT_PROFILES = {
-  none: { label: "No fault", description: "Run the nominal eclipse scenario." },
+  none: { label: "No fault", description: "Record a baseline for comparison." },
   payload_stuck_on: {
     label: "Payload stuck on",
     description: "Keep the payload drawing power after entering SAFE.",
