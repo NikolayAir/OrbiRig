@@ -98,9 +98,42 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await fileField.setInputFiles({
     name: "edited.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(edited)),
   });
-  await expect(lab.getByRole("alert")).toContainText("could not validate this run evidence");
+  await expect(lab.getByRole("alert")).toHaveText(
+    "The server could not validate this run evidence. Choose a JSON file containing a valid OrbiRig simulation run.",
+  );
   await expect(lab.getByRole("link", { name: "Verification FAIL" })).toBeVisible();
   expect(executions).toBe(3);
+});
+
+test("identifies a reopened diagnostic and exports its evidence with enlarged text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 770 });
+  const lab = await openLab(page);
+  await page.addStyleTag({ content: ':root { font-family: Verdana, sans-serif; font-size: 200%; }' });
+  const saved = await readFile(new URL("./fixtures/eps-invalid-telemetry.json", import.meta.url));
+  const checked = page.waitForResponse(reply => new URL(reply.url()).pathname === OPEN_PATH);
+  await lab.getByLabel("Run evidence file").setInputFiles({
+    name: "eps-invalid-telemetry.json", mimeType: "application/json", buffer: saved,
+  });
+  const reply = await checked;
+  expect(reply.status()).toBe(200);
+
+  const result = lab.getByRole("region", { name: "Reopened run" });
+  await expect(lab.getByLabel("Fault profile")).toHaveValue("none");
+  await expect(result.getByText(/^Payload stuck on/)).toBeVisible();
+  const time = result.locator("time");
+  await expect(time).toHaveText(/27 Nov 2026.*10:00:00 UTC/);
+  await expect(time).toHaveAttribute("datetime", "2026-11-27T10:00:00.123456Z");
+  await expect(result.getByRole("alert")).toHaveText("Invalid telemetry. The EPS target returned invalid telemetry.");
+  await expect(result.getByRole("link", { name: /^Verification / })).toHaveCount(0);
+
+  const downloadPending = page.waitForEvent("download");
+  const exportButton = result.getByRole("button", { name: "Export evidence" });
+  await exportButton.scrollIntoViewIfNeeded();
+  await expect(exportButton).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await exportButton.click();
+  const download = await downloadPending;
+  expect(await readFile(await download.path())).toEqual(await reply.body());
 });
 
 test("replays recorded EPS measurements on the simulation timeline", async ({ page }) => {

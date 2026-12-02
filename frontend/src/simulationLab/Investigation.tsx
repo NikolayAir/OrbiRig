@@ -1,11 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 
-import {
-  FAULT_PROFILES,
-  type CompletedRun,
-  type RequirementResult,
-  type TelemetrySample,
-} from "./contract";
+import type { CompletedRun, RequirementResult, TelemetrySample } from "./contract";
+import { RunDetails } from "./RunDetails";
 import { type ChartSeries, TelemetryChart } from "./TelemetryChart";
 
 interface InvestigationProps {
@@ -17,11 +13,6 @@ interface InvestigationProps {
 }
 
 const NUMBER = new Intl.NumberFormat("en-GB");
-const UTC_TIME = new Intl.DateTimeFormat("en-GB", {
-  dateStyle: "medium",
-  timeStyle: "medium",
-  timeZone: "UTC",
-});
 const REPLAY_STEP_MS = 200;
 
 const energyWh = (sample: TelemetrySample) => sample.battery_energy_j / 3_600;
@@ -145,10 +136,7 @@ export function Investigation({ run, baseline, reopened, active, onExport }: Inv
               Verification {run.verdict}
             </a>
           </div>
-          <p className="lab-muted lab-run-meta">
-            {FAULT_PROFILES[run.fault_profile].label} ·{" "}
-            <time dateTime={run.executed_at}>{UTC_TIME.format(new Date(run.executed_at))} UTC</time>
-          </p>
+          <RunDetails run={run} />
         </div>
         <div className="lab-result-actions">
           {comparable && (

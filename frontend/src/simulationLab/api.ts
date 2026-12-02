@@ -165,7 +165,7 @@ async function requestSimulation(
     if (response.status === 422 && inspecting) {
       return {
         kind: "error",
-        message: "The server could not validate this run evidence. Choose a JSON file exported from Simulation Lab.",
+        message: "The server could not validate this run evidence. Choose a JSON file containing a valid OrbiRig simulation run.",
       };
     }
     return {

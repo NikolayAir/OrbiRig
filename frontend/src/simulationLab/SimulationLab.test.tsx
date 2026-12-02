@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { CompletedRun } from "./contract";
@@ -112,7 +112,10 @@ describe("Simulation Lab response handling", () => {
       target: { value: "stale_telemetry" },
     });
 
-    expect(screen.getByText("Showing the previous attempt for No fault.")).toBeVisible();
+    const attempt = within(screen.getByRole("region", { name: "Run attempt" }));
+    expect(attempt.getByText("Showing the previous attempt.")).toBeVisible();
+    expect(attempt.getByText(/^No fault/)).toBeVisible();
+    expect(attempt.getByText("27 Nov 2026, 10:00:00 UTC")).toHaveAttribute("datetime", scenario.executed_at);
     expect(screen.getByText("Run simulation to apply the selected profile.")).toBeVisible();
     expect(screen.getByRole("alert")).toHaveTextContent("The target exceeded its deadline.");
     expect(fetchMock).toHaveBeenCalledTimes(1);

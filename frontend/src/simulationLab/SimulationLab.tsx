@@ -7,6 +7,7 @@ import { useCancellableRequest } from "../useCancellableRequest";
 import { inspectEpsRun, runEpsSimulation } from "./api";
 import { FAULT_PROFILES, type CompletedRun, type FaultProfile, type SimulationResponse } from "./contract";
 import { Investigation } from "./Investigation";
+import { RunDetails } from "./RunDetails";
 import "./simulationLab.css";
 
 type DisplayedRun = Extract<SimulationResponse, { kind: "evidence" }> & {
@@ -25,6 +26,7 @@ const RUN_FILE_LIMIT = { bytes: 128 * 1024, label: "128 KiB" };
 export function SimulationLab({ active }: { active: boolean }) {
   const titleId = useId();
   const faultHintId = useId();
+  const attemptHeadingId = useId();
   const [profile, setProfile] = useState<FaultProfile>("none");
   const [exportFailed, setExportFailed] = useState(false);
   const runButton = useRef<HTMLButtonElement>(null);
@@ -145,18 +147,22 @@ export function SimulationLab({ active }: { active: boolean }) {
         </>
       )}
       {active && run && run.evidence.status !== "completed" && (
-        <div className="lab-message">
+        <section className="lab-message" aria-labelledby={attemptHeadingId}>
           {(state.kind !== "ready" || resultProfileDiffers) && (
-            <p className="lab-muted lab-message">
-              Showing the previous attempt for {FAULT_PROFILES[run.evidence.fault_profile].label}.
-            </p>
+            <p className="lab-muted lab-message">Showing the previous attempt.</p>
           )}
+          <header className="lab-result-header">
+            <div>
+              <h3 id={attemptHeadingId}>{run.source === "saved" ? "Reopened run" : "Run attempt"}</h3>
+              <RunDetails run={run.evidence} />
+            </div>
+            <button type="button" className="secondary-action" onClick={exportRun}>Export evidence</button>
+          </header>
           <p className="lab-error lab-message" role="alert">
             <strong>{run.evidence.status === "invalid_telemetry" ? "Invalid telemetry." : "Collection error."}</strong>
             {" "}{run.evidence.diagnostic.message}
           </p>
-          <button type="button" className="secondary-action" onClick={exportRun}>Export evidence</button>
-        </div>
+        </section>
       )}
     </section>
   );
