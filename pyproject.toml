@@ -24,7 +24,7 @@ test = [
 ]
 dev = [
     "pyright==1.1.414",
-    "ruff==0.17.0",
+    "ruff==0.17.6",
 ]
 web = [
     "fastapi>=0.115,<1",
