@@ -293,4 +293,29 @@ describe("Simulation Lab response handling", () => {
     expect(screen.getByRole("button", { name: "Compare with baseline" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("Baseline 144,000 J", { exact: true })).toBeVisible();
   });
+
+  it("uses the latest passing no-fault run as the baseline", async () => {
+    const laterBaseline: CompletedRun = {
+      ...baseline,
+      run_id: "8a63b6fb-f8b9-40ea-8203-3ce2cb95cc38",
+      executed_at: "2026-11-27T11:00:00Z",
+      samples: baseline.samples.map(sample =>
+        sample.t_s === 3600 ? { ...sample, battery_energy_j: 142_000 } : sample),
+    };
+    showLab()
+      .mockResolvedValueOnce(response(baseline))
+      .mockResolvedValueOnce(response(laterBaseline))
+      .mockResolvedValueOnce(response(faultRun));
+
+    run();
+    await screen.findByRole("link", { name: "Verification PASS" });
+    run();
+    await screen.findByText("27 Nov 2026, 11:00:00 UTC");
+
+    fireEvent.change(screen.getByLabelText("Fault profile"), { target: { value: "payload_stuck_on" } });
+    run();
+    await screen.findByRole("link", { name: "Verification FAIL" });
+    expect(screen.getByText("Baseline 142,000 J", { exact: true })).toBeVisible();
+    expect(screen.queryByText("Baseline 144,000 J", { exact: true })).toBeNull();
+  });
 });
