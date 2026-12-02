@@ -61,6 +61,7 @@ function run() {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -384,6 +385,42 @@ describe("Simulation Lab response handling", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("could not validate this run evidence");
     expect(previousVerdict).toBeVisible();
     expect(screen.getByRole("heading", { name: "Run result" })).toBeVisible();
+  });
+
+  it("abandons a pending file read when leaving Simulation Lab", async () => {
+    const savedJson = JSON.stringify(faultRun);
+    let finishRead!: () => void;
+    vi.spyOn(FileReader.prototype, "readAsArrayBuffer").mockImplementationOnce(function (this: FileReader) {
+      finishRead = () => {
+        Object.defineProperty(this, "result", { value: new TextEncoder().encode(savedJson).buffer });
+        this.dispatchEvent(new Event("load"));
+      };
+    });
+    const abort = vi.spyOn(FileReader.prototype, "abort");
+    const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(response(baseline))
+      .mockResolvedValueOnce(response(faultRun));
+    vi.stubGlobal("fetch", fetchMock);
+    const { rerender } = render(<SimulationLab active />);
+
+    run();
+    const previousVerdict = await screen.findByRole("link", { name: "Verification PASS" });
+    openSavedRun(savedJson);
+    expect(screen.getByRole("button", { name: "Opening file…" })).toHaveAttribute("aria-disabled", "true");
+
+    rerender(<SimulationLab active={false} />);
+    await act(async () => finishRead());
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(abort).toHaveBeenCalledTimes(1);
+
+    rerender(<SimulationLab active />);
+    expect(previousVerdict).toBeVisible();
+    expect(screen.getByRole("button", { name: "Open run evidence" })).toBeEnabled();
+
+    openSavedRun(savedJson);
+    const reopened = await screen.findByRole("region", { name: "Reopened run" });
+    expect(within(reopened).getByRole("link", { name: "Verification FAIL" })).toBeVisible();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("keeps the previous run when a cancelled evidence check returns late", async () => {

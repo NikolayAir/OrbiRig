@@ -40,7 +40,7 @@ export function SimulationLab({ active }: { active: boolean }) {
   const picker = useEvidenceFilePicker(
     () => false,
     text => start("saved", signal => inspectEpsRun(text, signal)),
-    RUN_FILE_LIMIT,
+    { limit: RUN_FILE_LIMIT, active },
   );
   const controlsLocked = loading || picker.state.kind === "reading";
 

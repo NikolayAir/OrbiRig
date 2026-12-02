@@ -14,16 +14,20 @@ type FileOpenState =
 export function useEvidenceFilePicker(
   requiresConfirmation: (text: string) => boolean,
   onOpen: (text: string) => void,
-  limit = EVIDENCE_FILE_LIMIT,
+  { limit = EVIDENCE_FILE_LIMIT, active = true } = {},
 ) {
   const readerRef = useRef<FileReader | null>(null);
   const [state, setState] = useState<FileOpenState>({ kind: "idle" });
 
-  useLayoutEffect(() => () => {
-    const reader = readerRef.current;
-    readerRef.current = null;
-    reader?.abort();
-  }, []);
+  useLayoutEffect(() => {
+    if (!active) setState(current => current.kind === "reading" ? { kind: "idle" } : current);
+
+    return () => {
+      const reader = readerRef.current;
+      readerRef.current = null;
+      reader?.abort();
+    };
+  }, [active]);
 
   function applyFile(text: string) {
     onOpen(text);
@@ -49,7 +53,7 @@ export function useEvidenceFilePicker(
 
     reader.onerror = () => reportReadError(FILE_READ_ERROR);
     reader.onload = () => {
-      // Switching workflows unmounts the panel and abandons this read.
+      // An abandoned read may still deliver a queued callback.
       if (readerRef.current !== reader) return;
       const bytes = reader.result;
       if (bytes === null || typeof bytes === "string") {
