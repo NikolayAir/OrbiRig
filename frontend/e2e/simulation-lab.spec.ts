@@ -66,6 +66,34 @@ test("replays recorded EPS measurements on the simulation timeline", async ({ pa
   await lab.getByRole("button", { name: "Pause replay" }).click();
 });
 
+test("keeps requirement names and statuses readable with enlarged text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 770 });
+  const lab = await openLab(page);
+  await page.addStyleTag({ content: ':root { font-family: Verdana, sans-serif; font-size: 200%; }' });
+  await lab.getByLabel("Fault profile").selectOption("stale_telemetry");
+  await lab.getByRole("button", { name: "Run simulation" }).click();
+
+  const check = lab.getByRole("button", { name: /PWR-001.*UNAVAILABLE/ });
+  await check.scrollIntoViewIfNeeded();
+  const title = check.getByText("Eclipse power and energy balance", { exact: true });
+  const status = check.getByText("UNAVAILABLE", { exact: true });
+  await expect(title).toBeInViewport({ ratio: 1 });
+  await expect(status).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+  const splitWords = await title.or(status).evaluateAll(items => items.flatMap(item => {
+    const text = item.firstChild;
+    if (!(text instanceof Text)) throw new Error("Expected plain text in the requirement title or status.");
+    const range = document.createRange();
+    return [...text.data.matchAll(/\S+/g)].filter(({ 0: word, index }) => {
+      range.setStart(text, index);
+      range.setEnd(text, index + word.length);
+      return range.getClientRects().length > 1;
+    }).map(([word]) => word);
+  }));
+  expect(splitWords).toEqual([]);
+});
+
 test("keeps Lab controls usable with enlarged text and exposes help by keyboard", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 770 });
   const lab = await openLab(page);

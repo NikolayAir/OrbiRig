@@ -39,6 +39,15 @@ function isText(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
+function isUtcTimestamp(value: unknown): value is string {
+  if (typeof value !== "string" || value.startsWith("0000-")
+    || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/.test(value)) return false;
+
+  const date = new Date(value);
+  // Browsers can normalise impossible dates and times.
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 19) === value.slice(0, 19);
+}
+
 function isInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value);
 }
@@ -96,8 +105,7 @@ function isRunEvidence(value: unknown): value is RunEvidence {
   if (!(value.document_type === "simulation_run" && value.schema_version === 1
     && value.scenario_id === EPS_SCENARIO_ID
     && typeof value.fault_profile === "string" && Object.hasOwn(FAULT_PROFILES, value.fault_profile)
-    && isText(value.run_id) && isText(value.executed_at) && value.executed_at.endsWith("Z")
-    && Number.isFinite(Date.parse(value.executed_at))
+    && isText(value.run_id) && isUtcTimestamp(value.executed_at)
     && isConfiguration(configuration) && isObject(target) && target.id === EPS_TARGET_ID
     && isPositiveInteger(target.model_version) && target.telemetry_schema_version === EPS_TELEMETRY_SCHEMA_VERSION
     && value.requirements_version === EPS_REQUIREMENTS_VERSION)) return false;

@@ -123,6 +123,15 @@ describe("Simulation Lab response handling", () => {
     expect(screen.getAllByRole("button", { name: /^PWR-/ })).toHaveLength(4);
   });
 
+  it("shows a valid leap-day run with fractional seconds", async () => {
+    const executedAt = "2028-02-29T12:00:00.123456Z";
+    showLab().mockResolvedValueOnce(response({ ...baseline, executed_at: executedAt }));
+
+    run();
+    expect(await screen.findByRole("link", { name: "Verification PASS" })).toBeVisible();
+    expect(screen.getByText("29 Feb 2028, 12:00:00 UTC")).toHaveAttribute("datetime", executedAt);
+  });
+
   const [firstCheck, ...remainingChecks] = baseline.checks;
   const unavailableChecks = [{ ...firstCheck, outcome: "UNAVAILABLE" }, ...remainingChecks];
 
@@ -139,23 +148,45 @@ describe("Simulation Lab response handling", () => {
     expect(screen.getByRole("button", { name: /PWR-001.*UNAVAILABLE/ })).toBeVisible();
   });
 
-  it("reports a busy slot and keeps the previous run visible", async () => {
+  it.each([
+    {
+      problem: "the simulator is busy",
+      status: 429,
+      document: { detail: { code: "simulation_busy", message: "A simulation is already running." } },
+      message: "A simulation is already running. Try again shortly.",
+    },
+    {
+      problem: "the reply has an impossible timestamp",
+      status: 200,
+      document: { ...baseline, executed_at: "2026-02-31T12:00:00Z" },
+      message: "The server did not return compatible run evidence.",
+    },
+  ])("keeps the previous run visible when $problem", async ({ status, document, message }) => {
     showLab()
       .mockResolvedValueOnce(response(baseline))
-      .mockResolvedValueOnce(response({
-        detail: { code: "simulation_busy", message: "A simulation is already running." },
-      }, 429));
+      .mockResolvedValueOnce(response(document, status));
 
     run();
     const previousVerdict = await screen.findByRole("link", { name: "Verification PASS" });
+    const previousTimestamp = screen.getByText("27 Nov 2026, 10:00:00 UTC");
     run();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("A simulation is already running. Try again shortly.");
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
     expect(screen.getByText("Showing the previous run.")).toBeVisible();
     expect(previousVerdict).toBeVisible();
+    expect(previousTimestamp).toBeVisible();
+    expect(previousTimestamp).toHaveAttribute("datetime", baseline.executed_at);
   });
 
   it.each([
+    { problem: "31 February as the execution date", changes: { executed_at: "2026-02-31T12:00:00Z" } },
+    { problem: "29 February in a non-leap year", changes: { executed_at: "2026-02-29T12:00:00Z" } },
+    { problem: "a year of zero", changes: { executed_at: "0000-01-01T00:00:00Z" } },
+    {
+      problem: "seven digits in fractional seconds",
+      changes: { executed_at: "2026-11-27T12:00:00.1234567Z" },
+    },
+    { problem: "a clock time rolled into the next day", changes: { executed_at: "2026-11-27T24:00:00Z" } },
     {
       problem: "a shortened eclipse scenario",
       changes: {
