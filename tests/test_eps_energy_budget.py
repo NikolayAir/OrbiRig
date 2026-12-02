@@ -54,6 +54,22 @@ def _phase_budget(parameters: dict[str, int], safe_payload_w: int) -> dict[str, 
     }
 
 
+def _interval_trajectory(parameters: dict[str, int], safe_payload_w: int, safe_entry_s: int) -> dict[int, int]:
+    """Accumulate the documented power balance over each sampling interval, ignoring the reported powers."""
+    step_s = parameters["sample_period_s"]
+    nominal_load_w = parameters["nominal_base_load_w"] + parameters["nominal_payload_power_w"]
+    safe_load_w = parameters["safe_base_load_w"] + safe_payload_w
+    energy_j = parameters["initial_energy_j"]
+    trajectory = {0: energy_j}
+    for t_s in range(0, parameters["duration_s"], step_s):
+        in_eclipse = parameters["eclipse_start_s"] <= t_s < parameters["eclipse_end_s"]
+        solar_w = 0 if in_eclipse else parameters["sunlight_solar_power_w"]
+        load_w = safe_load_w if t_s >= safe_entry_s else nominal_load_w
+        energy_j += step_s * (solar_w - load_w)
+        trajectory[t_s + step_s] = energy_j
+    return trajectory
+
+
 @pytest.mark.parametrize(
     ("fault_profile", "safe_payload_w", "expected"),
     [
@@ -90,19 +106,10 @@ def test_delivered_energy_matches_the_phase_budget(fault_profile, safe_payload_w
     assert at_entry["payload_power_w"] == safe_payload_w
     assert by_time[parameters["duration_s"]]["mode"] == "SAFE"
 
-    # Every 60 s interval follows from the published powers, not from the reported load fields.
-    total_delta_j = 0
-    for t_s in range(0, parameters["duration_s"], parameters["sample_period_s"]):
-        sunlight = not parameters["eclipse_start_s"] <= t_s < parameters["eclipse_end_s"]
-        safe = t_s >= safe_entry_s
-        load_w = (
-            parameters["safe_base_load_w"] + safe_payload_w if safe
-            else parameters["nominal_base_load_w"] + parameters["nominal_payload_power_w"]
-        )
-        total_delta_j += parameters["sample_period_s"] * (
-            (parameters["sunlight_solar_power_w"] if sunlight else 0) - load_w
-        )
-    assert parameters["initial_energy_j"] + total_delta_j == budget["final_j"]
+    # Every delivery follows the published power balance, not the reported power fields.
+    trajectory = _interval_trajectory(parameters, safe_payload_w, safe_entry_s)
+    assert trajectory[parameters["duration_s"]] == budget["final_j"]
+    assert {t_s: sample["battery_energy_j"] for t_s, sample in by_time.items()} == trajectory
 
     checks = {check["requirement_id"]: check["outcome"] for check in run["checks"]}
     assert checks["PWR-001"] == "PASS"
@@ -120,6 +127,12 @@ def test_stale_deliveries_hide_but_do_not_change_the_physical_trajectory() -> No
     assert [sample["t_s"] - sample["sampled_at_s"] for sample in stale] == [60, 120, 180]
     over_limit = [sample["t_s"] for sample in stale if sample["t_s"] - sample["sampled_at_s"] > 60]
     assert over_limit == [2_520, 2_580]
+
+    # Each delivery reports the baseline energy at the time its measurement was taken.
+    trajectory = _interval_trajectory(parameters, 0, budget["safe_entry_s"])
+    assert [sample["battery_energy_j"] for sample in samples] == [
+        trajectory[sample["sampled_at_s"]] for sample in samples
+    ]
 
     # The first fresh delivery after the gap continues the SAFE drain of the baseline.
     by_time = {sample["t_s"]: sample for sample in samples}
