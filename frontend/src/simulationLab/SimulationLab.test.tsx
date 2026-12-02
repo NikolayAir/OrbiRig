@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { CompletedRun } from "./contract";
@@ -350,6 +350,28 @@ describe("Simulation Lab response handling", () => {
     expect(screen.queryByText("Run simulation to apply the selected profile.")).toBeNull();
   });
 
+  it("uses a reopened passing no-fault run as the baseline for a new fault run", async () => {
+    const savedBaseline: CompletedRun = {
+      ...baseline,
+      samples: baseline.samples.map(sample =>
+        sample.t_s === 3600 ? { ...sample, battery_energy_j: 132_000 } : sample),
+    };
+    const fetchMock = showLab()
+      .mockResolvedValueOnce(response(savedBaseline))
+      .mockResolvedValueOnce(response(faultRun));
+
+    openSavedRun(JSON.stringify(savedBaseline));
+    const reopened = await screen.findByRole("region", { name: "Reopened run" });
+    expect(within(reopened).getByRole("link", { name: "Verification PASS" })).toBeVisible();
+    expect(fetchMock).toHaveBeenNthCalledWith(1, "/api/simulation/eps/inspect", expect.anything());
+
+    fireEvent.change(screen.getByLabelText("Fault profile"), { target: { value: "payload_stuck_on" } });
+    run();
+    await screen.findByRole("link", { name: "Verification FAIL" });
+    expect(screen.getByRole("button", { name: "Compare with baseline" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Baseline 132,000 J", { exact: true })).toBeVisible();
+  });
+
   it("keeps the previous run when the server rejects a saved file", async () => {
     showLab()
       .mockResolvedValueOnce(response(baseline))
@@ -362,5 +384,28 @@ describe("Simulation Lab response handling", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("could not validate this run evidence");
     expect(previousVerdict).toBeVisible();
     expect(screen.getByRole("heading", { name: "Run result" })).toBeVisible();
+  });
+
+  it("keeps the previous run when a cancelled evidence check returns late", async () => {
+    let respond!: (reply: Response) => void;
+    const delayed = new Promise<Response>(resolve => { respond = resolve; });
+    const fetchMock = showLab()
+      .mockResolvedValueOnce(response(baseline))
+      .mockReturnValueOnce(delayed);
+
+    run();
+    const previousVerdict = await screen.findByRole("link", { name: "Verification PASS" });
+    openSavedRun(JSON.stringify(faultRun));
+    const cancel = await screen.findByRole("button", { name: "Cancel request" });
+    expect(screen.getByRole("status")).toHaveTextContent("Checking saved run evidence.");
+    expect(fetchMock).toHaveBeenNthCalledWith(2, "/api/simulation/eps/inspect", expect.anything());
+
+    fireEvent.click(cancel);
+    expect(fetchMock.mock.calls[1][1]?.signal?.aborted).toBe(true);
+    await act(async () => respond(response(faultRun)));
+
+    expect(screen.getByRole("status")).toHaveTextContent("Request cancelled.");
+    expect(previousVerdict).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Reopened run" })).toBeNull();
   });
 });
