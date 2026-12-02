@@ -123,6 +123,15 @@ describe("Simulation Lab response handling", () => {
     expect(screen.getAllByRole("button", { name: /^PWR-/ })).toHaveLength(4);
   });
 
+  it("shows a valid leap-day run with fractional seconds", async () => {
+    const executedAt = "2028-02-29T12:00:00.123456Z";
+    showLab().mockResolvedValueOnce(response({ ...baseline, executed_at: executedAt }));
+
+    run();
+    expect(await screen.findByRole("link", { name: "Verification PASS" })).toBeVisible();
+    expect(screen.getByText("29 Feb 2028, 12:00:00 UTC")).toHaveAttribute("datetime", executedAt);
+  });
+
   const [firstCheck, ...remainingChecks] = baseline.checks;
   const unavailableChecks = [{ ...firstCheck, outcome: "UNAVAILABLE" }, ...remainingChecks];
 
@@ -156,6 +165,8 @@ describe("Simulation Lab response handling", () => {
   });
 
   it.each([
+    { problem: "31 February as the execution date", changes: { executed_at: "2026-02-31T12:00:00Z" } },
+    { problem: "a clock time rolled into the next day", changes: { executed_at: "2026-11-27T24:00:00Z" } },
     {
       problem: "a shortened eclipse scenario",
       changes: {
