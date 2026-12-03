@@ -1,7 +1,7 @@
 import { type MouseEvent, useId } from "react";
 
 import type { ScenarioConfiguration, TelemetrySample } from "./contract";
-import { isFresh, timeLabel } from "./format";
+import { NUMBER, formatSigned, isFresh, timeLabel } from "./format";
 
 interface Segment {
   start: number;
@@ -32,7 +32,7 @@ function observedSegments(
     if (end === sample.t_s) return;
     const { state, label } = isFresh(sample) ? classify(sample) : NOT_OBSERVED;
     const previous = segments[segments.length - 1];
-    if (previous?.state === state && previous.end === sample.t_s) previous.end = end;
+    if (previous?.state === state && previous.label === label && previous.end === sample.t_s) previous.end = end;
     else segments.push({ start: sample.t_s, end, state, label });
   });
   return segments;
@@ -44,6 +44,12 @@ function illuminationSegments({ duration_s: durationS, eclipse_start_s: start, e
     { start, end, state: "eclipse", label: "Eclipse" },
     { start: end, end: durationS, state: "sunlight", label: "Sunlight" },
   ].filter(segment => segment.end > segment.start);
+}
+
+function payloadState(watts: number) {
+  if (watts === 0) return { state: "off", label: "Off" };
+  if (watts < 0) return { state: "negative", label: `Reported ${formatSigned(watts, "W")}` };
+  return { state: "on", label: `On (${NUMBER.format(watts)} W)` };
 }
 
 export function StateTimeline({ configuration, samples, selectedTime, evidenceTimes, onSeek }: StateTimelineProps) {
@@ -58,9 +64,7 @@ export function StateTimeline({ configuration, samples, selectedTime, evidenceTi
     },
     {
       name: "Payload", source: "observed",
-      segments: observedSegments(samples, sample => sample.payload_power_w > 0
-        ? { state: "on", label: `On (${sample.payload_power_w} W)` }
-        : { state: "off", label: "Off" }),
+      segments: observedSegments(samples, sample => payloadState(sample.payload_power_w)),
     },
   ];
 

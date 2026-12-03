@@ -861,6 +861,11 @@ input.lab-scrubber[type="range"]:focus {
   color: var(--heading);
 }
 
+.lab-state-segment[data-state="negative"] {
+  background: var(--negative-soft);
+  color: var(--negative);
+}
+
 .lab-state-segment[data-state="unobserved"] {
   background: repeating-linear-gradient(-45deg, var(--soft) 0 4px, color-mix(in srgb, var(--lab-held) 40%, var(--soft)) 4px 6px);
   color: var(--muted);

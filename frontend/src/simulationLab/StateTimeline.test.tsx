@@ -37,6 +37,34 @@ describe("State timeline", () => {
       "Payload (observed): On (12 W) 00:00–02:00, Off 02:00–03:00, Not observed 03:00–05:00.",
     );
   });
+
+  it("keeps changes in non-zero payload power visible on the timeline", () => {
+    const readings = [
+      sample(0, 0, "NOMINAL", 12), sample(60, 60, "NOMINAL", 6), sample(120, 120, "NOMINAL", 6),
+      sample(180, 180, "NOMINAL", 12), sample(240, 240, "SAFE", 0), sample(300, 300, "SAFE", 0),
+    ];
+    render(<StateTimeline configuration={configuration} samples={readings} selectedTime={60} evidenceTimes={[]}
+      onSeek={() => undefined} />);
+
+    expect(screen.getByText(/^Payload \(observed\)/)).toHaveTextContent(
+      "Payload (observed): On (12 W) 00:00–01:00, On (6 W) 01:00–03:00, On (12 W) 03:00–04:00, Off 04:00–05:00.",
+    );
+    expect(screen.getByTitle("On (6 W), 01:00–03:00")).toBeVisible();
+  });
+
+  it("shows a negative payload reading separately from an off interval", () => {
+    const readings = [
+      sample(0, 0, "NOMINAL", 12), sample(60, 60, "SAFE", -6), sample(120, 120, "SAFE", -6),
+      sample(180, 180, "SAFE", 0), sample(240, 120, "SAFE", -6), sample(300, 300, "SAFE", 0),
+    ];
+    render(<StateTimeline configuration={configuration} samples={readings} selectedTime={60} evidenceTimes={[]}
+      onSeek={() => undefined} />);
+
+    expect(screen.getByText(/^Payload \(observed\)/)).toHaveTextContent(
+      "Payload (observed): On (12 W) 00:00–01:00, Reported −6 W 01:00–03:00, Off 03:00–04:00, Not observed 04:00–05:00.",
+    );
+    expect(screen.getByTitle("Reported −6 W, 01:00–03:00")).toHaveAttribute("data-state", "negative");
+  });
 });
 
 describe("Telemetry age plot", () => {
