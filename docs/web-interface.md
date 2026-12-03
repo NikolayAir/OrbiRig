@@ -1,8 +1,8 @@
 # Web interface
 
-In the [OrbiRig web interface](https://orbirig-evidence-inspector.onrender.com/), use **Verify observation** to check a recorded command result against a **scenario**, the behaviour you expect. Use **Inspect evidence** to review an **evidence** document, which is JSON containing an observation or saved verification results. Use **Simulation Lab** to run the bundled eclipse simulator and review its requirement checks.
+In the [OrbiRig web interface](https://orbirig-evidence-inspector.onrender.com/), use **Verify observation** to check a recorded command result against a **scenario**, the behaviour you expect. Use **Inspect evidence** to review an **evidence** document, which is JSON containing an observation or saved verification results. Both workflows use recorded data. **Simulation Lab** runs a bundled power simulation and traces its requirement results to the simulated telemetry.
 
-The browser sends submitted JSON to the server for checking. On the public site, use only non-sensitive example data.
+The browser sends submitted JSON and simulation requests to the server for checking. On the public site, use only non-sensitive example data.
 
 The header shows the OrbiRig version beside its name. **Color theme** defaults to **System**, which follows your device's light or dark setting. Choose **Day** or **Night** to keep a fixed palette. **Text size** offers **Small**, **Medium** and **Large**, with **Medium** selected by default.
 
@@ -18,17 +18,29 @@ Use **Fault profile** to choose a normal run or a problem for the simulator to r
 
 1. Select **No fault** and choose **Run simulation** to see a passing baseline.
 2. Select **Payload stuck on** to keep the spacecraft's payload equipment drawing power in SAFE, or **Stale telemetry** to make the simulator repeat the first reading taken in SAFE. Choose **Run simulation** again.
-3. Use the verdict link to open the requirement list. Select a check to compare what OrbiRig expected with what it found in the readings. If the check cites readings, the Lab moves to the earliest one, and the **Go to** buttons open each of them.
+3. Use the verdict link to open the requirement list. Select a check to see its acceptance criterion, the observed values and what the outcome means. If the check cites readings, the Lab moves to the earliest supporting delivery. The plots, state timeline and telemetry table highlight every supporting delivery.
 4. Use the **Simulation time** slider, the arrow buttons or **Play replay** to follow the run, or click a plot to move to the nearest delivery. If a delivery repeats an earlier measurement, the Lab shows when it was taken and how old it was at delivery, and the plots leave a gap.
-5. After a fault run, **Compare with baseline** shows or hides the baseline readings at the selected delivery time and the baseline line on the battery plot. The Lab keeps the latest passing **No fault** run on the current page and compares runs with matching scenario settings, model and requirements.
-6. Choose **Export evidence** to download `orbirig-simulation-run.json` exactly as the server returned it. A collection error or invalid telemetry can be exported with its diagnostic.
+5. After a fault run, **Compare with baseline** shows or hides the baseline readings at the selected delivery time and the baseline line on the battery plot. While comparison is on, the result names the baseline's source, UTC execution time and run ID. The Lab keeps the latest passing **No fault** run on the current page and compares runs with matching scenario settings, model and requirements.
+6. Choose **Export run evidence** to download the JSON exactly as the server returned it. The file name includes the fault profile and the first eight characters of the run ID. A collection error or invalid telemetry can be exported with its diagnostic.
 7. Choose **Open run evidence** and select a JSON file from Simulation Lab or the CLI. Use UTF-8 without a byte-order mark (BOM) and a file size of up to 128 KiB. Python validates the file and recalculates completed run checks. **Reopened run** shows the recorded fault profile and UTC time. Replay uses the saved readings. Open a passing **No fault** run to use it as the baseline for later comparisons.
 
-A `FAIL` verdict means at least one requirement was violated. When checks remain unresolved and no violation was observed, the verdict is `INCONCLUSIVE`. Collection errors and invalid telemetry appear as diagnostics with an empty verdict.
+For the selected time, the telemetry summary shows battery energy in Wh with the exact joule value and percentage of capacity, the operating mode, solar generation, total load split into base load and payload, and net power. In the power plot, the base load and payload bands add up to the total load line. A stale delivery repeats an earlier measurement: the Lab shows its age, marks its values as repeated, leaves a gap in the plots and does not calculate baseline differences from it. **Scenario parameters** lists the timeline, battery values, power levels and telemetry age limit recorded in the run evidence.
+
+The state timeline shows illumination from the scenario and the operating mode and payload power from fresh measurements. The payload track shows **Off** at zero power and displays any other recorded value. Intervals that begin with a stale delivery appear as not observed. When a run contains stale deliveries, a telemetry age plot shows each delivery's measurement age against the limit. **Telemetry samples** lists every delivery with its measurement time, age, status and values. Choosing a delivery time moves the replay there.
+
+The result header shows the profile, execution time, run ID and source of a completed run. It lists the number of telemetry deliveries separately from the verification outcome. After a simulated run completes, **Run simulation** stays unavailable for the same profile, because the bundled target would produce the same telemetry again.
+
+When a run or an opened file has been checked, the Lab moves keyboard focus to the result heading and brings it into view. A reopened result comes into view immediately so you can move straight back to the file controls by keyboard. For a new run, the page scrolls smoothly unless your browser asks for reduced motion. If you move away from the request controls, open help or switch workflows while the Lab is reading or checking the run, it leaves the page where it is.
+
+A `FAIL` verdict means at least one requirement was violated. A check is `UNAVAILABLE` when the required observations are missing. If no check failed and at least one is unavailable, the verdict is `INCONCLUSIVE`. Collection errors and invalid telemetry appear as diagnostics with an empty verdict.
 
 The Lab keeps the last result when you switch workflows. Selecting a different **Fault profile** leaves the previous result visible with the name of the profile that produced it. Choose **Run simulation** to use the new selection. Export a run to keep it after closing or reloading the page.
 
-Choose **Cancel request** to stop waiting in the browser. A simulation that has already started can continue on the server, which handles one run at a time. If the server is busy with a run, the Lab keeps the previous result visible and asks you to try again shortly.
+**Open run evidence** is unavailable while a request is pending. If the request is still pending after half a second, **Cancel request** appears and can stop the browser from waiting. A simulation that has already started can continue on the server, which handles one run at a time. If the server is busy with a run, the Lab keeps the previous result visible and asks you to try again shortly.
+
+If the Lab cannot reach the simulation service, it shows a connection message and keeps the previous result available while you try again.
+
+![Simulation Lab at 42 minutes with repeated readings, a passing baseline for comparison and the failed telemetry age check alongside the timeline and plots](images/orbirig-simulation-lab.png)
 
 See the [EPS simulation verification guide](simulation-verification.md) for the model, HTTP endpoints and run format.
 
@@ -42,7 +54,7 @@ Choose a UTF-8 file of up to 4 MiB without a byte-order mark (BOM). Opening it f
 
 **Standard example** uses the selected scenario or **NOMINAL to SAFE** when you have not selected one. The screenshot shows the completed default example in **Day** with **Medium** text.
 
-![Day theme and Medium text above the verification form and a PASS result for the NOMINAL-to-SAFE example](images/orbirig-web-interface.png)
+![All three workflows, the verification form and a PASS result for the NOMINAL-to-SAFE example in Day with Medium text](images/orbirig-web-interface.png)
 
 **Failing example** fills in an observation whose telemetry (a separate report of the operating mode) disagrees with the recorded ending mode. Verifying it gives `FAIL`.
 

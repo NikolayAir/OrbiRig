@@ -20,7 +20,6 @@ for (const { width, scale, layout } of [
       const measure = () => panel.evaluate(element => {
         const box = (selector: string) => element.querySelector(selector)!.getBoundingClientRect().toJSON();
         return {
-          divider: document.querySelector('[aria-label="Show Inspect evidence"]')!.getBoundingClientRect().left,
           fields: box("fieldset"),
           editor: box("textarea"),
           label: box(".evidence-input label"),
@@ -32,13 +31,14 @@ for (const { width, scale, layout } of [
       const before = await measure();
       expect(before.editor.left >= before.fields.right).toBe(layout !== "stacked");
       expect(before.label.left).toBeCloseTo(before.editor.left, 0);
+      const midpoint = before.form.left + before.form.width / 2;
       if (layout === "centred") {
-        expect(Math.abs(before.editor.left - before.divider)).toBeLessThan(1);
         expect(Math.abs(before.editor.width - before.form.width / 2)).toBeLessThan(1);
+        expect(before.editor.left).toBeGreaterThan(midpoint - 1);
         expect(before.action.right).toBeCloseTo(before.editor.right, 0);
       }
       if (layout === "offset") {
-        expect(before.editor.left).toBeLessThan(before.divider);
+        expect(before.editor.left).toBeLessThan(midpoint);
         expect(before.editor.width).toBeGreaterThan(before.fields.width);
       }
 

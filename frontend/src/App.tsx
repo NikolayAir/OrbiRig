@@ -252,13 +252,12 @@ export function App() {
         </div>
         <div className="header-intro">
           <div>
-            <h1>Check recorded command results</h1>
+            <h1>Verify spacecraft behaviour</h1>
             <p>
-              OrbiRig uses a simplified spacecraft model. NOMINAL is its normal mode
-              and SAFE is its protective mode.
+              Check a simplified spacecraft model. NOMINAL is normal and SAFE is protective.
             </p>
             <p className="field-hint">
-              The browser sends submitted JSON to the server for checking.
+              The browser sends submitted JSON and simulation requests to the server for checking.
               On the public site, use only non-sensitive example data.
             </p>
           </div>
@@ -266,9 +265,9 @@ export function App() {
         </div>
         <ol className="check-flow" aria-label="How a check works">
           <li><strong>Expected behaviour</strong><span>Choose a scenario that says what you expect.</span></li>
-          <li><strong>Observation</strong><span>The command and what the program reported.</span></li>
+          <li><strong>Observation</strong><span>A recorded command result or simulated telemetry.</span></li>
           <li><strong>Verification checks</strong><span>Compare the expected and actual values.</span></li>
-          <li><strong>Outcome</strong><span>PASS or FAIL when the input is valid.</span></li>
+          <li><strong>Outcome</strong><span>PASS or FAIL, or INCONCLUSIVE if observations are unavailable.</span></li>
         </ol>
       </header>
 

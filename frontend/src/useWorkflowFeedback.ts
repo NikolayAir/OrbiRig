@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
+import { focusAndScrollToResult } from "./feedbackScroll";
+import { useAbandonResultFocus } from "./useAbandonResultFocus";
 import type { InspectionState, VerificationState, Workflow } from "./workflowTypes";
 import {
   INSPECTION_CANCELLED,
@@ -52,7 +54,10 @@ function useCompletionFeedback(
       announce(cancelledMessage);
       return;
     }
-    focusAndScrollToFeedback(targets.containerRef.current);
+    focusAndScrollToResult(
+      targets.containerRef.current,
+      targets.containerRef.current.querySelector<HTMLElement>("h2, [role='alert']"),
+    );
     announce(completedAnnouncement);
   }, [active, state, targets, cancelledMessage, completedAnnouncement, announce]);
 }
@@ -78,26 +83,16 @@ export function useWorkflowFeedback(
     }
   }, [activeWorkflow, verification.kind, inspection.kind]);
 
-  useEffect(() => {
-    function cancelPendingFeedback(event: Event) {
-      // Submit and Cancel belong to the pending request. Interacting elsewhere
-      // gives up automatic result focus and scrolling in both panels.
-      if (event.target instanceof Element && event.target.closest('button[type="submit"]:disabled, button[name="cancel-request"]')) return;
+  useAbandonResultFocus(
+    target => [verificationTargets, inspectionTargets].some(({ submitRef, cancelRef }) =>
+      cancelRef.current?.contains(target)
+      || (submitRef.current?.disabled && submitRef.current.contains(target))),
+    () => {
       verificationTargets.pendingRef.current = false;
       inspectionTargets.pendingRef.current = false;
       setAnnouncement("");
-    }
-    document.addEventListener("focusin", cancelPendingFeedback);
-    document.addEventListener("pointerdown", cancelPendingFeedback);
-    document.addEventListener("click", cancelPendingFeedback, true);
-    window.addEventListener("blur", cancelPendingFeedback);
-    return () => {
-      document.removeEventListener("focusin", cancelPendingFeedback);
-      document.removeEventListener("pointerdown", cancelPendingFeedback);
-      document.removeEventListener("click", cancelPendingFeedback, true);
-      window.removeEventListener("blur", cancelPendingFeedback);
-    };
-  }, [verificationTargets, inspectionTargets]);
+    },
+  );
 
   useCompletionFeedback(
     activeWorkflow === "verification", verification, verificationTargets,
@@ -110,14 +105,4 @@ export function useWorkflowFeedback(
     INSPECTION_CANCELLED, inspectionAnnouncement(inspection), setAnnouncement,
   );
   return { announcement, setAnnouncement, verificationTargets, inspectionTargets };
-}
-
-function focusAndScrollToFeedback(feedback: HTMLDivElement) {
-  // Move keyboard focus without causing the browser to scroll immediately.
-  // The scroll below chooses a smooth movement or an immediate jump according
-  // to the user's reduced-motion setting.
-  feedback.querySelector<HTMLElement>("h2, [role='alert']")?.focus({ preventScroll: true });
-  const reducedMotion = typeof window.matchMedia === "function"
-    && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  feedback.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
 }

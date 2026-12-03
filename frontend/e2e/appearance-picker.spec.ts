@@ -130,3 +130,113 @@ test("themed options fit and respond to touch at narrow widths and enlarged text
     await context.close();
   }
 });
+
+test("Scenario and Fault profile lists match the appearance lists and support the keyboard", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const enhanced = await page.evaluate(supportsAppearancePicker);
+  const theme = page.getByRole("combobox", { name: "Color theme", exact: true });
+  const scenario = page.getByRole("combobox", { name: "Scenario", exact: true });
+  const appearance = enhanced ? "base-select" : "none";
+  await expect(scenario).toHaveCSS("appearance", appearance);
+
+  for (const palette of ["day", "night"]) {
+    await theme.selectOption(palette);
+    await page.getByRole("button", { name: "Show Verify observation" }).click();
+    const verification = await formList(scenario, enhanced);
+    await page.getByRole("button", { name: "Show Simulation Lab" }).click();
+    const fault = page.getByRole("combobox", { name: "Fault profile", exact: true });
+    await expect(fault).toHaveCSS("appearance", appearance);
+    const lab = await formList(fault, enhanced);
+    if (!enhanced) continue;
+
+    await theme.press("Space");
+    await expect.poll(() => isPickerOpen(theme)).toBe(true);
+    const reference = await theme.evaluate((element: HTMLSelectElement) => {
+      const style = getComputedStyle(element, "::picker(select)");
+      return { background: style.backgroundColor, border: style.borderColor, radius: style.borderRadius };
+    });
+    await page.keyboard.press("Escape");
+    for (const list of [verification, lab]) expect(list!.style).toEqual(reference);
+  }
+
+  if (!enhanced) return;
+  const fault = page.getByRole("combobox", { name: "Fault profile", exact: true });
+  await fault.press("Space");
+  await expect.poll(() => isPickerOpen(fault)).toBe(true);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(fault).toHaveValue("payload_stuck_on");
+  await expect(fault).toBeFocused();
+  await expect(page.getByText("Keep the payload drawing power after entering SAFE.")).toBeVisible();
+});
+
+async function formList(select: Locator, enhanced: boolean) {
+  if (!enhanced) return null;
+  const original = await select.inputValue();
+  await select.press("Space");
+  await expect.poll(() => isPickerOpen(select)).toBe(true);
+  const list = await select.evaluate((element: HTMLSelectElement) => {
+    const style = getComputedStyle(element, "::picker(select)");
+    const trigger = element.getBoundingClientRect();
+    const options = Array.from(element.options, option => option.getBoundingClientRect());
+    return {
+      style: { background: style.backgroundColor, border: style.borderColor, radius: style.borderRadius },
+      arrow: getComputedStyle(element, "::picker-icon").display,
+      // The list opens below its field, or above it near the bottom of the viewport.
+      gap: options[0].top >= trigger.bottom
+        ? options[0].top - trigger.bottom
+        : trigger.top - options[options.length - 1].bottom,
+      top: options[0].top,
+      bottom: options[options.length - 1].bottom,
+      viewport: window.innerHeight,
+      left: Math.min(...options.map(option => option.left)) - trigger.left,
+      widest: Math.max(...options.map(option => option.right)) - trigger.left,
+      triggerWidth: trigger.width,
+    };
+  });
+  expect(list.arrow).toBe("none");
+  expect(list.gap).toBeGreaterThanOrEqual(0);
+  expect(list.gap).toBeLessThan(16);
+  expect(list.top).toBeGreaterThanOrEqual(0);
+  expect(list.bottom).toBeLessThanOrEqual(list.viewport);
+  expect(list.left).toBeGreaterThanOrEqual(0);
+  expect(list.left).toBeLessThan(12);
+  expect(list.widest).toBeGreaterThan(list.triggerWidth - 16);
+  await select.press("ArrowDown");
+  await select.press("Escape");
+  await expect.poll(() => isPickerOpen(select)).toBe(false);
+  await expect(select).toHaveValue(original);
+  await expect(select).toBeFocused();
+  return list;
+}
+
+test("form lists stay within narrow viewports and respond to touch with enlarged text", async ({ browser, browserName, baseURL }) => {
+  const context = await browser.newContext({ baseURL, hasTouch: true, isMobile: browserName !== "firefox" });
+  try {
+    const page = await context.newPage();
+    await page.goto("/");
+    test.skip(!await page.evaluate(supportsAppearancePicker), "Customisable selects unavailable in this engine");
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.getByRole("combobox", { name: "Text size", exact: true }).selectOption("large");
+    await page.getByRole("button", { name: "Show Simulation Lab" }).click();
+    const fault = page.getByRole("combobox", { name: "Fault profile", exact: true });
+    await fault.scrollIntoViewIfNeeded();
+    await fault.tap();
+    await expect.poll(() => isPickerOpen(fault)).toBe(true);
+    const options = await fault.evaluate((element: HTMLSelectElement) =>
+      Array.from(element.options, option => option.getBoundingClientRect().toJSON()));
+    for (const option of options) {
+      expect(option.height).toBeGreaterThanOrEqual(44);
+      expect(option.top).toBeGreaterThanOrEqual(0);
+      expect(option.bottom).toBeLessThanOrEqual(640);
+      expect(option.left).toBeGreaterThanOrEqual(0);
+      expect(option.right).toBeLessThanOrEqual(320);
+    }
+    await fault.getByRole("option", { name: "Stale telemetry", exact: true }).tap();
+    await expect(fault).toHaveValue("stale_telemetry");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  } finally {
+    await context.close();
+  }
+});

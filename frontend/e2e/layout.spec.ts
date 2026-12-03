@@ -8,6 +8,11 @@ const sequence = readFileSync(new URL("./fixtures/discontinuous-sequence.json", 
 const firstTwoColumnWidth = 506;
 const firstTwoColumnWidthWithDoubledText = 1074;
 
+// Opening a customisable select moves focus to its selected option inside the control.
+async function expectFocusWithin(control: Locator) {
+  await expect.poll(() => control.evaluate(element => element.contains(document.activeElement))).toBe(true);
+}
+
 async function expectWithinWidth(elements: Locator, width: number) {
   for (const element of await elements.all()) {
     const bounds = await element.boundingBox();
@@ -445,7 +450,7 @@ for (const { width, textScale } of [
         await page.mouse.move(point.x, point.y);
         await page.mouse.click(point.x, point.y);
         expect(await clicks.jsonValue()).toEqual([true]);
-        await expect(input).toBeFocused();
+        await expectFocusWithin(input);
         await expect(tooltip).toBeHidden();
       };
       // Start in the middle of the viewport without a locator hover that can scroll again on retry.
@@ -669,7 +674,7 @@ for (const [field, helpId] of [
           return document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2) === element;
         })).toBe(true);
         await input.tap();
-        await expect(input).toBeFocused();
+        await expectFocusWithin(input);
         await expect(tooltip).toBeHidden();
       } finally {
         await context.close();

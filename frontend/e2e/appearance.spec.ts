@@ -1,5 +1,6 @@
 import { expect, test, type Locator } from "@playwright/test";
 
+import { visibleTextContrast } from "./contrast-support";
 import { chooseExample } from "./example-support";
 
 test("uses System and Medium before React loads when stored choices are invalid", async ({ page }) => {
@@ -90,28 +91,9 @@ test("applies appearance choices on the current page when browser storage is blo
 
 async function expectReadable(control: Locator) {
   await expect(control).toBeVisible();
-  const ratio = await control.evaluate(element => {
-    const { color, backgroundColor } = getComputedStyle(element);
-    let backgroundColour = backgroundColor;
-    const transparent = /^rgba\(\d+, \d+, \d+, 0\)$/;
-    // Find the painted surface behind text with a transparent background.
-    for (let parent = element.parentElement; parent && transparent.test(backgroundColour); parent = parent.parentElement) {
-      backgroundColour = getComputedStyle(parent).backgroundColor;
-    }
-
-    const luminance = (rgb: string) => {
-      const channels = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(rgb);
-      if (!channels) throw new Error("Expected an opaque RGB colour, got " + rgb);
-      const [red, green, blue] = channels.slice(1).map(component => {
-        const value = Number(component) / 255;
-        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-    };
-    const foreground = luminance(color);
-    const background = luminance(backgroundColour);
-    return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
-  });
+  const ratios = await control.evaluateAll(visibleTextContrast);
+  expect(ratios).toHaveLength(1);
+  const [ratio] = ratios;
   expect(ratio).toBeGreaterThanOrEqual(4.5);
 }
 
@@ -197,7 +179,7 @@ test("scales the heading, fields, examples and help with a persistent text size"
   await expect(size).toHaveValue("medium");
   await theme.selectOption("night");
 
-  const heading = page.getByRole("heading", { name: "Check recorded command results" });
+  const heading = page.getByRole("heading", { name: "Verify spacecraft behaviour" });
   const scenario = page.getByRole("combobox", { name: "Scenario" });
   const editor = page.getByRole("textbox", { name: "Observation evidence JSON" });
   const examples = page.getByRole("button", { name: "Load example", exact: true });

@@ -223,87 +223,6 @@ main {
   transform: translateY(-50%);
 }
 
-@supports (appearance: base-select) and selector(::picker(select)) and (position-try-fallbacks: --centre-appearance-picker) {
-  @media (forced-colors: none) and (min-height: 10em) {
-    .appearance-control {
-      display: grid;
-    }
-
-    /* Keep the trigger width stable as the selected label changes. */
-    .appearance-control::before {
-      border-inline: 1px solid transparent;
-      content: attr(data-width-label) / "";
-      grid-area: 1 / 1;
-      padding-inline: var(--appearance-padding-inline);
-      visibility: hidden;
-      white-space: nowrap;
-    }
-
-    .appearance-control select {
-      appearance: base-select;
-      grid-area: 1 / 1;
-    }
-
-    .appearance-control select::picker-icon {
-      display: none;
-    }
-
-    .appearance-control select::picker(select) {
-      appearance: base-select;
-      background: var(--surface);
-      border: 1px solid var(--control-line);
-      border-radius: 0.5rem;
-      box-shadow: 0 0.25rem 1rem rgb(var(--shadow-rgb) / 20%);
-      color: var(--ink);
-      margin-block: 0.25rem;
-      max-block-size: calc(100dvh - 1rem);
-      max-inline-size: calc(100dvw - 1rem);
-      overflow: auto;
-      overscroll-behavior: contain;
-      padding: 0.25rem;
-      position-area: block-end span-inline-start;
-      position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline, --centre-appearance-picker;
-      position-try-order: normal;
-    }
-
-    @position-try --centre-appearance-picker {
-      align-self: center;
-      inline-size: max-content;
-      inset: 0.5rem;
-      justify-self: center;
-      margin: auto;
-      position-area: none;
-    }
-
-    .appearance-control option {
-      border-radius: 0.25rem;
-      line-height: 1.25;
-      min-block-size: 44px;
-      padding: 0.125em 0.5em;
-    }
-
-    @media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
-      .appearance-control option {
-        min-block-size: 1.75rem;
-      }
-    }
-
-    .appearance-control option:checked {
-      color: var(--accent-strong);
-    }
-
-    .appearance-control option:is(:focus-visible, :hover) {
-      background: var(--selected-soft);
-      color: var(--selected-ink);
-    }
-
-    .appearance-control option:focus-visible {
-      outline: 1px solid var(--focus-edge);
-      outline-offset: -1px;
-    }
-  }
-}
-
 h1,
 h2,
 h3,
@@ -877,10 +796,9 @@ button {
   border-top-left-radius: 0;
 }
 
-@container workflow-selector (min-width: 66rem) {
+@container workflow-selector (min-width: 48rem) {
   .workflow-switcher {
-    /* Keep the second choice on the midpoint shared by the command forms. */
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 0.8fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .workflow-choice {
@@ -1391,6 +1309,104 @@ select {
   select {
     appearance: auto;
     background-image: none;
+  }
+}
+
+@supports (appearance: base-select) and selector(::picker(select)) and (position-try-fallbacks: --centre-appearance-picker) {
+  @media (forced-colors: none) and (min-height: 10em) {
+    /* Every select shares the palette, spacing and keyboard behaviour of the appearance lists. */
+    select {
+      appearance: base-select;
+      /* Keep the chosen label on one line, as the native control does, at narrow widths and large text. */
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    select::picker-icon {
+      display: none;
+    }
+
+    select::picker(select) {
+      appearance: base-select;
+      background: var(--surface);
+      border: 1px solid var(--control-line);
+      border-radius: 0.5rem;
+      box-shadow: 0 0.25rem 1rem rgb(var(--shadow-rgb) / 20%);
+      color: var(--ink);
+      margin-block: 0.25rem;
+      max-block-size: calc(100dvh - 1rem);
+      max-inline-size: calc(100dvw - 1rem);
+      overflow: auto;
+      overscroll-behavior: contain;
+      padding: 0.25rem;
+      position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline, --centre-appearance-picker;
+      position-try-order: normal;
+    }
+
+    /* Form lists open beneath their field and are at least as wide. */
+    select:not(.appearance-control select)::picker(select) {
+      min-inline-size: anchor-size(inline);
+      position-area: block-end span-inline-end;
+    }
+
+    @position-try --centre-appearance-picker {
+      align-self: center;
+      inline-size: max-content;
+      inset: 0.5rem;
+      justify-self: center;
+      margin: auto;
+      position-area: none;
+    }
+
+    select option {
+      border-radius: 0.25rem;
+      line-height: 1.25;
+      min-block-size: 44px;
+      padding: 0.125em 0.5em;
+    }
+
+    @media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+      select option {
+        min-block-size: 1.75rem;
+      }
+    }
+
+    select option:checked {
+      color: var(--accent-strong);
+    }
+
+    select option:is(:focus-visible, :hover) {
+      background: var(--selected-soft);
+      color: var(--selected-ink);
+    }
+
+    select option:focus-visible {
+      outline: 1px solid var(--focus-edge);
+      outline-offset: -1px;
+    }
+
+    .appearance-control {
+      display: grid;
+    }
+
+    /* Keep the trigger width stable as the selected label changes. */
+    .appearance-control::before {
+      border-inline: 1px solid transparent;
+      content: attr(data-width-label) / "";
+      grid-area: 1 / 1;
+      padding-inline: var(--appearance-padding-inline);
+      visibility: hidden;
+      white-space: nowrap;
+    }
+
+    .appearance-control select {
+      grid-area: 1 / 1;
+    }
+
+    .appearance-control select::picker(select) {
+      position-area: block-end span-inline-start;
+    }
   }
 }
 

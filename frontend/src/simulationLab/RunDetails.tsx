@@ -1,6 +1,6 @@
 import { FAULT_PROFILES, type RunEvidence } from "./contract";
 
-const UTC_TIME = new Intl.DateTimeFormat("en-GB", {
+export const UTC_TIME = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "medium",
   timeStyle: "medium",
   timeZone: "UTC",

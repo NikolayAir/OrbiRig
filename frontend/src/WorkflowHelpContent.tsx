@@ -198,13 +198,17 @@ export function SimulationHelpContent() {
           Open the verdict link to reach the requirement list. Select a check to see its expected and observed values.
           Use the <strong>Go to</strong> buttons to open the readings it cites.
         </li>
-        <li>Move <strong>Simulation time</strong> or choose <strong>Play replay</strong> to follow the readings through the run.</li>
         <li>
-          After a fault run, use <strong>Compare with baseline</strong> to show or hide readings from a matching passing{" "}
-          <strong>No fault</strong> run at the same delivery time.
+          Move <strong>Simulation time</strong> or choose <strong>Play replay</strong> to follow the readings.
+          Open <strong>Telemetry samples</strong> and choose a delivery time to move replay there.
         </li>
         <li>
-          Choose <strong>Export evidence</strong> to save the run or its diagnostic as JSON. Use{" "}
+          After a fault run, use <strong>Compare with baseline</strong> to show or hide readings from a matching passing{" "}
+          <strong>No fault</strong> run at the same delivery time. A stale delivery repeats an earlier measurement,
+          so its difference from the baseline is unavailable.
+        </li>
+        <li>
+          Choose <strong>Export run evidence</strong> to save the run or its diagnostic as JSON. Use{" "}
           <strong>Open run evidence</strong> to recheck a saved file and replay the readings of a completed run.
           Keep the file to reopen the run after closing the page.
         </li>

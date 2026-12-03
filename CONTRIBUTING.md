@@ -197,7 +197,7 @@ Each .NET interoperability job installs Python 3.12, the .NET 10 SDK and the `te
 
 `CI passed` waits for the Python 3.12 job and the compatibility, browser and .NET interoperability matrices. Every selected job must succeed. Failures, cancellations and skipped jobs make the gate fail. This includes all 4 Ubuntu Python versions and .NET interoperability on pushes to `main`.
 
-The repository's active [Protect main ruleset](https://github.com/NikolayAir/OrbiRig/rules/20544719) requires pull requests and the `Python 3.12` and `CI passed` checks. Required checks are GitHub settings, separate from the workflow; verify the live rules and the checked commit before merging. The `macos-latest` runner does not establish compatibility with older macOS versions.
+The repository's active [Protect main ruleset](https://github.com/NikolayAir/OrbiRig/rules/20544719) requires pull requests and the `CI passed` check. GitHub manages required checks separately from the workflow. Verify the live rules and the checked commit before merging. The `macos-latest` runner does not establish compatibility with older macOS versions.
 
 ## Changing behaviour or dependencies
 

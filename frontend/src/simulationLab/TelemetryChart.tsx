@@ -1,18 +1,26 @@
 import { type MouseEvent, useId } from "react";
 import type { ScenarioConfiguration, TelemetrySample } from "./contract";
+import { isFresh } from "./format";
 
-export interface ChartSeries {
+export type SeriesTone = "current" | "baseline" | "solar" | "load" | "baseline-load" | "base" | "payload" | "age";
+
+interface SeriesValues {
   label: string;
-  tone: "current" | "baseline" | "solar" | "load" | "payload";
+  tone: SeriesTone;
   samples: readonly TelemetrySample[];
   value: (sample: TelemetrySample) => number;
-  stepped?: boolean;
 }
+
+type LineSeries = SeriesValues & { kind: "line"; stepped?: boolean };
+type BandSeries = SeriesValues & { kind: "band"; lowerValue: SeriesValues["value"] };
+type BarSeries = SeriesValues & { kind: "bars" };
+export type ChartSeries = LineSeries | BandSeries | BarSeries;
 
 interface ChartProps {
   configuration: ScenarioConfiguration;
   title: string;
-  unit: "Wh" | "W";
+  unit: "Wh" | "W" | "s";
+  description: string;
   minimumCeiling: number;
   series: readonly ChartSeries[];
   selectedTime: number;
@@ -25,10 +33,11 @@ interface ChartProps {
 
 const WIDTH = 600;
 const HEIGHT = 150;
-const isCurrent = (sample: TelemetrySample) => sample.sampled_at_s === sample.t_s;
 
 function yTicks(series: ChartProps["series"], minimumCeiling: number) {
-  const values = series.flatMap(line => line.samples.filter(isCurrent).map(line.value));
+  // Age bars include deliveries that repeat an earlier measurement.
+  const values = series.flatMap(trace => trace.samples.filter(sample => trace.kind === "bars" || isFresh(sample))
+    .map(trace.value));
   const low = Math.min(0, ...values);
   const high = Math.max(minimumCeiling, ...values);
   const roughStep = (high - low) / 5;
@@ -39,24 +48,53 @@ function yTicks(series: ChartProps["series"], minimumCeiling: number) {
   return Array.from({ length: last - first + 1 }, (_, index) => (first + index) * step);
 }
 
-function seriesPath(series: ChartSeries, x: (time: number) => number, y: (value: number) => number) {
-  let path = "";
-  let previousWasCurrent = false;
-  for (const sample of series.samples) {
-    const position = x(sample.t_s);
-    if (!isCurrent(sample)) {
-      // The preceding fresh power measurement applies up to this delivery.
-      if (series.stepped && previousWasCurrent) path += `H ${position} `;
-      previousWasCurrent = false;
-      continue;
+// A fresh sample's power applies until the next delivery, including one that only
+// repeats an older measurement. Nothing is drawn for intervals that start with a repeat.
+function freshSegments(samples: readonly TelemetrySample[]) {
+  const segments: { sample: TelemetrySample; end: number }[][] = [];
+  let current: { sample: TelemetrySample; end: number }[] | null = null;
+  samples.forEach((sample, index) => {
+    if (!isFresh(sample)) {
+      current = null;
+      return;
     }
-    const height = y(series.value(sample));
-    if (!previousWasCurrent) path += `M ${position} ${height} `;
-    else if (series.stepped) path += `H ${position} V ${height} `;
-    else path += `L ${position} ${height} `;
-    previousWasCurrent = true;
+    const end = samples[index + 1]?.t_s ?? sample.t_s;
+    if (!current) segments.push(current = []);
+    current.push({ sample, end });
+  });
+  return segments;
+}
+
+function linePath(series: LineSeries, x: (time: number) => number, y: (value: number) => number) {
+  if (series.stepped) {
+    return freshSegments(series.samples).map(segment => segment.map(({ sample, end }, index) => {
+      const level = y(series.value(sample));
+      return `${index === 0 ? "M" : "V"} ${index === 0 ? `${x(sample.t_s)} ${level}` : level} H ${x(end)}`;
+    }).join(" ")).join(" ");
+  }
+
+  let path = "";
+  let previousWasFresh = false;
+  for (const sample of series.samples) {
+    if (isFresh(sample)) {
+      path += `${previousWasFresh ? "L" : "M"} ${x(sample.t_s)} ${y(series.value(sample))} `;
+    }
+    // Do not connect an energy curve across a repeated measurement.
+    previousWasFresh = isFresh(sample);
   }
   return path;
+}
+
+function bandPath(series: BandSeries, x: (time: number) => number, y: (value: number) => number) {
+  return freshSegments(series.samples).map(segment => {
+    const top = segment.flatMap(({ sample, end }) => [
+      `${x(sample.t_s)} ${y(series.value(sample))}`, `${x(end)} ${y(series.value(sample))}`,
+    ]);
+    const bottom = [...segment].reverse().flatMap(({ sample, end }) => [
+      `${x(end)} ${y(series.lowerValue(sample))}`, `${x(sample.t_s)} ${y(series.lowerValue(sample))}`,
+    ]);
+    return `M ${[...top, ...bottom].join(" L ")} Z`;
+  }).join(" ");
 }
 
 function axisValue(value: number) {
@@ -64,9 +102,11 @@ function axisValue(value: number) {
 }
 
 export function TelemetryChart({
-  configuration, title, unit, minimumCeiling, series, selectedTime, heldTimes, modeTimes, evidenceTimes, reference, onSeek,
+  configuration, title, unit, description, minimumCeiling, series, selectedTime, heldTimes, modeTimes, evidenceTimes,
+  reference, onSeek,
 }: ChartProps) {
   const titleId = useId();
+  const hatchId = useId();
   const ticks = yTicks(series, minimumCeiling);
   const low = ticks[0];
   const high = ticks[ticks.length - 1];
@@ -76,6 +116,10 @@ export function TelemetryChart({
   const timeTicks = [0, 0.25, 0.5, 0.75, 1].map(fraction => fraction * durationS);
   const x = (time: number) => time / durationS * WIDTH;
   const selectedIndex = selectedTime / intervalS;
+  const bands = series.filter(trace => trace.kind === "band");
+  const bars = series.filter(trace => trace.kind === "bars");
+  const lines = series.filter(trace => trace.kind === "line");
+  const barWidth = x(intervalS) * 0.45;
 
   function slot(time: number) {
     const halfStep = intervalS / 2;
@@ -97,12 +141,17 @@ export function TelemetryChart({
       <figcaption className="lab-chart-caption">
         <h4 id={titleId}>{title} ({unit})</h4>
         <ul className="lab-legend" aria-label={`${title} series`}>
-          {series.map(line => (
-            <li key={line.tone}>
-              <span className="lab-legend-line" data-series={line.tone} aria-hidden="true" />
-              {line.label}
+          {series.map(trace => (
+            <li key={trace.tone}>
+              <span className={trace.kind === "line" ? "lab-legend-line" : "lab-legend-swatch"}
+                data-series={trace.tone}
+                aria-hidden="true" />
+              {trace.label}
             </li>
           ))}
+          {reference && bars.length > 0 && (
+            <li><span className="lab-legend-swatch" data-series="over-limit" aria-hidden="true" />Above the limit</li>
+          )}
           {reference && (
             <li><span className="lab-legend-line lab-reference-key" aria-hidden="true" />{reference.label}</li>
           )}
@@ -115,11 +164,16 @@ export function TelemetryChart({
         <svg
           className="lab-plot"
           role="img"
-          aria-label={`${title} in ${unit} over 0 to ${durationS / 60} minutes. Use the simulation time slider for exact values.`}
+          aria-label={`${title} in ${unit} over 0 to ${durationS / 60} minutes. ${description}`}
           viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
           preserveAspectRatio="none"
           onClick={seekFromPlot}
         >
+          <defs>
+            <pattern id={hatchId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <line className="lab-hatch-line" x1="0" x2="0" y1="0" y2="6" />
+            </pattern>
+          </defs>
           <rect className="lab-eclipse-band" x={x(eclipseStartS)}
             width={x(eclipseEndS - eclipseStartS)} height={HEIGHT} />
           {heldTimes.map(time => <rect key={time} className="lab-held-band" {...slot(time)} />)}
@@ -133,6 +187,18 @@ export function TelemetryChart({
             <line key={time} className="lab-grid-line" x1={x(time)}
               x2={x(time)} y1={0} y2={HEIGHT} />
           ))}
+          {bands.map(band => (
+            <path key={band.tone} className="lab-series-area" data-series={band.tone}
+              fill={band.tone === "payload" ? `url(#${hatchId})` : undefined} d={bandPath(band, x, y)} />
+          ))}
+          {bars.flatMap(bar => bar.samples.map(sample => {
+            const value = bar.value(sample);
+            return value > 0 && (
+              <rect key={`${bar.tone}-${sample.t_s}`} className="lab-series-bar" data-series={bar.tone}
+                data-over-limit={reference !== undefined && value > reference.value}
+                x={x(sample.t_s) - barWidth / 2} width={barWidth} y={y(value)} height={y(0) - y(value)} />
+            );
+          }))}
           {reference && (
             <line className="lab-reference-line" x1={0} x2={WIDTH}
               y1={y(reference.value)} y2={y(reference.value)} />
@@ -140,15 +206,15 @@ export function TelemetryChart({
           {modeTimes.map(time => (
             <line key={time} className="lab-mode-line" x1={x(time)} x2={x(time)} y1={0} y2={HEIGHT} />
           ))}
-          {series.map(line => (
+          {lines.map(line => (
             <path key={line.tone} className="lab-series-line" data-series={line.tone}
-              fill="none" d={seriesPath(line, x, y)} />
+              fill="none" d={linePath(line, x, y)} />
           ))}
           <line className="lab-cursor-line"
             x1={x(selectedTime)} x2={x(selectedTime)} y1={0} y2={HEIGHT} />
-          {series.map(line => {
+          {lines.map(line => {
             const sample = line.samples[selectedIndex];
-            return isCurrent(sample) && (
+            return isFresh(sample) && (
               <circle key={line.tone} data-series={line.tone} className="lab-sample-dot"
                 cx={x(selectedTime)} cy={y(line.value(sample))} r={4} />
             );

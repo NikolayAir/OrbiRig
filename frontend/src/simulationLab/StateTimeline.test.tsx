@@ -1,0 +1,107 @@
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { ScenarioConfiguration, TelemetrySample } from "./contract";
+import { StateTimeline } from "./StateTimeline";
+import { TelemetryChart } from "./TelemetryChart";
+import { TelemetryTable } from "./TelemetryTable";
+
+const configuration = {
+  duration_s: 300, sample_period_s: 60, eclipse_start_s: 60, eclipse_end_s: 240, max_telemetry_age_s: 60,
+} as ScenarioConfiguration;
+
+function sample(t_s: number, sampled_at_s: number, mode: "NOMINAL" | "SAFE", payload_power_w: number): TelemetrySample {
+  return { t_s, sampled_at_s, battery_energy_j: 108_000, solar_power_w: 0, base_load_w: 10, payload_power_w, mode };
+}
+
+// SAFE begins at 02:00. The 03:00 and 04:00 deliveries repeat the 02:00 measurement.
+const samples = [
+  sample(0, 0, "NOMINAL", 12), sample(60, 60, "NOMINAL", 12), sample(120, 120, "SAFE", 0),
+  sample(180, 120, "SAFE", 0), sample(240, 120, "SAFE", 0), sample(300, 300, "SAFE", 0),
+];
+
+afterEach(cleanup);
+
+describe("State timeline", () => {
+  it("describes observed states and leaves intervals after repeated measurements unobserved", () => {
+    render(<StateTimeline configuration={configuration} samples={samples} selectedTime={180} evidenceTimes={[]}
+      onSeek={() => undefined} />);
+
+    expect(screen.getByText(/^Illumination \(scenario\)/)).toHaveTextContent(
+      "Illumination (scenario): Sunlight 00:00–01:00, Eclipse 01:00–04:00, Sunlight 04:00–05:00.",
+    );
+    expect(screen.getByText(/^Operating mode \(observed\)/)).toHaveTextContent(
+      "Operating mode (observed): NOMINAL 00:00–02:00, SAFE 02:00–03:00, Not observed 03:00–05:00.",
+    );
+    expect(screen.getByText(/^Payload \(observed\)/)).toHaveTextContent(
+      "Payload (observed): On (12 W) 00:00–02:00, Off 02:00–03:00, Not observed 03:00–05:00.",
+    );
+  });
+
+  it("keeps changes in non-zero payload power visible on the timeline", () => {
+    const readings = [
+      sample(0, 0, "NOMINAL", 12), sample(60, 60, "NOMINAL", 6), sample(120, 120, "NOMINAL", 6),
+      sample(180, 180, "NOMINAL", 12), sample(240, 240, "SAFE", 0), sample(300, 300, "SAFE", 0),
+    ];
+    render(<StateTimeline configuration={configuration} samples={readings} selectedTime={60} evidenceTimes={[]}
+      onSeek={() => undefined} />);
+
+    expect(screen.getByText(/^Payload \(observed\)/)).toHaveTextContent(
+      "Payload (observed): On (12 W) 00:00–01:00, On (6 W) 01:00–03:00, On (12 W) 03:00–04:00, Off 04:00–05:00.",
+    );
+    expect(screen.getByTitle("On (6 W), 01:00–03:00")).toBeVisible();
+  });
+
+  it("shows a negative payload reading separately from an off interval", () => {
+    const readings = [
+      sample(0, 0, "NOMINAL", 12), sample(60, 60, "SAFE", -6), sample(120, 120, "SAFE", -6),
+      sample(180, 180, "SAFE", 0), sample(240, 120, "SAFE", -6), sample(300, 300, "SAFE", 0),
+    ];
+    render(<StateTimeline configuration={configuration} samples={readings} selectedTime={60} evidenceTimes={[]}
+      onSeek={() => undefined} />);
+
+    expect(screen.getByText(/^Payload \(observed\)/)).toHaveTextContent(
+      "Payload (observed): On (12 W) 00:00–01:00, Reported −6 W 01:00–03:00, Off 03:00–04:00, Not observed 04:00–05:00.",
+    );
+    expect(screen.getByTitle("Reported −6 W, 01:00–03:00")).toHaveAttribute("data-state", "negative");
+  });
+});
+
+describe("Telemetry age plot", () => {
+  it("draws every delivery and marks only ages above the limit", () => {
+    const { container } = render(
+      <TelemetryChart configuration={{ ...configuration, eclipse_start_s: 0, eclipse_end_s: 60 }}
+        title="Telemetry age at delivery" unit="s" description="Test." minimumCeiling={120}
+        series={[{ kind: "bars", label: "Measurement age", tone: "age", samples,
+          value: value => value.t_s - value.sampled_at_s }]}
+        reference={{ value: 60, label: "Age limit" }} selectedTime={0} heldTimes={[]} modeTimes={[]}
+        evidenceTimes={[]} onSeek={() => undefined} />,
+    );
+    const bars = Array.from(container.querySelectorAll(".lab-series-bar"),
+      bar => [bar.getAttribute("height"), bar.getAttribute("data-over-limit")]);
+    // The 0 to 125 s axis uses 1.2 px per second on the 150 px plot.
+    expect(bars).toEqual([["72", "false"], ["144", "true"]]);
+    expect(screen.getByText("Above the limit")).toBeInTheDocument();
+  });
+});
+
+describe("Telemetry table", () => {
+  it("lists deliveries in order with their status and moves the replay to a chosen row", () => {
+    const onSeek = vi.fn();
+    render(<TelemetryTable configuration={configuration} samples={samples} selectedTime={180} evidenceTimes={[240]}
+      onSeek={onSeek} />);
+
+    expect(screen.getByText("Telemetry samples (6 deliveries, 2 stale)")).toBeInTheDocument();
+    const rows = screen.getAllByRole("row").slice(1);
+    expect(rows.map(row => within(row).getAllByRole("cell")[2].textContent)).toEqual([
+      "Fresh", "Fresh", "Fresh", "Stale, within age limit", "Stale, over age limit", "Fresh",
+    ]);
+    expect(rows[3]).toHaveAttribute("aria-current", "true");
+    expect(rows[4]).toHaveAttribute("data-evidence", "true");
+    // Net power is solar generation minus total load: 0 − (10 + 12) W.
+    expect(within(rows[0]).getAllByRole("cell").at(-1)).toHaveTextContent("−22");
+
+    fireEvent.click(screen.getByRole("button", { name: "Show 04:00 in the plots" }));
+    expect(onSeek).toHaveBeenCalledWith(240);
+  });
+});

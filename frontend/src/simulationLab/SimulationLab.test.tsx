@@ -1,5 +1,5 @@
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CompletedRun } from "./contract";
 import { SimulationLab } from "./SimulationLab";
@@ -44,6 +44,14 @@ const baseline: CompletedRun = {
   })),
 };
 
+const faultRun: CompletedRun = {
+  ...baseline,
+  fault_profile: "payload_stuck_on",
+  verdict: "FAIL",
+  checks: baseline.checks.map(check =>
+    check.requirement_id === "PWR-004" ? { ...check, outcome: "FAIL" } : check),
+};
+
 function response(document: unknown, status = 200) {
   return new Response(JSON.stringify(document), { status });
 }
@@ -58,6 +66,35 @@ function showLab() {
 function run() {
   fireEvent.click(screen.getByRole("button", { name: "Run simulation" }));
 }
+
+function openSavedRun(text: string) {
+  fireEvent.change(screen.getByLabelText("Run evidence file", { selector: "input" }), {
+    target: { files: [new File([text], "orbirig-simulation-run.json")] },
+  });
+}
+
+function deferFileRead(text: string) {
+  let finishRead!: () => void;
+  vi.spyOn(FileReader.prototype, "readAsArrayBuffer").mockImplementationOnce(function (this: FileReader) {
+    finishRead = () => {
+      Object.defineProperty(this, "result", { value: new TextEncoder().encode(text).buffer });
+      this.dispatchEvent(new Event("load"));
+    };
+  });
+  return () => finishRead();
+}
+
+const scrollIntoView = vi.fn();
+const matchMedia = vi.fn();
+
+beforeEach(() => {
+  // jsdom has no layout; Playwright checks the real scrolling.
+  scrollIntoView.mockReset();
+  Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, value: scrollIntoView });
+  matchMedia.mockReset();
+  matchMedia.mockReturnValue({ matches: false });
+  vi.stubGlobal("matchMedia", matchMedia);
+});
 
 afterEach(() => {
   cleanup();
@@ -82,8 +119,10 @@ describe("Simulation Lab response handling", () => {
 
     run();
     expect(await screen.findByRole("alert")).toHaveTextContent(label + " " + message);
-    expect(screen.getByRole("button", { name: "Export evidence" })).toBeVisible();
+    expect(screen.getByText("No verification result")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Export run evidence" })).toBeVisible();
     expect(screen.queryByText("Verification requirements")).toBeNull();
+    expect(screen.queryByRole("link", { name: /^Verification/ })).toBeNull();
   });
 
   it.each([
@@ -114,10 +153,11 @@ describe("Simulation Lab response handling", () => {
     });
 
     const attempt = within(screen.getByRole("region", { name: "Run attempt" }));
-    expect(attempt.getByText("Showing the previous attempt.")).toBeVisible();
     expect(attempt.getByText(/^No fault/)).toBeVisible();
     expect(attempt.getByText("27 Nov 2026, 10:00:00 UTC")).toHaveAttribute("datetime", scenario.executed_at);
-    expect(screen.getByText("Run simulation to apply the selected profile.")).toBeVisible();
+    expect(screen.getByText(/is selected but has not run yet/)).toHaveTextContent(
+      "Stale telemetry is selected but has not run yet. The result below is still for No fault.",
+    );
     expect(screen.getByRole("alert")).toHaveTextContent("The target exceeded its deadline.");
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
@@ -174,7 +214,7 @@ describe("Simulation Lab response handling", () => {
       .mockResolvedValueOnce(response(baseline))
       .mockResolvedValueOnce(response(document, status));
 
-    run();
+    openSavedRun(JSON.stringify(baseline));
     const previousVerdict = await screen.findByRole("link", { name: "Verification PASS" });
     const previousTimestamp = screen.getByText("27 Nov 2026, 10:00:00 UTC");
     run();
@@ -260,14 +300,6 @@ describe("Simulation Lab response handling", () => {
     expect(screen.queryByRole("link", { name: /^Verification / })).toBeNull();
   });
 
-  const faultRun: CompletedRun = {
-    ...baseline,
-    fault_profile: "payload_stuck_on",
-    verdict: "FAIL",
-    checks: baseline.checks.map(check =>
-      check.requirement_id === "PWR-004" ? { ...check, outcome: "FAIL" } : check),
-  };
-
   it("keeps comparison unavailable with different model versions", async () => {
     showLab()
       .mockResolvedValueOnce(response(baseline))
@@ -279,8 +311,8 @@ describe("Simulation Lab response handling", () => {
     run();
 
     await screen.findByRole("link", { name: "Verification FAIL" });
-    expect(screen.queryByRole("button", { name: "Compare with baseline" })).toBeNull();
-    expect(screen.getByText("Use a passing baseline with the same scenario configuration, model and requirements."))
+    expect(screen.queryByRole("checkbox", { name: "Compare with baseline" })).toBeNull();
+    expect(screen.getByText("The passing baseline has a different scenario configuration, model or requirements version."))
       .toBeVisible();
   });
 
@@ -293,7 +325,7 @@ describe("Simulation Lab response handling", () => {
       }))
       .mockResolvedValueOnce(response(faultRun));
 
-    run();
+    openSavedRun(JSON.stringify(baseline));
     await screen.findByRole("link", { name: "Verification PASS" });
     run();
     await screen.findByRole("link", { name: "Verification INCONCLUSIVE" });
@@ -301,11 +333,11 @@ describe("Simulation Lab response handling", () => {
     fireEvent.change(screen.getByLabelText("Fault profile"), { target: { value: "payload_stuck_on" } });
     run();
     await screen.findByRole("link", { name: "Verification FAIL" });
-    expect(screen.getByRole("button", { name: "Compare with baseline" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByText("Baseline 144,000 J", { exact: true })).toBeVisible();
+    expect(screen.getByRole("checkbox", { name: "Compare with baseline" })).toBeChecked();
+    expect(screen.getByText("Baseline 40.0 Wh · no difference", { exact: true })).toBeVisible();
   });
 
-  it("uses the latest passing no-fault run as the baseline", async () => {
+  it("uses a newer passing no-fault simulation in place of a reopened baseline", async () => {
     const laterBaseline: CompletedRun = {
       ...baseline,
       run_id: "8a63b6fb-f8b9-40ea-8203-3ce2cb95cc38",
@@ -318,7 +350,7 @@ describe("Simulation Lab response handling", () => {
       .mockResolvedValueOnce(response(laterBaseline))
       .mockResolvedValueOnce(response(faultRun));
 
-    run();
+    openSavedRun(JSON.stringify(baseline));
     await screen.findByRole("link", { name: "Verification PASS" });
     run();
     await screen.findByText("27 Nov 2026, 11:00:00 UTC");
@@ -326,15 +358,9 @@ describe("Simulation Lab response handling", () => {
     fireEvent.change(screen.getByLabelText("Fault profile"), { target: { value: "payload_stuck_on" } });
     run();
     await screen.findByRole("link", { name: "Verification FAIL" });
-    expect(screen.getByText("Baseline 142,000 J", { exact: true })).toBeVisible();
-    expect(screen.queryByText("Baseline 144,000 J", { exact: true })).toBeNull();
+    expect(screen.getByText("Baseline 39.4 Wh · Δ +0.6 Wh", { exact: true })).toBeVisible();
+    expect(screen.queryByText("Baseline 40.0 Wh · no difference", { exact: true })).toBeNull();
   });
-
-  function openSavedRun(text: string) {
-    fireEvent.change(screen.getByLabelText("Run evidence file", { selector: "input" }), {
-      target: { files: [new File([text], "orbirig-simulation-run.json")] },
-    });
-  }
 
   it("reopens saved evidence from another profile without asking for a new run", async () => {
     const savedJson = JSON.stringify(faultRun);
@@ -348,7 +374,7 @@ describe("Simulation Lab response handling", () => {
     expect(url).toBe("/api/simulation/eps/inspect");
     expect(init?.body).toBe(savedJson);
     expect(screen.getByRole("combobox", { name: "Fault profile" })).toHaveValue("none");
-    expect(screen.queryByText("Run simulation to apply the selected profile.")).toBeNull();
+    expect(screen.queryByText(/is selected but has not run yet/)).toBeNull();
   });
 
   it("uses a reopened passing no-fault run as the baseline for a new fault run", async () => {
@@ -369,8 +395,12 @@ describe("Simulation Lab response handling", () => {
     fireEvent.change(screen.getByLabelText("Fault profile"), { target: { value: "payload_stuck_on" } });
     run();
     await screen.findByRole("link", { name: "Verification FAIL" });
-    expect(screen.getByRole("button", { name: "Compare with baseline" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByText("Baseline 132,000 J", { exact: true })).toBeVisible();
+    expect(screen.getByRole("checkbox", { name: "Compare with baseline" })).toBeChecked();
+    expect(screen.getByText("Baseline 36.7 Wh · Δ +3.3 Wh", { exact: true })).toBeVisible();
+    const reference = screen.getByText(/Compared with the No fault baseline executed at/);
+    expect(reference).toHaveTextContent("(run d3fbf72a, opened from a file and rechecked).");
+    expect(within(reference).getByText("27 Nov 2026, 10:00:00 UTC"))
+      .toHaveAttribute("datetime", savedBaseline.executed_at);
   });
 
   it("keeps the previous run when the server rejects a saved file", async () => {
@@ -387,15 +417,43 @@ describe("Simulation Lab response handling", () => {
     expect(screen.getByRole("heading", { name: "Run result" })).toBeVisible();
   });
 
+  it("blocks file reads immediately during a run and keeps the new result after a rejected import", async () => {
+    let respond!: (reply: Response) => void;
+    const fetchMock = showLab()
+      .mockResolvedValueOnce(response(baseline))
+      .mockReturnValueOnce(new Promise<Response>(resolve => { respond = resolve; }))
+      .mockResolvedValueOnce(response({ detail: { code: "invalid_evidence", message: "Inconsistent." } }, 422));
+    const readFile = vi.spyOn(FileReader.prototype, "readAsArrayBuffer");
+    const editedEvidence = JSON.stringify({ ...faultRun, verdict: "PASS" });
+
+    run();
+    await screen.findByRole("link", { name: "Verification PASS" });
+    fireEvent.change(screen.getByLabelText("Fault profile"), { target: { value: "payload_stuck_on" } });
+    vi.useFakeTimers();
+    try {
+      run();
+      expect(screen.queryByRole("button", { name: "Cancel request" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Open run evidence" })).toBeDisabled();
+      openSavedRun(editedEvidence);
+      expect(readFile).not.toHaveBeenCalled();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+
+      await act(async () => respond(response(faultRun)));
+    } finally {
+      vi.useRealTimers();
+    }
+    const newVerdict = screen.getByRole("link", { name: "Verification FAIL" });
+    expect(screen.getByRole("button", { name: "Open run evidence" })).toBeEnabled();
+
+    openSavedRun(editedEvidence);
+    expect(await screen.findByRole("alert")).toHaveTextContent("could not validate this run evidence");
+    expect(fetchMock).toHaveBeenNthCalledWith(3, "/api/simulation/eps/inspect", expect.anything());
+    expect(newVerdict).toBeVisible();
+  });
+
   it("abandons a pending file read when leaving Simulation Lab", async () => {
     const savedJson = JSON.stringify(faultRun);
-    let finishRead!: () => void;
-    vi.spyOn(FileReader.prototype, "readAsArrayBuffer").mockImplementationOnce(function (this: FileReader) {
-      finishRead = () => {
-        Object.defineProperty(this, "result", { value: new TextEncoder().encode(savedJson).buffer });
-        this.dispatchEvent(new Event("load"));
-      };
-    });
+    const finishRead = deferFileRead(savedJson);
     const abort = vi.spyOn(FileReader.prototype, "abort");
     const fetchMock = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(response(baseline))
@@ -444,5 +502,375 @@ describe("Simulation Lab response handling", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Request cancelled.");
     expect(previousVerdict).toBeVisible();
     expect(screen.queryByRole("heading", { name: "Reopened run" })).toBeNull();
+  });
+});
+
+describe("Simulation Lab unavailable service", () => {
+  const unreachable = "The simulation service could not be reached. Check that the server is running and try again.";
+
+  it.each([
+    ["a text 502 from a proxy", "Bad Gateway", 502, "text/plain"],
+    ["an HTML 502 from a gateway", "<html><body>502</body></html>", 502, "text/html"],
+    ["an empty 502", "", 502, "text/plain"],
+    ["a 503", "Service Unavailable", 503, "text/plain"],
+    ["a 504", "", 504, "text/plain"],
+  ])("explains %s as an unreachable service", async (_name, body, status, type) => {
+    const fetchMock = showLab();
+    fetchMock.mockResolvedValueOnce(new Response(body, { status, headers: { "Content-Type": type } }));
+    run();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(unreachable);
+    expect(alert).not.toHaveTextContent("compatible run evidence");
+    // Nothing was run, so the same request can be tried again.
+    expect(screen.getByRole("button", { name: "Run simulation" })).toHaveAttribute("aria-disabled", "false");
+  });
+
+  it("still reports a JSON 502 that is not run evidence as incompatible", async () => {
+    showLab().mockResolvedValueOnce(response({ detail: "unexpected" }, 502));
+    run();
+    expect(await screen.findByRole("alert")).toHaveTextContent("The server did not return compatible run evidence.");
+  });
+
+  it("explains an unreachable service when opening a saved run", async () => {
+    showLab().mockResolvedValueOnce(new Response("Bad Gateway", { status: 502, headers: { "Content-Type": "text/plain" } }));
+    const file = new File(["{}"], "saved.json", { type: "application/json" });
+    fireEvent.change(screen.getByLabelText("Run evidence file"), { target: { files: [file] } });
+    expect(await screen.findByRole("alert")).toHaveTextContent(unreachable);
+  });
+
+  it("keeps the displayed result when the service becomes unreachable", async () => {
+    const fetchMock = showLab();
+    fetchMock.mockResolvedValueOnce(response(baseline));
+    run();
+    await screen.findByRole("link", { name: "Verification PASS" });
+
+    fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    fireEvent.change(screen.getByLabelText("Fault profile"), { target: { value: "payload_stuck_on" } });
+    run();
+    expect(await screen.findByRole("alert")).toHaveTextContent(unreachable);
+    expect(screen.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+    expect(screen.getByText("Showing the previous run.")).toBeVisible();
+  });
+});
+
+describe("Simulation Lab run state", () => {
+  const stuck: CompletedRun = {
+    ...faultRun,
+    run_id: "4c0d9f3e-1111-4a2b-8c3d-000000000002",
+    executed_at: "2026-11-27T10:05:00Z",
+  };
+
+  function identity() {
+    return within(screen.getByLabelText("Displayed run"));
+  }
+
+  it("keeps the displayed run separate from a newly selected profile", async () => {
+    const fetchMock = showLab();
+    fetchMock.mockResolvedValueOnce(response(baseline));
+    run();
+    await screen.findByRole("link", { name: "Verification PASS" });
+    expect(identity().getByText("No fault")).toBeVisible();
+    expect(screen.queryByText(/is selected but has not run yet/)).toBeNull();
+
+    fireEvent.change(screen.getByLabelText("Fault profile"), { target: { value: "payload_stuck_on" } });
+    expect(screen.getByText(/is selected but has not run yet/)).toHaveTextContent(
+      "Payload stuck on is selected but has not run yet. The result below is still for No fault.",
+    );
+    expect(identity().getByText("No fault")).toBeVisible();
+
+    fetchMock.mockResolvedValueOnce(response(stuck));
+    run();
+    await screen.findByRole("link", { name: "Verification FAIL" });
+    expect(screen.queryByText(/is selected but has not run yet/)).toBeNull();
+    expect(identity().getByText("Payload stuck on")).toBeVisible();
+  });
+
+  it("states the active baseline and lets the comparison be switched off", async () => {
+    const fetchMock = showLab();
+    fetchMock.mockResolvedValueOnce(response(baseline));
+    run();
+    await screen.findByRole("link", { name: "Verification PASS" });
+    expect(screen.queryByRole("checkbox", { name: "Compare with baseline" })).toBeNull();
+
+    fetchMock.mockResolvedValueOnce(response(stuck));
+    fireEvent.change(screen.getByLabelText("Fault profile"), { target: { value: "payload_stuck_on" } });
+    run();
+    await screen.findByRole("link", { name: "Verification FAIL" });
+
+    const compare = screen.getByRole("checkbox", { name: "Compare with baseline" });
+    expect(compare).toBeChecked();
+    expect(screen.getByText(/Compared with the No fault baseline executed at/))
+      .toHaveTextContent("(run d3fbf72a, from this session).");
+    expect(screen.getByRole("group", { name: "Run evidence" })).toContainElement(compare);
+
+    fireEvent.click(compare);
+    expect(compare).not.toBeChecked();
+    expect(screen.queryByText(/Compared with the No fault baseline/)).toBeNull();
+  });
+
+  it("blocks repeating a completed simulation until another profile is selected", async () => {
+    const fetchMock = showLab();
+    fetchMock.mockResolvedValueOnce(response(baseline));
+    const runButton = screen.getByRole("button", { name: "Run simulation" });
+    expect(runButton).toHaveAttribute("aria-disabled", "false");
+    run();
+    await screen.findByRole("link", { name: "Verification PASS" });
+
+    expect(runButton).toHaveAttribute("aria-disabled", "true");
+    expect(runButton).toHaveAttribute("data-completed", "true");
+    expect(runButton).toHaveAccessibleDescription(
+      "Simulation completed. The same profile would produce the same telemetry, so choose another fault profile to run again.",
+    );
+    run();
+    fireEvent.submit(runButton.closest("form")!);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(screen.getByLabelText("Fault profile"), { target: { value: "payload_stuck_on" } });
+    expect(runButton).toHaveAttribute("aria-disabled", "false");
+    expect(runButton).not.toHaveAttribute("data-completed");
+    fireEvent.change(screen.getByLabelText("Fault profile"), { target: { value: "none" } });
+    expect(runButton).toHaveAttribute("aria-disabled", "true");
+
+    fetchMock.mockResolvedValueOnce(response(stuck));
+    fireEvent.change(screen.getByLabelText("Fault profile"), { target: { value: "payload_stuck_on" } });
+    run();
+    await screen.findByRole("link", { name: "Verification FAIL" });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(runButton).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("allows a fresh run beside an opened run or after an unsuccessful attempt", async () => {
+    const fetchMock = showLab();
+    const runButton = screen.getByRole("button", { name: "Run simulation" });
+    fetchMock.mockResolvedValueOnce(response(baseline));
+    const file = new File([JSON.stringify(baseline)], "saved.json", { type: "application/json" });
+    fireEvent.change(screen.getByLabelText("Run evidence file"), { target: { files: [file] } });
+    await screen.findByRole("heading", { name: "Reopened run" });
+    expect(runButton).toHaveAttribute("aria-disabled", "false");
+
+    fetchMock.mockResolvedValueOnce(response({
+      ...scenario, fault_profile: "none", status: "collection_error", verdict: null, samples: [], checks: [],
+      diagnostic: { code: "target_timed_out", message: "The target exceeded its deadline." },
+    }, 502));
+    run();
+    await screen.findByText("No verification result");
+    expect(runButton).toHaveAttribute("aria-disabled", "false");
+  });
+
+  it("identifies an opened run without a pending profile change", async () => {
+    const fetchMock = showLab();
+    fetchMock.mockResolvedValueOnce(response(stuck));
+    const file = new File([JSON.stringify(stuck)], "saved.json", { type: "application/json" });
+    fireEvent.change(screen.getByLabelText("Run evidence file"), { target: { files: [file] } });
+
+    expect(await screen.findByRole("heading", { name: "Reopened run" })).toBeVisible();
+    expect(identity().getByText("Opened from a file and rechecked")).toBeVisible();
+    expect(identity().getByText("Payload stuck on")).toBeVisible();
+    expect(screen.getByLabelText("Fault profile")).toHaveValue("none");
+    expect(screen.queryByText(/is selected but has not run yet/)).toBeNull();
+    expect(fetchMock).toHaveBeenCalledWith("/api/simulation/eps/inspect", expect.anything());
+  });
+});
+
+describe("Simulation Lab progress", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("shows Cancel request only while a run is still pending after half a second", async () => {
+    vi.useFakeTimers();
+    const fetchMock = showLab();
+    fetchMock.mockReturnValueOnce(new Promise<Response>(() => undefined));
+    const runButton = screen.getByRole("button", { name: "Run simulation" });
+    run();
+
+    // A short request keeps the form unchanged instead of flashing progress controls.
+    expect(screen.queryByRole("button", { name: "Cancel request" })).toBeNull();
+    expect(screen.getByLabelText("Fault profile")).toBeEnabled();
+    expect(runButton).toHaveAttribute("aria-disabled", "false");
+    expect(screen.getByRole("status")).toHaveClass("visually-hidden");
+    act(() => vi.advanceTimersByTime(499));
+    expect(screen.queryByRole("button", { name: "Cancel request" })).toBeNull();
+
+    act(() => vi.advanceTimersByTime(1));
+    const cancel = screen.getByRole("button", { name: "Cancel request" });
+    expect(runButton).toHaveTextContent("Running…");
+    expect(runButton).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByLabelText("Fault profile")).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent("Running simulation.");
+    expect(screen.getByRole("status")).not.toHaveClass("visually-hidden");
+
+    fireEvent.click(runButton);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(cancel);
+    expect(screen.queryByRole("button", { name: "Cancel request" })).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("Request cancelled.");
+    expect(runButton).toHaveFocus();
+  });
+
+  it("ignores another submission during the short wait without showing progress", async () => {
+    vi.useFakeTimers();
+    const fetchMock = showLab();
+    let respond!: (reply: Response) => void;
+    fetchMock.mockReturnValueOnce(new Promise<Response>(resolve => { respond = resolve; }));
+    run();
+    run();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    await act(async () => respond(response(baseline)));
+    expect(screen.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(screen.queryByRole("button", { name: "Cancel request" })).toBeNull();
+    expect(screen.queryByText("Showing the previous run.")).toBeNull();
+  });
+});
+
+describe("Simulation Lab result navigation", () => {
+  function pendingResponse() {
+    const fetchMock = showLab();
+    let respond!: (reply: Response) => void;
+    fetchMock.mockReturnValueOnce(new Promise<Response>(resolve => { respond = resolve; }));
+    return { fetchMock, respond: (document: unknown, status = 200) => respond(response(document, status)) };
+  }
+
+  it("moves focus to the result heading and scrolls to it after a run", async () => {
+    showLab().mockResolvedValueOnce(response(baseline));
+    run();
+
+    const heading = await screen.findByRole("heading", { name: "Run result" });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
+    expect(scrollIntoView.mock.contexts[0]).toContainElement(heading);
+    expect(scrollIntoView.mock.contexts[0]).toHaveClass("lab-result-area");
+  });
+
+  it("jumps without animation when reduced motion is preferred", async () => {
+    matchMedia.mockReturnValue({ matches: true });
+    showLab().mockResolvedValueOnce(response(baseline));
+    run();
+
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "auto", block: "start" }));
+    expect(matchMedia).toHaveBeenCalledWith("(prefers-reduced-motion: reduce)");
+  });
+
+  it("scrolls to a run opened from a file and to an unsuccessful attempt", async () => {
+    const fetchMock = showLab();
+    fetchMock.mockResolvedValueOnce(response(faultRun));
+    const file = new File([JSON.stringify(faultRun)], "saved.json", { type: "application/json" });
+    fireEvent.change(screen.getByLabelText("Run evidence file"), { target: { files: [file] } });
+    const reopened = await screen.findByRole("heading", { name: "Reopened run" });
+    await waitFor(() => expect(reopened).toHaveFocus());
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView).toHaveBeenLastCalledWith({ behavior: "auto", block: "start" });
+
+    fetchMock.mockResolvedValueOnce(response({
+      ...scenario, fault_profile: "none", status: "collection_error", verdict: null, samples: [], checks: [],
+      diagnostic: { code: "target_timed_out", message: "The target exceeded its deadline." },
+    }, 502));
+    run();
+    const attempt = await screen.findByRole("heading", { name: "Run attempt" });
+    await waitFor(() => expect(attempt).toHaveFocus());
+    expect(scrollIntoView).toHaveBeenCalledTimes(2);
+    expect(scrollIntoView).toHaveBeenLastCalledWith({ behavior: "smooth", block: "start" });
+  });
+
+  it("focuses a request error and scrolls only if it is out of view", async () => {
+    showLab().mockRejectedValueOnce(new Error("offline"));
+    run();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("The simulation service could not be reached. Check that the server is running");
+    await waitFor(() => expect(alert).toHaveFocus());
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "nearest" });
+  });
+
+  it("keeps focus and scroll position when the user moves during a file read", async () => {
+    const savedJson = JSON.stringify(faultRun);
+    const finishRead = deferFileRead(savedJson);
+    const fetchMock = showLab().mockResolvedValueOnce(response(faultRun));
+    screen.getByRole("button", { name: "Open run evidence" }).focus();
+    openSavedRun(savedJson);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    const profile = screen.getByRole("combobox", { name: "Fault profile" });
+    profile.focus();
+    await act(async () => finishRead());
+
+    const reopened = screen.getByRole("region", { name: "Reopened run" });
+    expect(within(reopened).getByRole("link", { name: "Verification FAIL" })).toBeVisible();
+    expect(profile).toHaveFocus();
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it("gives up when the user moves elsewhere before the result arrives", async () => {
+    const { respond } = pendingResponse();
+    run();
+    const select = screen.getByLabelText("Fault profile");
+    select.focus();
+    await act(async () => respond(baseline));
+
+    expect(screen.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    expect(select).toHaveFocus();
+    expect(screen.getByRole("heading", { name: "Run result" })).not.toHaveFocus();
+  });
+
+  it.each([
+    ["pointer press", (target: Element) => fireEvent.pointerDown(target)],
+    ["click", (target: Element) => fireEvent.click(target)],
+  ])("gives up after a %s outside the run controls", async (_name, interact) => {
+    const { respond } = pendingResponse();
+    run();
+    interact(screen.getByText("Simulation Lab"));
+    await act(async () => respond(baseline));
+
+    expect(screen.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it("keeps scrolling when the user repeats the pending action or presses the file button", async () => {
+    const { respond } = pendingResponse();
+    run();
+    const runButton = screen.getByRole("button", { name: "Run simulation" });
+    fireEvent.pointerDown(runButton);
+    fireEvent.click(runButton);
+    fireEvent.click(screen.getByRole("button", { name: "Open run evidence" }));
+    await act(async () => respond(baseline));
+
+    expect(screen.getByRole("heading", { name: "Run result" })).toHaveFocus();
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not move the page for a result that finishes while the Lab is hidden", async () => {
+    const fetchMock = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", fetchMock);
+    let respond!: (reply: Response) => void;
+    fetchMock.mockReturnValueOnce(new Promise<Response>(resolve => { respond = resolve; }));
+    const view = render(<SimulationLab active />);
+    run();
+    view.rerender(<SimulationLab active={false} />);
+    await act(async () => respond(response(baseline)));
+    view.rerender(<SimulationLab active />);
+
+    expect(await screen.findByRole("heading", { name: "Run result" })).not.toHaveFocus();
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it("returns focus to Run simulation without scrolling after a cancelled request", async () => {
+    vi.useFakeTimers();
+    try {
+      pendingResponse();
+      run();
+      act(() => vi.advanceTimersByTime(500));
+      fireEvent.click(screen.getByRole("button", { name: "Cancel request" }));
+
+      expect(screen.getByRole("button", { name: "Run simulation" })).toHaveFocus();
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

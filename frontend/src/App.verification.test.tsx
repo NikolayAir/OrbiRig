@@ -20,7 +20,7 @@ describe("App verification", () => {
     render(<App />);
 
     const heading = screen.getByRole("heading", {
-      name: "Check recorded command results",
+      name: "Verify spacecraft behaviour",
       level: 1,
     });
     const header = heading.closest("header")!;
@@ -40,10 +40,10 @@ describe("App verification", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        /^OrbiRig uses a simplified spacecraft model/,
+        /^Check a simplified spacecraft model\./,
       ),
     ).toHaveTextContent(
-      "NOMINAL is its normal mode and SAFE is its protective mode.",
+      "NOMINAL is normal and SAFE is protective.",
     );
 
     const verificationChoice = screen.getByRole("button", {
