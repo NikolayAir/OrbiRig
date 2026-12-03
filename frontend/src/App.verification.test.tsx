@@ -40,7 +40,7 @@ describe("App verification", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        /^Check recorded or simulated behaviour of a simplified spacecraft model/,
+        /^Check a simplified spacecraft model\./,
       ),
     ).toHaveTextContent(
       "NOMINAL is normal and SAFE is protective.",

@@ -254,8 +254,7 @@ export function App() {
           <div>
             <h1>Verify spacecraft behaviour</h1>
             <p>
-              Check recorded or simulated behaviour of a simplified spacecraft model,
-              where NOMINAL is normal and SAFE is protective.
+              Check a simplified spacecraft model. NOMINAL is normal and SAFE is protective.
             </p>
             <p className="field-hint">
               The browser sends submitted JSON and simulation requests to the server for checking.
