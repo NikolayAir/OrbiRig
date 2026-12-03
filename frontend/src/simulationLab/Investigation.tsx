@@ -1,25 +1,17 @@
 import { useEffect, useId, useRef, useState } from "react";
 
-import {
-  FAULT_PROFILES,
-  type CompletedRun,
-  type RequirementResult,
-  type TelemetrySample,
-} from "./contract";
+import type { CompletedRun, RequirementResult, TelemetrySample } from "./contract";
+import { RunDetails } from "./RunDetails";
 import { type ChartSeries, TelemetryChart } from "./TelemetryChart";
 
 interface InvestigationProps {
   run: CompletedRun;
   baseline: CompletedRun | null;
+  reopened: boolean;
   active: boolean;
 }
 
 const NUMBER = new Intl.NumberFormat("en-GB");
-const UTC_TIME = new Intl.DateTimeFormat("en-GB", {
-  dateStyle: "medium",
-  timeStyle: "medium",
-  timeZone: "UTC",
-});
 const REPLAY_STEP_MS = 200;
 
 const energyWh = (sample: TelemetrySample) => sample.battery_energy_j / 3_600;
@@ -60,7 +52,7 @@ function compatibleRuns(baseline: CompletedRun, run: CompletedRun) {
       && baseline.configuration[key as keyof CompletedRun["configuration"]] === value);
 }
 
-export function Investigation({ run, baseline, active }: InvestigationProps) {
+export function Investigation({ run, baseline, reopened, active }: InvestigationProps) {
   const headingId = useId();
   const sliderId = useId();
   const requirementsId = useId();
@@ -138,15 +130,12 @@ export function Investigation({ run, baseline, active }: InvestigationProps) {
       <header className="lab-result-header">
         <div>
           <div className="lab-result-title">
-            <h3 id={headingId}>Run result</h3>
+            <h3 id={headingId}>{reopened ? "Reopened run" : "Run result"}</h3>
             <a className="lab-status lab-outcome-link" data-status={run.verdict} href={`#${requirementsId}`}>
               Verification {run.verdict}
             </a>
           </div>
-          <p className="lab-muted lab-run-meta">
-            {FAULT_PROFILES[run.fault_profile].label} ·{" "}
-            <time dateTime={run.executed_at}>{UTC_TIME.format(new Date(run.executed_at))} UTC</time>
-          </p>
+          <RunDetails run={run} />
         </div>
         {comparable && (
           <button type="button" className="secondary-action lab-compare-button" aria-pressed={showBaseline}
@@ -159,7 +148,7 @@ export function Investigation({ run, baseline, active }: InvestigationProps) {
         <p className="lab-muted lab-message">
           {baseline
             ? "Use a passing baseline with the same scenario configuration, model and requirements."
-            : "Run with No fault to record a passing baseline for comparison."}
+            : "Run with No fault or open a passing baseline to compare."}
         </p>
       )}
       <div className="lab-telemetry-section">

@@ -4,6 +4,43 @@
   padding-block: 0.9rem 1.5rem;
 }
 
+.lab-evidence-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block: 0.75rem 0.25rem;
+}
+
+.lab-evidence-actions > .evidence-editor-heading {
+  display: contents;
+}
+
+.lab-evidence-actions > .field-error {
+  flex-basis: 100%;
+  order: 1;
+}
+
+.lab-evidence-actions .evidence-file-action-label {
+  display: inline;
+}
+
+.lab-evidence-actions > button,
+.lab-evidence-actions > .evidence-editor-heading > button {
+  align-items: center;
+  display: inline-flex;
+  gap: 0.45rem;
+  justify-content: center;
+  margin-inline-start: 0;
+  max-inline-size: 100%;
+  min-block-size: var(--touch-target);
+  padding-inline: 0.85rem;
+}
+
+.lab-evidence-actions svg {
+  flex: none;
+}
+
 .lab-intro h2 {
   color: var(--heading);
   font-size: clamp(1.6rem, 3cqi, 2rem);
@@ -612,6 +649,10 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 @container (max-width: 29rem) {
+  .lab-intro h2 {
+    font-size: 1.25rem;
+  }
+
   .lab-run-controls {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -631,6 +672,14 @@ input.lab-scrubber[type="range"]:focus {
 
 /* Give readings and requirement names the full row when space is tight. */
 @container (max-width: 16rem) {
+  .lab-run-controls {
+    padding-inline: 0.375rem;
+  }
+
+  .lab-run-actions.form-actions .primary-action {
+    padding-inline: 0.375rem;
+  }
+
   .lab-metrics,
   .lab-check {
     grid-template-columns: minmax(0, 1fr);

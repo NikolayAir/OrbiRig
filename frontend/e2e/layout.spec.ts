@@ -414,8 +414,6 @@ for (const { width, textScale } of [
       }
       const help = page.getByRole("button", { name: `About ${field}`, exact: true });
       const tooltip = page.locator(`#${helpId}`);
-      // Start reading from the middle of the viewport; edge positioning is a separate concern.
-      await help.evaluate(element => element.scrollIntoView({ block: "center" }));
       const positions = () => page
         .locator(".workflow-panel input, .workflow-panel select, .workflow-panel textarea, .workflow-panel button")
         .filter({ visible: true })
@@ -450,7 +448,14 @@ for (const { width, textScale } of [
         await expect(input).toBeFocused();
         await expect(tooltip).toBeHidden();
       };
-      await help.hover();
+      // Start in the middle of the viewport without a locator hover that can scroll again on retry.
+      const hoverPoint = await help.evaluate(async element => {
+        element.scrollIntoView({ block: "center", behavior: "instant" });
+        await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return { x: x + width / 2, y: y + height / 2 };
+      });
+      await page.mouse.move(hoverPoint.x, hoverPoint.y);
       await expect(tooltip).toBeVisible();
       await expectStablePositions();
       await expect(help.locator("..")).toHaveAttribute("data-open", "false");

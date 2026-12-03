@@ -21,10 +21,12 @@ Use **Fault profile** to choose a normal run or a problem for the simulator to r
 3. Use the verdict link to open the requirement list. Select a check to compare what OrbiRig expected with what it found in the readings. If the check cites readings, the Lab moves to the earliest one, and the **Go to** buttons open each of them.
 4. Use the **Simulation time** slider, the arrow buttons or **Play replay** to follow the run, or click a plot to move to the nearest delivery. If a delivery repeats an earlier measurement, the Lab shows when it was taken and how old it was at delivery, and the plots leave a gap.
 5. After a fault run, **Compare with baseline** shows or hides the baseline readings at the selected delivery time and the baseline line on the battery plot. The Lab keeps the latest passing **No fault** run on the current page and compares runs with matching scenario settings, model and requirements.
+6. Choose **Export evidence** to download `orbirig-simulation-run.json` exactly as the server returned it. A collection error or invalid telemetry can be exported with its diagnostic.
+7. Choose **Open run evidence** and select a JSON file from Simulation Lab or the CLI. Use UTF-8 without a byte-order mark (BOM) and a file size of up to 128 KiB. Python validates the file and recalculates completed run checks. **Reopened run** shows the recorded fault profile and UTC time. Replay uses the saved readings. Open a passing **No fault** run to use it as the baseline for later comparisons.
 
 A `FAIL` verdict means at least one requirement was violated. When checks remain unresolved and no violation was observed, the verdict is `INCONCLUSIVE`. Collection errors and invalid telemetry appear as diagnostics with an empty verdict.
 
-The Lab keeps the last result when you switch workflows. Selecting a different **Fault profile** leaves the previous result visible with the name of the profile that produced it. Choose **Run simulation** to use the new selection.
+The Lab keeps the last result when you switch workflows. Selecting a different **Fault profile** leaves the previous result visible with the name of the profile that produced it. Choose **Run simulation** to use the new selection. Export a run to keep it after closing or reloading the page.
 
 Choose **Cancel request** to stop waiting in the browser. A simulation that has already started can continue on the server, which handles one run at a time. If the server is busy with a run, the Lab keeps the previous result visible and asks you to try again shortly.
 

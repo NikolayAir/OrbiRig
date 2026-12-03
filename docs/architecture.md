@@ -128,9 +128,11 @@ flowchart TD
     class collect,verify,display action
 ```
 
-[The simulation core](../src/orbirig/simulation) validates the telemetry timeline and checks the observations against the independently defined [scenario and requirements](simulation-verification.md#independent-checks). Saved runs use a simulation-specific schema. Reopening a run reconstructs the checks from its observations. FastAPI serves canonical run records through the [run and inspection routes](simulation-verification.md#http).
+[The simulation core](../src/orbirig/simulation) validates the telemetry timeline and checks the observations against the independently defined [scenario and requirements](simulation-verification.md#independent-checks). Saved runs use a simulation-specific schema. FastAPI serves canonical run records through the [run and inspection routes](simulation-verification.md#http).
 
 [The Simulation Lab client](../frontend/src/simulationLab/api.ts) calls `POST /api/simulation/eps/run` and checks that the returned record matches the requested fault profile and fixed scenario parameters. It expects the `orbirig_eps` target and version 1 for the run format, telemetry schema and requirements.
+
+**Open run evidence** sends the selected JSON to `POST /api/simulation/eps/inspect`. Python validates the versioned record and recomputes the checks for completed runs from their recorded telemetry. It returns valid diagnostic records with their saved run metadata. The browser replays the returned readings from memory. The simulator starts only on the run route. Run results live on the current page, and exported JSON provides the saved record.
 
 A completed record must contain the four required checks in order and a verdict consistent with their outcomes. A diagnostic record must use a supported code that matches its status. For example, `target_timed_out` must have the status `collection_error`. The browser displays the results supplied by Python. It plots battery energy and power from the recorded readings, replays them by delivery time and moves to the readings that a selected check cites.
 

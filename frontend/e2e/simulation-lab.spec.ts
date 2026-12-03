@@ -1,5 +1,9 @@
+import { readFile } from "node:fs/promises";
+
 import { expect, test, type Page } from "@playwright/test";
 
+const RUN_PATH = "/api/simulation/eps/run";
+const OPEN_PATH = "/api/simulation/eps/inspect";
 
 async function openLab(page: Page) {
   await page.goto("/");
@@ -7,11 +11,18 @@ async function openLab(page: Page) {
   return page.getByRole("region", { name: "Simulation Lab" });
 }
 
-test("follows supporting readings and compares fault runs at the same delivery time", async ({ page }) => {
+test("follows supporting readings, compares fault runs and reopens exported evidence", async ({ page }) => {
   const lab = await openLab(page);
   const timings = lab.getByRole("slider", { name: "Simulation time" });
   const run = lab.getByRole("button", { name: "Run simulation" });
   const profile = lab.getByLabel("Fault profile");
+  const actions = lab.getByRole("group", { name: "Run evidence" });
+  await expect(actions.getByRole("button")).toHaveText(["Open run evidence"]);
+  let executions = 0;
+  page.on("request", request => {
+    if (new URL(request.url()).pathname === RUN_PATH && request.method() === "POST") executions++;
+  });
+
   await run.click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
   await expect(lab.getByRole("heading", { name: "Battery energy (Wh)" })).toBeVisible();
@@ -41,7 +52,10 @@ test("follows supporting readings and compares fault runs at the same delivery t
   await expect(baselineLine).toBeVisible();
 
   await profile.selectOption("stale_telemetry");
+  const staleResponse = page.waitForResponse(response => new URL(response.url()).pathname === RUN_PATH);
   await run.click();
+  const response = await staleResponse;
+  expect(response.status()).toBe(200);
   await expect(lab.getByRole("button", { name: /PWR-001.*UNAVAILABLE/ })).toBeVisible();
   await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).click();
   await expect(timings).toHaveValue("2520");
@@ -53,6 +67,21 @@ test("follows supporting readings and compares fault runs at the same delivery t
   await expect(lab.getByText("Age 180 s at delivery", { exact: false })).toBeVisible();
   await expect(lab.getByText("Baseline 106,200 J", { exact: true })).toBeVisible();
 
+  const actionButtons = actions.getByRole("button");
+  await expect(actionButtons).toHaveText(["Open run evidence", "Export evidence"]);
+  const [openBox, exportBox] = await actionButtons.evaluateAll(buttons =>
+    buttons.map(button => button.getBoundingClientRect().toJSON()));
+  expect(openBox.right).toBeLessThanOrEqual(exportBox.left);
+  expect(openBox.top).toBeCloseTo(exportBox.top, 0);
+
+  const downloadPending = page.waitForEvent("download");
+  await actions.getByRole("button", { name: "Export evidence" }).click();
+  const download = await downloadPending;
+  expect(download.suggestedFilename()).toBe("orbirig-simulation-run.json");
+  const file = await download.path();
+  const saved = await readFile(file);
+  expect(saved.toString("utf-8")).toBe(await response.text());
+
   await page.getByRole("button", { name: "Show Inspect evidence" }).click();
   await expect(page.getByRole("button", { name: "Inspect evidence", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Show Verify observation" }).click();
@@ -61,6 +90,84 @@ test("follows supporting readings and compares fault runs at the same delivery t
   await expect(lab.getByRole("button", { name: /PWR-003.*FAIL/ })).toBeVisible();
   await expect(timings).toHaveValue("2580");
   await expect(lab.getByText("Baseline 106,200 J", { exact: true })).toBeVisible();
+
+  const checked = page.waitForResponse(reply => new URL(reply.url()).pathname === OPEN_PATH);
+  const fileField = lab.getByLabel("Run evidence file");
+  await fileField.setInputFiles(file);
+  expect((await checked).status()).toBe(200);
+  await expect(lab.getByRole("heading", { name: "Reopened run" })).toBeVisible();
+  await expect(lab.getByRole("link", { name: "Verification FAIL" })).toBeVisible();
+  await lab.getByRole("button", { name: "Play replay" }).click();
+  await expect(timings).not.toHaveValue("3600");
+  await expect(timings).not.toHaveValue("0");
+  await lab.getByRole("button", { name: "Pause replay" }).click();
+
+  const edited = JSON.parse(saved.toString("utf-8"));
+  edited.verdict = "PASS";
+  await fileField.setInputFiles({
+    name: "edited.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(edited)),
+  });
+  await expect(lab.getByRole("alert")).toHaveText(
+    "The server could not validate this run evidence. Choose a JSON file containing a valid OrbiRig simulation run.",
+  );
+  await expect(lab.getByRole("link", { name: "Verification FAIL" })).toBeVisible();
+  expect(executions).toBe(3);
+});
+
+test("opens and exports a diagnostic by keyboard with enlarged text in both themes", async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 320, height: 770 });
+  const lab = await openLab(page);
+  await page.addStyleTag({ content: ':root { font-family: Verdana, sans-serif; font-size: 200%; }' });
+  const saved = await readFile(new URL("./fixtures/eps-invalid-telemetry.json", import.meta.url));
+  const actions = lab.getByRole("group", { name: "Run evidence" });
+  const openButton = actions.getByRole("button", { name: "Open run evidence" });
+  const exportButton = actions.getByRole("button", { name: "Export evidence" });
+  const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  await expect(openButton).toBeEnabled();
+  await expect(exportButton).toHaveCount(0);
+  await lab.getByRole("button", { name: "Run simulation" }).focus();
+  await page.keyboard.press(tab);
+  await expect(openButton).toBeFocused();
+  await expect(openButton).toHaveCSS("outline-style", "solid");
+  const choosing = page.waitForEvent("filechooser");
+  const checked = page.waitForResponse(reply => new URL(reply.url()).pathname === OPEN_PATH);
+  await page.keyboard.press("Enter");
+  await (await choosing).setFiles({
+    name: "eps-invalid-telemetry.json", mimeType: "application/json", buffer: saved,
+  });
+  const reply = await checked;
+  expect(reply.status()).toBe(200);
+
+  const result = lab.getByRole("region", { name: "Reopened run" });
+  await expect(lab.getByLabel("Fault profile")).toHaveValue("none");
+  await expect(result.getByText(/^Payload stuck on/)).toBeVisible();
+  const time = result.locator("time");
+  await expect(time).toHaveText(/27 Nov 2026.*10:00:00 UTC/);
+  await expect(time).toHaveAttribute("datetime", "2026-11-27T10:00:00.123456Z");
+  await expect(result.getByRole("alert")).toHaveText("Invalid telemetry. The EPS target returned invalid telemetry.");
+  await expect(result.getByRole("link", { name: /^Verification / })).toHaveCount(0);
+
+  const theme = page.getByRole("combobox", { name: "Color theme" });
+  for (const palette of ["day", "night"]) {
+    await theme.selectOption(palette);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", palette);
+    await expect(openButton.getByText("Open run evidence", { exact: true })).toBeVisible();
+    await expect(exportButton.getByText("Export evidence", { exact: true })).toBeVisible();
+    const [openBox, exportBox] = await actions.getByRole("button").evaluateAll(buttons =>
+      buttons.map(button => button.getBoundingClientRect().toJSON()));
+    expect(openBox.bottom).toBeLessThanOrEqual(exportBox.top);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  }
+  await openButton.focus();
+  await page.keyboard.press(tab);
+  await expect(exportButton).toBeFocused();
+  await expect(exportButton).toHaveCSS("outline-style", "solid");
+  await exportButton.scrollIntoViewIfNeeded();
+  await expect(exportButton).toBeInViewport({ ratio: 1 });
+  const downloadPending = page.waitForEvent("download");
+  await page.keyboard.press("Enter");
+  const download = await downloadPending;
+  expect(await readFile(await download.path())).toEqual(await reply.body());
 });
 
 test("replays recorded EPS measurements on the simulation timeline", async ({ page }) => {
@@ -103,9 +210,10 @@ test("keeps requirement names and statuses readable with enlarged text", async (
   await expect(status).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 
-  const splitWords = await title.or(status).evaluateAll(items => items.flatMap(item => {
+  const intro = lab.getByRole("heading", { name: "Simulation Lab", level: 2 });
+  const splitWords = await title.or(status).or(intro).or(run).evaluateAll(items => items.flatMap(item => {
     const text = item.firstChild;
-    if (!(text instanceof Text)) throw new Error("Expected plain text in the requirement title or status.");
+    if (!(text instanceof Text)) throw new Error("Expected a plain-text control or label.");
     const range = document.createRange();
     return [...text.data.matchAll(/\S+/g)].filter(({ 0: word, index }) => {
       range.setStart(text, index);
@@ -122,6 +230,7 @@ test("keeps Lab controls usable with enlarged text and exposes help by keyboard"
   await page.addStyleTag({ content: ':root { font-family: Verdana, sans-serif; font-size: 200%; }' });
   await lab.getByRole("button", { name: "Run simulation" }).click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  await expect(lab.getByRole("button", { name: "Export evidence" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   // A reading that needs more lines than it has words was split inside a word.
   const splitReadings = await lab.getByLabel("Current sample telemetry").locator("dt, dd").evaluateAll(items =>
@@ -148,6 +257,7 @@ test("keeps Lab controls usable with enlarged text and exposes help by keyboard"
   await expect(guidance).toContainText("Open the verdict link to reach the requirement list.");
   await expect(guidance).toContainText("Compare with baseline");
   await expect(guidance).toContainText("Cancel request stops the browser from waiting.");
+  await expect(guidance).toContainText("Open run evidence");
   const quickStart = guidance.getByRole("link", { name: /Simulation Lab quick start and diagrams/ });
   await expect(quickStart).toHaveAttribute("href", /\/README\.md#run-an-eclipse-simulation$/);
   await expect(quickStart).toHaveAttribute("target", "_blank");
