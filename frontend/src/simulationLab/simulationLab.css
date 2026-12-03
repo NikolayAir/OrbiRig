@@ -1160,12 +1160,15 @@ input.lab-scrubber[type="range"]:focus {
 /* Use more of the panel width when enlarged text leaves little room for whole words. */
 @container (max-width: 9rem) {
   .lab-run-controls,
+  .lab-telemetry-section,
   .lab-evidence-layout {
     margin-inline: clamp(-1rem, (100cqi - 9rem) / 2, 0px);
   }
 
   .lab-run-controls,
   .lab-run-actions.form-actions .primary-action,
+  .lab-telemetry-section,
+  .lab-metrics > div,
   .lab-requirements {
     padding-inline: 0.25rem;
   }

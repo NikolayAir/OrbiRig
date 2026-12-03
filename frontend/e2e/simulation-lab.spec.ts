@@ -11,6 +11,23 @@ async function openLab(page: Page) {
   return page.getByRole("region", { name: "Simulation Lab" });
 }
 
+function wordsSplitAcrossLines(elements: Element[]) {
+  const range = document.createRange();
+  return elements.flatMap(element => {
+    const splitWords: string[] = [];
+    const textNodes = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let node = textNodes.nextNode(); node; node = textNodes.nextNode()) {
+      for (const { 0: word, index } of (node.textContent ?? "").matchAll(/\S+/g)) {
+        range.setStart(node, index);
+        range.setEnd(node, index + word.length);
+        const lines = new Set([...range.getClientRects()].map(rect => Math.round(rect.top)));
+        if (lines.size > 1) splitWords.push(word);
+      }
+    }
+    return splitWords;
+  });
+}
+
 test("follows supporting readings, compares fault runs and reopens exported evidence", async ({ page }) => {
   const lab = await openLab(page);
   const timings = lab.getByRole("slider", { name: "Simulation time" });
@@ -268,16 +285,7 @@ test("keeps requirement names and statuses readable with enlarged text", async (
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 
   const intro = lab.getByRole("heading", { name: "Simulation Lab", level: 2 });
-  const splitWords = await title.or(status).or(intro).or(run).evaluateAll(items => items.flatMap(item => {
-    const text = item.firstChild;
-    if (!(text instanceof Text)) throw new Error("Expected a plain-text control or label.");
-    const range = document.createRange();
-    return [...text.data.matchAll(/\S+/g)].filter(({ 0: word, index }) => {
-      range.setStart(text, index);
-      range.setEnd(text, index + word.length);
-      return range.getClientRects().length > 1;
-    }).map(([word]) => word);
-  }));
+  const splitWords = await title.or(status).or(intro).or(run).evaluateAll(wordsSplitAcrossLines);
   expect(splitWords).toEqual([]);
 });
 
@@ -335,15 +343,11 @@ test("keeps Lab controls usable with enlarged text and exposes help by keyboard"
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
   await expect(lab.getByRole("button", { name: "Export run evidence" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  // A reading that needs more lines than it has words was split inside a word.
-  const splitReadings = await lab.getByLabel("Current sample telemetry").locator("dt, dd").evaluateAll(items =>
-    items.filter(item => {
-      const range = document.createRange();
-      range.selectNodeContents(item);
-      const lines = new Set([...range.getClientRects()].map(rect => Math.round(rect.bottom))).size;
-      return lines > (item.textContent ?? "").trim().split(/\s+/).length;
-    }).map(item => item.textContent));
-  expect(splitReadings).toEqual([]);
+  const telemetry = lab.getByLabel("Telemetry measured at 60:00", { exact: true });
+  await expect(telemetry).toBeVisible();
+  const readings = telemetry.locator("dt, dd");
+  await expect(readings.first()).toBeVisible();
+  expect(await readings.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
 
   await page.getByRole("button", { name: "In the browser" }).click();
   const labTab = page.getByRole("tab", { name: "Simulation Lab" });
