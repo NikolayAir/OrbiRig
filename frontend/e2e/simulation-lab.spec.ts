@@ -2,6 +2,8 @@ import { readFile } from "node:fs/promises";
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { visibleTextContrast } from "./contrast-support";
+
 const RUN_PATH = "/api/simulation/eps/run";
 const OPEN_PATH = "/api/simulation/eps/inspect";
 
@@ -376,34 +378,6 @@ test("keeps Lab controls usable with enlarged text and exposes help by keyboard"
   await expect(terminal).toBeInViewport();
 });
 
-// Composite translucent backgrounds over their ancestors before measuring text contrast.
-function contrastOf(element: Element) {
-  const parse = (value: string) => {
-    const rgb = /^rgba?\((\d+(?:\.\d+)?), (\d+(?:\.\d+)?), (\d+(?:\.\d+)?)(?:, ([\d.]+))?\)$/.exec(value);
-    if (rgb) return [Number(rgb[1]) / 255, Number(rgb[2]) / 255, Number(rgb[3]) / 255, Number(rgb[4] ?? 1)];
-    const srgb = /^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.]+))?\)$/.exec(value);
-    if (srgb) return [Number(srgb[1]), Number(srgb[2]), Number(srgb[3]), Number(srgb[4] ?? 1)];
-    throw new Error(`Unsupported colour ${value}`);
-  };
-  const layers: number[][] = [];
-  for (let node: Element | null = element; node; node = node.parentElement) {
-    const layer = parse(getComputedStyle(node).backgroundColor);
-    if (layer[3] > 0) layers.push(layer);
-    if (layer[3] === 1) break;
-  }
-  let background = [1, 1, 1];
-  for (const [red, green, blue, alpha] of layers.reverse()) {
-    background = [red, green, blue].map((channel, index) => channel * alpha + background[index] * (1 - alpha));
-  }
-  const luminance = (channels: number[]) => {
-    const [red, green, blue] = channels.map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
-    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-  };
-  const foreground = luminance(parse(getComputedStyle(element).color).slice(0, 3));
-  const surface = luminance(background);
-  return (Math.max(foreground, surface) + 0.05) / (Math.min(foreground, surface) + 0.05);
-}
-
 for (const width of [390, 1440]) {
   test(`Lab results stay readable at ${width}px in every theme and text size`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
@@ -432,10 +406,7 @@ for (const width of [390, 1440]) {
         await size.selectOption(textSize);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
         for (const selector of readable) {
-          const ratios = await lab.locator(selector).evaluateAll((elements, source) => {
-            const measure = new Function(`return (${source})`)() as (element: Element) => number;
-            return elements.filter(element => element.getClientRects().length > 0).map(measure);
-          }, contrastOf.toString());
+          const ratios = await lab.locator(selector).evaluateAll(visibleTextContrast);
           // Narrow timeline segments leave their labels out on phones.
           if (width > 390 || !selector.includes("sunlight")) expect(ratios.length, selector).toBeGreaterThan(0);
           for (const ratio of ratios) expect(ratio, `${selector} in ${palette} with ${textSize} text`).toBeGreaterThanOrEqual(4.5);
