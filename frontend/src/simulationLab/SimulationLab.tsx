@@ -93,9 +93,12 @@ export function SimulationLab({ active }: { active: boolean }) {
     pendingScroll.current = false;
     if (state.kind === "error") {
       // The message sits beside the controls, so scroll only if it is out of view.
-      if (errorAlert.current) focusAndScrollToResult(errorAlert.current, errorAlert.current, "nearest");
+      if (errorAlert.current) focusAndScrollToResult(errorAlert.current, errorAlert.current, { block: "nearest" });
     } else if (resultArea.current) {
-      focusAndScrollToResult(resultArea.current, resultArea.current.querySelector<HTMLElement>("h3"));
+      // Finish the scroll before the user can tab back to the file controls.
+      focusAndScrollToResult(resultArea.current, resultArea.current.querySelector<HTMLElement>("h3"), {
+        smooth: state.run?.source !== "saved",
+      });
     }
   }, [active, state]);
 

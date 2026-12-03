@@ -192,6 +192,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
 });
 
 test("opens and exports a diagnostic by keyboard with enlarged text in both themes", async ({ page, browserName }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.setViewportSize({ width: 320, height: 770 });
   const lab = await openLab(page);
   await page.addStyleTag({ content: ':root { font-family: Verdana, sans-serif; font-size: 200%; }' });
@@ -235,11 +236,10 @@ test("opens and exports a diagnostic by keyboard with enlarged text in both them
     expect(openBox.bottom).toBeLessThanOrEqual(exportBox.top);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   }
-  await openButton.focus();
-  await page.keyboard.press(tab);
+  await expect(result.getByRole("heading", { name: "Reopened run" })).toBeFocused();
+  await page.keyboard.press(`Shift+${tab}`);
   await expect(exportButton).toBeFocused();
   await expect(exportButton).toHaveCSS("outline-style", "solid");
-  await exportButton.scrollIntoViewIfNeeded();
   await expect(exportButton).toBeInViewport({ ratio: 1 });
   const downloadPending = page.waitForEvent("download");
   await page.keyboard.press("Enter");

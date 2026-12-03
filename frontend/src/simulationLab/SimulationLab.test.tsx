@@ -764,6 +764,7 @@ describe("Simulation Lab result navigation", () => {
     const reopened = await screen.findByRole("heading", { name: "Reopened run" });
     await waitFor(() => expect(reopened).toHaveFocus());
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView).toHaveBeenLastCalledWith({ behavior: "auto", block: "start" });
 
     fetchMock.mockResolvedValueOnce(response({
       ...scenario, fault_profile: "none", status: "collection_error", verdict: null, samples: [], checks: [],
