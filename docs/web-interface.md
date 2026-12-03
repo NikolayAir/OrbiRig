@@ -40,7 +40,7 @@ The Lab keeps the last result when you switch workflows. Selecting a different *
 
 If the Lab cannot reach the simulation service, it shows a connection message and keeps the previous result available while you try again.
 
-![Stale telemetry at 42 minutes: repeated values and their age, the state timeline, energy, power and age plots, and the failed freshness requirement with its supporting deliveries](images/orbirig-simulation-lab.png)
+![Simulation Lab at 42 minutes with repeated readings, a passing baseline for comparison and the failed telemetry age check alongside the timeline and plots](images/orbirig-simulation-lab.png)
 
 See the [EPS simulation verification guide](simulation-verification.md) for the model, HTTP endpoints and run format.
 
@@ -54,7 +54,7 @@ Choose a UTF-8 file of up to 4 MiB without a byte-order mark (BOM). Opening it f
 
 **Standard example** uses the selected scenario or **NOMINAL to SAFE** when you have not selected one. The screenshot shows the completed default example in **Day** with **Medium** text.
 
-![Day theme and Medium text above the verification form and a PASS result for the NOMINAL-to-SAFE example](images/orbirig-web-interface.png)
+![All three workflows, the verification form and a PASS result for the NOMINAL-to-SAFE example in Day with Medium text](images/orbirig-web-interface.png)
 
 **Failing example** fills in an observation whose telemetry (a separate report of the operating mode) disagrees with the recorded ending mode. Verifying it gives `FAIL`.
 
