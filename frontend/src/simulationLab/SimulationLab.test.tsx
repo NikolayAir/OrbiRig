@@ -67,6 +67,23 @@ function run() {
   fireEvent.click(screen.getByRole("button", { name: "Run simulation" }));
 }
 
+function openSavedRun(text: string) {
+  fireEvent.change(screen.getByLabelText("Run evidence file", { selector: "input" }), {
+    target: { files: [new File([text], "orbirig-simulation-run.json")] },
+  });
+}
+
+function deferFileRead(text: string) {
+  let finishRead!: () => void;
+  vi.spyOn(FileReader.prototype, "readAsArrayBuffer").mockImplementationOnce(function (this: FileReader) {
+    finishRead = () => {
+      Object.defineProperty(this, "result", { value: new TextEncoder().encode(text).buffer });
+      this.dispatchEvent(new Event("load"));
+    };
+  });
+  return () => finishRead();
+}
+
 const scrollIntoView = vi.fn();
 const matchMedia = vi.fn();
 
@@ -345,12 +362,6 @@ describe("Simulation Lab response handling", () => {
     expect(screen.queryByText("Baseline 40.0 Wh · no difference", { exact: true })).toBeNull();
   });
 
-  function openSavedRun(text: string) {
-    fireEvent.change(screen.getByLabelText("Run evidence file", { selector: "input" }), {
-      target: { files: [new File([text], "orbirig-simulation-run.json")] },
-    });
-  }
-
   it("reopens saved evidence from another profile without asking for a new run", async () => {
     const savedJson = JSON.stringify(faultRun);
     const fetchMock = showLab().mockResolvedValueOnce(response(faultRun));
@@ -442,13 +453,7 @@ describe("Simulation Lab response handling", () => {
 
   it("abandons a pending file read when leaving Simulation Lab", async () => {
     const savedJson = JSON.stringify(faultRun);
-    let finishRead!: () => void;
-    vi.spyOn(FileReader.prototype, "readAsArrayBuffer").mockImplementationOnce(function (this: FileReader) {
-      finishRead = () => {
-        Object.defineProperty(this, "result", { value: new TextEncoder().encode(savedJson).buffer });
-        this.dispatchEvent(new Event("load"));
-      };
-    });
+    const finishRead = deferFileRead(savedJson);
     const abort = vi.spyOn(FileReader.prototype, "abort");
     const fetchMock = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(response(baseline))
@@ -778,6 +783,24 @@ describe("Simulation Lab result navigation", () => {
     expect(alert).toHaveTextContent("The simulation service could not be reached. Check that the server is running");
     await waitFor(() => expect(alert).toHaveFocus());
     expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "nearest" });
+  });
+
+  it("keeps focus and scroll position when the user moves during a file read", async () => {
+    const savedJson = JSON.stringify(faultRun);
+    const finishRead = deferFileRead(savedJson);
+    const fetchMock = showLab().mockResolvedValueOnce(response(faultRun));
+    screen.getByRole("button", { name: "Open run evidence" }).focus();
+    openSavedRun(savedJson);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    const profile = screen.getByRole("combobox", { name: "Fault profile" });
+    profile.focus();
+    await act(async () => finishRead());
+
+    const reopened = screen.getByRole("region", { name: "Reopened run" });
+    expect(within(reopened).getByRole("link", { name: "Verification FAIL" })).toBeVisible();
+    expect(profile).toHaveFocus();
+    expect(scrollIntoView).not.toHaveBeenCalled();
   });
 
   it("gives up when the user moves elsewhere before the result arrives", async () => {

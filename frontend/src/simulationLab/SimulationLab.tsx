@@ -4,6 +4,7 @@ import { downloadEvidence } from "../downloadEvidence";
 import { EvidenceFilePicker, useEvidenceFilePicker } from "../EvidenceFilePicker";
 import { focusAndScrollToResult } from "../feedbackScroll";
 import { preventRepeatedRequestAction } from "../formHelpers";
+import { useAbandonResultFocus } from "../useAbandonResultFocus";
 import { useCancellableRequest } from "../useCancellableRequest";
 import { inspectEpsRun, runEpsSimulation } from "./api";
 import { FAULT_PROFILES, type CompletedRun, type FaultProfile, type SimulationResponse } from "./contract";
@@ -54,6 +55,8 @@ export function SimulationLab({ active }: { active: boolean }) {
   const [exportFailed, setExportFailed] = useState(false);
   const runButton = useRef<HTMLButtonElement>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
+  const runActions = useRef<HTMLDivElement>(null);
+  const openActions = useRef<HTMLDivElement>(null);
   const resultArea = useRef<HTMLDivElement>(null);
   const errorAlert = useRef<HTMLParagraphElement>(null);
   // A run or file check that should bring its result into view when it finishes.
@@ -65,7 +68,7 @@ export function SimulationLab({ active }: { active: boolean }) {
   const picker = useEvidenceFilePicker(
     () => false,
     text => start("saved", signal => inspectEpsRun(text, signal)),
-    { limit: RUN_FILE_LIMIT, active },
+    { limit: RUN_FILE_LIMIT, active, onReadStart: () => { pendingScroll.current = true; } },
   );
   const controlsLocked = loading || picker.state.kind === "reading";
   // Prevent a second operation immediately. Progress feedback can wait.
@@ -81,10 +84,13 @@ export function SimulationLab({ active }: { active: boolean }) {
     && completed !== null && completed.fault_profile === profile;
 
   useEffect(() => {
+    // Clear the intent on departure even if the request has yet to finish.
+    if (!active || state.kind === "cancelled") {
+      pendingScroll.current = false;
+      return;
+    }
     if (!pendingScroll.current || state.kind === "loading") return;
-    // Consume a hidden or cancelled completion too, so returning to the Lab later does not move the page.
     pendingScroll.current = false;
-    if (!active || state.kind === "cancelled") return;
     if (state.kind === "error") {
       // The message sits beside the controls, so scroll only if it is out of view.
       if (errorAlert.current) focusAndScrollToResult(errorAlert.current, errorAlert.current, "nearest");
@@ -93,27 +99,13 @@ export function SimulationLab({ active }: { active: boolean }) {
     }
   }, [active, state]);
 
-  useEffect(() => {
-    function giveUpScroll(event: Event) {
-      // The pending request's own controls, including the file button, do not mean the user moved on.
-      if (event.target instanceof Element && event.target.closest(".lab-run-actions, .evidence-editor-heading")) return;
-      pendingScroll.current = false;
-    }
-    document.addEventListener("focusin", giveUpScroll);
-    document.addEventListener("pointerdown", giveUpScroll);
-    document.addEventListener("click", giveUpScroll, true);
-    window.addEventListener("blur", giveUpScroll);
-    return () => {
-      document.removeEventListener("focusin", giveUpScroll);
-      document.removeEventListener("pointerdown", giveUpScroll);
-      document.removeEventListener("click", giveUpScroll, true);
-      window.removeEventListener("blur", giveUpScroll);
-    };
-  }, []);
+  useAbandonResultFocus(
+    target => runActions.current?.contains(target) === true || openActions.current?.contains(target) === true,
+    () => { pendingScroll.current = false; },
+  );
 
   function start(source: RunSource, execute: (signal: AbortSignal) => Promise<SimulationResponse>) {
     setExportFailed(false);
-    pendingScroll.current = true;
     const selectedProfile = profile;
     void request.run({ kind: "loading", operation: source, run, baseline }, async signal => {
       const result = await execute(signal);
@@ -132,8 +124,9 @@ export function SimulationLab({ active }: { active: boolean }) {
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (controlsLocked || runCompleted) return;
-    if (picker.clearFeedback()) start("simulation", signal => runEpsSimulation(profile, signal));
+    if (controlsLocked || runCompleted || !picker.clearFeedback()) return;
+    pendingScroll.current = true;
+    start("simulation", signal => runEpsSimulation(profile, signal));
   }
 
   function cancel() {
@@ -185,7 +178,7 @@ export function SimulationLab({ active }: { active: boolean }) {
                 ))}
               </select>
             </label>
-            <div className="form-actions lab-run-actions">
+            <div className="form-actions lab-run-actions" ref={runActions}>
               <button ref={runButton} className="primary-action" type="submit"
                 aria-disabled={busy || runCompleted} data-completed={runCompleted || undefined}
                 aria-describedby={runCompleted ? runStatusId : undefined}>
@@ -212,7 +205,7 @@ export function SimulationLab({ active }: { active: boolean }) {
             </p>
           )}
           <div className="lab-evidence-actions" role="group" aria-label="Run evidence">
-            <EvidenceFilePicker picker={picker} fieldLabel="run evidence" disabled={loading}
+            <EvidenceFilePicker picker={picker} fieldLabel="run evidence" disabled={loading} actionRef={openActions}
               openLabel="Open run evidence" fileLabel="Run evidence file" openedMessage="" />
             {run && (
               <button type="button" className="secondary-action" onClick={exportRun}>

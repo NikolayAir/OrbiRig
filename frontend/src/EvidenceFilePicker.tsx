@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, type Ref, useId, useLayoutEffect, useRef, useState } from "react";
 import { ReplaceInputsDialog } from "./ReplaceInputsDialog";
 import { restoreButtonFocus } from "./formHelpers";
 
@@ -11,10 +11,16 @@ type FileOpenState =
   | { kind: "error"; message: string }
   | { kind: "confirm"; text: string };
 
+type FilePickerOptions = {
+  limit?: typeof EVIDENCE_FILE_LIMIT;
+  active?: boolean;
+  onReadStart?: () => void;
+};
+
 export function useEvidenceFilePicker(
   requiresConfirmation: (text: string) => boolean,
   onOpen: (text: string) => void,
-  { limit = EVIDENCE_FILE_LIMIT, active = true } = {},
+  { limit = EVIDENCE_FILE_LIMIT, active = true, onReadStart }: FilePickerOptions = {},
 ) {
   const readerRef = useRef<FileReader | null>(null);
   const [state, setState] = useState<FileOpenState>({ kind: "idle" });
@@ -87,6 +93,7 @@ export function useEvidenceFilePicker(
     };
 
     try {
+      onReadStart?.();
       reader.readAsArrayBuffer(file);
     } catch {
       reportReadError(FILE_READ_ERROR);
@@ -111,13 +118,14 @@ type Props = {
   fieldLabel: string;
   disabled: boolean;
   children?: ReactNode;
+  actionRef?: Ref<HTMLDivElement>;
   openLabel?: string;
   fileLabel?: string;
   openedMessage?: string;
 };
 
 export function EvidenceFilePicker({
-  picker, fieldLabel, disabled, children, openLabel = "Open JSON file",
+  picker, fieldLabel, disabled, children, actionRef, openLabel = "Open JSON file",
   fileLabel = "Evidence file", openedMessage = "File opened.",
 }: Props) {
   const { state } = picker;
@@ -129,7 +137,7 @@ export function EvidenceFilePicker({
 
   return (
     <>
-      <div className="evidence-editor-heading">
+      <div className="evidence-editor-heading" ref={actionRef}>
         {children}
         <button
           type="button"
