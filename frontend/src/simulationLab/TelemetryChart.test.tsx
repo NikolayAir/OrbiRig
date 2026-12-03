@@ -43,7 +43,8 @@ describe("Telemetry chart gaps", () => {
   it("breaks the battery line and only marks a fresh measurement at the selected time", () => {
     const energyChart = (selectedTime: number) => (
       <TelemetryChart {...chartProps} title="Battery energy" unit="Wh" description="Test." minimumCeiling={50}
-        series={[{ label: "Selected run", tone: "current", samples, value: sample => sample.battery_energy_j / 3600 }]}
+        series={[{ kind: "line", label: "Selected run", tone: "current", samples,
+          value: sample => sample.battery_energy_j / 3600 }]}
         selectedTime={selectedTime} />
     );
     const { rerender } = render(energyChart(2520));
@@ -67,7 +68,7 @@ describe("Telemetry chart gaps", () => {
   it("plots the last fresh power through its interval before leaving a gap", () => {
     render(
       <TelemetryChart {...chartProps} title="Power" unit="W" description="Test." minimumCeiling={60}
-        series={[{ label: "Total load", tone: "load", samples,
+        series={[{ kind: "line", label: "Total load", tone: "load", samples,
           value: sample => sample.base_load_w + sample.payload_power_w, stepped: true }]}
         selectedTime={2400} />,
     );
@@ -92,8 +93,8 @@ describe("Telemetry chart gaps", () => {
     render(
       <TelemetryChart {...chartProps} configuration={{ ...chartProps.configuration, duration_s: 240,
         eclipse_start_s: 0, eclipse_end_s: 60 }} title="Power" unit="W" description="Test." minimumCeiling={20}
-        series={[{ label: "Base load", tone: "base", samples: bandSamples,
-          value: sample => sample.base_load_w, stepped: true, areaFrom: () => 0 }]}
+        series={[{ kind: "band", label: "Base load", tone: "base", samples: bandSamples,
+          value: sample => sample.base_load_w, lowerValue: () => 0 }]}
         heldTimes={[120]} modeTimes={[]} selectedTime={0} />,
     );
     const powerPlot = screen.getByRole("img", { name: /Power in W/ });

@@ -83,23 +83,23 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
   const changes = measuredModeChanges(run.samples);
   const evidenceTimes = selectedCheck?.evidence_times_s ?? [];
   const energySeries: ChartSeries[] = [
-    { label: "Selected run", tone: "current", samples: run.samples, value: storedWh },
+    { kind: "line", label: "Selected run", tone: "current", samples: run.samples, value: storedWh },
   ];
   if (comparison) {
-    energySeries.unshift({ label: "Baseline", tone: "baseline", samples: comparison.samples, value: storedWh });
+    energySeries.unshift({ kind: "line", label: "Baseline", tone: "baseline", samples: comparison.samples, value: storedWh });
   }
   // Stack the payload on the base load so the bands add up to the total load line.
   const powerSeries: ChartSeries[] = [
-    { label: "Base load", tone: "base", samples: run.samples, value: value => value.base_load_w,
-      areaFrom: () => 0, stepped: true },
-    { label: "Payload", tone: "payload", samples: run.samples, value: totalLoadW,
-      areaFrom: value => value.base_load_w, stepped: true },
-    { label: "Solar generation", tone: "solar", samples: run.samples, value: value => value.solar_power_w,
+    { kind: "band", label: "Base load", tone: "base", samples: run.samples, value: value => value.base_load_w,
+      lowerValue: () => 0 },
+    { kind: "band", label: "Payload", tone: "payload", samples: run.samples, value: totalLoadW,
+      lowerValue: value => value.base_load_w },
+    { kind: "line", label: "Solar generation", tone: "solar", samples: run.samples, value: value => value.solar_power_w,
       stepped: true },
-    { label: "Total load", tone: "load", samples: run.samples, value: totalLoadW, stepped: true },
+    { kind: "line", label: "Total load", tone: "load", samples: run.samples, value: totalLoadW, stepped: true },
   ];
   if (comparison) {
-    powerSeries.push({ label: "Baseline total load", tone: "baseline-load", samples: comparison.samples,
+    powerSeries.push({ kind: "line", label: "Baseline total load", tone: "baseline-load", samples: comparison.samples,
       value: totalLoadW, stepped: true });
   }
 
@@ -237,7 +237,7 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
           {heldTimes.length > 0 && (
             <TelemetryChart {...chartProps} title="Telemetry age at delivery" unit="s"
               minimumCeiling={run.configuration.max_telemetry_age_s * 2}
-              series={[{ label: "Measurement age", tone: "age", samples: run.samples, value: ageS, bars: true }]}
+              series={[{ kind: "bars", label: "Measurement age", tone: "age", samples: run.samples, value: ageS }]}
               reference={{ value: run.configuration.max_telemetry_age_s, label: "Age limit" }}
               description={`Each bar is the time from measurement to delivery. Deliveries above ${run.configuration.max_telemetry_age_s} s exceed the age limit.`} />
           )}

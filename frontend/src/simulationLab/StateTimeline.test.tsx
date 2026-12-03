@@ -72,8 +72,8 @@ describe("Telemetry age plot", () => {
     const { container } = render(
       <TelemetryChart configuration={{ ...configuration, eclipse_start_s: 0, eclipse_end_s: 60 }}
         title="Telemetry age at delivery" unit="s" description="Test." minimumCeiling={120}
-        series={[{ label: "Measurement age", tone: "age", samples, value: value => value.t_s - value.sampled_at_s,
-          bars: true }]}
+        series={[{ kind: "bars", label: "Measurement age", tone: "age", samples,
+          value: value => value.t_s - value.sampled_at_s }]}
         reference={{ value: 60, label: "Age limit" }} selectedTime={0} heldTimes={[]} modeTimes={[]}
         evidenceTimes={[]} onSeek={() => undefined} />,
     );
