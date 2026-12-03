@@ -16,6 +16,8 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   const timings = lab.getByRole("slider", { name: "Simulation time" });
   const run = lab.getByRole("button", { name: "Run simulation" });
   const profile = lab.getByLabel("Fault profile");
+  const actions = lab.getByRole("group", { name: "Run evidence" });
+  await expect(actions.getByRole("button")).toHaveText(["Open run evidence"]);
   let executions = 0;
   page.on("request", request => {
     if (new URL(request.url()).pathname === RUN_PATH && request.method() === "POST") executions++;
@@ -65,8 +67,15 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await expect(lab.getByText("Age 180 s at delivery", { exact: false })).toBeVisible();
   await expect(lab.getByText("Baseline 106,200 J", { exact: true })).toBeVisible();
 
+  const actionButtons = actions.getByRole("button");
+  await expect(actionButtons).toHaveText(["Open run evidence", "Export evidence"]);
+  const [openBox, exportBox] = await actionButtons.evaluateAll(buttons =>
+    buttons.map(button => button.getBoundingClientRect().toJSON()));
+  expect(openBox.right).toBeLessThanOrEqual(exportBox.left);
+  expect(openBox.top).toBeCloseTo(exportBox.top, 0);
+
   const downloadPending = page.waitForEvent("download");
-  await lab.getByRole("button", { name: "Export evidence" }).click();
+  await actions.getByRole("button", { name: "Export evidence" }).click();
   const download = await downloadPending;
   expect(download.suggestedFilename()).toBe("orbirig-simulation-run.json");
   const file = await download.path();
@@ -105,13 +114,25 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   expect(executions).toBe(3);
 });
 
-test("identifies a reopened diagnostic and exports its evidence with enlarged text", async ({ page }) => {
+test("opens and exports a diagnostic by keyboard with enlarged text in both themes", async ({ page, browserName }) => {
   await page.setViewportSize({ width: 320, height: 770 });
   const lab = await openLab(page);
   await page.addStyleTag({ content: ':root { font-family: Verdana, sans-serif; font-size: 200%; }' });
   const saved = await readFile(new URL("./fixtures/eps-invalid-telemetry.json", import.meta.url));
+  const actions = lab.getByRole("group", { name: "Run evidence" });
+  const openButton = actions.getByRole("button", { name: "Open run evidence" });
+  const exportButton = actions.getByRole("button", { name: "Export evidence" });
+  const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  await expect(openButton).toBeEnabled();
+  await expect(exportButton).toHaveCount(0);
+  await lab.getByRole("button", { name: "Run simulation" }).focus();
+  await page.keyboard.press(tab);
+  await expect(openButton).toBeFocused();
+  await expect(openButton).toHaveCSS("outline-style", "solid");
+  const choosing = page.waitForEvent("filechooser");
   const checked = page.waitForResponse(reply => new URL(reply.url()).pathname === OPEN_PATH);
-  await lab.getByLabel("Run evidence file").setInputFiles({
+  await page.keyboard.press("Enter");
+  await (await choosing).setFiles({
     name: "eps-invalid-telemetry.json", mimeType: "application/json", buffer: saved,
   });
   const reply = await checked;
@@ -126,12 +147,25 @@ test("identifies a reopened diagnostic and exports its evidence with enlarged te
   await expect(result.getByRole("alert")).toHaveText("Invalid telemetry. The EPS target returned invalid telemetry.");
   await expect(result.getByRole("link", { name: /^Verification / })).toHaveCount(0);
 
-  const downloadPending = page.waitForEvent("download");
-  const exportButton = result.getByRole("button", { name: "Export evidence" });
+  const theme = page.getByRole("combobox", { name: "Color theme" });
+  for (const palette of ["day", "night"]) {
+    await theme.selectOption(palette);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", palette);
+    await expect(openButton.getByText("Open run evidence", { exact: true })).toBeVisible();
+    await expect(exportButton.getByText("Export evidence", { exact: true })).toBeVisible();
+    const [openBox, exportBox] = await actions.getByRole("button").evaluateAll(buttons =>
+      buttons.map(button => button.getBoundingClientRect().toJSON()));
+    expect(openBox.bottom).toBeLessThanOrEqual(exportBox.top);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  }
+  await openButton.focus();
+  await page.keyboard.press(tab);
+  await expect(exportButton).toBeFocused();
+  await expect(exportButton).toHaveCSS("outline-style", "solid");
   await exportButton.scrollIntoViewIfNeeded();
   await expect(exportButton).toBeInViewport({ ratio: 1 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  await exportButton.click();
+  const downloadPending = page.waitForEvent("download");
+  await page.keyboard.press("Enter");
   const download = await downloadPending;
   expect(await readFile(await download.path())).toEqual(await reply.body());
 });
@@ -176,9 +210,10 @@ test("keeps requirement names and statuses readable with enlarged text", async (
   await expect(status).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 
-  const splitWords = await title.or(status).evaluateAll(items => items.flatMap(item => {
+  const intro = lab.getByRole("heading", { name: "Simulation Lab", level: 2 });
+  const splitWords = await title.or(status).or(intro).or(run).evaluateAll(items => items.flatMap(item => {
     const text = item.firstChild;
-    if (!(text instanceof Text)) throw new Error("Expected plain text in the requirement title or status.");
+    if (!(text instanceof Text)) throw new Error("Expected a plain-text control or label.");
     const range = document.createRange();
     return [...text.data.matchAll(/\S+/g)].filter(({ 0: word, index }) => {
       range.setStart(text, index);

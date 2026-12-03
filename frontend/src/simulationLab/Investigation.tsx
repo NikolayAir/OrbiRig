@@ -9,7 +9,6 @@ interface InvestigationProps {
   baseline: CompletedRun | null;
   reopened: boolean;
   active: boolean;
-  onExport: () => void;
 }
 
 const NUMBER = new Intl.NumberFormat("en-GB");
@@ -53,7 +52,7 @@ function compatibleRuns(baseline: CompletedRun, run: CompletedRun) {
       && baseline.configuration[key as keyof CompletedRun["configuration"]] === value);
 }
 
-export function Investigation({ run, baseline, reopened, active, onExport }: InvestigationProps) {
+export function Investigation({ run, baseline, reopened, active }: InvestigationProps) {
   const headingId = useId();
   const sliderId = useId();
   const requirementsId = useId();
@@ -138,17 +137,12 @@ export function Investigation({ run, baseline, reopened, active, onExport }: Inv
           </div>
           <RunDetails run={run} />
         </div>
-        <div className="lab-result-actions">
-          {comparable && (
-            <button type="button" className="secondary-action lab-compare-button" aria-pressed={showBaseline}
-              onClick={() => setShowBaseline(shown => !shown)}>
-              Compare with baseline
-            </button>
-          )}
-          <button type="button" className="secondary-action" onClick={onExport}>
-            Export evidence
+        {comparable && (
+          <button type="button" className="secondary-action lab-compare-button" aria-pressed={showBaseline}
+            onClick={() => setShowBaseline(shown => !shown)}>
+            Compare with baseline
           </button>
-        </div>
+        )}
       </header>
       {faultRun && !comparable && (
         <p className="lab-muted lab-message">
