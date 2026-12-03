@@ -62,7 +62,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await lab.getByText("Scenario parameters").click();
   await expect(lab.getByRole("heading", { name: "Telemetry age at delivery (s)" })).toHaveCount(0);
   await expect(lab.getByText("30 W: base 18 W and payload 12 W")).toBeVisible();
-  await expect(lab.getByText(/Entering SAFE sheds the 12 W payload and 8 W of base load/)).toBeVisible();
+  await expect(lab.getByText(/In a no-fault run, entering SAFE sheds the 12 W payload and 8 W of base load/)).toBeVisible();
   await lab.getByText("Scenario parameters").click();
 
   await profile.selectOption("payload_stuck_on");
@@ -78,7 +78,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   const compare = actions.getByRole("checkbox", { name: "Compare with baseline" });
   const baselineLine = lab.getByRole("img", { name: /Battery energy in Wh/ }).locator('path[data-series="baseline"]');
   await expect(compare).toBeChecked();
-  await expect(lab.getByText(/Compared with the No fault baseline simulated at/)).toBeVisible();
+  await expect(lab.getByText(/Compared with the No fault baseline executed at/)).toContainText("from this session");
   await expect(baselineLine).toBeVisible();
   await compare.click();
   await expect(compare).not.toBeChecked();
@@ -133,6 +133,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await freshness.getByRole("button", { name: "Go to 43:00 (2,580 s)" }).click();
   await expect(timings).toBeFocused();
   await expect(timings).toHaveValue("2580");
+  await expect(freshness).toContainText("Selecting this requirement moves replay to its first supporting delivery at 42:00.");
   await expect(lab.getByText(/Age 180 s at delivery/)).toBeVisible();
   await expect(lab.getByText("Baseline 29.5 Wh · difference unavailable", { exact: true })).toBeVisible();
   await expect(lab.getByLabel("Repeated telemetry from 40:00, delivered at 43:00")).toBeVisible();
@@ -364,7 +365,9 @@ test("keeps Lab controls usable with enlarged text and exposes help by keyboard"
   await expect(guidance).toContainText("Run simulation for a normal run");
   await expect(guidance).toContainText("Stale telemetry to repeat the first reading taken in SAFE.");
   await expect(guidance).toContainText("Open the verdict link to reach the requirement list.");
+  await expect(guidance).toContainText("Open Telemetry samples and choose a delivery time to move replay there.");
   await expect(guidance).toContainText("Compare with baseline");
+  await expect(guidance).toContainText("its difference from the baseline is unavailable.");
   await expect(guidance).toContainText("Cancel request stops the browser from waiting.");
   await expect(guidance).toContainText("Open run evidence");
   const quickStart = guidance.getByRole("link", { name: /Simulation Lab quick start and diagrams/ });

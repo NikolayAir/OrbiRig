@@ -74,9 +74,10 @@ describe("Scenario parameters", () => {
 
     expect(parameter("Initial energy")).toHaveTextContent("40.0 Wh (144,000 J), 40.0% of capacity");
     expect(parameter("SAFE threshold")).toHaveTextContent("30.0 Wh (108,000 J), 30.0% of capacity.");
+    expect(parameter("SAFE threshold")).toHaveTextContent("SAFE must begin by the next sample and remain latched.");
     expect(parameter("NOMINAL load")).toHaveTextContent("30 W: base 18 W and payload 12 W");
     expect(parameter("SAFE load")).toHaveTextContent(
-      "10 W: base 10 W with the payload off. Entering SAFE sheds the 12 W payload and 8 W of base load.",
+      "10 W: base 10 W with the payload off. In a no-fault run, entering SAFE sheds the 12 W payload and 8 W of base load.",
     );
     expect(parameter("Telemetry age limit")).toHaveTextContent("60 s from measurement to delivery");
     expect(screen.getByText(/It is not a high-fidelity or flight power model/)).toBeInTheDocument();

@@ -27,7 +27,7 @@ Time is in seconds, power in watts and stored energy in joules. A watt-second is
 
 The baseline gains 18,000 J in the first 600 s, reaches 162,000 J at eclipse entry and drains at 30 W until it reaches 108,000 J at 2,400 s. It then draws 10 W for the remaining 600 s of eclipse, leaving 102,000 J at 3,000 s. At 3,600 s it has 132,000 J and is still in SAFE.
 
-The base load stands for every consumer other than the payload. It is 18 W in NOMINAL and 10 W in SAFE, so entering SAFE sheds the 12 W payload and 8 W of base load: the total load falls from 30 W to 10 W. The model does not name the consumers behind the base load.
+The base load stands for every consumer other than the payload. It is 18 W in NOMINAL and 10 W in SAFE. In a **No fault** run, entering SAFE sheds the 12 W payload and 8 W of base load, so the total load falls from 30 W to 10 W. The model does not name the consumers behind the base load.
 
 The test suite derives the checkpoint energies in closed form from the parameters recorded in run evidence, integrating each constant-power phase once. This is independent of both the target's 60 s loop and the verifier's interval check.
 

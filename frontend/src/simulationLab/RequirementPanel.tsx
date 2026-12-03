@@ -2,7 +2,7 @@ import type { CompletedRun, RequirementResult, TelemetrySample } from "./contrac
 import { NUMBER, ageS, formatWh, isFresh, timeLabel, totalLoadW } from "./format";
 
 interface RequirementPanelProps {
-  run: CompletedRun;
+  run: Pick<CompletedRun, "verdict" | "samples" | "checks">;
   headingId: string;
   selected: RequirementResult | null;
   onSelect: (check: RequirementResult) => void;
@@ -67,8 +67,8 @@ export function RequirementPanel({ run, headingId, selected, onSelect, onShowDel
           {supporting.length > 0 ? (
             <>
               <p className="lab-muted lab-check-hint">
-                The replay shows the first supporting delivery, {timeLabel(supporting[0].t_s)}. The plots, timeline and
-                sample table highlight every supporting delivery.
+                Selecting this requirement moves replay to its first supporting delivery at {timeLabel(supporting[0].t_s)}.
+                The plots, timeline and sample table highlight every supporting delivery.
               </p>
               <ul className="lab-sample-links" aria-label="Supporting deliveries">
                 {supporting.map(sample => (

@@ -25,7 +25,7 @@ const run = {
   verdict: "FAIL",
   samples: [sample(0, 0), sample(60, 60), sample(120, 60), sample(180, 60)],
   checks: [failed, unavailable],
-} as unknown as CompletedRun;
+} satisfies Pick<CompletedRun, "verdict" | "samples" | "checks">;
 
 afterEach(cleanup);
 
@@ -42,7 +42,7 @@ describe("Requirement panel", () => {
     expect(value("Outcome")).toHaveTextContent(
       "UNAVAILABLE shows neither correct nor incorrect behaviour of the simulated spacecraft.",
     );
-    expect(within(details).getByText(/first supporting delivery, 02:00/)).toBeVisible();
+    expect(within(details).getByText(/moves replay to its first supporting delivery at 02:00/)).toBeVisible();
 
     const deliveries = within(details).getByRole("list", { name: "Supporting deliveries" });
     expect(within(deliveries).getAllByRole("listitem").map(item => item.textContent)).toEqual([

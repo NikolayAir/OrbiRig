@@ -179,11 +179,12 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
         {baseline && (
           <p className="lab-baseline-note">
             <span className="lab-legend-line" data-series="baseline" aria-hidden="true" />
-            Compared with the No fault baseline {baseline.source === "saved" ? "opened from a file" : "simulated"} at{" "}
+            Compared with the No fault baseline executed at{" "}
             <time dateTime={baseline.evidence.executed_at}>
               {UTC_TIME.format(new Date(baseline.evidence.executed_at))} UTC
             </time>{" "}
-            (run <span className="lab-run-id">{shortRunId(baseline.evidence.run_id)}</span>).
+            (run <span className="lab-run-id">{shortRunId(baseline.evidence.run_id)}</span>,{" "}
+            {baseline.source === "saved" ? "opened from a file and rechecked" : "from this session"}).
           </p>
         )}
         {baselineHint && <p className="lab-muted lab-baseline-note">{baselineHint}</p>}

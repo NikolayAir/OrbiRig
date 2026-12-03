@@ -47,7 +47,7 @@ export function ScenarioParameters({ configuration }: { configuration: ScenarioC
           <dt>SAFE threshold</dt>
           <dd>
             {formatWh(thresholdJ)} ({formatJ(thresholdJ)}), {formatPercent(thresholdJ, capacityJ)} of capacity.
-            SAFE is due at or below this energy and then stays latched.
+            Once a sample shows energy at or below this threshold, SAFE must begin by the next sample and remain latched.
           </dd>
         </div>
         <div>
@@ -57,7 +57,8 @@ export function ScenarioParameters({ configuration }: { configuration: ScenarioC
         <div>
           <dt>SAFE load</dt>
           <dd>
-            {safeBaseW} W: base {safeBaseW} W with the payload off. Entering SAFE sheds the {payloadW} W payload
+            {safeBaseW} W: base {safeBaseW} W with the payload off.
+            In a no-fault run, entering SAFE sheds the {payloadW} W payload
             {shedBaseW > 0 && <> and {shedBaseW} W of base load</>}.
           </dd>
         </div>
