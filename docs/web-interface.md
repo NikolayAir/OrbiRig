@@ -42,7 +42,9 @@ The Lab keeps the last result when you switch workflows. Selecting a different *
 
 If the Lab cannot reach the simulation service, it shows a connection message and keeps the previous result available while you try again.
 
-![Simulation Lab at 42 minutes with repeated readings, a passing baseline for comparison and the failed telemetry age check alongside the timeline and plots](images/orbirig-simulation-lab.png)
+![Simulation Lab replay at 42:00, showing a passing baseline, the failed telemetry age check and the table with both repeated-delivery statuses](images/orbirig-simulation-lab.png)
+
+*At 41:00, the repeated measurement is 60 s old and meets the age limit. At 42:00, the same measurement is 120 s old and the table marks it as over the limit.*
 
 See the [EPS simulation verification guide](simulation-verification.md) for the model, HTTP endpoints and run format.
 
