@@ -18,12 +18,16 @@ interface Metric {
   detail?: string;
   baseline?: string;
   // Selected minus baseline; omitted for categories such as the operating mode.
-  difference?: { value: number; text: string };
+  difference?: { value: number | bigint; text: string };
 }
 
-function netDirection(netW: number) {
-  if (netW > 0) return "Charging";
-  return netW < 0 ? "Discharging" : "Balanced";
+function netDirection(netW: bigint) {
+  if (netW > 0n) return "Charging";
+  return netW < 0n ? "Discharging" : "Balanced";
+}
+
+function powerDifference(value: bigint) {
+  return { value, text: formatSigned(value, "W") };
 }
 
 export function TelemetrySummary({ sample, baselineSample, configuration }: TelemetrySummaryProps) {
@@ -33,6 +37,8 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
   // Compare only two measurements taken at the same simulation time.
   const comparable = baselineSample !== undefined && fresh && isFresh(baselineSample);
   const base = baselineSample;
+  const load = totalLoadW(sample);
+  const net = netPowerW(sample);
   const metrics: Metric[] = [
     {
       label: "Battery energy",
@@ -56,32 +62,23 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
       icon: "sun",
       value: formatW(sample.solar_power_w),
       baseline: base && formatW(base.solar_power_w),
-      difference: base && {
-        value: sample.solar_power_w - base.solar_power_w,
-        text: formatSigned(sample.solar_power_w - base.solar_power_w, "W"),
-      },
+      difference: base && powerDifference(BigInt(sample.solar_power_w) - BigInt(base.solar_power_w)),
     },
     {
       label: "Total load",
       icon: "plug",
-      value: formatW(totalLoadW(sample)),
+      value: formatW(load),
       detail: `Base ${formatW(sample.base_load_w)} + payload ${formatW(sample.payload_power_w)}`,
       baseline: base && `${formatW(totalLoadW(base))} (payload ${formatW(base.payload_power_w)})`,
-      difference: base && {
-        value: totalLoadW(sample) - totalLoadW(base),
-        text: formatSigned(totalLoadW(sample) - totalLoadW(base), "W"),
-      },
+      difference: base && powerDifference(load - totalLoadW(base)),
     },
     {
       label: "Net power",
       icon: "lightning",
-      value: formatSigned(netPowerW(sample), "W"),
-      detail: netDirection(netPowerW(sample)),
+      value: formatSigned(net, "W"),
+      detail: netDirection(net),
       baseline: base && formatSigned(netPowerW(base), "W"),
-      difference: base && {
-        value: netPowerW(sample) - netPowerW(base),
-        text: formatSigned(netPowerW(sample) - netPowerW(base), "W"),
-      },
+      difference: base && powerDifference(net - netPowerW(base)),
     },
   ];
 
@@ -119,7 +116,7 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
               <dd className="lab-metric-baseline">
                 Baseline {metric.baseline}
                 {metric.difference && (comparable
-                  ? <> · {metric.difference.value === 0 ? "no difference" : `Δ ${metric.difference.text}`}</>
+                  ? <> · {metric.difference.value ? `Δ ${metric.difference.text}` : "no difference"}</>
                   : <> · difference unavailable</>)}
               </dd>
             )}
