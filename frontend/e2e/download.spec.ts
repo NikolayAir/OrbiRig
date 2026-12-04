@@ -146,10 +146,10 @@ async function readResult(result: Locator): Promise<ResultView> {
           Actual,
           // The visible badge contains PASS or FAIL. Its accessible text also
           // includes the "Verification check" label.
-          item.querySelector(".outcome-badge [aria-hidden='true']")!.textContent!.trim(),
+          item.querySelector(".outcome-badge > span[aria-hidden='true']")!.textContent!.trim(),
         ] as const;
       }),
-      outcome: section.querySelector(".result-title > .outcome-badge [aria-hidden='true']")!.textContent!.trim(),
+      outcome: section.querySelector(".result-title > .outcome-badge > span[aria-hidden='true']")!.textContent!.trim(),
     };
   });
 }
@@ -316,6 +316,7 @@ for (const { width, scale, inline } of [
     await verify(page, "browser-execution", "nominal_to_safe_mode", evidence);
     const result = resultRegion(page);
     await expect(result.getByText(`Verification outcome: ${outcome}`)).toBeVisible();
+    await expect(result.locator(".outcome-badge .status-icon").filter({ visible: true })).toHaveCount(5);
     await expect(downloadButton(page)).toBeVisible();
 
     // Read DOMRects together. Firefox can round a 44px control down in boundingBox().

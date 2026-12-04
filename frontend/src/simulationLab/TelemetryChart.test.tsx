@@ -20,6 +20,7 @@ const samples: TelemetrySample[] = Array.from({ length: 61 }, (_, index) => {
 });
 
 const chartProps = {
+  titleIcon: "chart-combined" as const,
   configuration: {
     duration_s: 3600, sample_period_s: 60, eclipse_start_s: 600, eclipse_end_s: 3000,
     battery_capacity_j: 360_000, initial_energy_j: 144_000, safe_threshold_j: 108_000,

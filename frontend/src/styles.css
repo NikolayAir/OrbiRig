@@ -1702,6 +1702,13 @@ button:disabled,
   margin-bottom: 0.35rem;
 }
 
+.status-icon {
+  block-size: 0.9em;
+  inline-size: 0.9em;
+  margin-inline-end: 0.3em;
+  vertical-align: -0.12em;
+}
+
 .page-footer {
   border-top: 1px solid var(--line);
   color: var(--muted);
@@ -1853,6 +1860,7 @@ button:disabled,
   letter-spacing: 0.06em;
   line-height: 1.2;
   padding: 0.3rem 0.5rem;
+  white-space: nowrap;
 }
 
 .result-title > .outcome-badge {
@@ -2428,9 +2436,15 @@ a[target="_blank"] {
   }
 }
 
-/* Keep Expected and Actual together; move the result badge onto its own row. */
-@media (max-width: 28rem) {
+/* Move the complete result badge below the values when the result panel is narrow. */
+@container workflow-result (max-width: 24rem) {
+  .invariant-results > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .invariant-values {
+    display: grid;
+    gap: 0.75rem;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 

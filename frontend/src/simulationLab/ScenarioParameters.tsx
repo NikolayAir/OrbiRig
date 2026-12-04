@@ -1,5 +1,8 @@
+import { OutlineIcon, type OutlineIconName } from "../OutlineIcon";
 import type { ScenarioConfiguration } from "./contract";
-import { NUMBER, formatJ, formatPercent, formatWh, timeLabel } from "./format";
+import { NUMBER, formatJ, formatPercent, formatW, formatWh, timeLabel } from "./format";
+
+const formatS = (seconds: number) => `${NUMBER.format(seconds)}\u00a0s`;
 
 export function ScenarioParameters({ configuration }: { configuration: ScenarioConfiguration }) {
   const {
@@ -9,68 +12,65 @@ export function ScenarioParameters({ configuration }: { configuration: ScenarioC
     nominal_payload_power_w: payloadW, max_telemetry_age_s: maxAgeS,
   } = configuration;
   const shedBaseW = nominalBaseW - safeBaseW;
+  const parameters: { label: string; icon: OutlineIconName; value: string; detail?: string }[] = [
+    {
+      label: "Duration", icon: "timer", value: `${NUMBER.format(durationS / 60)}\u00a0min`,
+      detail: `${formatS(durationS)} · one delivery every ${formatS(periodS)} (${durationS / periodS + 1} deliveries)`,
+    },
+    {
+      label: "Eclipse", icon: "eclipse", value: `${timeLabel(eclipseStartS)}–${timeLabel(eclipseEndS)}`,
+      detail: `${NUMBER.format(eclipseStartS)}–${formatS(eclipseEndS)} · ${formatW(0)} solar generation`,
+    },
+    { label: "Solar generation in sunlight", icon: "sun", value: formatW(sunlightW) },
+    { label: "Battery capacity", icon: "battery", value: formatWh(capacityJ), detail: formatJ(capacityJ) },
+    {
+      label: "Initial energy", icon: "battery", value: formatWh(initialJ),
+      detail: `${formatJ(initialJ)} · ${formatPercent(initialJ, capacityJ)} of capacity`,
+    },
+    {
+      label: "SAFE threshold", icon: "shield", value: formatWh(thresholdJ),
+      detail: `${formatJ(thresholdJ)} · ${formatPercent(thresholdJ, capacityJ)} of capacity. `
+        + "Once a sample shows energy at or below this threshold, SAFE must begin by the next sample and remain latched.",
+    },
+    {
+      label: "NOMINAL load", icon: "plug", value: formatW(nominalBaseW + payloadW),
+      detail: `Base ${formatW(nominalBaseW)} and payload ${formatW(payloadW)}`,
+    },
+    {
+      label: "SAFE load", icon: "plug", value: formatW(safeBaseW),
+      detail: `Base ${formatW(safeBaseW)} with the payload off. `
+        + `In a no-fault run, entering SAFE sheds the ${formatW(payloadW)} payload`
+        + (shedBaseW > 0 ? ` and ${formatW(shedBaseW)} of base load.` : "."),
+    },
+    {
+      label: "Telemetry age limit", icon: "clock", value: formatS(maxAgeS), detail: "From measurement to delivery",
+    },
+  ];
 
   return (
     <details className="lab-parameters">
-      <summary>Scenario parameters</summary>
+      <summary><OutlineIcon name="sliders" className="lab-section-icon" />Scenario parameters</summary>
       <p className="lab-muted">
         These values are recorded in the run evidence. The requirements check the telemetry against them.
       </p>
       <dl className="lab-parameter-list">
-        <div>
-          <dt>Duration</dt>
-          <dd>
-            {timeLabel(durationS)} ({NUMBER.format(durationS)} s), one delivery every {periodS} s
-            ({durationS / periodS + 1} deliveries)
-          </dd>
-        </div>
-        <div>
-          <dt>Eclipse</dt>
-          <dd>
-            {timeLabel(eclipseStartS)} to {timeLabel(eclipseEndS)} ({NUMBER.format(eclipseStartS)}–
-            {NUMBER.format(eclipseEndS)} s) with 0 W solar generation
-          </dd>
-        </div>
-        <div>
-          <dt>Solar generation in sunlight</dt>
-          <dd>{sunlightW} W</dd>
-        </div>
-        <div>
-          <dt>Battery capacity</dt>
-          <dd>{formatWh(capacityJ)} ({formatJ(capacityJ)})</dd>
-        </div>
-        <div>
-          <dt>Initial energy</dt>
-          <dd>{formatWh(initialJ)} ({formatJ(initialJ)}), {formatPercent(initialJ, capacityJ)} of capacity</dd>
-        </div>
-        <div>
-          <dt>SAFE threshold</dt>
-          <dd>
-            {formatWh(thresholdJ)} ({formatJ(thresholdJ)}), {formatPercent(thresholdJ, capacityJ)} of capacity.
-            Once a sample shows energy at or below this threshold, SAFE must begin by the next sample and remain latched.
-          </dd>
-        </div>
-        <div>
-          <dt>NOMINAL load</dt>
-          <dd>{nominalBaseW + payloadW} W: base {nominalBaseW} W and payload {payloadW} W</dd>
-        </div>
-        <div>
-          <dt>SAFE load</dt>
-          <dd>
-            {safeBaseW} W: base {safeBaseW} W with the payload off.
-            In a no-fault run, entering SAFE sheds the {payloadW} W payload
-            {shedBaseW > 0 && <> and {shedBaseW} W of base load</>}.
-          </dd>
-        </div>
-        <div>
-          <dt>Telemetry age limit</dt>
-          <dd>{maxAgeS} s from measurement to delivery</dd>
-        </div>
+        {parameters.map(({ label, icon, value, detail }) => (
+          <div key={label}>
+            <dt><OutlineIcon name={icon} className="lab-parameter-icon" />{label}</dt>
+            <dd>
+              <strong className="lab-parameter-value">{value}</strong>
+              {detail && <> <span className="lab-parameter-detail">{detail}</span></>}
+            </dd>
+          </div>
+        ))}
       </dl>
-      <p className="lab-muted">
-        The model is simplified: the battery has no losses, power stays constant within each {periodS} s interval
-        and modes change only at sample times. It is not a high-fidelity or flight power model.
-      </p>
+      <div className="lab-model-notes">
+        <h4><OutlineIcon name="info" className="lab-parameter-icon" />Model assumptions and limitations</h4>
+        <p className="lab-muted">
+          The battery has no losses, power stays constant within each {formatS(periodS)} interval and modes change only
+          at sample times. It is not a high-fidelity or flight power model.
+        </p>
+      </div>
     </details>
   );
 }

@@ -203,6 +203,10 @@
 
 .lab-investigation {
   --lab-eclipse: color-mix(in srgb, var(--selected-soft) 72%, var(--soft));
+  --lab-eclipse-disc: color-mix(in srgb, var(--lab-eclipse) 16%, black);
+  --lab-eclipse-corona: color-mix(in srgb, var(--muted) 75%, var(--lab-eclipse));
+  --lab-eclipse-ring: color-mix(in srgb, var(--lab-eclipse-corona) 65%, white);
+  --lab-sun-disc: color-mix(in srgb, var(--lab-eclipse-ring) 58%, white);
   --lab-held: var(--control-line);
   --lab-evidence: var(--accent);
   --lab-plot-height: clamp(8rem, 15cqi, 10rem);
@@ -238,16 +242,25 @@
 }
 
 .lab-run-identity dt {
+  align-items: flex-start;
   color: var(--muted);
+  display: flex;
   font-size: 0.75rem;
   font-weight: 650;
+  gap: 0.35em;
   letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
   text-transform: uppercase;
 }
 
 .lab-run-identity dd {
   color: var(--heading);
   margin: 0.1rem 0 0;
+}
+
+.lab-run-reference {
+  color: var(--muted);
+  display: block;
 }
 
 .lab-run-id {
@@ -260,12 +273,26 @@
   margin: 0.6rem 0 0;
 }
 
-.lab-baseline-note .lab-legend-line {
-  --series-colour: var(--muted);
-  --legend-pattern: dashed;
+.lab-section-icon,
+.lab-parameter-icon,
+.lab-table-heading-icon,
+.lab-state-icon,
+.lab-annotation-icon,
+.lab-delivery-icon {
+  block-size: 0.9em;
+  color: var(--muted);
+  inline-size: 0.9em;
+  margin-inline-end: 0.4em;
+  vertical-align: -0.12em;
+}
 
-  margin-inline-end: 0.5rem;
-  vertical-align: middle;
+.lab-parameter-icon,
+.lab-table-heading-icon,
+.lab-state-icon,
+.lab-annotation-icon,
+.lab-delivery-icon {
+  block-size: 0.8em;
+  inline-size: 0.8em;
 }
 
 .lab-attempt {
@@ -436,13 +463,29 @@ input.lab-scrubber[type="range"]:focus {
   background: var(--soft);
   border: 1px solid var(--line);
   border-radius: 0.5rem;
+  overflow-wrap: anywhere;
   padding: 0.55rem 0.7rem;
 }
 
 .lab-metrics dt {
+  align-items: flex-start;
   color: var(--muted);
+  display: flex;
   font-size: 0.8rem;
+  gap: 0.35em;
   margin: 0;
+}
+
+.lab-metric-icon,
+.lab-meta-icon {
+  block-size: 1em;
+  flex: none;
+  inline-size: 1em;
+  margin-block-start: 0.25em;
+}
+
+.lab-meta-icon {
+  font-size: 0.7rem;
 }
 
 .lab-metrics dd {
@@ -522,28 +565,85 @@ input.lab-scrubber[type="range"]:focus {
   padding-block-end: 0.75rem;
 }
 
-.lab-parameters > p {
+.lab-parameters > p,
+.lab-model-notes > p {
   font-size: 0.875rem;
   margin: 0.25rem 0 0.6rem;
   max-inline-size: 80ch;
 }
 
 .lab-parameter-list {
+  --lab-parameter-columns: 3;
+  --lab-parameter-column-gap: 1.5rem;
+  --lab-parameter-row-gap: 0.6rem;
   display: grid;
   font-size: 0.875rem;
-  gap: 0.45rem 1.5rem;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: var(--lab-parameter-row-gap) var(--lab-parameter-column-gap);
+  grid-template-columns: repeat(var(--lab-parameter-columns), minmax(0, 1fr));
   margin: 0;
+}
+
+.lab-parameter-list > div {
+  position: relative;
+}
+
+/* Only the first item of each later grid row draws a rule across the list. */
+.lab-parameter-list > div::before {
+  border-block-start: 1px solid color-mix(in srgb, var(--line) 50%, var(--surface));
+  content: "";
+  display: none;
+  inline-size: calc((100% + var(--lab-parameter-column-gap)) * var(--lab-parameter-columns)
+    - var(--lab-parameter-column-gap));
+  inset-block-start: calc(-0.5 * var(--lab-parameter-row-gap));
+  inset-inline-start: 0;
+  position: absolute;
+}
+
+.lab-parameter-list > :nth-child(3n + 4)::before {
+  display: block;
 }
 
 .lab-parameter-list dt {
   color: var(--muted);
   font-weight: 650;
+  margin: 0;
+}
+
+.lab-parameter-list .lab-parameter-icon {
+  block-size: 0.94em;
+  inline-size: 0.94em;
 }
 
 .lab-parameter-list dd {
-  color: var(--ink);
   margin: 0;
+}
+
+.lab-parameter-value {
+  color: var(--heading);
+  font-size: 1.0625rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.lab-parameter-detail {
+  color: var(--muted);
+  display: block;
+  font-size: 0.8rem;
+}
+
+.lab-model-notes {
+  border-block-start: 1px solid var(--line);
+  margin-block-start: 0.75rem;
+  padding-block-start: 0.6rem;
+}
+
+.lab-model-notes > h4 {
+  color: var(--heading);
+  font-size: 0.875rem;
+  margin: 0;
+}
+
+.lab-model-notes > p {
+  margin-block-end: 0;
 }
 
 .lab-evidence-layout {
@@ -589,7 +689,6 @@ input.lab-scrubber[type="range"]:focus {
   gap: 0.4rem;
 }
 
-.lab-eclipse-key,
 .lab-held-key,
 .lab-evidence-key {
   border: 1px solid var(--control-line);
@@ -600,10 +699,14 @@ input.lab-scrubber[type="range"]:focus {
   block-size: 0.8rem;
 }
 
-.lab-eclipse-key,
 .lab-eclipse-band {
-  background: var(--lab-eclipse);
   fill: var(--lab-eclipse);
+}
+
+.lab-eclipse-icon {
+  block-size: 1.2rem;
+  flex: none;
+  inline-size: 1.2rem;
 }
 
 .lab-held-key {
@@ -787,15 +890,14 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-state-rows {
+  align-items: center;
   display: grid;
-  gap: 0.3rem;
+  gap: 0.3rem 0.6rem;
+  grid-template-columns: minmax(6.5rem, max-content) minmax(0, 1fr);
 }
 
 .lab-state-row {
-  align-items: center;
-  display: grid;
-  gap: 0.6rem;
-  grid-template-columns: minmax(6.5rem, max-content) minmax(0, 1fr);
+  display: contents;
 }
 
 .lab-state-label {
@@ -818,22 +920,22 @@ input.lab-scrubber[type="range"]:focus {
   align-items: center;
   border-inline-end: 1px solid var(--surface);
   box-sizing: border-box;
+  container-type: inline-size;
   display: flex;
   font-size: 0.72rem;
   font-weight: 650;
   inset-block: 0;
   overflow: hidden;
-  padding-inline: 0.35rem;
   position: absolute;
   white-space: nowrap;
 }
 
-.lab-state-segment {
-  container-type: inline-size;
+.lab-state-segment > span {
+  padding-inline: 0.35rem;
 }
 
 /* Leave narrow segments unlabelled rather than showing a fragment of a word. */
-@container (inline-size < 3.25rem) {
+@container (inline-size < 3.95rem) {
   .lab-state-segment > span {
     display: none;
   }
@@ -887,6 +989,24 @@ input.lab-scrubber[type="range"]:focus {
   position: absolute;
 }
 
+.lab-state-axis {
+  color: var(--muted);
+  display: grid;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  grid-column: -2 / -1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  white-space: nowrap;
+}
+
+.lab-state-axis > :nth-child(2) {
+  text-align: center;
+}
+
+.lab-state-axis > :last-child {
+  text-align: end;
+}
+
 .lab-series-bar {
   fill: var(--accent);
 }
@@ -909,13 +1029,22 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-table-scroll {
+  container: telemetry-scroll / inline-size;
   max-block-size: 26rem;
   overflow: auto;
+  /* Keep the focused delivery below the sticky headings. */
+  scroll-padding-block-start: 2rem;
+}
+
+.lab-table-scroll:focus-visible {
+  outline: 2px solid var(--focus-edge);
+  outline-offset: 2px;
 }
 
 .lab-telemetry-table table {
-  border-collapse: collapse;
+  border-spacing: 0;
   font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
   inline-size: 100%;
   white-space: nowrap;
 }
@@ -932,6 +1061,7 @@ input.lab-scrubber[type="range"]:focus {
   color: var(--muted);
   inset-block-start: 0;
   position: sticky;
+  z-index: 2;
 }
 
 .lab-telemetry-table :is(th, td):nth-child(-n + 5) {
@@ -939,17 +1069,50 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-telemetry-table tr[data-fresh="false"] {
-  background: color-mix(in srgb, var(--lab-held) 14%, transparent);
+  --lab-table-row-background: color-mix(in srgb, var(--lab-held) 14%, var(--surface));
+  background: var(--lab-table-row-background);
   font-style: italic;
 }
 
-.lab-telemetry-table tr[data-evidence] {
+.lab-telemetry-table tr[data-evidence] > th {
   box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .lab-telemetry-table tr[aria-current="true"] {
-  background: var(--selected-soft);
+  --lab-table-row-background: var(--selected-soft);
+  background: var(--lab-table-row-background);
   color: var(--selected-ink);
+}
+
+.lab-telemetry-table td[data-over-limit] {
+  color: var(--negative);
+  font-weight: 650;
+}
+
+.lab-table-heading-icon {
+  display: none;
+}
+
+@container telemetry-scroll (min-width: 12rem) {
+  .lab-telemetry-table tr > th:first-child {
+    inset-inline-start: 0;
+  }
+
+  .lab-telemetry-table thead th:first-child {
+    z-index: 3;
+  }
+
+  .lab-telemetry-table tbody th {
+    background: var(--lab-table-row-background, var(--surface));
+    position: sticky;
+    z-index: 1;
+  }
+}
+
+@container telemetry-scroll (min-width: 40rem) {
+  .lab-table-heading-icon {
+    display: inline-block;
+  }
 }
 
 .lab-table-time {
@@ -1043,6 +1206,10 @@ input.lab-scrubber[type="range"]:focus {
   font-size: 0.9rem;
 }
 
+.lab-check .lab-status {
+  white-space: nowrap;
+}
+
 .lab-check-details {
   background: var(--soft);
   border: 1px solid var(--line);
@@ -1078,6 +1245,18 @@ input.lab-scrubber[type="range"]:focus {
   .lab-evidence-layout {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .lab-parameter-list {
+    --lab-parameter-columns: 2;
+  }
+
+  .lab-parameter-list > :nth-child(3n + 4)::before {
+    display: none;
+  }
+
+  .lab-parameter-list > :nth-child(2n + 3)::before {
+    display: block;
+  }
 }
 
 @container (max-width: 42rem) {
@@ -1106,11 +1285,32 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 @container (max-width: 29rem) {
+  .lab-check {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lab-check .lab-status {
+    justify-self: start;
+  }
+
   .lab-run-controls {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .lab-parameter-list {
+    --lab-parameter-columns: 1;
+  }
+
+  .lab-parameter-list > :not(:first-child)::before {
+    display: block;
+  }
+
+  .lab-state-rows {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .lab-state-row {
+    display: grid;
     gap: 0.15rem;
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1128,7 +1328,7 @@ input.lab-scrubber[type="range"]:focus {
   }
 }
 
-/* Give readings and requirement names the full row when space is tight. */
+/* Give readings the full row and reduce padding when space is tight. */
 @container (max-width: 16rem) {
   .lab-run-controls {
     padding-inline: 0.375rem;
@@ -1138,8 +1338,7 @@ input.lab-scrubber[type="range"]:focus {
     padding-inline: 0.375rem;
   }
 
-  .lab-metrics,
-  .lab-check {
+  .lab-metrics {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -1150,10 +1349,6 @@ input.lab-scrubber[type="range"]:focus {
   .lab-check,
   .lab-check .lab-status {
     padding-inline: 0.25rem;
-  }
-
-  .lab-check .lab-status {
-    justify-self: start;
   }
 }
 

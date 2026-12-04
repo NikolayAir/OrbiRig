@@ -61,8 +61,9 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await expect(summary).toContainText("132,000 J · 36.7% of capacity");
   await lab.getByText("Scenario parameters").click();
   await expect(lab.getByRole("heading", { name: "Telemetry age at delivery (s)" })).toHaveCount(0);
-  await expect(lab.getByText("30 W: base 18 W and payload 12 W")).toBeVisible();
-  await expect(lab.getByText(/In a no-fault run, entering SAFE sheds the 12 W payload and 8 W of base load/)).toBeVisible();
+  await expect(lab.locator(".lab-parameter-list").getByText("60 min", { exact: true })).toBeVisible();
+  await expect(lab.getByText("Base 18 W and payload 12 W", { exact: true })).toBeVisible();
+  await expect(lab.getByText(/In a no-fault run, entering SAFE sheds the 12\sW payload and 8\sW of base load/)).toBeVisible();
   await lab.getByText("Scenario parameters").click();
 
   await profile.selectOption("payload_stuck_on");
@@ -80,6 +81,8 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await expect(compare).toBeChecked();
   await expect(lab.getByText(/Compared with the No fault baseline executed at/)).toContainText("from this session");
   await expect(baselineLine).toBeVisible();
+  await expect(lab.locator(".lab-baseline-note .lab-annotation-icon")).toBeVisible();
+  await expect(lab.locator('.lab-chart .lab-legend-line[data-series="baseline"]')).toHaveCSS("border-block-start-style", "dashed");
   await compare.click();
   await expect(compare).not.toBeChecked();
   await expect(summary).not.toContainText("Baseline");
@@ -171,7 +174,8 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await expect(lab.getByRole("link", { name: "Verification FAIL" })).toBeVisible();
   const identity = lab.getByLabel("Displayed run");
   await expect(identity).toContainText("Stale telemetry");
-  await expect(identity).toContainText(`run ${staleRun.run_id.slice(0, 8)}`);
+  await expect(identity.locator(".lab-run-reference")).toHaveText(`Run ${staleRun.run_id.slice(0, 8)}`);
+  await expect(identity.locator(".lab-run-reference")).toHaveCSS("display", "block");
   await expect(identity).toContainText("Opened from a file and rechecked");
   await expect(identity).toContainText("Completed with 61 telemetry deliveries");
   await lab.getByRole("button", { name: "Play replay" }).click();
@@ -253,10 +257,12 @@ test("replays recorded EPS measurements on the simulation timeline", async ({ pa
   await lab.getByRole("button", { name: "Run simulation" }).click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
   await expect(timings).toHaveValue("3600");
-  await expect(lab.getByText("132,000 J · 36.7% of capacity", { exact: true })).toBeVisible();
+  await expect(lab.getByLabel("Telemetry measured at 60:00")
+    .getByText("132,000 J · 36.7% of capacity", { exact: true })).toBeVisible();
   await timings.press("Home");
   await expect(timings).toHaveValue("0");
-  await expect(lab.getByText("144,000 J · 40.0% of capacity", { exact: true })).toBeVisible();
+  await expect(lab.getByLabel("Telemetry measured at 00:00")
+    .getByText("144,000 J · 40.0% of capacity", { exact: true })).toBeVisible();
   await timings.press("ArrowRight");
   await expect(timings).toHaveAttribute("aria-valuetext", "1 minute elapsed (60 seconds)");
 
@@ -275,9 +281,11 @@ test("keeps requirement names and statuses readable with enlarged text", async (
   const run = lab.getByRole("button", { name: "Run simulation" });
   await run.click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  await expect(lab.getByRole("button", { name: /PWR-001.*PASS/ }).locator(".status-icon")).toBeVisible();
   await lab.getByLabel("Fault profile").selectOption("stale_telemetry");
   await run.click();
   await expect(lab.getByRole("checkbox", { name: "Compare with baseline" })).toBeChecked();
+  await expect(lab.getByRole("button", { name: /PWR-003.*FAIL/ }).locator(".status-icon")).toBeVisible();
 
   const check = lab.getByRole("button", { name: /PWR-001.*UNAVAILABLE/ });
   await check.scrollIntoViewIfNeeded();
@@ -285,11 +293,192 @@ test("keeps requirement names and statuses readable with enlarged text", async (
   const status = check.getByText("UNAVAILABLE", { exact: true });
   await expect(title).toBeInViewport({ ratio: 1 });
   await expect(status).toBeInViewport({ ratio: 1 });
+  await expect(status.locator(".status-icon")).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 
   const intro = lab.getByRole("heading", { name: "Simulation Lab", level: 2 });
   const splitWords = await title.or(status).or(intro).or(run).evaluateAll(wordsSplitAcrossLines);
   expect(splitWords).toEqual([]);
+});
+
+test("keeps a signed baseline difference with its unit at 320px with Large text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  const lab = await openLab(page);
+  await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+  const run = lab.getByRole("button", { name: "Run simulation" });
+  await run.click();
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  await lab.getByLabel("Fault profile").selectOption("payload_stuck_on");
+  await run.click();
+  await lab.getByRole("button", { name: /PWR-004.*FAIL/ }).click();
+
+  const row = lab.getByText("Baseline 10 W (payload 0 W) · Δ +12 W", { exact: true });
+  await expect(row).toBeVisible();
+  const boxes = await row.evaluate(element => {
+    const quantity = "+12\u00a0W";
+    const node = [...element.childNodes].find(child => child.nodeType === Node.TEXT_NODE && child.textContent?.includes(quantity));
+    if (!node?.textContent) return 0;
+    const start = node.textContent.indexOf(quantity);
+    const range = document.createRange();
+    range.setStart(node, start);
+    range.setEnd(node, start + quantity.length);
+    return range.getClientRects().length;
+  });
+  expect(boxes).toBe(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
+test("aligns state tracks, simultaneous events and replay markers across viewport sizes", async ({ page }) => {
+  const lab = await openLab(page);
+  await lab.getByRole("button", { name: "Run simulation" }).click();
+  await lab.getByRole("button", { name: /PWR-004.*PASS/ }).click();
+  const slider = lab.getByRole("slider", { name: "Simulation time" });
+  const timeline = lab.getByRole("figure", { name: "State timeline" });
+  await expect(slider).toHaveValue("2400");
+  await expect(timeline.locator(".lab-state-evidence")).toHaveCount(3);
+  const axis = timeline.locator(".lab-state-axis");
+  await expect(axis.locator("span")).toHaveText(["00:00", "30:00", "60:00"]);
+
+  const size = page.getByRole("combobox", { name: "Text size" });
+  for (const textSize of ["small", "medium", "large"]) {
+    await size.selectOption(textSize);
+    for (const width of [1440, 1024, 768, 640, 480, 390, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      const rows = await timeline.locator(".lab-state-row").evaluateAll(elements => elements.map(row => {
+        const track = row.querySelector(".lab-state-track")!;
+        const bounds = track.getBoundingClientRect();
+        const style = getComputedStyle(track);
+        const label = row.querySelector(".lab-state-label")!.getBoundingClientRect();
+        const cursor = track.querySelector(".lab-state-cursor")!.getBoundingClientRect();
+        const band = track.querySelector(".lab-state-evidence")!.getBoundingClientRect();
+        const transition = track.querySelector('[data-state="safe"], [data-state="off"]')?.getBoundingClientRect();
+        return {
+          left: bounds.left, right: bounds.right, top: bounds.top, bottom: bounds.bottom,
+          timeStart: bounds.left + parseFloat(style.borderLeftWidth),
+          timeEnd: bounds.right - parseFloat(style.borderRightWidth),
+          labelLeft: label.left, labelRight: label.right, labelBottom: label.bottom,
+          cursor: cursor.left + cursor.width / 2, bandLeft: band.left, bandRight: band.right,
+          transition: transition?.left,
+        };
+      }));
+
+      const first = rows[0];
+      const position = (time: number) => first.timeStart + time / 3600 * (first.timeEnd - first.timeStart);
+      const layout = `${width}px with ${textSize} text`;
+      const { left, right } = await axis.evaluate(element => element.getBoundingClientRect().toJSON());
+      expect(left, layout).toBe(first.left);
+      expect(right, layout).toBe(first.right);
+      // The 40:00 SAFE entry and payload shutdown share the selected one-minute delivery slot.
+      for (const row of rows) {
+        expect(row.left, layout).toBe(first.left);
+        expect(row.right, layout).toBe(first.right);
+        expect(row.cursor, layout).toBeCloseTo(position(2400), 1);
+        expect(row.bandLeft, layout).toBeCloseTo(position(2370), 1);
+        expect(row.bandRight, layout).toBeCloseTo(position(2430), 1);
+        if (width <= 480) {
+          expect(row.labelLeft, layout).toBe(row.left);
+          expect(row.labelBottom, layout).toBeLessThan(row.top);
+        } else {
+          expect(row.labelRight, layout).toBeLessThan(row.left);
+          expect(row.labelBottom, layout).toBeLessThanOrEqual(row.bottom);
+        }
+      }
+      expect(rows[1].transition, layout).toBeCloseTo(position(2400), 1);
+      expect(rows[2].transition, layout).toBeCloseTo(position(2400), 1);
+    }
+  }
+
+  await page.setViewportSize({ width: 768, height: 900 });
+  const tracks = timeline.locator(".lab-state-track");
+  const safeMarker = lab.getByRole("button", { name: "SAFE observed at 40:00" });
+  for (const track of await tracks.all()) {
+    await track.click();
+    await expect(slider).toHaveValue("1800");
+    await safeMarker.click();
+    await expect(slider).toHaveValue("2400");
+  }
+});
+
+test("keeps delivery times visible while scrolling and seeks to a supporting row by keyboard", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const lab = await openLab(page);
+  await page.getByRole("combobox", { name: "Color theme" }).selectOption("night");
+  await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+  await lab.getByLabel("Fault profile").selectOption("stale_telemetry");
+  await lab.getByRole("button", { name: "Run simulation" }).click();
+  await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).click();
+  await lab.getByText(/^Telemetry samples/).press("Enter");
+
+  const deliveries = lab.getByRole("region", { name: "Telemetry deliveries" });
+  await page.keyboard.press("Tab");
+  await expect(deliveries).toBeFocused();
+  await expect(deliveries).toHaveCSS("outline-style", "solid");
+  await deliveries.press("ArrowRight");
+  await expect.poll(() => deliveries.evaluate(region => region.scrollLeft)).toBeGreaterThan(0);
+
+  const clean = deliveries.getByRole("cell", { name: "Fresh", exact: true }).first();
+  const withinLimit = deliveries.getByRole("cell", { name: "Stale, within age limit" });
+  const overLimit = deliveries.getByRole("cell", { name: "Stale, over age limit" });
+  await expect(clean.locator("svg")).toHaveCount(0);
+  await expect(withinLimit.locator('svg[aria-hidden="true"]')).toHaveCount(1);
+  await expect(withinLimit).not.toHaveAttribute("data-over-limit");
+  await expect(overLimit.locator('svg[aria-hidden="true"]')).toHaveCount(2);
+  await expect(deliveries.locator("td[data-over-limit]")).toHaveCount(2);
+
+  const supporting = deliveries.getByRole("button", { name: "Show 43:00 in the plots" });
+  await supporting.press("Enter");
+  await expect(supporting).toBeFocused();
+  await expect(lab.getByRole("slider", { name: "Simulation time" })).toHaveValue("2580");
+  await expect(deliveries.locator('tr[aria-current="true"]')).toHaveAttribute("data-evidence", "true");
+
+  const scrollToNetPower = () => deliveries.evaluate(region => {
+    region.scrollLeft = region.scrollWidth;
+    const bounds = region.getBoundingClientRect();
+    const delivered = region.querySelector("thead th:first-child")!.getBoundingClientRect();
+    const current = region.querySelector('tr[aria-current="true"] th')!.getBoundingClientRect();
+    const net = region.querySelector("thead th:last-child")!.getBoundingClientRect();
+    return { left: bounds.left, top: bounds.top, delivered: delivered.left, header: delivered.top,
+      current: current.left, available: net.left - delivered.right };
+  });
+  const pinned = await scrollToNetPower();
+  expect(pinned.delivered).toBeCloseTo(pinned.left, 1);
+  expect(pinned.current).toBeCloseTo(pinned.left, 1);
+  expect(pinned.header).toBeCloseTo(pinned.top, 1);
+  expect(pinned.available).toBeGreaterThan(0);
+
+  await page.setViewportSize({ width: 320, height: 900 });
+  const narrow = await scrollToNetPower();
+  expect(narrow.delivered).toBeLessThan(narrow.left);
+  expect(narrow.header).toBeCloseTo(narrow.top, 1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
+test("keeps a focused delivery below the sticky table headings", async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  const lab = await openLab(page);
+  await page.addStyleTag({ content: ":root { font-size: 200%; }" });
+  await lab.getByRole("button", { name: "Run simulation" }).click();
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  await lab.getByText(/^Telemetry samples/).click();
+
+  const deliveries = lab.getByRole("region", { name: "Telemetry deliveries" });
+  const previous = deliveries.getByRole("button", { name: "Show 41:00 in the plots" });
+  await deliveries.getByRole("button", { name: "Show 42:00 in the plots" }).focus();
+  await previous.evaluate(button => {
+    const region = button.closest('[role="region"]')!;
+    // Put the previous delivery in the part of the scroll area covered by the headings.
+    region.scrollTop += button.getBoundingClientRect().top - region.getBoundingClientRect().top - 3;
+  });
+  const distanceFromHeading = () => previous.evaluate(button => {
+    const heading = button.closest("table")!.querySelector("thead th")!;
+    return button.getBoundingClientRect().top - heading.getBoundingClientRect().bottom;
+  });
+
+  expect(await distanceFromHeading()).toBeLessThan(0);
+  const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  await page.keyboard.press(`Shift+${tab}`);
+  await expect(previous).toBeFocused();
+  await expect.poll(distanceFromHeading).toBeGreaterThanOrEqual(0);
 });
 
 for (const { width, scale, columns } of [
@@ -381,7 +570,9 @@ test("keeps Lab controls usable with enlarged text and exposes help by keyboard"
   await expect(terminal).toBeInViewport();
 });
 
-for (const width of [390, 1440]) {
+for (const { width, parameterColumns } of [
+  { width: 390, parameterColumns: 1 }, { width: 768, parameterColumns: 2 }, { width: 1440, parameterColumns: 3 },
+]) {
   test(`Lab results stay readable at ${width}px in every theme and text size`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const lab = await openLab(page);
@@ -390,24 +581,70 @@ for (const width of [390, 1440]) {
     await lab.getByLabel("Fault profile").selectOption("stale_telemetry");
     await lab.getByRole("button", { name: "Run simulation" }).click();
     await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).click();
+    await lab.getByText("Scenario parameters", { exact: true }).click();
     await lab.getByText(/^Telemetry samples/).click();
+    const metricIcons = lab.locator(".lab-metric-icon");
+    const metaIcons = lab.locator(".lab-meta-icon");
+    await expect(metricIcons).toHaveCount(5);
+    await expect(metaIcons).toHaveCount(5);
+    await expect(lab.locator('.lab-section-icon[aria-hidden="true"][focusable="false"]')).toHaveCount(7);
+    const parameters = lab.locator(".lab-parameter-list");
+    await expect(parameters.locator('dt svg[aria-hidden="true"][focusable="false"]')).toHaveCount(9);
+    await expect(lab.getByRole("heading", { name: "Model assumptions and limitations" })).toBeVisible();
+    const rowStarts = Array.from({ length: Math.ceil(9 / parameterColumns) - 1 }, (_, i) => (i + 1) * parameterColumns);
+    const eclipseLegend = lab.getByRole("list", { name: "Timeline markers" })
+      .getByText("Eclipse 10:00–50:00", { exact: true });
+    await expect(eclipseLegend.locator('svg[aria-hidden="true"][focusable="false"]')).toHaveCount(1);
+    const eclipseTrack = lab.locator('.lab-state-segment[data-state="eclipse"]');
+    const tableHeadings = lab.locator('.lab-table-heading-icon[aria-hidden="true"][focusable="false"]');
+    await expect(tableHeadings).toHaveCount(5);
+    if (width === 390) await expect(tableHeadings.first()).toBeHidden();
+    if (width === 1440) await expect(tableHeadings.first()).toBeVisible();
 
     const theme = page.getByRole("combobox", { name: "Color theme" });
     const size = page.getByRole("combobox", { name: "Text size" });
     const readable = [
       ".lab-metric-flag", ".lab-metrics .lab-metric-value", ".lab-metric-baseline", ".lab-sample-status, .lab-held-note",
       '.lab-status[data-status="UNAVAILABLE"]', '.lab-status[data-status="FAIL"]', ".lab-compare-toggle",
-      '.lab-state-segment[data-state="eclipse"] > span', '.lab-state-segment[data-state="sunlight"] > span',
+      ".lab-state-axis", '.lab-state-segment[data-state="eclipse"] > span', '.lab-state-segment[data-state="sunlight"] > span',
+      ".lab-timeline-key > li:first-child",
+      ".lab-parameter-list dt", ".lab-parameter-value", ".lab-parameter-detail", ".lab-model-notes h4", ".lab-model-notes p",
       '.lab-telemetry-table tr[data-fresh="false"] td', '.lab-telemetry-table tr[aria-current="true"] td',
-      ".lab-run-identity dd", ".lab-sample-links .lab-muted",
+      ".lab-run-identity dt", ".lab-run-identity dd", ".lab-run-reference", ".lab-metrics dt", ".lab-sample-links .lab-muted",
     ];
-    for (const [palette, scheme] of [["day", "light"], ["night", "dark"], ["system", "dark"]] as const) {
+    for (const [palette, scheme] of [["day", "light"], ["night", "dark"], ["system", "light"], ["system", "dark"]] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       await theme.selectOption(palette);
       await expect(page.locator("html")).toHaveAttribute("data-theme", scheme === "dark" ? "night" : "day");
       for (const textSize of ["small", "medium", "large"]) {
         await size.selectOption(textSize);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        const layout = await parameters.evaluate(list => ({
+          columns: getComputedStyle(list).gridTemplateColumns.split(" ").length,
+          width: list.getBoundingClientRect().width,
+          dividers: [...list.children].flatMap((item, index) => {
+            const rule = getComputedStyle(item, "::before");
+            return rule.display === "block"
+              ? [{ index, width: parseFloat(rule.inlineSize), thickness: rule.borderBlockStartWidth }]
+              : [];
+          }),
+        }));
+        expect(layout.columns).toBe(parameterColumns);
+        expect(layout.dividers.map(divider => divider.index)).toEqual(rowStarts);
+        for (const divider of layout.dividers) {
+          expect(divider.width).toBeCloseTo(layout.width, 1);
+          expect(divider.thickness).toBe("1px");
+        }
+        const metricSize = await metricIcons.first().evaluate(icon => ({
+          width: icon.getBoundingClientRect().width,
+          label: parseFloat(getComputedStyle(icon.parentElement!).fontSize),
+        }));
+        const metaSize = await metaIcons.first().evaluate(icon => icon.getBoundingClientRect().width);
+        expect(Math.abs(metricSize.width - metricSize.label)).toBeLessThan(0.1);
+        expect(metaSize).toBeGreaterThan(0);
+        expect(metaSize).toBeLessThan(metricSize.width);
+        const eclipseShade = await eclipseTrack.evaluate(segment => getComputedStyle(segment).backgroundColor);
+        await expect(lab.locator(".lab-eclipse-band").first()).toHaveCSS("fill", eclipseShade);
         for (const selector of readable) {
           const ratios = await lab.locator(selector).evaluateAll(visibleTextContrast);
           // Narrow timeline segments leave their labels out on phones.

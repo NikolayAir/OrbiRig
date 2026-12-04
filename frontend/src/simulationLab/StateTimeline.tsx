@@ -1,5 +1,6 @@
 import { type MouseEvent, useId } from "react";
 
+import { OutlineIcon } from "../OutlineIcon";
 import type { ScenarioConfiguration, TelemetrySample } from "./contract";
 import { NUMBER, formatSigned, isFresh, timeLabel } from "./format";
 
@@ -56,29 +57,32 @@ export function StateTimeline({ configuration, samples, selectedTime, evidenceTi
   const titleId = useId();
   const { duration_s: durationS, sample_period_s: intervalS } = configuration;
   const percent = (time: number) => `${time / durationS * 100}%`;
+  const intervalPosition = (start: number, end: number) => ({ left: percent(start), width: percent(end - start) });
+  const halfStep = intervalS / 2;
   const rows = [
-    { name: "Illumination", source: "scenario", segments: illuminationSegments(configuration) },
+    { name: "Illumination", icon: "sun", source: "scenario", segments: illuminationSegments(configuration) },
     {
-      name: "Operating mode", source: "observed",
+      name: "Operating mode", icon: "shield", source: "observed",
       segments: observedSegments(samples, sample => ({ state: sample.mode.toLowerCase(), label: sample.mode })),
     },
     {
-      name: "Payload", source: "observed",
+      name: "Payload", icon: "cpu", source: "observed",
       segments: observedSegments(samples, sample => payloadState(sample.payload_power_w)),
     },
-  ];
+  ] as const;
 
   function seekFromTrack(event: MouseEvent<HTMLDivElement>) {
-    const rect = event.currentTarget.getBoundingClientRect();
-    if (!rect.width) return;
-    const fraction = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    const track = event.currentTarget;
+    if (!track.clientWidth) return;
+    const x = event.clientX - track.getBoundingClientRect().left - track.clientLeft;
+    const fraction = Math.max(0, Math.min(1, x / track.clientWidth));
     onSeek(Math.round(fraction * durationS / intervalS) * intervalS);
   }
 
   return (
     <figure className="lab-chart lab-state-timeline" aria-labelledby={titleId}>
       <figcaption className="lab-chart-caption">
-        <h4 id={titleId}>State timeline</h4>
+        <h4 id={titleId}><OutlineIcon name="layers" className="lab-section-icon" />State timeline</h4>
         <p className="lab-muted">
           Illumination follows the scenario. Mode and payload come from fresh measurements, and each applies until
           the next delivery.
@@ -87,7 +91,9 @@ export function StateTimeline({ configuration, samples, selectedTime, evidenceTi
       <div className="lab-state-rows">
         {rows.map(row => (
           <div className="lab-state-row" key={row.name}>
-            <span className="lab-state-label">{row.name}</span>
+            <span className="lab-state-label">
+              <OutlineIcon name={row.icon} className="lab-state-icon" />{row.name}
+            </span>
             <p className="visually-hidden">
               {row.name} ({row.source}):{" "}
               {row.segments.map(segment => `${segment.label} ${timeLabel(segment.start)}–${timeLabel(segment.end)}`)
@@ -97,18 +103,21 @@ export function StateTimeline({ configuration, samples, selectedTime, evidenceTi
               {row.segments.map(segment => (
                 <span key={segment.start} className="lab-state-segment" data-state={segment.state}
                   title={`${segment.label}, ${timeLabel(segment.start)}–${timeLabel(segment.end)}`}
-                  style={{ left: percent(segment.start), width: percent(segment.end - segment.start) }}>
+                  style={intervalPosition(segment.start, segment.end)}>
                   {(segment.end - segment.start) / durationS >= 0.08 && <span>{segment.label}</span>}
                 </span>
               ))}
               {evidenceTimes.map(time => (
                 <span key={time} className="lab-state-evidence"
-                  style={{ left: percent(Math.max(0, time - intervalS / 2)), width: percent(intervalS) }} />
+                  style={intervalPosition(Math.max(0, time - halfStep), Math.min(durationS, time + halfStep))} />
               ))}
               <span className="lab-state-cursor" style={{ left: percent(selectedTime) }} />
             </div>
           </div>
         ))}
+        <div className="lab-state-axis" aria-hidden="true">
+          {[0, durationS / 2, durationS].map(time => <span key={time}>{timeLabel(time)}</span>)}
+        </div>
       </div>
     </figure>
   );

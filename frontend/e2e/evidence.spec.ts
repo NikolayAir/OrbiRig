@@ -38,7 +38,7 @@ function field(scope: Locator, label: string): Locator {
 async function expectOutcome(scope: Locator, label: string, outcome: string) {
   const badge = scope.locator(".outcome-badge").filter({ hasText: `${label}: ${outcome}` });
   await expect(badge).toBeVisible();
-  await expect(badge.locator('[aria-hidden="true"]')).toHaveText(outcome);
+  await expect(badge.getByText(outcome, { exact: true })).toBeVisible();
 }
 
 async function expectChecks(scope: Locator, expected: readonly Check[]) {
