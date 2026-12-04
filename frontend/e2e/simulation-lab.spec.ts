@@ -281,9 +281,11 @@ test("keeps requirement names and statuses readable with enlarged text", async (
   const run = lab.getByRole("button", { name: "Run simulation" });
   await run.click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  await expect(lab.getByRole("button", { name: /PWR-001.*PASS/ }).locator(".status-icon")).toBeVisible();
   await lab.getByLabel("Fault profile").selectOption("stale_telemetry");
   await run.click();
   await expect(lab.getByRole("checkbox", { name: "Compare with baseline" })).toBeChecked();
+  await expect(lab.getByRole("button", { name: /PWR-003.*FAIL/ }).locator(".status-icon")).toBeVisible();
 
   const check = lab.getByRole("button", { name: /PWR-001.*UNAVAILABLE/ });
   await check.scrollIntoViewIfNeeded();
@@ -291,6 +293,7 @@ test("keeps requirement names and statuses readable with enlarged text", async (
   const status = check.getByText("UNAVAILABLE", { exact: true });
   await expect(title).toBeInViewport({ ratio: 1 });
   await expect(status).toBeInViewport({ ratio: 1 });
+  await expect(status.locator(".status-icon")).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 
   const intro = lab.getByRole("heading", { name: "Simulation Lab", level: 2 });

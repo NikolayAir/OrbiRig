@@ -1860,17 +1860,12 @@ button:disabled,
   letter-spacing: 0.06em;
   line-height: 1.2;
   padding: 0.3rem 0.5rem;
+  white-space: nowrap;
 }
 
 .result-title > .outcome-badge {
   font-size: 1.0625rem;
   padding: 0.6rem 0.75rem;
-}
-
-@container workflow-result (max-width: 16rem) {
-  .outcome-badge .status-icon {
-    display: none;
-  }
 }
 
 .outcome-badge[data-outcome="PASS"] {
@@ -2441,9 +2436,15 @@ a[target="_blank"] {
   }
 }
 
-/* Keep Expected and Actual together; move the result badge onto its own row. */
-@media (max-width: 28rem) {
+/* Move the complete result badge below the values when the result panel is narrow. */
+@container workflow-result (max-width: 24rem) {
+  .invariant-results > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .invariant-values {
+    display: grid;
+    gap: 0.75rem;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 

@@ -316,6 +316,7 @@ for (const { width, scale, inline } of [
     await verify(page, "browser-execution", "nominal_to_safe_mode", evidence);
     const result = resultRegion(page);
     await expect(result.getByText(`Verification outcome: ${outcome}`)).toBeVisible();
+    await expect(result.locator(".outcome-badge .status-icon").filter({ visible: true })).toHaveCount(5);
     await expect(downloadButton(page)).toBeVisible();
 
     // Read DOMRects together. Firefox can round a 44px control down in boundingBox().

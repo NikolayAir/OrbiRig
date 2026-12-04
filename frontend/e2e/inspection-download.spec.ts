@@ -44,6 +44,7 @@ async function expectResultLayout(result: Locator, width: number, stacked: boole
       pageWidth: document.documentElement.scrollWidth,
     };
   });
+  if (badge) await expect(result.locator(".result-title > .outcome-badge .status-icon")).toBeVisible();
   expect(pageWidth).toBe(width);
   expect(action.width).toBeGreaterThanOrEqual(44);
   expect(action.height).toBeGreaterThanOrEqual(44);
@@ -143,6 +144,7 @@ for (const [type, endpoint, heading, example, outcome, width] of [
       await page.setViewportSize({ width: 320, height: 900 });
       await enlargeNightText(page);
       await expectResultLayout(result, 320, true);
+      await expect(result.locator(".sequence-member .outcome-badge .status-icon").first()).toBeVisible();
     }
     await expect(action).toBeEnabled();
     expect(requests).toHaveLength(2);
@@ -176,6 +178,28 @@ for (const [type, stackedWidth, inlineWidth] of [
     }
   });
 }
+
+test("keeps sequence check status badges clear of observed values with enlarged text", async ({ page }) => {
+  await page.setViewportSize({ width: 600, height: 900 });
+  await page.goto("/");
+  await enlargeNightText(page);
+  await page.addStyleTag({ content: ':root { font-family: Verdana, "DejaVu Sans", sans-serif; }' });
+  await page.getByRole("button", { name: "Show Inspect evidence" }).click();
+  await page.getByRole("radio", { name: "Verified execution sequence", exact: true }).check();
+  await chooseExample(page, "Failing example");
+  await page.getByRole("button", { name: "Inspect evidence", exact: true }).click();
+
+  const result = page.getByRole("region", { name: "Verified execution sequence", exact: true });
+  await result.getByRole("button", { name: /^Show details for member/ }).first().click();
+  const check = result.locator(".sequence-member-details .invariant-values").first();
+  await expect(check.locator(".outcome-badge .status-icon")).toBeVisible();
+  const { actualBottom, badgeTop } = await check.evaluate(values => ({
+    actualBottom: values.querySelector("div:nth-child(2) dd")!.getBoundingClientRect().bottom,
+    badgeTop: values.querySelector(".outcome-badge")!.getBoundingClientRect().top,
+  }));
+  expect(badgeTop).toBeGreaterThanOrEqual(actualBottom);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(600);
+});
 
 test.describe("Inspect evidence download by touch", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
