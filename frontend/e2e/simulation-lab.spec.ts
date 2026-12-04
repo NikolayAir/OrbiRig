@@ -450,6 +450,34 @@ test("keeps delivery times visible while scrolling and seeks to a supporting row
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
 
+test("keeps a focused delivery below the sticky table headings", async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  const lab = await openLab(page);
+  await page.addStyleTag({ content: ":root { font-size: 200%; }" });
+  await lab.getByRole("button", { name: "Run simulation" }).click();
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  await lab.getByText(/^Telemetry samples/).click();
+
+  const deliveries = lab.getByRole("region", { name: "Telemetry deliveries" });
+  const previous = deliveries.getByRole("button", { name: "Show 41:00 in the plots" });
+  await deliveries.getByRole("button", { name: "Show 42:00 in the plots" }).focus();
+  await previous.evaluate(button => {
+    const region = button.closest('[role="region"]')!;
+    // Put the previous delivery in the part of the scroll area covered by the headings.
+    region.scrollTop += button.getBoundingClientRect().top - region.getBoundingClientRect().top - 3;
+  });
+  const distanceFromHeading = () => previous.evaluate(button => {
+    const heading = button.closest("table")!.querySelector("thead th")!;
+    return button.getBoundingClientRect().top - heading.getBoundingClientRect().bottom;
+  });
+
+  expect(await distanceFromHeading()).toBeLessThan(0);
+  const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  await page.keyboard.press(`Shift+${tab}`);
+  await expect(previous).toBeFocused();
+  await expect.poll(distanceFromHeading).toBeGreaterThanOrEqual(0);
+});
+
 for (const { width, scale, columns } of [
   { width: 1440, scale: 100, columns: 3 },
   { width: 1024, scale: 100, columns: 3 },

@@ -1032,6 +1032,8 @@ input.lab-scrubber[type="range"]:focus {
   container: telemetry-scroll / inline-size;
   max-block-size: 26rem;
   overflow: auto;
+  /* Keep the focused delivery below the sticky headings. */
+  scroll-padding-block-start: 2rem;
 }
 
 .lab-table-scroll:focus-visible {
