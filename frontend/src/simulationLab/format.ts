@@ -18,8 +18,13 @@ export function formatSigned(value: number, unit: string, format = (amount: numb
   return `${value > 0 ? "+" : "−"}${format(Math.abs(value))}${UNIT_SPACE}${unit}`;
 }
 
-export const formatSignedWh = (energyJ: number) =>
-  formatSigned(energyJ, "Wh", amount => ONE_DECIMAL.format(energyWh(amount)));
+export function formatEnergyDifference(energyJ: number) {
+  const wh = energyWh(energyJ);
+  // Below half a tenth of a Wh, one decimal place would hide the difference.
+  return Math.abs(wh) < 0.05
+    ? formatSigned(energyJ, "J")
+    : formatSigned(wh, "Wh", amount => ONE_DECIMAL.format(amount));
+}
 
 export function timeLabel(seconds: number) {
   const minutes = Math.floor(seconds / 60);

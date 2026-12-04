@@ -26,6 +26,8 @@ Use **Fault profile** to choose a normal run or a problem for the simulator to r
 
 For the selected time, the telemetry summary shows battery energy in Wh with the exact joule value and percentage of capacity, the operating mode, solar generation, total load split into base load and payload, and net power. In the power plot, the base load and payload bands add up to the total load line. A stale delivery repeats an earlier measurement: the Lab shows its age, marks its values as repeated, leaves a gap in the plots and does not calculate baseline differences from it. **Scenario parameters** lists the timeline, battery values, power levels and telemetry age limit recorded in the run evidence.
 
+Small energy differences from the baseline that would round to 0.0 Wh are shown in joules.
+
 The state timeline shows illumination from the scenario and the operating mode and payload power from fresh measurements. The payload track shows **Off** at zero power and displays any other recorded value. Intervals that begin with a stale delivery appear as not observed. When a run contains stale deliveries, a telemetry age plot shows each delivery's measurement age against the limit. **Telemetry samples** lists every delivery with its measurement time, age, status and values. Choosing a delivery time moves the replay there.
 
 With the telemetry table focused, use the Left and Right arrow keys to scroll through its columns. The headings stay visible when you scroll down. On wider layouts, the **Delivered** column stays visible as you scroll across the values.

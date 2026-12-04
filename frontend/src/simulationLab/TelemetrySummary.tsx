@@ -1,7 +1,8 @@
 import { OutlineIcon, type OutlineIconName } from "../OutlineIcon";
 import type { ScenarioConfiguration, TelemetrySample } from "./contract";
 import {
-  ageS, formatJ, formatPercent, formatSigned, formatSignedWh, formatW, formatWh, isFresh, netPowerW, timeLabel, totalLoadW,
+  ageS, formatEnergyDifference, formatJ, formatPercent, formatSigned, formatW, formatWh, isFresh,
+  netPowerW, timeLabel, totalLoadW,
 } from "./format";
 
 interface TelemetrySummaryProps {
@@ -41,7 +42,7 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
       baseline: base && formatWh(base.battery_energy_j),
       difference: base && {
         value: sample.battery_energy_j - base.battery_energy_j,
-        text: formatSignedWh(sample.battery_energy_j - base.battery_energy_j),
+        text: formatEnergyDifference(sample.battery_energy_j - base.battery_energy_j),
       },
     },
     {

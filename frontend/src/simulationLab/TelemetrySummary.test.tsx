@@ -58,6 +58,17 @@ describe("Telemetry summary", () => {
     expect(screen.getByText("Measured and delivered at 60:00. Final sample of this run.")).toBeVisible();
   });
 
+  it.each([
+    [-1, "−1 J"],
+    [1, "+1 J"],
+    [180, "+0.1 Wh"],
+  ])("shows an energy difference of %i J as %s", (difference, display) => {
+    const sample = { ...nominal, battery_energy_j: nominal.battery_energy_j + difference };
+    render(<TelemetrySummary sample={sample} baselineSample={nominal} configuration={configuration} />);
+
+    expect(metric("Battery energy").getByText(`Baseline 28.3 Wh · Δ ${display}`, { exact: true })).toBeVisible();
+  });
+
   it("marks a repeated measurement and withholds differences from a later baseline", () => {
     const repeated = { ...stuck, t_s: 2_520, sampled_at_s: 2_400, battery_energy_j: 108_000, solar_power_w: 0,
       payload_power_w: 0 };
