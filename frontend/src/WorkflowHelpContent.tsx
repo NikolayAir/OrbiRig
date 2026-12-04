@@ -201,6 +201,7 @@ export function SimulationHelpContent() {
         <li>
           Move <strong>Simulation time</strong> or choose <strong>Play replay</strong> to follow the readings.
           Open <strong>Telemetry samples</strong> and choose a delivery time to move replay there.
+          With the table focused, use the Left and Right arrow keys to scroll through its columns.
         </li>
         <li>
           After a fault run, use <strong>Compare with baseline</strong> to show or hide readings from a matching passing{" "}
