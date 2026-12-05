@@ -87,6 +87,8 @@ Run file versions are independent of the package version. When a released contra
 
 Reopening compares saved values with the reconstructed document. Stored check titles, descriptions, delivery references and diagnostic messages are part of that comparison. Even a wording edit can make a saved file fail validation. Supporting an older version requires reconstructing the document according to that version's contract.
 
+OrbiRig v0.12.0 is the first release with saved EPS run evidence. Early development builds wrote fewer `configuration` fields under schema version `1`. The reader requires the complete configuration above. A fresh run of the same bundled fault profile in v0.12.0 produces a file with those fields.
+
 ## HTTP
 
 Both endpoints accept raw UTF-8 JSON with `Content-Type: application/json`.
