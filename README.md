@@ -161,10 +161,8 @@ The [Python stateful target](docs/stateful-target.md) and optional [C#/.NET 10 t
 
 ## Releases and support
 
-See [GitHub Releases](https://github.com/NikolayAir/OrbiRig/releases) for versioned release notes. Documentation on `main` describes current development; use the documentation at a release tag for that version.
+See [GitHub Releases](https://github.com/NikolayAir/OrbiRig/releases) for release notes. Read the documentation at the matching tag for your version.
 
-For questions and reproducible bugs, use [GitHub Issues](https://github.com/NikolayAir/OrbiRig/issues). Report suspected vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+Use [GitHub Issues](https://github.com/NikolayAir/OrbiRig/issues) for questions and reproducible bugs. Follow [SECURITY.md](SECURITY.md) to report suspected vulnerabilities privately.
 
-## Licence
-
-OrbiRig is available under the [MIT License](LICENSE).
+OrbiRig is licensed under the [MIT License](LICENSE).
