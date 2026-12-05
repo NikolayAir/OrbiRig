@@ -107,12 +107,17 @@ Each launch prints its own directory under `build/allure/`. Replace
 npm --prefix scripts/allure run open -- --host 127.0.0.1 ../../build/allure/run-XXXXXX/report
 ```
 
-In **Results**, open a Simulation Lab case and expand **Collect the simulation and
-its verification evidence** to view the actual JSON. The attachment shows the
-execution status, verification verdict, requirement outcomes and observations.
+In **Results**, choose **Clear filters** if active filters hide the test cases.
+Open a Simulation Lab case and expand **Collect the simulation and its
+verification evidence** to view the JSON. The attachment shows the execution
+status, verification verdict, requirement outcomes and observations.
 The Allure status is the outcome of pytest's assertions. The payload and stale
 telemetry cases pass their tests when verification detects the expected failures.
 The requirement tags identify the requirements those cases directly exercise.
+
+For the independent target round trips, open **Verified Python command sequence**
+or **Verified C# command sequence**. The report includes the sequence once both
+commands have returned observations, even if a subsequent assertion fails.
 
 To compare successive launches, pass `--previous-run run-XXXXXX` before `--` and
 use the same pytest options and environment. A completed report carries up to 20

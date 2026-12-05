@@ -98,6 +98,10 @@ def test_separate_processes_pass_a_round_trip_with_explicit_continuity(target, s
     first = _execute(target, state_file, ScenarioId.NOMINAL_TO_SAFE_MODE, "to-safe")
     assert json.loads(state_file.read_bytes()) == {"operating_mode": "SAFE"}
     second = _execute(target, state_file, ScenarioId.SAFE_TO_NOMINAL_MODE, "to-nominal")
+    sequence = verify_execution_sequence([first, second])
+    saved = serialize_verified_execution_sequence_evidence(sequence)
+    allure_report.attach_json("Verified C# command sequence", saved)
+
     assert json.loads(state_file.read_bytes()) == {"operating_mode": "NOMINAL"}
 
     # Expectations come from the test, never from the target or ReferenceSpacecraft.
@@ -108,7 +112,6 @@ def test_separate_processes_pass_a_round_trip_with_explicit_continuity(target, s
         assert tuple((check.expected, check.actual, check.passed) for check in record.invariant_results) == tuple(
             (value, value, True) for value in expected
         )
-    sequence = verify_execution_sequence([first, second])
     assert sequence.records == (first, second)
     assert sequence.outcome is ExecutionOutcome.PASS
     assert len(sequence.continuity_results) == 1
@@ -117,8 +120,6 @@ def test_separate_processes_pass_a_round_trip_with_explicit_continuity(target, s
     assert boundary.expected_operating_mode is OperatingMode.SAFE
     assert boundary.observed_operating_mode is OperatingMode.SAFE
     assert boundary.passed is True
-    saved = serialize_verified_execution_sequence_evidence(sequence)
-    allure_report.attach_json("Verified C# command sequence", saved)
     assert deserialize_verified_execution_sequence_evidence(saved) == sequence
 
 
