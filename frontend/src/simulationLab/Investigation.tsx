@@ -32,6 +32,7 @@ interface InvestigationProps {
 const REPLAY_STEP_MS = 200;
 
 const storedWh = (sample: TelemetrySample) => energyWh(sample.battery_energy_j);
+const plottedLoadW = (sample: TelemetrySample) => Number(totalLoadW(sample));
 
 function elapsedText(seconds: number) {
   const minutes = seconds / 60;
@@ -93,15 +94,15 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
   const powerSeries: ChartSeries[] = [
     { kind: "band", label: "Base load", tone: "base", samples: run.samples, value: value => value.base_load_w,
       lowerValue: () => 0 },
-    { kind: "band", label: "Payload", tone: "payload", samples: run.samples, value: totalLoadW,
+    { kind: "band", label: "Payload", tone: "payload", samples: run.samples, value: plottedLoadW,
       lowerValue: value => value.base_load_w },
     { kind: "line", label: "Solar generation", tone: "solar", samples: run.samples, value: value => value.solar_power_w,
       stepped: true },
-    { kind: "line", label: "Total load", tone: "load", samples: run.samples, value: totalLoadW, stepped: true },
+    { kind: "line", label: "Total load", tone: "load", samples: run.samples, value: plottedLoadW, stepped: true },
   ];
   if (comparison) {
     powerSeries.push({ kind: "line", label: "Baseline total load", tone: "baseline-load", samples: comparison.samples,
-      value: totalLoadW, stepped: true });
+      value: plottedLoadW, stepped: true });
   }
 
   useEffect(() => {

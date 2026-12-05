@@ -2,7 +2,7 @@ import type { KeyboardEvent } from "react";
 
 import { OutlineIcon, StatusIcon } from "../OutlineIcon";
 import type { ScenarioConfiguration, TelemetrySample } from "./contract";
-import { NUMBER, ageS, energyWh, formatSigned, isFresh, netPowerW, timeLabel, totalLoadW } from "./format";
+import { NUMBER, ageS, formatSigned, formatWhValue, isFresh, netPowerW, timeLabel, totalLoadW } from "./format";
 
 interface TelemetryTableProps {
   configuration: ScenarioConfiguration;
@@ -11,8 +11,6 @@ interface TelemetryTableProps {
   evidenceTimes: readonly number[];
   onSeek: (time: number) => void;
 }
-
-const ONE_DECIMAL = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 function scrollDeliveries(event: KeyboardEvent<HTMLDivElement>) {
   const { currentTarget, target, key } = event;
@@ -82,12 +80,12 @@ export function TelemetryTable({ configuration, samples, selectedTime, evidenceT
                       : <><OutlineIcon name="clock" className="status-icon" />Stale, within age limit</>}
                   </td>
                   <td>{sample.mode}</td>
-                  <td>{ONE_DECIMAL.format(energyWh(sample.battery_energy_j))}</td>
+                  <td>{formatWhValue(sample.battery_energy_j)}</td>
                   <td>{NUMBER.format(sample.battery_energy_j)}</td>
                   <td>{sample.solar_power_w}</td>
                   <td>{sample.base_load_w}</td>
                   <td>{sample.payload_power_w}</td>
-                  <td>{totalLoadW(sample)}</td>
+                  <td>{totalLoadW(sample).toString()}</td>
                   <td>{formatSigned(netPowerW(sample), "").trim()}</td>
                 </tr>
               );

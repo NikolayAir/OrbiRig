@@ -58,6 +58,51 @@ describe("Telemetry summary", () => {
     expect(screen.getByText("Measured and delivered at 60:00. Final sample of this run.")).toBeVisible();
   });
 
+  it.each([
+    [-1, "−1 J"],
+    [1, "+1 J"],
+    [179, "+179 J"],
+    [180, "+0.1 Wh"],
+    [-180, "−0.1 Wh"],
+  ])("shows an energy difference of %i J as %s", (difference, display) => {
+    const sample = { ...nominal, battery_energy_j: nominal.battery_energy_j + difference };
+    render(<TelemetrySummary sample={sample} baselineSample={nominal} configuration={configuration} />);
+
+    expect(metric("Battery energy").getByText(`Baseline 28.3 Wh · Δ ${display}`, { exact: true })).toBeVisible();
+  });
+
+  it("rounds a large battery difference to the correct tenth of a watt-hour", () => {
+    const sample = { ...nominal, battery_energy_j: -9_007_199_254_740_659 };
+    render(<TelemetrySummary sample={sample} baselineSample={nominal} configuration={configuration} />);
+
+    // The exact difference is one joule below the boundary for rounding up in magnitude.
+    expect(metric("Battery energy").getByText("Baseline 28.3 Wh · Δ −2,501,999,793,011.8 Wh")).toBeVisible();
+  });
+
+  it.each([
+    [9_007_199_254_740_779, ""],
+    [-9_007_199_254_740_779, "-"],
+  ])("rounds the stored energy and capacity percentage for %i J", (energyJ, sign) => {
+    const sample = { ...nominal, battery_energy_j: energyJ };
+    render(<TelemetrySummary sample={sample} baselineSample={undefined} configuration={configuration} />);
+
+    expect(metric("Battery energy").getByText(`${sign}2,501,999,792,983.5 Wh`)).toBeVisible();
+    expect(metric("Battery energy").getByText(
+      `${sign}9,007,199,254,740,779 J · ${sign}2,501,999,792,983.5% of capacity`,
+    )).toBeVisible();
+  });
+
+  it("keeps total load, net power and their baseline differences exact for large integer readings", () => {
+    const sample = { ...nominal, solar_power_w: Number.MAX_SAFE_INTEGER, base_load_w: Number.MAX_SAFE_INTEGER,
+      payload_power_w: 2 };
+    render(<TelemetrySummary sample={sample} baselineSample={nominal} configuration={configuration} />);
+
+    expect(metric("Total load").getByText("9007199254740993 W", { exact: true })).toBeVisible();
+    expect(metric("Total load").getByText("Baseline 10 W (payload 0 W) · Δ +9,007,199,254,740,983 W")).toBeVisible();
+    expect(metric("Net power").getByText("−2 W", { exact: true })).toBeVisible();
+    expect(metric("Net power").getByText("Baseline +50 W · Δ −52 W")).toBeVisible();
+  });
+
   it("marks a repeated measurement and withholds differences from a later baseline", () => {
     const repeated = { ...stuck, t_s: 2_520, sampled_at_s: 2_400, battery_energy_j: 108_000, solar_power_w: 0,
       payload_power_w: 0 };

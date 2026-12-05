@@ -1,25 +1,46 @@
 import type { TelemetrySample } from "./contract";
 
 export const NUMBER = new Intl.NumberFormat("en-GB");
-const ONE_DECIMAL = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const JOULES_PER_WH = 3_600;
+const JOULES_PER_TENTH_WH = BigInt(JOULES_PER_WH / 10);
 // A displayed quantity and its unit belong on the same line.
 const UNIT_SPACE = "\u00a0";
 
-export const energyWh = (energyJ: number) => energyJ / JOULES_PER_WH;
-export const formatWh = (energyJ: number) => `${ONE_DECIMAL.format(energyWh(energyJ))}${UNIT_SPACE}Wh`;
-export const formatJ = (energyJ: number) => `${NUMBER.format(energyJ)}${UNIT_SPACE}J`;
-export const formatW = (powerW: number) => `${powerW}${UNIT_SPACE}W`;
-export const formatPercent = (part: number, whole: number) => `${ONE_DECIMAL.format(part / whole * 100)}%`;
-
-// Use a true minus sign so negative values read correctly in assistive technology and print.
-export function formatSigned(value: number, unit: string, format = (amount: number) => NUMBER.format(amount)) {
-  if (value === 0) return `0${UNIT_SPACE}${unit}`;
-  return `${value > 0 ? "+" : "−"}${format(Math.abs(value))}${UNIT_SPACE}${unit}`;
+function roundMagnitude(numerator: bigint, denominator: bigint) {
+  const magnitude = numerator < 0n ? -numerator : numerator;
+  return (magnitude + denominator / 2n) / denominator;
 }
 
-export const formatSignedWh = (energyJ: number) =>
-  formatSigned(energyJ, "Wh", amount => ONE_DECIMAL.format(energyWh(amount)));
+function formatTenths(tenths: bigint, signedValue = 0) {
+  const sign = signedValue < 0 || Object.is(signedValue, -0) ? "-" : "";
+  return `${sign}${NUMBER.format(tenths / 10n)}.${tenths % 10n}`;
+}
+
+export const energyWh = (energyJ: number) => energyJ / JOULES_PER_WH;
+export const formatWhValue = (energyJ: number) =>
+  formatTenths(roundMagnitude(BigInt(energyJ), JOULES_PER_TENTH_WH), energyJ);
+export const formatWh = (energyJ: number) => `${formatWhValue(energyJ)}${UNIT_SPACE}Wh`;
+export const formatJ = (energyJ: number) => `${NUMBER.format(energyJ)}${UNIT_SPACE}J`;
+export const formatW = (powerW: number | bigint) => `${powerW}${UNIT_SPACE}W`;
+export const formatPercent = (part: number, whole: number) =>
+  `${formatTenths(roundMagnitude(BigInt(part) * 1_000n, BigInt(whole)), part)}%`;
+
+// Use a true minus sign so negative values read correctly in assistive technology and print.
+export function formatSigned(
+  value: number | bigint,
+  unit: string,
+  format = (amount: number | bigint) => NUMBER.format(amount),
+) {
+  if (value === 0 || value === 0n) return `0${UNIT_SPACE}${unit}`;
+  const negative = value < 0;
+  return `${negative ? "−" : "+"}${format(negative ? -value : value)}${UNIT_SPACE}${unit}`;
+}
+
+export function formatEnergyDifference(energyJ: bigint) {
+  const tenthsWh = roundMagnitude(energyJ, JOULES_PER_TENTH_WH);
+  if (tenthsWh === 0n) return formatSigned(energyJ, "J");
+  return formatSigned(energyJ, "Wh", () => formatTenths(tenthsWh));
+}
 
 export function timeLabel(seconds: number) {
   const minutes = Math.floor(seconds / 60);
@@ -28,5 +49,6 @@ export function timeLabel(seconds: number) {
 
 export const isFresh = (sample: TelemetrySample) => sample.sampled_at_s === sample.t_s;
 export const ageS = (sample: TelemetrySample) => sample.t_s - sample.sampled_at_s;
-export const totalLoadW = (sample: TelemetrySample) => sample.base_load_w + sample.payload_power_w;
-export const netPowerW = (sample: TelemetrySample) => sample.solar_power_w - totalLoadW(sample);
+// Each field is a safe integer, but adding or subtracting readings can exceed that range.
+export const totalLoadW = (sample: TelemetrySample) => BigInt(sample.base_load_w) + BigInt(sample.payload_power_w);
+export const netPowerW = (sample: TelemetrySample) => BigInt(sample.solar_power_w) - totalLoadW(sample);

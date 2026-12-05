@@ -104,4 +104,26 @@ describe("Telemetry table", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show 04:00 in the plots" }));
     expect(onSeek).toHaveBeenCalledWith(240);
   });
+
+  it("keeps the derived power columns exact for large integer readings", () => {
+    const reading = { ...samples[0], solar_power_w: Number.MAX_SAFE_INTEGER, base_load_w: Number.MAX_SAFE_INTEGER,
+      payload_power_w: 2 };
+    render(<TelemetryTable configuration={configuration} samples={[reading]} selectedTime={0}
+      evidenceTimes={[]} onSeek={() => undefined} />);
+
+    const cells = screen.getAllByRole("cell");
+    expect(cells.at(-2)?.textContent).toBe("9007199254740993");
+    expect(cells.at(-1)?.textContent).toBe("−2");
+  });
+
+  it("rounds a large battery reading to the correct tenth of a watt-hour", () => {
+    const reading = { ...samples[0], battery_energy_j: 9_007_199_254_740_779 };
+    render(<TelemetryTable configuration={configuration} samples={[reading]} selectedTime={0}
+      evidenceTimes={[]} onSeek={() => undefined} />);
+
+    fireEvent.click(screen.getByText(/^Telemetry samples/, { selector: "summary" }));
+
+    expect(screen.getByRole("cell", { name: "2,501,999,792,983.5" })).toBeVisible();
+    expect(screen.getByRole("cell", { name: "9,007,199,254,740,779" })).toBeVisible();
+  });
 });
