@@ -1,17 +1,29 @@
 import type { TelemetrySample } from "./contract";
 
 export const NUMBER = new Intl.NumberFormat("en-GB");
-const ONE_DECIMAL = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const JOULES_PER_WH = 3_600;
 const JOULES_PER_TENTH_WH = BigInt(JOULES_PER_WH / 10);
 // A displayed quantity and its unit belong on the same line.
 const UNIT_SPACE = "\u00a0";
 
+function roundMagnitude(numerator: bigint, denominator: bigint) {
+  const magnitude = numerator < 0n ? -numerator : numerator;
+  return (magnitude + denominator / 2n) / denominator;
+}
+
+function formatTenths(tenths: bigint, signedValue = 0) {
+  const sign = signedValue < 0 || Object.is(signedValue, -0) ? "-" : "";
+  return `${sign}${NUMBER.format(tenths / 10n)}.${tenths % 10n}`;
+}
+
 export const energyWh = (energyJ: number) => energyJ / JOULES_PER_WH;
-export const formatWh = (energyJ: number) => `${ONE_DECIMAL.format(energyWh(energyJ))}${UNIT_SPACE}Wh`;
+export const formatWhValue = (energyJ: number) =>
+  formatTenths(roundMagnitude(BigInt(energyJ), JOULES_PER_TENTH_WH), energyJ);
+export const formatWh = (energyJ: number) => `${formatWhValue(energyJ)}${UNIT_SPACE}Wh`;
 export const formatJ = (energyJ: number) => `${NUMBER.format(energyJ)}${UNIT_SPACE}J`;
 export const formatW = (powerW: number | bigint) => `${powerW}${UNIT_SPACE}W`;
-export const formatPercent = (part: number, whole: number) => `${ONE_DECIMAL.format(part / whole * 100)}%`;
+export const formatPercent = (part: number, whole: number) =>
+  `${formatTenths(roundMagnitude(BigInt(part) * 1_000n, BigInt(whole)), part)}%`;
 
 // Use a true minus sign so negative values read correctly in assistive technology and print.
 export function formatSigned(
@@ -25,11 +37,9 @@ export function formatSigned(
 }
 
 export function formatEnergyDifference(energyJ: bigint) {
-  const magnitudeJ = energyJ < 0n ? -energyJ : energyJ;
-  // Round in whole joules so a large difference keeps the correct decimal digit.
-  const tenthsWh = (magnitudeJ + JOULES_PER_TENTH_WH / 2n) / JOULES_PER_TENTH_WH;
+  const tenthsWh = roundMagnitude(energyJ, JOULES_PER_TENTH_WH);
   if (tenthsWh === 0n) return formatSigned(energyJ, "J");
-  return formatSigned(energyJ, "Wh", () => `${NUMBER.format(tenthsWh / 10n)}.${tenthsWh % 10n}`);
+  return formatSigned(energyJ, "Wh", () => formatTenths(tenthsWh));
 }
 
 export function timeLabel(seconds: number) {

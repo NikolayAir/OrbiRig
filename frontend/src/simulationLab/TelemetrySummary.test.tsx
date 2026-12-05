@@ -79,6 +79,19 @@ describe("Telemetry summary", () => {
     expect(metric("Battery energy").getByText("Baseline 28.3 Wh · Δ −2,501,999,793,011.8 Wh")).toBeVisible();
   });
 
+  it.each([
+    [9_007_199_254_740_779, ""],
+    [-9_007_199_254_740_779, "-"],
+  ])("rounds the stored energy and capacity percentage for %i J", (energyJ, sign) => {
+    const sample = { ...nominal, battery_energy_j: energyJ };
+    render(<TelemetrySummary sample={sample} baselineSample={undefined} configuration={configuration} />);
+
+    expect(metric("Battery energy").getByText(`${sign}2,501,999,792,983.5 Wh`)).toBeVisible();
+    expect(metric("Battery energy").getByText(
+      `${sign}9,007,199,254,740,779 J · ${sign}2,501,999,792,983.5% of capacity`,
+    )).toBeVisible();
+  });
+
   it("keeps total load, net power and their baseline differences exact for large integer readings", () => {
     const sample = { ...nominal, solar_power_w: Number.MAX_SAFE_INTEGER, base_load_w: Number.MAX_SAFE_INTEGER,
       payload_power_w: 2 };
