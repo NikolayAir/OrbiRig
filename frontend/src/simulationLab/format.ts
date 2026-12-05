@@ -3,6 +3,7 @@ import type { TelemetrySample } from "./contract";
 export const NUMBER = new Intl.NumberFormat("en-GB");
 const ONE_DECIMAL = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const JOULES_PER_WH = 3_600;
+const JOULES_PER_TENTH_WH = BigInt(JOULES_PER_WH / 10);
 // A displayed quantity and its unit belong on the same line.
 const UNIT_SPACE = "\u00a0";
 
@@ -23,12 +24,12 @@ export function formatSigned(
   return `${negative ? "−" : "+"}${format(negative ? -value : value)}${UNIT_SPACE}${unit}`;
 }
 
-export function formatEnergyDifference(energyJ: number) {
-  const wh = energyWh(energyJ);
-  // Below half a tenth of a Wh, one decimal place would hide the difference.
-  return Math.abs(wh) < 0.05
-    ? formatSigned(energyJ, "J")
-    : formatSigned(wh, "Wh", amount => ONE_DECIMAL.format(amount));
+export function formatEnergyDifference(energyJ: bigint) {
+  const magnitudeJ = energyJ < 0n ? -energyJ : energyJ;
+  // Round in whole joules so a large difference keeps the correct decimal digit.
+  const tenthsWh = (magnitudeJ + JOULES_PER_TENTH_WH / 2n) / JOULES_PER_TENTH_WH;
+  if (tenthsWh === 0n) return formatSigned(energyJ, "J");
+  return formatSigned(energyJ, "Wh", () => `${NUMBER.format(tenthsWh / 10n)}.${tenthsWh % 10n}`);
 }
 
 export function timeLabel(seconds: number) {

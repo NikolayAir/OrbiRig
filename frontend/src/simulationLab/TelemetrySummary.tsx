@@ -18,7 +18,7 @@ interface Metric {
   detail?: string;
   baseline?: string;
   // Selected minus baseline; omitted for categories such as the operating mode.
-  difference?: { value: number | bigint; text: string };
+  difference?: { value: bigint; text: string };
 }
 
 function netDirection(netW: bigint) {
@@ -37,6 +37,7 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
   // Compare only two measurements taken at the same simulation time.
   const comparable = baselineSample !== undefined && fresh && isFresh(baselineSample);
   const base = baselineSample;
+  const energyDifferenceJ = base && BigInt(sample.battery_energy_j) - BigInt(base.battery_energy_j);
   const load = totalLoadW(sample);
   const net = netPowerW(sample);
   const metrics: Metric[] = [
@@ -46,9 +47,9 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
       value: formatWh(sample.battery_energy_j),
       detail: `${formatJ(sample.battery_energy_j)} · ${formatPercent(sample.battery_energy_j, configuration.battery_capacity_j)} of capacity`,
       baseline: base && formatWh(base.battery_energy_j),
-      difference: base && {
-        value: sample.battery_energy_j - base.battery_energy_j,
-        text: formatEnergyDifference(sample.battery_energy_j - base.battery_energy_j),
+      difference: energyDifferenceJ === undefined ? undefined : {
+        value: energyDifferenceJ,
+        text: formatEnergyDifference(energyDifferenceJ),
       },
     },
     {

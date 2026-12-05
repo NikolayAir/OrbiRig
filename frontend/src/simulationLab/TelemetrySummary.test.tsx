@@ -61,12 +61,22 @@ describe("Telemetry summary", () => {
   it.each([
     [-1, "−1 J"],
     [1, "+1 J"],
+    [179, "+179 J"],
     [180, "+0.1 Wh"],
+    [-180, "−0.1 Wh"],
   ])("shows an energy difference of %i J as %s", (difference, display) => {
     const sample = { ...nominal, battery_energy_j: nominal.battery_energy_j + difference };
     render(<TelemetrySummary sample={sample} baselineSample={nominal} configuration={configuration} />);
 
     expect(metric("Battery energy").getByText(`Baseline 28.3 Wh · Δ ${display}`, { exact: true })).toBeVisible();
+  });
+
+  it("rounds a large battery difference to the correct tenth of a watt-hour", () => {
+    const sample = { ...nominal, battery_energy_j: -9_007_199_254_740_659 };
+    render(<TelemetrySummary sample={sample} baselineSample={nominal} configuration={configuration} />);
+
+    // The exact difference is one joule below the boundary for rounding up in magnitude.
+    expect(metric("Battery energy").getByText("Baseline 28.3 Wh · Δ −2,501,999,793,011.8 Wh")).toBeVisible();
   });
 
   it("keeps total load, net power and their baseline differences exact for large integer readings", () => {
