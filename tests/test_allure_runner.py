@@ -66,8 +66,24 @@ def test_local_host_and_thread_labels_are_removed(tmp_path: Path) -> None:
     result.write_text(json.dumps({"labels": [
         {"name": "host", "value": "laptop"}, {"name": "thread", "value": "1"}, {"name": "suite", "value": "OrbiRig"},
     ]}), encoding="utf-8")
-    runner.remove_local_labels(tmp_path)
+    runner.prepare_report_results(tmp_path)
     assert json.loads(result.read_text(encoding="utf-8"))["labels"] == [{"name": "suite", "value": "OrbiRig"}]
+
+
+def test_report_results_preserve_distinct_pytest_cases(tmp_path: Path) -> None:
+    payload_parameter = {"name": "payload", "value": "<class 'bytes'>"}
+    for history_id in ("first", "second"):
+        (tmp_path / f"{history_id}-result.json").write_text(json.dumps({
+            "labels": [], "historyId": history_id, "parameters": [payload_parameter],
+        }), encoding="utf-8")
+
+    runner.prepare_report_results(tmp_path)
+
+    for history_id in ("first", "second"):
+        result = json.loads((tmp_path / f"{history_id}-result.json").read_text(encoding="utf-8"))
+        assert result["parameters"] == [
+            payload_parameter, {"name": "pytest history ID", "value": history_id, "mode": "hidden"},
+        ]
 
 
 def test_unusable_report_directory_is_a_preparation_error(

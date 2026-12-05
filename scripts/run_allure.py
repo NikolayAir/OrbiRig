@@ -54,11 +54,17 @@ def previous_history(name: str, environment: dict[str, str]) -> Path:
     return history
 
 
-def remove_local_labels(results: Path) -> None:
-    """Remove the hostname and process labels added by the pytest adapter."""
+def prepare_report_results(results: Path) -> None:
+    """Keep pytest's case identity and remove machine-specific labels."""
     for result_file in results.glob("*-result.json"):
         result = json.loads(result_file.read_text(encoding="utf-8"))
         result["labels"] = [label for label in result["labels"] if label["name"] not in {"host", "thread"}]
+        # Allure Report groups retries by displayed parameters. Distinct
+        # pytest inputs, such as byte strings, can share a display value.
+        parameters = result.get("parameters", [])
+        history_id = result.get("historyId")
+        if parameters and history_id:
+            parameters.append({"name": "pytest history ID", "value": history_id, "mode": "hidden"})
         result_file.write_text(json.dumps(result, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
@@ -124,7 +130,7 @@ def generate_report(run: Path) -> int:
     """Return 0 only when Allure wrote the report for this run."""
     results = run / "results"
     try:
-        remove_local_labels(results)
+        prepare_report_results(results)
         report = subprocess.run(
             ["npm", "--prefix", str(TOOLS), "run", "generate", "--", str(results), "--config", str(run / "allurerc.json")],
             cwd=ROOT, check=False,
