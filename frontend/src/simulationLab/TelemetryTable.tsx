@@ -87,7 +87,7 @@ export function TelemetryTable({ configuration, samples, selectedTime, evidenceT
                   <td>{sample.solar_power_w}</td>
                   <td>{sample.base_load_w}</td>
                   <td>{sample.payload_power_w}</td>
-                  <td>{totalLoadW(sample)}</td>
+                  <td>{totalLoadW(sample).toString()}</td>
                   <td>{formatSigned(netPowerW(sample), "").trim()}</td>
                 </tr>
               );

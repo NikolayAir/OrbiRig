@@ -38,7 +38,7 @@ See the [web-interface guide](docs/web-interface.md) to run it locally or use th
 Open **Simulation Lab** in the browser. Use **Fault profile** to choose a normal run or a problem for the simulator to reproduce.
 
 1. Select **No fault** and choose **Run simulation**. The Lab shows **Verification PASS** for this baseline run.
-2. Select **Payload stuck on** and run again. Choose **Verification FAIL**, then select **Payload shutdown in SAFE**. The check shows an expected draw of 0 W and an observed draw of 12 W.
+2. Select **Payload stuck on** and run again. Choose **Verification FAIL**, then select **Payload shutdown in SAFE**. Replay moves to 40:00, where the check shows an expected draw of 0 W and an observed draw of 12 W. With **Compare with baseline** on, the readings also show 0 W for the passing run at the same delivery time.
 3. Choose **Export run evidence** to save the run or its diagnostic as JSON. Use **Open run evidence** to recheck a saved file and replay the recorded readings of a completed run. Keep the file to reopen the run after closing the page.
 
 ```mermaid
@@ -161,10 +161,8 @@ The [Python stateful target](docs/stateful-target.md) and optional [C#/.NET 10 t
 
 ## Releases and support
 
-See [GitHub Releases](https://github.com/NikolayAir/OrbiRig/releases) for versioned release notes. Documentation on `main` describes current development; use the documentation at a release tag for that version.
+See [GitHub Releases](https://github.com/NikolayAir/OrbiRig/releases) for release notes. Read the documentation at the matching tag for your version.
 
-For questions and reproducible bugs, use [GitHub Issues](https://github.com/NikolayAir/OrbiRig/issues). Report suspected vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+Use [GitHub Issues](https://github.com/NikolayAir/OrbiRig/issues) for questions and reproducible bugs. Follow [SECURITY.md](SECURITY.md) to report suspected vulnerabilities privately.
 
-## Licence
-
-OrbiRig is available under the [MIT License](LICENSE).
+OrbiRig is licensed under the [MIT License](LICENSE).

@@ -70,7 +70,7 @@ The [evidence format reference](evidence-formats.md) lists the stored fields, th
 
 ### Browser modules
 
-[`App.tsx`](../frontend/src/App.tsx) owns navigation and the verification and inspection form inputs. Simulation Lab owns its selected profile and run. The request hooks stay mounted when you switch workflows, so each workflow keeps its inputs, results and pending requests.
+[`App.tsx`](../frontend/src/App.tsx) owns navigation and the verification and inspection form inputs. Simulation Lab owns its selected profile and run. The request hooks stay mounted when you switch workflows, so each workflow keeps its inputs, results and submitted requests. Switching away from Simulation Lab cancels an unfinished local file read.
 
 | Module | Responsibility |
 | --- | --- |
@@ -117,16 +117,19 @@ config:
     wrappingWidth: 280
 ---
 flowchart TD
-    accTitle: Run and verify an eclipse simulation
-    accDescr: Simulation Lab sends the selected fault profile to the server. For an accepted request, the server starts the bundled simulator in a separate process and collects its readings. Python checks usable telemetry against the fixed eclipse requirements. A completed run record contains the checks and a PASS, FAIL or INCONCLUSIVE verdict. A collection error or invalid telemetry produces a diagnostic run record with an empty verdict. The Lab displays the results supplied by Python.
+    accTitle: Run an eclipse simulation or reopen saved evidence
+    accDescr: The run route starts the bundled simulator and collects its readings. Python checks usable telemetry against the fixed requirements. A completed run has a PASS, FAIL or INCONCLUSIVE verdict. A collection error or invalid telemetry produces a diagnostic. When opening a saved file, Python validates the record and recalculates completed run checks from the recorded readings. The Lab displays and can export records from either route.
     selection["<b>Simulation Lab</b><br/>selected fault profile"] -->|Accepted run request| collect("Start the bundled EPS simulator<br/>and collect its telemetry")
     collect -->|Usable telemetry| verify("Check readings against the fixed<br/>eclipse requirements in Python")
     verify --> completed["<b>Completed run record</b><br/>PASS, FAIL or INCONCLUSIVE"]
     collect --->|Collection error or invalid telemetry| diagnostic["<b>Diagnostic run record</b><br/>empty verdict"]
+    saved["<b>Saved run evidence</b><br/>JSON from the Lab or CLI"] -->|Open run evidence| inspect("Validate the record in Python<br/>and recompute completed run checks")
     completed --> display("Show the verdict and checks<br/>or the diagnostic in Simulation Lab")
     diagnostic --> display
+    inspect -->|Valid record| display
+    display -->|Export run evidence| download["Versioned JSON file"]
     classDef action fill:#3b82f633
-    class collect,verify,display action
+    class collect,verify,inspect,display action
 ```
 
 [The simulation core](../src/orbirig/simulation) validates the telemetry timeline and checks the observations against the independently defined [scenario and requirements](simulation-verification.md#independent-checks). Saved runs use a simulation-specific schema. FastAPI serves canonical run records through the [run and inspection routes](simulation-verification.md#http).

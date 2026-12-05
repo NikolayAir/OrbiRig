@@ -104,4 +104,15 @@ describe("Telemetry table", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show 04:00 in the plots" }));
     expect(onSeek).toHaveBeenCalledWith(240);
   });
+
+  it("keeps the derived power columns exact for large integer readings", () => {
+    const reading = { ...samples[0], solar_power_w: Number.MAX_SAFE_INTEGER, base_load_w: Number.MAX_SAFE_INTEGER,
+      payload_power_w: 2 };
+    render(<TelemetryTable configuration={configuration} samples={[reading]} selectedTime={0}
+      evidenceTimes={[]} onSeek={() => undefined} />);
+
+    const cells = screen.getAllByRole("cell");
+    expect(cells.at(-2)?.textContent).toBe("9007199254740993");
+    expect(cells.at(-1)?.textContent).toBe("−2");
+  });
 });
