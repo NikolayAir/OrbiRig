@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REPORT_ROOT = ROOT / "build" / "allure"
-TOOLS = ROOT / "scripts" / "allure"
+ALLURE_CLI = ROOT / "scripts" / "allure" / "node_modules" / "allure" / "cli.js"
 PENDING_HISTORY = "pending-history.jsonl"
 
 
@@ -132,7 +132,7 @@ def generate_report(run: Path) -> int:
     try:
         prepare_report_results(results)
         report = subprocess.run(
-            ["npm", "--prefix", str(TOOLS), "run", "generate", "--", str(results), "--config", str(run / "allurerc.json")],
+            ["node", str(ALLURE_CLI), "generate", str(results), "--config", str(run / "allurerc.json")],
             cwd=ROOT, check=False,
         )
         if report.returncode or not (run / "report" / "index.html").is_file():

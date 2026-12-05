@@ -110,7 +110,10 @@ def test_report_is_generated_for_failed_tests_and_pytest_status_is_kept(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, pytest_code: int,
     generator_code: int, writes_report: bool, expected: int,
 ) -> None:
-    monkeypatch.setattr(runner, "REPORT_ROOT", tmp_path)
+    report_root = tmp_path / "Allure reports"
+    allure_cli = tmp_path / "Allure tools" / "node_modules" / "allure" / "cli.js"
+    monkeypatch.setattr(runner, "REPORT_ROOT", report_root)
+    monkeypatch.setattr(runner, "ALLURE_CLI", allure_cli)
     previous_history = tmp_path / "previous.jsonl"
     previous_history.write_text("{}\n", encoding="utf-8")
     monkeypatch.setattr(
@@ -118,10 +121,15 @@ def test_report_is_generated_for_failed_tests_and_pytest_status_is_kept(
     )
     calls: list[str] = []
 
-    def fake_run(command: list[str], **_: object) -> subprocess.CompletedProcess[bytes]:
-        if command[0] == "npm":
+    def fake_run(command: list[str], **options: object) -> subprocess.CompletedProcess[bytes]:
+        if command[0] == "node":
             calls.append("report")
-            config = json.loads(Path(command[-1]).read_text(encoding="utf-8"))
+            (run,) = report_root.glob("run-*")
+            config_file = run / "allurerc.json"
+            assert command == ["node", str(allure_cli), "generate", str(run / "results"), "--config", str(config_file)]
+            assert options["cwd"] == runner.ROOT
+            assert not options.get("shell")
+            config = json.loads(config_file.read_text(encoding="utf-8"))
             history = Path(config["historyPath"])
             assert history.read_text(encoding="utf-8") == "{}\n"
             if writes_report:
@@ -135,7 +143,7 @@ def test_report_is_generated_for_failed_tests_and_pytest_status_is_kept(
     monkeypatch.setattr(runner.subprocess, "run", fake_run)
     assert runner.main(["--", "tests/test_simulation.py"]) == expected
     assert calls == ["pytest", "report"]
-    (run,) = tmp_path.glob("run-*")
+    (run,) = report_root.glob("run-*")
     assert json.loads((run / "launch.json").read_text(encoding="utf-8")) == ENVIRONMENT
     assert "Scope=Pytest with explicit options\n" in (run / "results" / "environment.properties").read_text(encoding="utf-8")
     if writes_report and generator_code == 0:
