@@ -38,10 +38,14 @@ INSPECT_ENDPOINT = "/api/simulation/eps/inspect"
 def test_http_keeps_fail_verdict_and_reopens_diagnostic_records(
     monkeypatch, tmp_path, allure_report,
 ) -> None:
-    allure_report.describe("Simulation Lab", "Keep verification and collection results distinct")
+    allure_report.describe(
+        "Simulation Lab", "Keep verification and collection results distinct",
+        requirements=("PWR-004",),
+    )
     _install_peer(monkeypatch, tmp_path, _emit(_json_bytes(_telemetry(_eps_samples(stuck_payload=True)))))
     with TestClient(app) as client:
         completed = client.post(ENDPOINT, json=HTTP_REQUEST)
+        allure_report.attach_json("Simulation evidence", completed.content)
         assert completed.status_code == 200
         run = deserialize_simulation_run(completed.content)
         assert run.verdict == "FAIL"
