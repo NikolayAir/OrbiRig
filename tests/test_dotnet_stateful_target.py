@@ -7,6 +7,7 @@ import subprocess
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -121,6 +122,32 @@ def test_separate_processes_pass_a_round_trip_with_explicit_continuity(target, s
     assert boundary.observed_operating_mode is OperatingMode.SAFE
     assert boundary.passed is True
     assert deserialize_verified_execution_sequence_evidence(saved) == sequence
+
+
+def test_round_trip_report_keeps_evidence_on_telemetry_mismatch(target, state_file, monkeypatch):
+    execute = _execute
+
+    def execute_with_stale_telemetry(target, state_file, scenario, execution_id):
+        flags = ("--stale-telemetry",) if scenario is ScenarioId.NOMINAL_TO_SAFE_MODE else ()
+        return execute(target, state_file, scenario, execution_id, *flags)
+
+    monkeypatch.setattr(sys.modules[__name__], "_execute", execute_with_stale_telemetry)
+    attachments: dict[str, str] = {}
+    report = SimpleNamespace(describe=lambda *_: None, attach_json=attachments.__setitem__)
+
+    with pytest.raises(AssertionError):
+        test_separate_processes_pass_a_round_trip_with_explicit_continuity(target, state_file, report)
+
+    assert set(attachments) == {"Verified C# command sequence"}
+    sequence = deserialize_verified_execution_sequence_evidence(attachments["Verified C# command sequence"])
+    assert sequence.outcome is ExecutionOutcome.FAIL
+    first, second = sequence.records
+    assert first.outcome is ExecutionOutcome.FAIL
+    assert second.outcome is ExecutionOutcome.PASS
+    assert [check.invariant_id for check in first.invariant_results if not check.passed] == [
+        InvariantId.TELEMETRY_MATCHES_POST_STATE,
+    ]
+    assert sequence.continuity_results[0].passed is True
 
 
 @pytest.mark.parametrize("flags", [
