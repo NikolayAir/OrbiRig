@@ -31,6 +31,9 @@ web = [
     "uvicorn>=0.30,<1",
 ]
 
+[dependency-groups]
+allure = ["allure-pytest==2.16.2"]
+
 [tool.setuptools.packages.find]
 where = ["src"]
 

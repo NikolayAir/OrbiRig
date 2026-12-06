@@ -1,0 +1,11 @@
+{
+  "name": "orbirig-allure",
+  "private": true,
+  "scripts": {
+    "generate": "allure generate",
+    "open": "allure open"
+  },
+  "devDependencies": {
+    "allure": "3.33.0"
+  }
+}

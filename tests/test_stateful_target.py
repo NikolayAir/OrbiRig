@@ -84,10 +84,15 @@ def _raw(state_file: Path, command: bytes = SAFE_COMMAND, *, fail_after_commit: 
     )
 
 
-def test_separate_processes_preserve_state_and_produce_a_continuous_passing_sequence(state_file):
+def test_separate_processes_preserve_state_and_produce_a_continuous_passing_sequence(state_file, allure_report):
+    allure_report.describe("Independent targets", "Python target preserves state between commands")
     first = _execute(state_file, ScenarioId.NOMINAL_TO_SAFE_MODE, "to-safe")
     assert json.loads(state_file.read_bytes()) == {"operating_mode": "SAFE"}
     second = _execute(state_file, ScenarioId.SAFE_TO_NOMINAL_MODE, "to-nominal")
+    sequence = verify_execution_sequence([first, second])
+    saved = serialize_verified_execution_sequence_evidence(sequence)
+    allure_report.attach_json("Verified Python command sequence", saved)
+
     assert json.loads(state_file.read_bytes()) == {"operating_mode": "NOMINAL"}
 
     # These expectations are written independently of the target's output.
@@ -105,7 +110,6 @@ def test_separate_processes_preserve_state_and_produce_a_continuous_passing_sequ
             (value, value, True) for value in expected
         )
 
-    sequence = verify_execution_sequence([first, second])
     assert sequence.records == (first, second)
     assert sequence.outcome is ExecutionOutcome.PASS
     assert len(sequence.continuity_results) == 1
@@ -114,8 +118,32 @@ def test_separate_processes_preserve_state_and_produce_a_continuous_passing_sequ
     assert boundary.expected_operating_mode is OperatingMode.SAFE
     assert boundary.observed_operating_mode is OperatingMode.SAFE
     assert boundary.passed is True
-    saved = serialize_verified_execution_sequence_evidence(sequence)
     assert deserialize_verified_execution_sequence_evidence(saved) == sequence
+
+
+def test_round_trip_report_keeps_evidence_on_telemetry_mismatch(state_file, monkeypatch):
+    execute = _execute
+
+    def execute_with_stale_telemetry(state_file, scenario, execution_id):
+        return execute(state_file, scenario, execution_id, stale=scenario is ScenarioId.NOMINAL_TO_SAFE_MODE)
+
+    monkeypatch.setattr(sys.modules[__name__], "_execute", execute_with_stale_telemetry)
+    attachments: dict[str, str] = {}
+    report = SimpleNamespace(describe=lambda *_: None, attach_json=attachments.__setitem__)
+
+    with pytest.raises(AssertionError):
+        test_separate_processes_preserve_state_and_produce_a_continuous_passing_sequence(state_file, report)
+
+    assert set(attachments) == {"Verified Python command sequence"}
+    sequence = deserialize_verified_execution_sequence_evidence(attachments["Verified Python command sequence"])
+    assert sequence.outcome is ExecutionOutcome.FAIL
+    first, second = sequence.records
+    assert first.outcome is ExecutionOutcome.FAIL
+    assert second.outcome is ExecutionOutcome.PASS
+    assert [check.invariant_id for check in first.invariant_results if not check.passed] == [
+        InvariantId.TELEMETRY_MATCHES_POST_STATE,
+    ]
+    assert sequence.continuity_results[0].passed is True
 
 
 @pytest.mark.parametrize("stale", [False, True])

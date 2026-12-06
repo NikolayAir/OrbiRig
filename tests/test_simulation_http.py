@@ -36,11 +36,16 @@ INSPECT_ENDPOINT = "/api/simulation/eps/inspect"
 
 
 def test_http_keeps_fail_verdict_and_reopens_diagnostic_records(
-    monkeypatch, tmp_path,
+    monkeypatch, tmp_path, allure_report,
 ) -> None:
+    allure_report.describe(
+        "Simulation Lab", "Keep verification and collection results distinct",
+        requirements=("PWR-004",),
+    )
     _install_peer(monkeypatch, tmp_path, _emit(_json_bytes(_telemetry(_eps_samples(stuck_payload=True)))))
     with TestClient(app) as client:
         completed = client.post(ENDPOINT, json=HTTP_REQUEST)
+        allure_report.attach_json("Simulation evidence", completed.content)
         assert completed.status_code == 200
         run = deserialize_simulation_run(completed.content)
         assert run.verdict == "FAIL"
@@ -48,6 +53,7 @@ def test_http_keeps_fail_verdict_and_reopens_diagnostic_records(
 
         _install_peer(monkeypatch, tmp_path, _emit(b"{}"))
         invalid = client.post(ENDPOINT, json=HTTP_REQUEST)
+        allure_report.attach_json("Invalid telemetry diagnostic", invalid.content)
         assert invalid.status_code == 502
         assert invalid.json()["diagnostic"]["code"] == "invalid_telemetry"
         run = deserialize_simulation_run(invalid.content)
@@ -56,6 +62,7 @@ def test_http_keeps_fail_verdict_and_reopens_diagnostic_records(
 
         monkeypatch.setattr(execution, "_TARGET_ROOT", tmp_path / "missing")
         failure = client.post(ENDPOINT, json=HTTP_REQUEST)
+        allure_report.attach_json("Collection error diagnostic", failure.content)
         assert failure.status_code == 502
         assert failure.json()["diagnostic"]["code"] == "target_unavailable"
         run = deserialize_simulation_run(failure.content)
@@ -257,36 +264,53 @@ def test_http_busy_request_is_rejected_before_waiting_for_worker(monkeypatch, ca
     ],
 )
 def test_http_runs_the_bundled_target_and_reopens_its_evidence(
-    monkeypatch, profile, verdict, outcomes, final_energy_j,
+    monkeypatch, profile, verdict, outcomes, final_energy_j, allure_report,
 ) -> None:
+    title, requirements = {
+        "none": ("No fault", ("PWR-001", "PWR-002", "PWR-003", "PWR-004")),
+        "payload_stuck_on": ("Payload stuck on", ("PWR-004",)),
+        "stale_telemetry": ("Stale telemetry", ("PWR-003",)),
+    }[profile]
+    allure_report.describe("Simulation Lab", title, requirements=requirements)
     with TestClient(app) as client:
-        response = client.post(ENDPOINT, json={**HTTP_REQUEST, "fault_profile": profile})
-        assert response.status_code == 200
-        document = response.json()
-        assert document["status"] == "completed"
-        assert document["verdict"] == verdict
-        assert [item["outcome"] for item in document["checks"]] == list(outcomes)
-        assert document["samples"][-1]["battery_energy_j"] == final_energy_j
+        with allure_report.step("Collect the simulation and its verification evidence"):
+            response = client.post(ENDPOINT, json={**HTTP_REQUEST, "fault_profile": profile})
+            allure_report.attach_json("Simulation evidence", response.content)
+            assert response.status_code == 200
+            document = response.json()
 
-        expected = _eps_samples(stuck_payload=profile == "payload_stuck_on")
-        if profile == "stale_telemetry":
-            for time_s in (2460, 2520, 2580):
-                _stale(expected, time_s, 2400)
-            assert document["checks"][2]["evidence_times_s"] == [2520, 2580]
-        assert document["samples"] == expected
+        allure_report.description(
+            f"Simulation execution **{document['status']}**. "
+            f"OrbiRig verification verdict **{document['verdict']}**."
+        )
+        with allure_report.step("Compare the verification verdict and telemetry with independent expectations"):
+            assert document["status"] == "completed"
+            assert document["verdict"] == verdict
+            assert [item["outcome"] for item in document["checks"]] == list(outcomes)
+            assert document["samples"][-1]["battery_energy_j"] == final_energy_j
+
+            expected = _eps_samples(stuck_payload=profile == "payload_stuck_on")
+            if profile == "stale_telemetry":
+                for time_s in (2460, 2520, 2580):
+                    _stale(expected, time_s, 2400)
+                assert document["checks"][2]["evidence_times_s"] == [2520, 2580]
+            assert document["samples"] == expected
 
         def unexpected_launch(*args, **kwargs):
             pytest.fail("reopening must not launch a target")
 
         monkeypatch.setattr(web, "run_eps_simulation", unexpected_launch)
-        restored = client.post(INSPECT_ENDPOINT, content=response.content, headers={"Content-Type": "application/json"})
-        assert restored.status_code == 200
-        assert restored.content == response.content
+        with allure_report.step("Reopen the saved evidence with the simulator disabled"):
+            restored = client.post(INSPECT_ENDPOINT, content=response.content, headers={"Content-Type": "application/json"})
+            assert restored.status_code == 200
+            assert restored.content == response.content
 
-        document["checks"][0]["actual"] = "Edited check."
-        forged = client.post(INSPECT_ENDPOINT, json=document)
-        assert forged.status_code == 422
-        assert forged.json()["detail"]["code"] == "invalid_evidence"
+        with allure_report.step("Check that reopening rejects a changed result"):
+            document["checks"][0]["actual"] = "Edited check."
+            forged = client.post(INSPECT_ENDPOINT, json=document)
+            allure_report.attach_json("Inconsistent evidence response", forged.content)
+            assert forged.status_code == 422
+            assert forged.json()["detail"]["code"] == "invalid_evidence"
 
 
 @pytest.mark.parametrize("status,raw", [
