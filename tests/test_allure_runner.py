@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -132,12 +133,20 @@ def test_report_is_generated_for_failed_tests_and_pytest_status_is_kept(
             config = json.loads(config_file.read_text(encoding="utf-8"))
             history = Path(config["historyPath"])
             assert history.read_text(encoding="utf-8") == "{}\n"
+            properties = (run / "results" / "environment.properties").read_text(encoding="utf-8")
+            assert "Revision=abc123\n" in properties
+            assert "Scope=Pytest with explicit options\n" in properties
             if writes_report:
                 Path(config["output"]).mkdir(parents=True)
                 (Path(config["output"]) / "index.html").write_text("report", encoding="utf-8")
                 history.write_text('{"new": true}\n', encoding="utf-8")
             return subprocess.CompletedProcess(command, generator_code)
         calls.append("pytest")
+        (run,) = report_root.glob("run-*")
+        results = run / "results"
+        # The Allure adapter can clear the results directory before collection.
+        shutil.rmtree(results)
+        results.mkdir()
         return subprocess.CompletedProcess(command, pytest_code)
 
     monkeypatch.setattr(runner.subprocess, "run", fake_run)
@@ -145,7 +154,6 @@ def test_report_is_generated_for_failed_tests_and_pytest_status_is_kept(
     assert calls == ["pytest", "report"]
     (run,) = report_root.glob("run-*")
     assert json.loads((run / "launch.json").read_text(encoding="utf-8")) == ENVIRONMENT
-    assert "Scope=Pytest with explicit options\n" in (run / "results" / "environment.properties").read_text(encoding="utf-8")
     if writes_report and generator_code == 0:
         history = runner.previous_history(run.name, ENVIRONMENT)
         assert history.read_text(encoding="utf-8") == '{"new": true}\n'

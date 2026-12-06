@@ -17,6 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 REPORT_ROOT = ROOT / "build" / "allure"
 ALLURE_CLI = ROOT / "scripts" / "allure" / "node_modules" / "allure" / "cli.js"
+ENVIRONMENT_PROPERTIES = "environment.properties"
 PENDING_HISTORY = "pending-history.jsonl"
 
 
@@ -110,7 +111,8 @@ def create_run(launch: Launch, scope: str) -> Path:
     (run / "launch.json").write_text(json.dumps(launch.environment, indent=2) + "\n", encoding="utf-8")
     properties = {**launch.environment, "Revision": launch.revision,
                   "Tracked changes": "yes" if launch.modified else "no", "Scope": scope}
-    (results / "environment.properties").write_text(
+    # The Allure adapter may clear the results directory before collection.
+    (run / ENVIRONMENT_PROPERTIES).write_text(
         "".join(f"{key.replace(' ', r'\ ')}={value}\n" for key, value in properties.items()),
         encoding="utf-8",
     )
@@ -130,6 +132,7 @@ def generate_report(run: Path) -> int:
     """Return 0 only when Allure wrote the report for this run."""
     results = run / "results"
     try:
+        (run / ENVIRONMENT_PROPERTIES).replace(results / ENVIRONMENT_PROPERTIES)
         prepare_report_results(results)
         report = subprocess.run(
             ["node", str(ALLURE_CLI), "generate", str(results), "--config", str(run / "allurerc.json")],
