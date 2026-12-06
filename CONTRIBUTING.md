@@ -127,6 +127,10 @@ report generation fails, the runner exits with code 2 and prints the raw results
 path. The ordinary pytest command and the Behave and browser reports are
 available independently.
 
+The [Windows report check](.github/workflows/allure.yml) generates an Allure
+report for the payload fault case from a checkout path containing spaces. It
+runs separately from Checks on pull requests that touch reporting files.
+
 ### Distribution checks
 
 Run the distribution check from the repository root.
