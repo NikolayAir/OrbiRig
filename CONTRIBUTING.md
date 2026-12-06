@@ -39,7 +39,7 @@ An existing `.venv` can keep an older patch of its interpreter. To switch patche
 
 ## Frontend environment
 
-Use Node.js **26 LTS**. [`.node-version`](.node-version) pins **26.13.0** for local development and both Node.js setup steps in CI. The frontend's `@types/node` dependency uses the same major version.
+Use Node.js **26 LTS**. [`.node-version`](.node-version) pins **26.13.0** for local development and CI. The frontend's `@types/node` dependency uses the same major version.
 
 Select that runtime in each shell used for frontend commands. With [nvm on macOS or Linux](https://github.com/nvm-sh/nvm#usage), run `nvm install "$(cat .node-version)"` from the repository root to install and select it. nvm does not read `.node-version` automatically. Check that the active version matches `.node-version`, then install the locked frontend dependencies:
 
@@ -97,9 +97,12 @@ npm ci --prefix scripts/allure
 uv run --no-sync python scripts/run_allure.py -- tests/test_simulation_http.py
 ```
 
-Omit the arguments after the script name to report the complete pytest suite. To
-include the independent C# target, use the same .NET opt-in as for
-[ordinary interoperability tests](docs/dotnet-stateful-target.md#automated-checks).
+Omit the arguments after the script name to report the complete pytest suite.
+To include the independent C# target on macOS or Linux, set
+`ORBIRIG_TEST_DOTNET=1` and run the full suite or select
+`tests/test_dotnet_stateful_target.py`. Before running those tests, check the
+[.NET SDK and platform requirements](docs/dotnet-stateful-target.md#prerequisites-and-build).
+
 Each launch prints its own directory under `build/allure/`. Replace
 `run-XXXXXX` with that directory's name to open the report on localhost.
 
@@ -108,16 +111,25 @@ npm --prefix scripts/allure run open -- --host 127.0.0.1 ../../build/allure/run-
 ```
 
 In **Results**, choose **Clear filters** if active filters hide the test cases.
-Open a Simulation Lab case and expand **Collect the simulation and its
-verification evidence** to view the JSON. The attachment shows the execution
-status, verification verdict, requirement outcomes and observations.
-The Allure status is the outcome of pytest's assertions. The payload and stale
-telemetry cases pass their tests when verification detects the expected failures.
-The requirement tags identify the requirements those cases directly exercise.
+In **Payload stuck on**, expand **Collect the simulation and its verification
+evidence** and open **Simulation evidence**. The JSON shows the execution
+status, verification verdict, requirement outcomes and observations. In **Keep
+verification and collection results distinct**, the completed run and both
+diagnostics appear directly in the test's attachments.
 
-For the independent target round trips, open **Verified Python command sequence**
-or **Verified C# command sequence**. The report includes the sequence once both
-commands have returned observations, even if a subsequent assertion fails.
+Allure shows whether pytest's assertions passed. The payload and stale
+telemetry cases pass when OrbiRig detects the expected faults. Tags such as
+`PWR-004` identify the requirements each case exercises.
+
+To replay a completed run, download **Simulation evidence** and open the JSON
+with **Open run evidence** in [Simulation Lab](docs/web-interface.md#simulation-lab).
+
+For the independent target round trips, the report attaches **Verified Python
+command sequence** or **Verified C# command sequence** once both commands have
+returned observations. The sequence is available if a subsequent assertion
+fails. To recheck a downloaded sequence, select **Verified execution sequence**
+in **Inspect evidence**, choose **Open JSON file**, select the file and choose
+**Inspect evidence** as described in the [evidence inspection guide](docs/web-interface.md#inspect-evidence).
 
 To compare successive launches, pass `--previous-run run-XXXXXX` before `--` and
 use the same pytest options and environment. A completed report carries up to 20
@@ -252,6 +264,8 @@ Keep scenario expectations explicit and independent of the reference test double
 
 Select tests for changed responsibilities and risks, starting with focused checks and broadening when needed. Run frontend tests for interface changes and real browser-to-Python tests when changes affect communication between the browser and Python API. Test installed entry points for packaging or CLI changes.
 
-Update `pyproject.toml` and/or `uv.lock` deliberately. For a targeted update within declared constraints, run `uv lock --upgrade-package <package>`, review the diff, sync and rerun relevant checks. [Dependabot](.github/dependabot.yml) checks `uv`, `npm` and GitHub Actions monthly, with at most 2 open version-update PRs per ecosystem; security-update PR limits are separate.
+Update `pyproject.toml` and/or `uv.lock` deliberately. For a targeted update within declared constraints, run `uv lock --upgrade-package <package>`, review the diff, sync and rerun relevant checks.
+
+Dependabot checks `uv`, `npm` and GitHub Actions monthly. Each update entry allows up to 2 open version-update PRs. Security updates have a separate limit. For npm, `/frontend` and `/scripts/allure` have their own entries in the [Dependabot configuration](.github/dependabot.yml).
 
 Update the relevant guide when a public command, user interaction, JSON format or validation rule changes. Keep the README focused on the purpose, first use and links to those details. Before proposing a change, review the diff and run `git diff --check`; describe the behaviour and checks actually run.

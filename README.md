@@ -158,6 +158,7 @@ The [Python stateful target](docs/stateful-target.md) and optional [C#/.NET 10 t
 | Understand the eclipse checks or run the simulator from a terminal | [EPS simulation verification](docs/simulation-verification.md) |
 | Check JSON formats, execution IDs and timestamps | [Evidence format reference](docs/evidence-formats.md) |
 | Set up development and run tests | [Contributing and development](CONTRIBUTING.md) |
+| Generate local test reports | [Optional Allure test reports](CONTRIBUTING.md#optional-allure-test-reports) |
 
 ## Releases and support
 
