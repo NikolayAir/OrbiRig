@@ -705,7 +705,7 @@ for (const { width, scale } of [
       const input = region.getByLabel(inputLabel, { exact: true });
       await input.fill("preserved-through-heading-hover");
       await heading.scrollIntoViewIfNeeded();
-      const fields = region.locator("input, select, textarea");
+      const fields = region.locator("input, select, textarea").filter({ visible: true });
       const fieldPositions = () => fields.evaluateAll(elements => elements.map(element => {
         const bounds = element.getBoundingClientRect();
         return { x: bounds.x + window.scrollX, y: bounds.y + window.scrollY, width: bounds.width, height: bounds.height };
