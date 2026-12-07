@@ -107,8 +107,9 @@ test("compact help keeps visual and keyboard order aligned", async ({ page, brow
   const next = macWebKit ? "Alt+Tab" : "Tab";
   const previous = macWebKit ? "Alt+Shift+Tab" : "Shift+Tab";
 
-  const widths = [320, 375, 393, 430, 480, 1440];
+  const widths = [320, 375, 390, 393, 430, 440, 480, 1440];
   const sizes = widths.flatMap(width => [100, 200].map(scale => ({ width, scale })));
+  sizes.push({ width: 393, scale: 112.5 });
   for (const { width, scale } of sizes) {
     await test.step(`at ${width}px with ${scale}% text`, async () => {
       await page.setViewportSize({ width, height: 852 });
@@ -159,7 +160,19 @@ test("compact help keeps visual and keyboard order aligned", async ({ page, brow
         expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
         expect(bounds.fitsContent).toBe(true);
       }
-      if (width >= 480 && scale === 100) expect(cliButton.y).toBeCloseTo(browserButton.y, 0);
+      if ((width >= 375 && scale === 100) || scale === 112.5) {
+        expect(cliButton.y).toBeCloseTo(browserButton.y, 0);
+      }
+      for (const trigger of [browser, cli]) {
+        const icon = trigger.locator("svg");
+        if (width <= 400 && help.width <= 22 * rem) {
+          await expect(icon).toBeHidden();
+        } else {
+          const iconRem = width <= 400 ? 1.1875 : 1.375;
+          await expect(icon).toBeVisible();
+          await expect(icon).toHaveCSS("inline-size", `${iconRem * rem}px`);
+        }
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
 
       const [first, second, last] = compact ? [documentation, browser, cli] : [browser, cli, documentation];
