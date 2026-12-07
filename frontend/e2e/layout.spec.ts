@@ -66,6 +66,52 @@ test("the compact check flow wraps cleanly with doubled text at 320px", async ({
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
 
+test("portrait tablet layouts enlarge the card text and add editor space", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto("/");
+  const textSize = page.getByRole("combobox", { name: "Text size" });
+  const description = page.getByRole("list", { name: "How a check works" }).locator("li > span").first();
+  const descriptionSize = () => description.evaluate(element => parseFloat(getComputedStyle(element).fontSize));
+
+  for (const [workflow, field] of [
+    ["Verify observation", "Observation evidence JSON"],
+    ["Inspect evidence", "Evidence JSON"],
+  ]) {
+    await page.getByRole("button", { name: "Show " + workflow }).click();
+    const editor = page.getByRole("textbox", { name: field, exact: true });
+    const editorLayout = () => editor.evaluate(element => {
+      const bounds = element.getBoundingClientRect();
+      const fields = element.closest("form")!.querySelector("fieldset")!.getBoundingClientRect();
+      return {
+        height: bounds.height,
+        lineHeight: parseFloat(getComputedStyle(element).lineHeight),
+        besideFields: bounds.left > fields.right,
+      };
+    });
+
+    for (const size of ["small", "medium", "large"]) {
+      await test.step(`${workflow} with ${size} text`, async () => {
+        await page.setViewportSize({ width: 768, height: 1024 });
+        await textSize.selectOption(size);
+        const compact = await editorLayout();
+        const compactDescriptionSize = await descriptionSize();
+        expect(compact.besideFields).toBe(true);
+
+        await page.setViewportSize({ width: 1024, height: 1024 });
+        const shorter = await editorLayout();
+        expect(shorter.height).toBeCloseTo(compact.height, 0);
+        expect(await descriptionSize()).toBeGreaterThan(compactDescriptionSize);
+
+        await page.setViewportSize({ width: 1024, height: 1366 });
+        const taller = await editorLayout();
+        expect(taller.besideFields).toBe(true);
+        expect(taller.height - shorter.height).toBeGreaterThanOrEqual(taller.lineHeight);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1024);
+      });
+    }
+  }
+});
+
 for (const { scale, widths } of [
   { scale: 100, widths: [320, 375, 390, 430, firstTwoColumnWidth - 1, firstTwoColumnWidth, 600, 768, 1024, 1280, 1440, 1920] },
   { scale: 200, widths: [320, 375, 390, 430, 600, 768, 820, 1024, firstTwoColumnWidthWithDoubledText - 1, firstTwoColumnWidthWithDoubledText, 1280, 1440, 1920] },
