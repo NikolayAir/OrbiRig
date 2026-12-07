@@ -339,7 +339,7 @@ test("keeps requirement names and statuses readable with enlarged text", async (
 
   const check = lab.getByRole("button", { name: /PWR-001.*UNAVAILABLE/ });
   const title = check.getByText("Eclipse power and energy balance", { exact: true });
-  const intro = lab.getByRole("heading", { name: "Simulation Lab", level: 2 });
+  const intro = lab.locator(".lab-description");
   const actionLabels = lab.getByRole("group", { name: "Run evidence" }).locator("button > span, label > span");
   const resultLabels = lab.locator(".lab-run-identity dt, .lab-parameter-list dt, .lab-metrics dt, .lab-state-label");
 
@@ -545,44 +545,78 @@ for (const { width, scale, columns } of [
   { width: 1024, scale: 100, columns: 3 },
   { width: 1440, scale: 200, columns: 2 },
   { width: 768, scale: 100, columns: 2 },
-  { width: 390, scale: 100, columns: 1 },
+  { width: 641, scale: 100, columns: 2 },
+  ...[320, 375, 393, 440, 640].map(width => ({ width, scale: 100, columns: 1 })),
+  { width: 320, scale: 200, columns: 1 },
 ]) {
   test(`Simulation Lab shares the workflow panel layout at ${width}px with ${scale}% text`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
-    if (scale === 200) await page.addStyleTag({ content: ":root { font-size: 200%; }" });
+    if (scale === 200) {
+      await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+    }
 
     const panelLayout = (name: string) => page.getByRole("region", { name, exact: true }).evaluate(panel => {
       const row = panel.querySelector(".workflow-heading")!;
       const heading = row.querySelector("h2")!;
       const bounds = panel.getBoundingClientRect();
+      const style = getComputedStyle(panel);
+      const intro = panel.querySelector(".lab-description")?.getBoundingClientRect();
+      const controls = panel.querySelector(".lab-run-controls")?.getBoundingClientRect();
+      const headingRow = row.getBoundingClientRect();
       return {
-        left: bounds.left, right: bounds.right,
+        frame: { left: bounds.left, right: bounds.right, radius: style.borderBottomLeftRadius },
         headingInset: heading.getBoundingClientRect().top - bounds.top,
-        divider: row.getBoundingClientRect().bottom - bounds.top,
+        divider: headingRow.bottom - bounds.top,
         headingSize: getComputedStyle(heading).fontSize,
-        radius: getComputedStyle(panel).borderBottomLeftRadius,
+        rowHeight: headingRow.height,
+        rowClip: getComputedStyle(row).clip,
+        rowPosition: getComputedStyle(row).position,
+        contentTop: bounds.top + parseFloat(style.borderTopWidth) + parseFloat(style.paddingTop),
+        introTop: intro?.top,
+        introAboveControls: Boolean(intro && controls && intro.bottom <= controls.top),
       };
     });
-    const verification = await panelLayout("Verify observation");
-    await page.getByRole("button", { name: "Show Simulation Lab" }).click();
-    const lab = await panelLayout("Simulation Lab");
-    expect({ ...lab, headingInset: 0, divider: 0 }).toEqual({ ...verification, headingInset: 0, divider: 0 });
-    // Load example wraps below the Verify observation heading on narrow screens.
-    if (columns > 1) {
-      expect(lab.headingInset).toBeCloseTo(verification.headingInset, 1);
-      expect(lab.divider).toBeCloseTo(verification.divider, 1);
-    }
 
-    const choices = await page.locator(".workflow-choice").evaluateAll(buttons =>
-      buttons.map(button => button.getBoundingClientRect().toJSON()));
-    const firstRow = choices.filter(choice => Math.abs(choice.top - choices[0].top) < 1);
-    expect(firstRow).toHaveLength(columns);
-    if (columns === 3) {
-      for (const choice of choices) expect(choice.width).toBeCloseTo(choices[0].width, 0);
+    const textSize = page.getByRole("combobox", { name: "Text size" });
+    for (const size of ["small", "medium", "large"]) {
+      await test.step(size, async () => {
+        await textSize.selectOption(size);
+        await page.getByRole("button", { name: "Show Verify observation" }).click();
+        const verification = await panelLayout("Verify observation");
+        await page.getByRole("button", { name: "Show Simulation Lab" }).click();
+        const panel = page.getByRole("region", { name: "Simulation Lab", exact: true });
+        const heading = panel.getByRole("heading", { name: "Simulation Lab", level: 2, exact: true });
+        await expect(heading).toHaveAttribute("id", /\S+/);
+        await expect(panel).toHaveAttribute("aria-labelledby", (await heading.getAttribute("id"))!);
+        await expect(panel.getByRole("button", { name: "Run simulation" })).toBeVisible();
+        const lab = await panelLayout("Simulation Lab");
+        expect(lab.frame).toEqual(verification.frame);
+        expect(lab.introAboveControls).toBe(true);
+        if (columns === 1) {
+          expect(lab.rowPosition).toBe("absolute");
+          expect(lab.rowClip).not.toBe("auto");
+          expect(lab.rowHeight).toBeLessThanOrEqual(1);
+          expect(lab.introTop).toBeCloseTo(lab.contentTop, 1);
+        } else {
+          expect(lab.rowClip).toBe("auto");
+          expect(lab.headingInset).toBeCloseTo(verification.headingInset, 1);
+          expect(lab.headingSize).toBe(verification.headingSize);
+          expect(lab.divider).toBeCloseTo(verification.divider, 1);
+          expect(lab.introTop).toBeGreaterThan(lab.contentTop);
+        }
+
+        const choices = await page.locator(".workflow-choice").evaluateAll(buttons =>
+          buttons.map(button => button.getBoundingClientRect().toJSON()));
+        const firstRow = choices.filter(choice => Math.abs(choice.top - choices[0].top) < 1);
+        expect(firstRow).toHaveLength(columns);
+        if (columns === 3) {
+          for (const choice of choices) expect(choice.width).toBeCloseTo(choices[0].width, 0);
+        }
+        for (const choice of choices) expect(choice.right).toBeLessThanOrEqual(width);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      });
     }
-    for (const choice of choices) expect(choice.right).toBeLessThanOrEqual(width);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   });
 }
 

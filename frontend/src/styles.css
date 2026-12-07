@@ -982,6 +982,11 @@ button {
   overflow-wrap: normal;
 }
 
+/* Match the rows whose actions set their height in the other workflows. */
+.simulation-lab > .workflow-heading {
+  min-block-size: var(--touch-target);
+}
+
 .example-picker {
   margin-inline-start: auto;
   max-inline-size: 100%;
@@ -2350,6 +2355,20 @@ a[target="_blank"] {
   .workflow-switcher,
   .evidence-types {
     grid-template-columns: 1fr;
+  }
+
+  /* The selected Lab choice is already visible directly above this panel. */
+  .simulation-lab > .workflow-heading {
+    block-size: 1px;
+    border: 0;
+    clip: rect(0, 0, 0, 0);
+    inline-size: 1px;
+    margin: 0;
+    min-block-size: 0;
+    overflow: hidden;
+    padding: 0;
+    position: absolute;
+    white-space: nowrap;
   }
 
   /* Plain titles keep the form close to the top and do not look like buttons. */
