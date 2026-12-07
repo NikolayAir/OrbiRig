@@ -635,15 +635,14 @@ function workflowPanelLayout(panel: Locator) {
 }
 
 for (const scale of [100, 200]) {
-  const portraitTablet = { width: 768, height: 1024, columns: 2 };
   const viewports = [
     ...[320, 375, 393, 440, 640].map(width => ({ width, height: 852, columns: 1 })),
     { width: 641, height: 900, columns: 2 },
-    portraitTablet,
     ...(scale === 100
       ? [{ width: 1024, height: 1366, columns: 3 }, { width: 1440, height: 900, columns: 3 }]
       : [{ width: 1440, height: 900, columns: 2 }, { width: 1920, height: 900, columns: 3 }]),
-    portraitTablet,
+    // The final resize checks the return from three columns to two.
+    { width: 768, height: 1024, columns: 2 },
   ];
 
   for (const size of ["small", "medium", "large"]) {
