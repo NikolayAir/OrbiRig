@@ -36,14 +36,14 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   const run = lab.getByRole("button", { name: "Run simulation" });
   const profile = lab.getByLabel("Fault profile");
   const actions = lab.getByRole("group", { name: "Run evidence" });
-  await expect(actions.getByRole("button")).toHaveText(["Open run evidence"]);
+  await expect(actions.getByRole("button")).toHaveText(["Open evidence"]);
   let executions = 0;
   page.on("request", request => {
     if (new URL(request.url()).pathname === RUN_PATH && request.method() === "POST") executions++;
   });
   // Saved evidence can be opened before the first run; there is nothing to export yet.
   await expect(lab.getByRole("group", { name: "Run evidence" }).getByRole("button"))
-    .toHaveText(["Open run evidence"]);
+    .toHaveText(["Open evidence"]);
 
   await run.click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
@@ -51,7 +51,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   // Running the same deterministic profile again would only repeat the result.
   await expect(run).toHaveAttribute("aria-disabled", "true");
   await expect(run).toHaveCSS("cursor", "not-allowed");
-  await expect(lab.getByText(/^Simulation completed\. The same profile would produce the same telemetry/)).toBeVisible();
+  await expect(lab.getByText(/^The same fault profile produces the same telemetry\./)).toBeVisible();
   // Playwright waits for aria-disabled controls to become enabled, so force the attempted repeat.
   await run.click({ force: true });
   await run.press("Enter");
@@ -100,8 +100,8 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   expect(Math.max(...bounds.map(box => box.top))).toBeLessThan(Math.min(...bounds.map(box => box.bottom)));
 
   await profile.selectOption("stale_telemetry");
-  await expect(lab.getByText(/is selected but has not run yet/)).toHaveText(
-    "Stale telemetry is selected but has not run yet. The result below is still for Payload stuck on.",
+  await expect(lab.getByText(/to update the result\./)).toHaveText(
+    "Showing Payload stuck on. Run Stale telemetry to update the result.",
   );
   await expect(lab.getByLabel("Displayed run")).toContainText("Payload stuck on");
   const staleResponse = page.waitForResponse(response => new URL(response.url()).pathname === RUN_PATH);
@@ -142,14 +142,14 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await expect(lab.getByLabel("Repeated telemetry from 40:00, delivered at 43:00")).toBeVisible();
 
   const actionButtons = actions.getByRole("button");
-  await expect(actionButtons).toHaveText(["Open run evidence", "Export run evidence"]);
+  await expect(actionButtons).toHaveText(["Open evidence", "Export evidence"]);
   const [openBox, exportBox] = await actionButtons.evaluateAll(buttons =>
     buttons.map(button => button.getBoundingClientRect().toJSON()));
   expect(openBox.right).toBeLessThanOrEqual(exportBox.left);
   expect(openBox.top).toBeCloseTo(exportBox.top, 0);
 
   const downloadPending = page.waitForEvent("download");
-  await actions.getByRole("button", { name: "Export run evidence" }).click();
+  await actions.getByRole("button", { name: "Export evidence" }).click();
   const download = await downloadPending;
   const staleRun = JSON.parse(await response.text());
   expect(download.suggestedFilename()).toBe(`orbirig-simulation-run-stale-telemetry-${staleRun.run_id.slice(0, 8)}.json`);
@@ -195,15 +195,61 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   expect(executions).toBe(3);
 });
 
+test("keeps the evidence buttons together when comparison needs its own row", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  const lab = await openLab(page);
+  const run = lab.getByRole("button", { name: "Run simulation" });
+  await run.click();
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  await lab.getByLabel("Fault profile").selectOption("payload_stuck_on");
+  await run.click();
+  await expect(lab.getByRole("link", { name: "Verification FAIL" })).toBeVisible();
+
+  const actions = lab.getByRole("group", { name: "Run evidence" });
+  const buttons = actions.getByRole("button");
+  await expect(buttons.nth(0)).toHaveAccessibleName("Open evidence");
+  await expect(buttons.nth(1)).toHaveAccessibleName("Export evidence");
+  await expect(buttons).toHaveText(["Open evidence", "Export evidence"]);
+  await expect(actions.getByRole("checkbox", { name: "Compare with baseline" })).toBeChecked();
+  const labels = actions.getByText(/^(Open|Export) evidence$/);
+  await expect(labels).toHaveCount(2);
+
+  for (const { width, height, size } of [
+    { width: 393, height: 852, size: "small" },
+    { width: 393, height: 852, size: "medium" },
+    { width: 440, height: 956, size: "medium" },
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.getByRole("combobox", { name: "Text size" }).selectOption(size);
+    const [open, save, compare] = await actions.locator("button, .lab-compare-toggle").evaluateAll(controls =>
+      controls.map(control => control.getBoundingClientRect().toJSON()));
+    const layout = `${width} px with ${size} text`;
+    expect(open.right, layout).toBeLessThanOrEqual(save.left);
+    expect(Math.max(open.top, save.top)).toBeLessThan(Math.min(open.bottom, save.bottom));
+    expect(compare.top).toBeGreaterThanOrEqual(Math.max(open.bottom, save.bottom));
+    for (const label of await labels.all()) await expect(label).toBeVisible();
+    expect(await labels.evaluateAll(wordsSplitAcrossLines), layout).toEqual([]);
+    for (const control of [open, save, compare]) {
+      expect(control.width).toBeGreaterThanOrEqual(44);
+      expect(control.height).toBeGreaterThanOrEqual(44);
+      expect(control.left).toBeGreaterThanOrEqual(0);
+      expect(control.right).toBeLessThanOrEqual(width);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+});
+
 test("opens and exports a diagnostic by keyboard with enlarged text in both themes", async ({ page, browserName }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.setViewportSize({ width: 320, height: 770 });
   const lab = await openLab(page);
-  await page.addStyleTag({ content: ':root { font-family: Verdana, sans-serif; font-size: 200%; }' });
+  await page.addStyleTag({
+    content: ':root { font-family: Verdana, sans-serif; font-size: calc(200% * var(--text-scale)); }',
+  });
   const saved = await readFile(new URL("./fixtures/eps-invalid-telemetry.json", import.meta.url));
   const actions = lab.getByRole("group", { name: "Run evidence" });
-  const openButton = actions.getByRole("button", { name: "Open run evidence" });
-  const exportButton = actions.getByRole("button", { name: "Export run evidence" });
+  const openButton = actions.getByRole("button", { name: "Open evidence" });
+  const exportButton = actions.getByRole("button", { name: "Export evidence" });
   const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
   await expect(openButton).toBeEnabled();
   await expect(exportButton).toHaveCount(0);
@@ -211,6 +257,19 @@ test("opens and exports a diagnostic by keyboard with enlarged text in both them
   await page.keyboard.press(tab);
   await expect(openButton).toBeFocused();
   await expect(openButton).toHaveCSS("outline-style", "solid");
+
+  const choosingEmpty = page.waitForEvent("filechooser");
+  await page.keyboard.press("Enter");
+  await (await choosingEmpty).setFiles({
+    name: "empty.json", mimeType: "application/json", buffer: Buffer.from(" "),
+  });
+  const error = actions.getByRole("alert");
+  await expect(error).toBeVisible();
+  await expect(error).toContainText("The file contains no JSON text.");
+  await expect(openButton).toHaveAccessibleDescription(/The file contains no JSON text/);
+  await expect(openButton).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
   const choosing = page.waitForEvent("filechooser");
   const checked = page.waitForResponse(reply => new URL(reply.url()).pathname === OPEN_PATH);
   await page.keyboard.press("Enter");
@@ -219,6 +278,7 @@ test("opens and exports a diagnostic by keyboard with enlarged text in both them
   });
   const reply = await checked;
   expect(reply.status()).toBe(200);
+  await expect(error).toHaveCount(0);
 
   const result = lab.getByRole("region", { name: "Reopened run" });
   await expect(lab.getByLabel("Fault profile")).toHaveValue("none");
@@ -230,17 +290,27 @@ test("opens and exports a diagnostic by keyboard with enlarged text in both them
   await expect(result.getByRole("link", { name: /^Verification / })).toHaveCount(0);
 
   const theme = page.getByRole("combobox", { name: "Color theme" });
+  const textSize = page.getByRole("combobox", { name: "Text size" });
+  const labels = actions.getByText(/^(Open|Export) evidence$/);
+  await expect(labels).toHaveCount(2);
   for (const palette of ["day", "night"]) {
     await theme.selectOption(palette);
     await expect(page.locator("html")).toHaveAttribute("data-theme", palette);
-    const labels = actions.getByText(/^(Open|Export) run evidence$/);
-    await expect(labels).toHaveCount(2);
-    for (const label of await labels.all()) await expect(label).toBeVisible();
-    expect(await labels.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
-    const [openBox, exportBox] = await actions.getByRole("button").evaluateAll(buttons =>
-      buttons.map(button => button.getBoundingClientRect().toJSON()));
-    expect(openBox.bottom).toBeLessThanOrEqual(exportBox.top);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    for (const size of ["medium", "large"]) {
+      await textSize.selectOption(size);
+      for (const label of await labels.all()) await expect(label).toBeVisible();
+      expect(await labels.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+      const [openBox, exportBox] = await actions.getByRole("button").evaluateAll(buttons =>
+        buttons.map(button => button.getBoundingClientRect().toJSON()));
+      expect(openBox.bottom).toBeLessThanOrEqual(exportBox.top);
+      for (const box of [openBox, exportBox]) {
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.left).toBeGreaterThanOrEqual(0);
+        expect(box.right).toBeLessThanOrEqual(320);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    }
   }
   await expect(result.getByRole("heading", { name: "Reopened run" })).toBeFocused();
   await page.keyboard.press(`Shift+${tab}`);
@@ -540,85 +610,171 @@ test("keeps a focused delivery below the sticky table headings", async ({ page, 
   await expect.poll(distanceFromHeading).toBeGreaterThanOrEqual(0);
 });
 
-for (const { width, scale, columns } of [
-  { width: 1440, scale: 100, columns: 3 },
-  { width: 1024, scale: 100, columns: 3 },
-  { width: 1440, scale: 200, columns: 2 },
-  { width: 768, scale: 100, columns: 2 },
-  { width: 641, scale: 100, columns: 2 },
-  ...[320, 375, 393, 440, 640].map(width => ({ width, scale: 100, columns: 1 })),
-  { width: 320, scale: 200, columns: 1 },
-]) {
-  test(`Simulation Lab shares the workflow panel layout at ${width}px with ${scale}% text`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto("/");
-    if (scale === 200) {
-      await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
-    }
-
-    const panelLayout = (name: string) => page.getByRole("region", { name, exact: true }).evaluate(panel => {
-      const row = panel.querySelector(".workflow-heading")!;
-      const heading = row.querySelector("h2")!;
-      const bounds = panel.getBoundingClientRect();
-      const style = getComputedStyle(panel);
-      const intro = panel.querySelector(".lab-description")?.getBoundingClientRect();
-      const controls = panel.querySelector(".lab-run-controls")?.getBoundingClientRect();
-      const headingRow = row.getBoundingClientRect();
-      return {
-        frame: { left: bounds.left, right: bounds.right, radius: style.borderBottomLeftRadius },
-        headingInset: heading.getBoundingClientRect().top - bounds.top,
-        divider: headingRow.bottom - bounds.top,
-        headingSize: getComputedStyle(heading).fontSize,
-        rowHeight: headingRow.height,
-        rowClip: getComputedStyle(row).clip,
-        rowPosition: getComputedStyle(row).position,
-        contentTop: bounds.top + parseFloat(style.borderTopWidth) + parseFloat(style.paddingTop),
-        introTop: intro?.top,
-        introAboveControls: Boolean(intro && controls && intro.bottom <= controls.top),
-      };
-    });
-
-    const textSize = page.getByRole("combobox", { name: "Text size" });
-    for (const size of ["small", "medium", "large"]) {
-      await test.step(size, async () => {
-        await textSize.selectOption(size);
-        await page.getByRole("button", { name: "Show Verify observation" }).click();
-        const verification = await panelLayout("Verify observation");
-        await page.getByRole("button", { name: "Show Simulation Lab" }).click();
-        const panel = page.getByRole("region", { name: "Simulation Lab", exact: true });
-        const heading = panel.getByRole("heading", { name: "Simulation Lab", level: 2, exact: true });
-        await expect(heading).toHaveAttribute("id", /\S+/);
-        await expect(panel).toHaveAttribute("aria-labelledby", (await heading.getAttribute("id"))!);
-        await expect(panel.getByRole("button", { name: "Run simulation" })).toBeVisible();
-        const lab = await panelLayout("Simulation Lab");
-        expect(lab.frame).toEqual(verification.frame);
-        expect(lab.introAboveControls).toBe(true);
-        if (columns === 1) {
-          expect(lab.rowPosition).toBe("absolute");
-          expect(lab.rowClip).not.toBe("auto");
-          expect(lab.rowHeight).toBeLessThanOrEqual(1);
-          expect(lab.introTop).toBeCloseTo(lab.contentTop, 1);
-        } else {
-          expect(lab.rowClip).toBe("auto");
-          expect(lab.headingInset).toBeCloseTo(verification.headingInset, 1);
-          expect(lab.headingSize).toBe(verification.headingSize);
-          expect(lab.divider).toBeCloseTo(verification.divider, 1);
-          expect(lab.introTop).toBeGreaterThan(lab.contentTop);
-        }
-
-        const choices = await page.locator(".workflow-choice").evaluateAll(buttons =>
-          buttons.map(button => button.getBoundingClientRect().toJSON()));
-        const firstRow = choices.filter(choice => Math.abs(choice.top - choices[0].top) < 1);
-        expect(firstRow).toHaveLength(columns);
-        if (columns === 3) {
-          for (const choice of choices) expect(choice.width).toBeCloseTo(choices[0].width, 0);
-        }
-        for (const choice of choices) expect(choice.right).toBeLessThanOrEqual(width);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-      });
-    }
+function workflowPanelLayout(panel: Locator) {
+  return panel.evaluate(element => {
+    const row = element.querySelector(".workflow-heading")!;
+    const heading = row.querySelector("h2")!;
+    const bounds = element.getBoundingClientRect();
+    const style = getComputedStyle(element);
+    const intro = element.querySelector(".lab-description")?.getBoundingClientRect();
+    const controls = element.querySelector(".lab-run-controls")?.getBoundingClientRect();
+    const headingRow = row.getBoundingClientRect();
+    return {
+      frame: { left: bounds.left, right: bounds.right, radius: style.borderBottomLeftRadius },
+      headingInset: heading.getBoundingClientRect().top - bounds.top,
+      divider: headingRow.bottom - bounds.top,
+      headingSize: getComputedStyle(heading).fontSize,
+      rowHeight: headingRow.height,
+      rowClip: getComputedStyle(row).clip,
+      rowPosition: getComputedStyle(row).position,
+      contentTop: bounds.top + parseFloat(style.borderTopWidth) + parseFloat(style.paddingTop),
+      introTop: intro?.top,
+      introAboveControls: Boolean(intro && controls && intro.bottom <= controls.top),
+    };
   });
 }
+
+for (const scale of [100, 200]) {
+  const viewports = [
+    ...[320, 375, 393, 440, 640].map(width => ({ width, height: 852, columns: 1 })),
+    { width: 641, height: 900, columns: 2 },
+    ...(scale === 100
+      ? [{ width: 1024, height: 1366, columns: 3 }, { width: 1440, height: 900, columns: 3 }]
+      : [{ width: 1440, height: 900, columns: 2 }, { width: 1920, height: 900, columns: 3 }]),
+    // The final resize checks the return from three columns to two.
+    { width: 768, height: 1024, columns: 2 },
+  ];
+
+  for (const size of ["small", "medium", "large"]) {
+    test(`Simulation Lab heading follows the workflow columns with ${size} text at ${scale}%`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 852 });
+      const panel = await openLab(page);
+      if (scale === 200) {
+        await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+      }
+      await page.getByRole("combobox", { name: "Text size" }).selectOption(size);
+      const heading = panel.getByRole("heading", { name: "Simulation Lab", level: 2, exact: true });
+      const verifyChoice = page.getByRole("button", { name: "Show Verify observation" });
+      const labChoice = page.getByRole("button", { name: "Show Simulation Lab" });
+
+      for (const { width, height, columns } of viewports) {
+        await test.step(`${width} × ${height}, ${columns} columns`, async () => {
+          await page.setViewportSize({ width, height });
+          await expect(heading).toHaveAttribute("id", /\S+/);
+          await expect(panel).toHaveAttribute("aria-labelledby", (await heading.getAttribute("id"))!);
+          await expect(panel.getByRole("button", { name: "Run simulation" })).toBeVisible();
+          const lab = await workflowPanelLayout(panel);
+          const choices = await page.locator(".workflow-choice").evaluateAll(buttons =>
+            buttons.map(button => button.getBoundingClientRect().toJSON()));
+          const firstRow = choices.filter(choice => Math.abs(choice.top - choices[0].top) < 1);
+          expect(firstRow).toHaveLength(columns);
+          expect(lab.introAboveControls).toBe(true);
+          if (columns < 3) {
+            expect(choices[2].left).toBeCloseTo(firstRow[0].left, 1);
+            expect(choices[2].right).toBeCloseTo(firstRow.at(-1)!.right, 1);
+            expect(lab.rowPosition).toBe("absolute");
+            expect(lab.rowClip).not.toBe("auto");
+            expect(lab.rowHeight).toBeLessThanOrEqual(1);
+            expect(lab.introTop).toBeCloseTo(lab.contentTop, 1);
+          } else {
+            for (const choice of choices) expect(choice.width).toBeCloseTo(choices[0].width, 0);
+            expect(lab.rowClip).toBe("auto");
+            expect(lab.introTop).toBeGreaterThan(lab.contentTop);
+          }
+          for (const choice of choices) expect(choice.right).toBeLessThanOrEqual(width);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+
+          await verifyChoice.click();
+          const verification = await workflowPanelLayout(page.getByRole("region", { name: "Verify observation" }));
+          expect(lab.frame).toEqual(verification.frame);
+          if (columns === 3) {
+            expect(lab.headingInset).toBeCloseTo(verification.headingInset, 1);
+            expect(lab.headingSize).toBe(verification.headingSize);
+            expect(lab.divider).toBeCloseTo(verification.divider, 1);
+          }
+          await labChoice.click();
+        });
+      }
+    });
+  }
+}
+
+test("shows the Lab guidance that fits as the viewport and text size change", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  const lab = await openLab(page);
+  const choice = page.getByRole("button", { name: "Show Simulation Lab" });
+  const size = page.getByRole("combobox", { name: "Text size" });
+  const introduction = lab.locator(".lab-description");
+  const compactIntro = "Trace verification results to simulated telemetry.";
+  const fullIntro = "Run a simplified spacecraft power scenario and trace each verification result to the telemetry behind it.";
+
+  for (const { width, textSize, choiceDetail, labDetail, enlarged } of [
+    { width: 393, textSize: "medium", choiceDetail: false, labDetail: false },
+    { width: 440, textSize: "medium", choiceDetail: true, labDetail: false },
+    { width: 440, textSize: "large", choiceDetail: false, labDetail: false },
+    { width: 440, textSize: "medium", choiceDetail: true, labDetail: false },
+    { width: 768, textSize: "medium", choiceDetail: true, labDetail: true },
+    { width: 768, textSize: "medium", choiceDetail: false, labDetail: false, enlarged: true },
+    { width: 768, textSize: "medium", choiceDetail: true, labDetail: true },
+    { width: 1440, textSize: "large", choiceDetail: true, labDetail: true },
+    { width: 320, textSize: "large", choiceDetail: false, labDetail: false, enlarged: true },
+  ]) {
+    await test.step(`${width}px, ${textSize}${enlarged ? " at 200%" : ""}`, async () => {
+      await page.setViewportSize({ width, height: 1024 });
+      await size.selectOption(textSize);
+      await page.locator("html").evaluate((root, doubled) => {
+        root.style.fontSize = doubled ? "calc(200% * var(--text-scale))" : "";
+      }, Boolean(enlarged));
+      await expect(choice).toHaveAccessibleDescription(choiceDetail
+        ? "Run an eclipse simulation and investigate its telemetry."
+        : "Run an eclipse power simulation.");
+      const expectedIntro = labDetail ? fullIntro : compactIntro;
+      await expect(introduction).toHaveText(expectedIntro, { useInnerText: true });
+      await expect(introduction).toMatchAriaSnapshot(`- paragraph: ${expectedIntro}`);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    });
+  }
+});
+
+test("keeps the fault hint below its control in the two-column form", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  const lab = await openLab(page);
+  const profile = lab.getByRole("combobox", { name: "Fault profile" });
+  const hint = lab.locator(".lab-fault-hint");
+  const size = page.getByRole("combobox", { name: "Text size" });
+
+  for (const [textSize, width] of [["small", 720], ["medium", 768], ["large", 768]] as const) {
+    await page.setViewportSize({ width, height: 1024 });
+    await size.selectOption(textSize);
+    for (const [value, description] of [
+      ["none", "A passing run becomes the comparison baseline."],
+      ["payload_stuck_on", "Payload draws power after SAFE entry."],
+      ["stale_telemetry", "Repeat the first reading taken in SAFE."],
+    ]) {
+      await profile.selectOption(value);
+      await expect(profile).toHaveAccessibleDescription(description);
+      await expect(hint).toHaveText(description);
+      expect(await hint.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+      const { control, hintBox, run, columns, rowGap, runMargin } = await lab.locator(".lab-run-controls").evaluate(form => {
+        const actions = form.querySelector(".lab-run-actions")!;
+        const grid = getComputedStyle(form);
+        return {
+          control: form.querySelector("select")!.getBoundingClientRect().toJSON(),
+          hintBox: form.querySelector(".lab-fault-hint")!.getBoundingClientRect().toJSON(),
+          run: actions.getBoundingClientRect().toJSON(),
+          columns: grid.gridTemplateColumns.split(" ").length,
+          rowGap: parseFloat(grid.rowGap),
+          runMargin: parseFloat(getComputedStyle(actions).marginBlockStart),
+        };
+      });
+      expect(columns).toBe(2);
+      expect(hintBox.left).toBeCloseTo(control.left, 1);
+      expect(hintBox.right).toBeCloseTo(control.right, 1);
+      expect(hintBox.top - control.bottom).toBeCloseTo(rowGap, 1);
+      expect(run.top - hintBox.bottom).toBeCloseTo(rowGap + runMargin, 1);
+    }
+  }
+});
 
 test("keeps Lab controls usable with enlarged text and exposes help by keyboard", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 770 });
@@ -626,7 +782,7 @@ test("keeps Lab controls usable with enlarged text and exposes help by keyboard"
   await page.addStyleTag({ content: ':root { font-family: Verdana, sans-serif; font-size: 200%; }' });
   await lab.getByRole("button", { name: "Run simulation" }).click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
-  await expect(lab.getByRole("button", { name: "Export run evidence" })).toBeVisible();
+  await expect(lab.getByRole("button", { name: "Export evidence" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   const telemetry = lab.getByLabel("Telemetry measured at 60:00", { exact: true });
   await expect(telemetry).toBeVisible();
@@ -651,7 +807,7 @@ test("keeps Lab controls usable with enlarged text and exposes help by keyboard"
   await expect(guidance).toContainText("Compare with baseline");
   await expect(guidance).toContainText("its difference from the baseline is unavailable.");
   await expect(guidance).toContainText("Cancel request stops the browser from waiting.");
-  await expect(guidance).toContainText("Open run evidence");
+  await expect(guidance).toContainText("Open evidence");
   const quickStart = guidance.getByRole("link", { name: /Simulation Lab quick start and diagrams/ });
   await expect(quickStart).toHaveAttribute("href", /\/README\.md#run-an-eclipse-simulation$/);
   await expect(quickStart).toHaveAttribute("target", "_blank");

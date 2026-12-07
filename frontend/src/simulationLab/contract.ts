@@ -1,14 +1,14 @@
 export const EPS_SCENARIO_ID = "eps_eclipse";
 
 export const FAULT_PROFILES = {
-  none: { label: "No fault", description: "Record a baseline for comparison." },
+  none: { label: "No fault", description: "A passing run becomes the comparison baseline." },
   payload_stuck_on: {
     label: "Payload stuck on",
-    description: "Keep the payload drawing power after entering SAFE.",
+    description: "Payload draws power after SAFE entry.",
   },
   stale_telemetry: {
     label: "Stale telemetry",
-    description: "Repeat an earlier measurement after entering SAFE.",
+    description: "Repeat the first reading taken in SAFE.",
   },
 } as const;
 

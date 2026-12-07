@@ -318,10 +318,11 @@ export function App() {
         <p className="visually-hidden" role="status" aria-atomic="true">{feedbackAnnouncement}</p>
       )}
 
-      <p className="workflow-selector-label" id="workflow-selector-label">
-        Choose what to do
-      </p>
-      <div className="workflow-selector">
+      <div className="workflow-layout">
+        <p className="workflow-selector-label" id="workflow-selector-label">
+          Choose what to do
+        </p>
+
         <div
           className="workflow-switcher"
           role="group"
@@ -378,58 +379,61 @@ export function App() {
               </svg>
               Simulation Lab
             </span>
-            <small id="simulation-workflow-description">Run an eclipse simulation and investigate its telemetry.</small>
+            <small id="simulation-workflow-description">
+              <span className="simulation-choice-detail">Run an eclipse simulation and investigate its telemetry.</span>
+              <span className="simulation-choice-compact">Run an eclipse power simulation.</span>
+            </small>
           </button>
         </div>
-      </div>
 
-      {activeWorkflow === "verification" && (
-        <VerificationPanel
-          input={verificationInputs}
-          state={verification.state}
-          errors={verificationRequiredErrors}
-          inputRefs={{
-            executionId: executionIdInputRef,
-            executedAt: executedAtInputRef,
-            scenarioId: scenarioInputRef,
-            observationEvidence: observationEvidenceInputRef,
-          }}
-          feedback={feedback.verificationTargets}
-          fieldHelp={fieldHelp}
-          requiresConfirmation={verificationNeedsConfirmation}
-          requiresFileConfirmation={observationNeedsConfirmation}
-          onOpenFile={replaceObservationEvidence}
-          onInputChange={changeVerificationInput}
-          onLoadExample={loadVerificationExample}
-          onSubmit={verifyObservation}
-          onCancel={cancelVerification}
-        />
-      )}
+        {activeWorkflow === "verification" && (
+          <VerificationPanel
+            input={verificationInputs}
+            state={verification.state}
+            errors={verificationRequiredErrors}
+            inputRefs={{
+              executionId: executionIdInputRef,
+              executedAt: executedAtInputRef,
+              scenarioId: scenarioInputRef,
+              observationEvidence: observationEvidenceInputRef,
+            }}
+            feedback={feedback.verificationTargets}
+            fieldHelp={fieldHelp}
+            requiresConfirmation={verificationNeedsConfirmation}
+            requiresFileConfirmation={observationNeedsConfirmation}
+            onOpenFile={replaceObservationEvidence}
+            onInputChange={changeVerificationInput}
+            onLoadExample={loadVerificationExample}
+            onSubmit={verifyObservation}
+            onCancel={cancelVerification}
+          />
+        )}
 
-      {activeWorkflow === "inspection" && (
-        <InspectionPanel
-          evidenceHelp={fieldHelp.inspectionEvidence}
-          evidenceType={evidenceType}
-          evidence={evidence}
-          state={inspection.state}
-          requiredError={inspectionRequiredError}
-          evidenceInputRef={inspectionEvidenceInputRef}
-          sequenceView={sequenceView}
-          onSequenceViewChange={setSequenceView}
-          feedback={feedback.inspectionTargets}
-          requiresConfirmation={variant => inspectionNeedsConfirmation(inspectionExample(evidenceType, variant) ?? "")}
-          requiresFileConfirmation={inspectionNeedsConfirmation}
-          onOpenFile={replaceInspectionEvidence}
-          onEvidenceTypeChange={selectEvidenceType}
-          onEvidenceChange={changeInspectionEvidence}
-          onLoadExample={loadInspectionExample}
-          onSubmit={inspectEvidence}
-          onCancel={cancelInspection}
-        />
-      )}
+        {activeWorkflow === "inspection" && (
+          <InspectionPanel
+            evidenceHelp={fieldHelp.inspectionEvidence}
+            evidenceType={evidenceType}
+            evidence={evidence}
+            state={inspection.state}
+            requiredError={inspectionRequiredError}
+            evidenceInputRef={inspectionEvidenceInputRef}
+            sequenceView={sequenceView}
+            onSequenceViewChange={setSequenceView}
+            feedback={feedback.inspectionTargets}
+            requiresConfirmation={variant => inspectionNeedsConfirmation(inspectionExample(evidenceType, variant) ?? "")}
+            requiresFileConfirmation={inspectionNeedsConfirmation}
+            onOpenFile={replaceInspectionEvidence}
+            onEvidenceTypeChange={selectEvidenceType}
+            onEvidenceChange={changeInspectionEvidence}
+            onLoadExample={loadInspectionExample}
+            onSubmit={inspectEvidence}
+            onCancel={cancelInspection}
+          />
+        )}
 
-      <div hidden={activeWorkflow !== "simulation"}>
-        <SimulationLab active={activeWorkflow === "simulation"} />
+        <div hidden={activeWorkflow !== "simulation"}>
+          <SimulationLab active={activeWorkflow === "simulation"} />
+        </div>
       </div>
 
       <footer className="page-footer">

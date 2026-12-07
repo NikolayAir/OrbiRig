@@ -173,7 +173,9 @@ test("Scenario and Fault profile lists match the appearance lists and support th
   await page.keyboard.press("Enter");
   await expect(fault).toHaveValue("payload_stuck_on");
   await expect(fault).toBeFocused();
-  await expect(page.getByText("Keep the payload drawing power after entering SAFE.")).toBeVisible();
+  const hint = "Payload draws power after SAFE entry.";
+  await expect(fault).toHaveAccessibleDescription(hint);
+  await expect(page.getByText(hint, { exact: true })).toBeVisible();
 });
 
 async function formList(select: Locator, enhanced: boolean) {

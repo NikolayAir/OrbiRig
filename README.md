@@ -39,7 +39,7 @@ Open **Simulation Lab** in the browser. Use **Fault profile** to choose a normal
 
 1. Select **No fault** and choose **Run simulation**. The Lab shows **Verification PASS** for this baseline run.
 2. Select **Payload stuck on** and run again. Choose **Verification FAIL**, then select **Payload shutdown in SAFE**. Replay moves to 40:00, where the check shows an expected draw of 0 W and an observed draw of 12 W. With **Compare with baseline** on, the readings also show 0 W for the passing run at the same delivery time.
-3. Choose **Export run evidence** to save the run or its diagnostic as JSON. Use **Open run evidence** to recheck a saved file and replay the recorded readings of a completed run. Keep the file to reopen the run after closing the page.
+3. Choose **Export evidence** to save the run or its diagnostic as JSON. Use **Open evidence** to recheck a saved file and replay the recorded readings of a completed run. Keep the file to reopen the run after closing the page.
 
 ```mermaid
 ---

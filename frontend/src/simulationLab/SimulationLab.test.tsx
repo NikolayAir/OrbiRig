@@ -120,7 +120,7 @@ describe("Simulation Lab response handling", () => {
     run();
     expect(await screen.findByRole("alert")).toHaveTextContent(label + " " + message);
     expect(screen.getByText("No verification result")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Export run evidence" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Export evidence" })).toBeVisible();
     expect(screen.queryByText("Verification requirements")).toBeNull();
     expect(screen.queryByRole("link", { name: /^Verification/ })).toBeNull();
   });
@@ -155,8 +155,8 @@ describe("Simulation Lab response handling", () => {
     const attempt = within(screen.getByRole("region", { name: "Run attempt" }));
     expect(attempt.getByText(/^No fault/)).toBeVisible();
     expect(attempt.getByText("27 Nov 2026, 10:00:00 UTC")).toHaveAttribute("datetime", scenario.executed_at);
-    expect(screen.getByText(/is selected but has not run yet/)).toHaveTextContent(
-      "Stale telemetry is selected but has not run yet. The result below is still for No fault.",
+    expect(screen.getByText(/to update the result\./)).toHaveTextContent(
+      "Showing No fault. Run Stale telemetry to update the result.",
     );
     expect(screen.getByRole("alert")).toHaveTextContent("The target exceeded its deadline.");
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -374,7 +374,7 @@ describe("Simulation Lab response handling", () => {
     expect(url).toBe("/api/simulation/eps/inspect");
     expect(init?.body).toBe(savedJson);
     expect(screen.getByRole("combobox", { name: "Fault profile" })).toHaveValue("none");
-    expect(screen.queryByText(/is selected but has not run yet/)).toBeNull();
+    expect(screen.queryByText(/to update the result\./)).toBeNull();
   });
 
   it("uses a reopened passing no-fault run as the baseline for a new fault run", async () => {
@@ -433,7 +433,7 @@ describe("Simulation Lab response handling", () => {
     try {
       run();
       expect(screen.queryByRole("button", { name: "Cancel request" })).not.toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Open run evidence" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Open evidence" })).toBeDisabled();
       openSavedRun(editedEvidence);
       expect(readFile).not.toHaveBeenCalled();
       expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -443,7 +443,7 @@ describe("Simulation Lab response handling", () => {
       vi.useRealTimers();
     }
     const newVerdict = screen.getByRole("link", { name: "Verification FAIL" });
-    expect(screen.getByRole("button", { name: "Open run evidence" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Open evidence" })).toBeEnabled();
 
     openSavedRun(editedEvidence);
     expect(await screen.findByRole("alert")).toHaveTextContent("could not validate this run evidence");
@@ -473,7 +473,7 @@ describe("Simulation Lab response handling", () => {
 
     rerender(<SimulationLab active />);
     expect(previousVerdict).toBeVisible();
-    expect(screen.getByRole("button", { name: "Open run evidence" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Open evidence" })).toBeEnabled();
 
     openSavedRun(savedJson);
     const reopened = await screen.findByRole("region", { name: "Reopened run" });
@@ -482,6 +482,8 @@ describe("Simulation Lab response handling", () => {
   });
 
   it("keeps the previous run when a cancelled evidence check returns late", async () => {
+    const savedJson = JSON.stringify(faultRun);
+    const finishRead = deferFileRead(savedJson);
     let respond!: (reply: Response) => void;
     const delayed = new Promise<Response>(resolve => { respond = resolve; });
     const fetchMock = showLab()
@@ -490,18 +492,24 @@ describe("Simulation Lab response handling", () => {
 
     run();
     const previousVerdict = await screen.findByRole("link", { name: "Verification PASS" });
-    openSavedRun(JSON.stringify(faultRun));
-    const cancel = await screen.findByRole("button", { name: "Cancel request" });
-    expect(screen.getByRole("status")).toHaveTextContent("Checking saved run evidence.");
-    expect(fetchMock).toHaveBeenNthCalledWith(2, "/api/simulation/eps/inspect", expect.anything());
+    vi.useFakeTimers();
+    try {
+      openSavedRun(savedJson);
+      await act(async () => finishRead());
+      expect(screen.getByRole("status")).toHaveTextContent("Checking saved run evidence.");
+      expect(fetchMock).toHaveBeenNthCalledWith(2, "/api/simulation/eps/inspect", expect.anything());
 
-    fireEvent.click(cancel);
-    expect(fetchMock.mock.calls[1][1]?.signal?.aborted).toBe(true);
-    await act(async () => respond(response(faultRun)));
+      act(() => vi.advanceTimersByTime(500));
+      fireEvent.click(screen.getByRole("button", { name: "Cancel request" }));
+      expect(fetchMock.mock.calls[1][1]?.signal?.aborted).toBe(true);
+      await act(async () => respond(response(faultRun)));
 
-    expect(screen.getByRole("status")).toHaveTextContent("Request cancelled.");
-    expect(previousVerdict).toBeVisible();
-    expect(screen.queryByRole("heading", { name: "Reopened run" })).toBeNull();
+      expect(screen.getByRole("status")).toHaveTextContent("Request cancelled.");
+      expect(previousVerdict).toBeVisible();
+      expect(screen.queryByRole("heading", { name: "Reopened run" })).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -571,18 +579,18 @@ describe("Simulation Lab run state", () => {
     run();
     await screen.findByRole("link", { name: "Verification PASS" });
     expect(identity().getByText("No fault")).toBeVisible();
-    expect(screen.queryByText(/is selected but has not run yet/)).toBeNull();
+    expect(screen.queryByText(/to update the result\./)).toBeNull();
 
     fireEvent.change(screen.getByLabelText("Fault profile"), { target: { value: "payload_stuck_on" } });
-    expect(screen.getByText(/is selected but has not run yet/)).toHaveTextContent(
-      "Payload stuck on is selected but has not run yet. The result below is still for No fault.",
+    expect(screen.getByText(/to update the result\./)).toHaveTextContent(
+      "Showing No fault. Run Payload stuck on to update the result.",
     );
     expect(identity().getByText("No fault")).toBeVisible();
 
     fetchMock.mockResolvedValueOnce(response(stuck));
     run();
     await screen.findByRole("link", { name: "Verification FAIL" });
-    expect(screen.queryByText(/is selected but has not run yet/)).toBeNull();
+    expect(screen.queryByText(/to update the result\./)).toBeNull();
     expect(identity().getByText("Payload stuck on")).toBeVisible();
   });
 
@@ -620,7 +628,7 @@ describe("Simulation Lab run state", () => {
     expect(runButton).toHaveAttribute("aria-disabled", "true");
     expect(runButton).toHaveAttribute("data-completed", "true");
     expect(runButton).toHaveAccessibleDescription(
-      "Simulation completed. The same profile would produce the same telemetry, so choose another fault profile to run again.",
+      "The same fault profile produces the same telemetry. Choose another to run again.",
     );
     run();
     fireEvent.submit(runButton.closest("form")!);
@@ -668,7 +676,7 @@ describe("Simulation Lab run state", () => {
     expect(identity().getByText("Opened from a file and rechecked")).toBeVisible();
     expect(identity().getByText("Payload stuck on")).toBeVisible();
     expect(screen.getByLabelText("Fault profile")).toHaveValue("none");
-    expect(screen.queryByText(/is selected but has not run yet/)).toBeNull();
+    expect(screen.queryByText(/to update the result\./)).toBeNull();
     expect(fetchMock).toHaveBeenCalledWith("/api/simulation/eps/inspect", expect.anything());
   });
 });
@@ -791,7 +799,7 @@ describe("Simulation Lab result navigation", () => {
     const savedJson = JSON.stringify(faultRun);
     const finishRead = deferFileRead(savedJson);
     const fetchMock = showLab().mockResolvedValueOnce(response(faultRun));
-    screen.getByRole("button", { name: "Open run evidence" }).focus();
+    screen.getByRole("button", { name: "Open evidence" }).focus();
     openSavedRun(savedJson);
     expect(fetchMock).not.toHaveBeenCalled();
 
@@ -837,7 +845,7 @@ describe("Simulation Lab result navigation", () => {
     const runButton = screen.getByRole("button", { name: "Run simulation" });
     fireEvent.pointerDown(runButton);
     fireEvent.click(runButton);
-    fireEvent.click(screen.getByRole("button", { name: "Open run evidence" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open evidence" }));
     await act(async () => respond(baseline));
 
     expect(screen.getByRole("heading", { name: "Run result" })).toHaveFocus();
