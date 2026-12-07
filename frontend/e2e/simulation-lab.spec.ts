@@ -279,7 +279,9 @@ test("replays recorded EPS measurements on the simulation timeline", async ({ pa
 test("keeps requirement names and statuses readable with enlarged text", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 770 });
   const lab = await openLab(page);
-  await page.addStyleTag({ content: ':root { font-family: Verdana, sans-serif; font-size: 200%; }' });
+  await page.addStyleTag({
+    content: ':root { font-family: Verdana, sans-serif; font-size: calc(200% * var(--text-scale)); }',
+  });
   const run = lab.getByRole("button", { name: "Run simulation" });
   await run.click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
@@ -288,34 +290,50 @@ test("keeps requirement names and statuses readable with enlarged text", async (
   await run.click();
   await expect(lab.getByRole("checkbox", { name: "Compare with baseline" })).toBeChecked();
   await expect(lab.getByRole("button", { name: /PWR-003.*FAIL/ }).locator(".status-icon")).toBeVisible();
+  await lab.getByText("Scenario parameters", { exact: true }).click();
 
   const check = lab.getByRole("button", { name: /PWR-001.*UNAVAILABLE/ });
-  await check.scrollIntoViewIfNeeded();
   const title = check.getByText("Eclipse power and energy balance", { exact: true });
   const status = check.getByText("UNAVAILABLE", { exact: true });
-  await expect(title).toBeInViewport({ ratio: 1 });
-  await expect(status).toBeInViewport({ ratio: 1 });
-  await expect(status.locator(".status-icon")).toBeInViewport({ ratio: 1 });
-  const { icon, label, badge, button } = await status.evaluate(element => {
-    const range = document.createRange();
-    range.selectNode(element.lastChild!);
-    return {
-      icon: element.querySelector("svg")!.getBoundingClientRect().toJSON(),
-      label: range.getBoundingClientRect().toJSON(),
-      badge: element.getBoundingClientRect().toJSON(),
-      button: element.closest("button")!.getBoundingClientRect().toJSON(),
-    };
-  });
-  expect(icon.right).toBeLessThan(label.left);
-  expect(Math.max(icon.top, label.top)).toBeLessThan(Math.min(icon.bottom, label.bottom));
-  expect(label.right).toBeLessThanOrEqual(badge.right);
-  expect(badge.left).toBeGreaterThanOrEqual(button.left);
-  expect(badge.right).toBeLessThanOrEqual(button.right);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-
   const intro = lab.getByRole("heading", { name: "Simulation Lab", level: 2 });
-  const splitWords = await title.or(status).or(intro).or(run).evaluateAll(wordsSplitAcrossLines);
-  expect(splitWords).toEqual([]);
+  const actionLabels = lab.getByRole("group", { name: "Run evidence" }).locator("button > span, label > span");
+  const resultLabels = lab.locator(".lab-run-identity dt, .lab-parameter-list dt, .lab-metrics dt, .lab-state-label");
+  const textSize = page.getByRole("combobox", { name: "Text size" });
+
+  for (const size of ["medium", "large"]) {
+    await textSize.selectOption(size);
+    await check.scrollIntoViewIfNeeded();
+    await expect(title).toBeInViewport({ ratio: 1 });
+    await expect(status).toBeInViewport({ ratio: 1 });
+    await expect(status.locator(".status-icon")).toBeInViewport({ ratio: 1 });
+    const { icon, label, badge, button } = await status.evaluate(element => {
+      const range = document.createRange();
+      range.selectNode(element.lastChild!);
+      return {
+        icon: element.querySelector("svg")!.getBoundingClientRect().toJSON(),
+        label: range.getBoundingClientRect().toJSON(),
+        badge: element.getBoundingClientRect().toJSON(),
+        button: element.closest("button")!.getBoundingClientRect().toJSON(),
+      };
+    });
+    if (size === "medium") {
+      expect(icon.right).toBeLessThan(label.left);
+      expect(Math.max(icon.top, label.top)).toBeLessThan(Math.min(icon.bottom, label.bottom));
+    }
+    expect(label.right).toBeLessThanOrEqual(badge.right);
+    expect(badge.left).toBeGreaterThanOrEqual(button.left);
+    expect(badge.right).toBeLessThanOrEqual(button.right);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+    const readable = title.or(status).or(intro).or(run).or(actionLabels).or(resultLabels);
+    expect(await readable.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+  }
+
+  await check.click();
+  const details = lab.getByRole("group", { name: "PWR-001 evidence" });
+  const detailStatus = details.getByText("UNAVAILABLE", { exact: true });
+  await expect(detailStatus).toBeVisible();
+  expect(await detailStatus.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
 });
 
 test("keeps a signed baseline difference with its unit at 320px with Large text", async ({ page }) => {

@@ -1350,35 +1350,84 @@ input.lab-scrubber[type="range"]:focus {
 
 /* Use more of the panel width when enlarged text leaves little room for whole words. */
 @container (max-width: 9rem) {
-  .lab-run-controls,
   .lab-evidence-actions,
+  .lab-parameters,
   .lab-telemetry-section,
   .lab-evidence-layout {
     margin-inline: clamp(-1rem, (100cqi - 9rem) / 2, 0px);
   }
 
-  .lab-evidence-actions > :is(button, .lab-compare-toggle),
-  .lab-evidence-actions > .evidence-editor-heading > button {
-    gap: 0.25em;
-    padding-inline: 0.25rem;
+  .lab-run-controls,
+  .lab-result-header {
+    margin-inline: clamp(-1.25rem, (100cqi - 9rem) / 2, 0px);
   }
 
-  .lab-run-controls,
-  .lab-run-actions.form-actions .primary-action,
+  .lab-evidence-actions > :is(button, .lab-compare-toggle),
+  .lab-evidence-actions > .evidence-editor-heading > button {
+    flex-wrap: wrap;
+    gap: 0.25em;
+    justify-content: center;
+    padding-inline: 0.25rem;
+    text-align: center;
+  }
+
+  .lab-evidence-actions :is(button, .lab-compare-toggle) > span {
+    flex: 1 1 min-content;
+    min-inline-size: 0;
+    overflow-wrap: break-word;
+  }
+
+  .lab-parameters,
+  .lab-plots,
   .lab-telemetry-section,
   .lab-metrics > div {
     padding-inline: 0.25rem;
   }
 
-  /* Keep the longest outcome inside its requirement button at enlarged text sizes. */
+  .lab-metrics dt,
+  .lab-run-identity dt {
+    display: block;
+  }
+
+  .lab-metric-icon,
+  .lab-meta-icon {
+    display: inline-block;
+    margin-block-start: 0;
+    margin-inline-end: 0.35em;
+    vertical-align: -0.22em;
+  }
+
   .lab-requirements {
     margin-inline: -0.25rem;
+    padding-inline: 0.0625rem;
+  }
+
+  .lab-check {
+    padding-inline: 0.0625rem;
+  }
+
+  .lab-run-controls,
+  .lab-run-actions.form-actions .primary-action,
+  .lab-check-details,
+  .lab-check .lab-status,
+  .lab-check-heading .lab-status {
     padding-inline: 0.125rem;
   }
 
-  .lab-check,
-  .lab-check .lab-status {
-    padding-inline: 0.125rem;
+  /* Keep the icon with its badge when the full status needs another line. */
+  :is(.lab-check, .lab-check-heading) .lab-status {
+    align-items: center;
+    box-sizing: border-box;
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.15em 0.25em;
+    max-inline-size: 100%;
+    white-space: normal;
+  }
+
+  :is(.lab-check, .lab-check-heading) .status-icon {
+    flex: none;
+    margin-inline-end: 0;
   }
 }
 

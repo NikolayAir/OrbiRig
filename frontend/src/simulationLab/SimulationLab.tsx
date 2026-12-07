@@ -221,7 +221,7 @@ export function SimulationLab({ active }: { active: boolean }) {
               <label className="lab-compare-toggle">
                 <input type="checkbox" checked={showBaseline}
                   onChange={event => setShowBaseline(event.currentTarget.checked)} />
-                Compare with baseline
+                <span>Compare with baseline</span>
               </label>
             )}
           </div>
