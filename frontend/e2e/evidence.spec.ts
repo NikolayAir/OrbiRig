@@ -159,6 +159,9 @@ for (const viewport of [
   for (const guide of ["In the browser", "From the command line"] as const) {
     test(`${guide} help overlays the page at ${viewport.width}x${viewport.height}`, async ({ page, browserName }) => {
       await page.setViewportSize(viewport);
+      // The shared setup loads the page before the viewport changes. Reload so
+      // the header measures the target width on mount, before geometry checks.
+      await page.reload();
       const browserTrigger = page.getByRole("button", { name: "In the browser", exact: true });
       const cliTrigger = page.getByRole("button", { name: "From the command line", exact: true });
       const trigger = guide === "In the browser" ? browserTrigger : cliTrigger;

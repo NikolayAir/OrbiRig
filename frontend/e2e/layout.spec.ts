@@ -42,6 +42,87 @@ function wordsSplitAcrossLines(elements: Element[]) {
   });
 }
 
+test("the compact check flow wraps cleanly with doubled text at 320px", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/");
+  await page.addStyleTag({ content: ':root { font-family: Verdana, sans-serif; font-size: 200%; }' });
+
+  const flow = page.getByRole("list", { name: "How a check works" });
+  const steps = flow.getByRole("listitem");
+  const labels = steps.locator("strong");
+  await expect(steps).toHaveCount(4);
+  await expect(labels).toHaveText(["Expected", "Observation", "Checks", "Outcome"]);
+  await expect(labels.first()).toHaveCSS("font-size", "28px");
+  expect(await labels.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+  await expectWithinWidth(steps, 320);
+
+  const { rows, contentWidth, scrollWidth } = await flow.evaluate(list => ({
+    rows: new Set(Array.from(list.children, step => step.getBoundingClientRect().top)).size,
+    contentWidth: list.clientWidth,
+    scrollWidth: list.scrollWidth,
+  }));
+  expect(rows).toBeGreaterThan(1);
+  expect(scrollWidth).toBe(contentWidth);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
+test("tablet and wide layouts enlarge card text and keep both forms compact", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto("/");
+  const textSize = page.getByRole("combobox", { name: "Text size" });
+  const description = page.getByRole("list", { name: "How a check works" }).locator("li > span").first();
+  const descriptionSize = () => description.evaluate(element => parseFloat(getComputedStyle(element).fontSize));
+
+  for (const [workflow, field] of [
+    ["Verify observation", "Observation evidence JSON"],
+    ["Inspect evidence", "Evidence JSON"],
+  ]) {
+    await page.getByRole("button", { name: "Show " + workflow }).click();
+    await chooseExample(page);
+    const panel = page.getByRole("region", { name: workflow, exact: true });
+    const editor = panel.getByRole("textbox", { name: field, exact: true });
+
+    async function checkCompactForm(width: number, height: number) {
+      await page.setViewportSize({ width, height });
+      const layout = await editor.evaluate(element => {
+        const bounds = element.getBoundingClientRect();
+        const fields = element.closest("form")!.querySelector("fieldset")!.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        return {
+          height: bounds.height,
+          minimumInRem: parseFloat(style.minHeight) / rem,
+          resize: style.resize,
+          besideFields: bounds.left > fields.right,
+          pageWidth: document.documentElement.scrollWidth,
+        };
+      });
+      expect(layout, `${width} × ${height}`).toMatchObject({
+        minimumInRem: 11, resize: "vertical", besideFields: true, pageWidth: width,
+      });
+      return layout.height;
+    }
+
+    for (const size of ["small", "medium", "large"]) {
+      await test.step(`${workflow} with ${size} text`, async () => {
+        await textSize.selectOption(size);
+        await checkCompactForm(768, 1024);
+        const compactDescriptionSize = await descriptionSize();
+        const shorterEditorHeight = await checkCompactForm(1024, 1024);
+        const tallerViewportEditorHeight = await checkCompactForm(1024, 1366);
+        expect(tallerViewportEditorHeight).toBeCloseTo(shorterEditorHeight, 0);
+        expect(await descriptionSize()).toBeGreaterThan(compactDescriptionSize);
+
+        await checkCompactForm(1280, 900);
+        if (workflow === "Verify observation" && size === "medium") {
+          await page.evaluate(() => window.scrollTo(0, 0));
+          await expect(panel.getByRole("button", { name: workflow, exact: true })).toBeInViewport({ ratio: 1 });
+        }
+      });
+    }
+  }
+});
+
 for (const { scale, widths } of [
   { scale: 100, widths: [320, 375, 390, 430, firstTwoColumnWidth - 1, firstTwoColumnWidth, 600, 768, 1024, 1280, 1440, 1920] },
   { scale: 200, widths: [320, 375, 390, 430, 600, 768, 820, 1024, firstTwoColumnWidthWithDoubledText - 1, firstTwoColumnWidthWithDoubledText, 1280, 1440, 1920] },

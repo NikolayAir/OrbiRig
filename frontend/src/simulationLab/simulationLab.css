@@ -100,11 +100,6 @@
   padding: 0.55rem 0.75rem;
 }
 
-/* Match the heading rows whose actions set their height in the other workflows. */
-.simulation-lab > .workflow-heading {
-  min-block-size: var(--touch-target);
-}
-
 .lab-description,
 .lab-muted {
   color: var(--muted);
@@ -1351,6 +1346,7 @@ input.lab-scrubber[type="range"]:focus {
 
 /* Use more of the panel width when enlarged text leaves little room for whole words. */
 @container (max-width: 9rem) {
+  .lab-description,
   .lab-evidence-actions,
   .lab-parameters,
   .lab-telemetry-section,
