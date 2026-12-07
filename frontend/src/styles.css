@@ -975,8 +975,8 @@ button {
 }
 
 .workflow-heading > h2 {
-  /* Wrap the example button before squeezing the heading into two lines. */
-  flex: 1 1 auto;
+  /* Let the heading wrap between words before moving the picker below it. */
+  flex: 1 1 min-content;
   font-size: min(1.35rem, 14cqi);
   max-inline-size: 100%;
   overflow-wrap: normal;

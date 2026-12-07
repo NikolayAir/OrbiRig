@@ -1,14 +1,70 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 
-for (const width of [320, 393, 440, 480, 481, 768, 1024, 1440]) {
-  test(`the header and form title fit at ${width}px`, async ({ page }) => {
+async function expectWorkflowHeadingLayout(panel: Locator) {
+  const { row, title, button, words, fullTitleWidth, gap } = await panel.evaluate(element => {
+    const headingRow = element.querySelector(".workflow-heading")!;
+    const heading = headingRow.querySelector("h2")!;
+    const text = heading.firstChild as Text;
+    const range = document.createRange();
+    const words = [...text.data.matchAll(/\S+/g)].map(word => {
+      range.setStart(text, word.index);
+      range.setEnd(text, word.index + word[0].length);
+      return [...range.getClientRects()].map(rect => rect.toJSON());
+    });
+
+    // Measure the full text in the same font without changing the layout.
+    const unwrapped = document.createElement("span");
+    unwrapped.style.cssText = "position: absolute; visibility: hidden; white-space: nowrap;";
+    unwrapped.textContent = text.data;
+    heading.append(unwrapped);
+    const fullTitleWidth = unwrapped.getBoundingClientRect().width;
+    unwrapped.remove();
+
+    return {
+      row: headingRow.getBoundingClientRect().toJSON(),
+      title: heading.getBoundingClientRect().toJSON(),
+      button: headingRow.querySelector("button")!.getBoundingClientRect().toJSON(),
+      words,
+      fullTitleWidth,
+      gap: parseFloat(getComputedStyle(headingRow).columnGap),
+    };
+  });
+
+  for (const word of words) {
+    expect(word).toHaveLength(1);
+    expect(word[0].left).toBeGreaterThanOrEqual(title.left - 0.5);
+    expect(word[0].right).toBeLessThanOrEqual(title.right + 0.5);
+  }
+  const lines = new Set(words.map(([word]) => word.top)).size;
+  const longestWord = Math.max(...words.map(([word]) => word.width));
+  const beside = button.top < title.bottom;
+  const spaceBesideButton = row.width - button.width - gap;
+  if (Math.abs(spaceBesideButton - longestWord) > 0.5) {
+    expect(beside).toBe(spaceBesideButton > longestWord);
+  }
+  const spaceForTitle = beside ? spaceBesideButton : row.width;
+  if (Math.abs(spaceForTitle - fullTitleWidth) > 0.5) {
+    expect(lines).toBe(spaceForTitle > fullTitleWidth ? 1 : 2);
+  }
+  if (beside) {
+    expect(title.right).toBeLessThanOrEqual(button.left);
+    expect(button.top + button.height / 2).toBeCloseTo(title.top + title.height / 2, 0);
+  } else {
+    expect(button.top).toBeGreaterThan(title.bottom);
+  }
+  expect(button.right).toBeLessThanOrEqual(row.right + 0.5);
+  // Firefox's protocol can report a 44px control a fraction short.
+  expect(button.width).toBeGreaterThanOrEqual(44);
+  expect(button.height).toBeGreaterThanOrEqual(44);
+}
+
+for (const width of [320, 375, 393, 440, 480, 481, 768, 1024, 1440]) {
+  test(`the header and workflow titles fit at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width <= 440 ? 430 : 900 });
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
     await page.goto("/");
     const themeSelect = page.getByRole("combobox", { name: "Color theme" });
     const sizeSelect = page.getByRole("combobox", { name: "Text size" });
-    const form = page.getByRole("region", { name: "Verify observation", exact: true });
-    const example = form.getByRole("button", { name: "Load example" });
 
     for (const textSize of ["small", "medium", "large"]) {
       await test.step(textSize, async () => {
@@ -52,19 +108,13 @@ for (const width of [320, 393, 440, 480, 481, 768, 1024, 1440]) {
           expect(size.top).toBeCloseTo(theme.top, 0);
         }
 
-        const heading = form.getByRole("heading", { name: "Verify observation", exact: true });
-        const title = await heading.evaluate(element => {
-          const range = document.createRange();
-          range.selectNodeContents(element);
-          return { lines: range.getClientRects().length, box: element.getBoundingClientRect().toJSON() };
-        });
-        // Firefox's protocol can report a 44px control a fraction short.
-        const button = await example.evaluate(element => element.getBoundingClientRect().toJSON());
-        if (width >= 393) expect(title.lines).toBe(1);
-        const besideTitle = title.lines === 1 && title.box.right <= button.left;
-        expect(besideTitle || title.box.bottom <= button.top).toBe(true);
-        expect(button.right).toBeLessThanOrEqual(width);
-        expect(button.height).toBeGreaterThanOrEqual(44);
+        for (const workflow of ["Verify observation", "Inspect evidence"]) {
+          await page.getByRole("button", { name: "Show " + workflow, exact: true }).click();
+          const panel = page.getByRole("region", { name: workflow, exact: true });
+          await expect(panel.getByRole("heading", { name: workflow, level: 2, exact: true })).toBeVisible();
+          await expectWorkflowHeadingLayout(panel);
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
       });
     }
     await expect(themeSelect).toHaveValue("system");
@@ -156,6 +206,7 @@ test("settings and example options stay reachable at 320px with Large and double
   const example = page.getByRole("button", { name: "Load example" });
   for (const workflow of ["Verify observation", "Inspect evidence"]) {
     await page.getByRole("button", { name: "Show " + workflow }).click();
+    await expectWorkflowHeadingLayout(page.getByRole("region", { name: workflow, exact: true }));
     await example.click();
     await expect(page.getByRole("button", { name: "Standard example" })).toBeVisible();
     await expect.poll(() => page.locator(".example-options").evaluate(menu => {
