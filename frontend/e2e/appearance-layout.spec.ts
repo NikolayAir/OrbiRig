@@ -128,6 +128,9 @@ test("the inline check flow adapts to the available space and text size", async 
 
   const flow = page.getByRole("list", { name: "How a check works" });
   const labels = flow.locator("strong");
+  const arrow = await flow.locator("li").first().evaluate(step => getComputedStyle(step, "::after").content);
+  expect(arrow).toContain("→");
+  expect(await page.locator(".page-header").ariaSnapshot()).not.toContain("→");
   const full = ["Expected behaviour", "Observation", "Verification checks", "Outcome"];
   const compact = ["Expected", "Observation", "Checks", "Outcome"];
   const textSize = page.getByRole("combobox", { name: "Text size" });
@@ -175,6 +178,7 @@ test("the inline check flow adapts to the available space and text size", async 
   const descriptions = flow.locator("li > span");
   await expect(descriptions).toHaveCount(4);
   for (const description of await descriptions.all()) await expect(description).toBeVisible();
+  expect(await page.locator(".page-header").ariaSnapshot()).not.toContain("→");
 });
 
 test("settings and example options stay reachable at 320px with Large and doubled text", async ({ page, browserName }) => {

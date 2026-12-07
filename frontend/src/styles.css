@@ -362,6 +362,7 @@ h2 {
 .check-flow li:not(:last-child)::after {
   color: var(--muted);
   content: "→";
+  content: "→" / "";
   font-size: 1rem;
   left: 100%;
   position: absolute;
@@ -385,6 +386,8 @@ h2 {
 @container (min-width: 52rem) {
   .check-flow span {
     font-size: 0.875rem;
+    /* Keep the same line spacing when the font grows. */
+    line-height: 1.3;
   }
 }
 
