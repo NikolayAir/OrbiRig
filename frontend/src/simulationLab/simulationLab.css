@@ -1280,6 +1280,19 @@ input.lab-scrubber[type="range"]:focus {
   }
 }
 
+/* Give the file actions room to share a row when their labels wrap. */
+@container (18rem <= width <= 29rem) {
+  .lab-evidence-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, max-content));
+    justify-items: start;
+  }
+
+  .lab-evidence-actions > :is(.lab-compare-toggle, .field-error) {
+    grid-column: 1 / -1;
+  }
+}
+
 @container (max-width: 29rem) {
   .lab-description-detail {
     display: none;

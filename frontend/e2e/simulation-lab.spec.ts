@@ -211,6 +211,8 @@ test("keeps the evidence buttons together when comparison needs its own row", as
   await expect(buttons.nth(1)).toHaveAccessibleName("Export evidence");
   await expect(buttons).toHaveText(["Open evidence", "Export evidence"]);
   await expect(actions.getByRole("checkbox", { name: "Compare with baseline" })).toBeChecked();
+  const labels = actions.getByText(/^(Open|Export) evidence$/);
+  await expect(labels).toHaveCount(2);
 
   for (const { width, height, size } of [
     { width: 393, height: 852, size: "small" },
@@ -221,9 +223,12 @@ test("keeps the evidence buttons together when comparison needs its own row", as
     await page.getByRole("combobox", { name: "Text size" }).selectOption(size);
     const [open, save, compare] = await actions.locator("button, .lab-compare-toggle").evaluateAll(controls =>
       controls.map(control => control.getBoundingClientRect().toJSON()));
-    expect(open.right).toBeLessThanOrEqual(save.left);
+    const layout = `${width} px with ${size} text`;
+    expect(open.right, layout).toBeLessThanOrEqual(save.left);
     expect(Math.max(open.top, save.top)).toBeLessThan(Math.min(open.bottom, save.bottom));
     expect(compare.top).toBeGreaterThanOrEqual(Math.max(open.bottom, save.bottom));
+    for (const label of await labels.all()) await expect(label).toBeVisible();
+    expect(await labels.evaluateAll(wordsSplitAcrossLines), layout).toEqual([]);
     for (const control of [open, save, compare]) {
       expect(control.width).toBeGreaterThanOrEqual(44);
       expect(control.height).toBeGreaterThanOrEqual(44);
