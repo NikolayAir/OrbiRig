@@ -214,6 +214,7 @@ test("keeps the evidence buttons together when comparison needs its own row", as
 
   for (const { width, height, size } of [
     { width: 393, height: 852, size: "small" },
+    { width: 393, height: 852, size: "medium" },
     { width: 440, height: 956, size: "medium" },
   ]) {
     await page.setViewportSize({ width, height });
