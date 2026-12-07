@@ -1409,26 +1409,34 @@ input.lab-scrubber[type="range"]:focus {
 
   .lab-run-controls,
   .lab-run-actions.form-actions .primary-action,
-  .lab-check-details,
-  .lab-check .lab-status,
-  .lab-check-heading .lab-status {
+  .lab-check-details {
     padding-inline: 0.125rem;
   }
 
-  /* Keep the icon with its badge when the full status needs another line. */
+  /* Use tighter spacing before allowing the status icon and label to wrap. */
   :is(.lab-check, .lab-check-heading) .lab-status {
     align-items: center;
     box-sizing: border-box;
     display: inline-flex;
     flex-wrap: wrap;
-    gap: 0.15em 0.25em;
+    gap: 0.15em 0.125em;
     max-inline-size: 100%;
+    padding-inline: 0.0625rem;
     white-space: normal;
   }
 
   :is(.lab-check, .lab-check-heading) .status-icon {
+    block-size: 0.95em;
     flex: none;
+    inline-size: 0.95em;
     margin-inline-end: 0;
+  }
+}
+
+/* The longest label needs more room in the tightest layouts. */
+@container (max-width: 5rem) {
+  :is(.lab-check, .lab-check-heading) .lab-status[data-status="UNAVAILABLE"] {
+    font-size: 0.675rem;
   }
 }
 

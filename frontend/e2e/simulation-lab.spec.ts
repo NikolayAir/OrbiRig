@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { visibleTextContrast } from "./contrast-support";
 
@@ -283,57 +283,81 @@ test("keeps requirement names and statuses readable with enlarged text", async (
     content: ':root { font-family: Verdana, sans-serif; font-size: calc(200% * var(--text-scale)); }',
   });
   const run = lab.getByRole("button", { name: "Run simulation" });
-  await run.click();
-  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
-  await expect(lab.getByRole("button", { name: /PWR-001.*PASS/ }).locator(".status-icon")).toBeVisible();
-  await lab.getByLabel("Fault profile").selectOption("stale_telemetry");
-  await run.click();
-  await expect(lab.getByRole("checkbox", { name: "Compare with baseline" })).toBeChecked();
-  await expect(lab.getByRole("button", { name: /PWR-003.*FAIL/ }).locator(".status-icon")).toBeVisible();
-  await lab.getByText("Scenario parameters", { exact: true }).click();
-
-  const check = lab.getByRole("button", { name: /PWR-001.*UNAVAILABLE/ });
-  const title = check.getByText("Eclipse power and energy balance", { exact: true });
-  const status = check.getByText("UNAVAILABLE", { exact: true });
-  const intro = lab.getByRole("heading", { name: "Simulation Lab", level: 2 });
-  const actionLabels = lab.getByRole("group", { name: "Run evidence" }).locator("button > span, label > span");
-  const resultLabels = lab.locator(".lab-run-identity dt, .lab-parameter-list dt, .lab-metrics dt, .lab-state-label");
   const textSize = page.getByRole("combobox", { name: "Text size" });
+  const sizes = ["medium", "large"];
+  type BadgeLayout = "inline" | "wrapped";
 
-  for (const size of ["medium", "large"]) {
-    await textSize.selectOption(size);
-    await check.scrollIntoViewIfNeeded();
-    await expect(title).toBeInViewport({ ratio: 1 });
+  async function expectStatusLayout(container: Locator, outcome: string, layout: BadgeLayout) {
+    const status = container.getByText(outcome, { exact: true });
+    await status.scrollIntoViewIfNeeded();
     await expect(status).toBeInViewport({ ratio: 1 });
     await expect(status.locator(".status-icon")).toBeInViewport({ ratio: 1 });
-    const { icon, label, badge, button } = await status.evaluate(element => {
+    const { icon, label, badge, bounds, lines } = await status.evaluate(element => {
       const range = document.createRange();
       range.selectNode(element.lastChild!);
       return {
         icon: element.querySelector("svg")!.getBoundingClientRect().toJSON(),
         label: range.getBoundingClientRect().toJSON(),
         badge: element.getBoundingClientRect().toJSON(),
-        button: element.closest("button")!.getBoundingClientRect().toJSON(),
+        bounds: element.closest(".lab-check, .lab-check-details")!.getBoundingClientRect().toJSON(),
+        lines: range.getClientRects().length,
       };
     });
-    if (size === "medium") {
+    if (layout === "inline") {
+      expect(lines).toBe(1);
       expect(icon.right).toBeLessThan(label.left);
       expect(Math.max(icon.top, label.top)).toBeLessThan(Math.min(icon.bottom, label.bottom));
+    } else {
+      expect(icon.bottom).toBeLessThan(label.top);
     }
-    expect(label.right).toBeLessThanOrEqual(badge.right);
-    expect(badge.left).toBeGreaterThanOrEqual(button.left);
-    expect(badge.right).toBeLessThanOrEqual(button.right);
+    for (const [inner, outer] of [[icon, badge], [label, badge], [badge, bounds]]) {
+      expect(inner.left).toBeGreaterThanOrEqual(outer.left);
+      expect(inner.right).toBeLessThanOrEqual(outer.right);
+      expect(inner.top).toBeGreaterThanOrEqual(outer.top);
+      expect(inner.bottom).toBeLessThanOrEqual(outer.bottom);
+    }
+  }
+
+  async function expectRequirementStatus(id: string, outcome: string, layout: BadgeLayout = "inline") {
+    const card = lab.getByRole("button", { name: new RegExp(`${id}.*${outcome}$`) });
+    await expectStatusLayout(card, outcome, layout);
+    if (await card.getAttribute("aria-pressed") !== "true") await card.click();
+    await expectStatusLayout(lab.getByRole("group", { name: `${id} evidence` }), outcome, layout);
+  }
+
+  await run.click();
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  for (const size of sizes) {
+    await textSize.selectOption(size);
+    await expectRequirementStatus("PWR-001", "PASS");
+  }
+
+  await lab.getByLabel("Fault profile").selectOption("stale_telemetry");
+  await run.click();
+  await expect(lab.getByRole("checkbox", { name: "Compare with baseline" })).toBeChecked();
+  await lab.getByText("Scenario parameters", { exact: true }).click();
+
+  const check = lab.getByRole("button", { name: /PWR-001.*UNAVAILABLE/ });
+  const title = check.getByText("Eclipse power and energy balance", { exact: true });
+  const intro = lab.getByRole("heading", { name: "Simulation Lab", level: 2 });
+  const actionLabels = lab.getByRole("group", { name: "Run evidence" }).locator("button > span, label > span");
+  const resultLabels = lab.locator(".lab-run-identity dt, .lab-parameter-list dt, .lab-metrics dt, .lab-state-label");
+
+  for (const size of sizes) {
+    await textSize.selectOption(size);
+    await check.scrollIntoViewIfNeeded();
+    await expect(title).toBeInViewport({ ratio: 1 });
+    await expectRequirementStatus("PWR-001", "UNAVAILABLE");
+    await expectRequirementStatus("PWR-003", "FAIL");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 
-    const readable = title.or(status).or(intro).or(run).or(actionLabels).or(resultLabels);
+    const readable = title.or(intro).or(run).or(actionLabels).or(resultLabels);
     expect(await readable.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
   }
 
-  await check.click();
-  const details = lab.getByRole("group", { name: "PWR-001 evidence" });
-  const detailStatus = details.getByText("UNAVAILABLE", { exact: true });
-  await expect(detailStatus).toBeVisible();
-  expect(await detailStatus.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+  // With further enlargement, the badge must wrap inside both containers.
+  await page.addStyleTag({ content: ":root { font-size: calc(250% * var(--text-scale)); }" });
+  await expectRequirementStatus("PWR-001", "UNAVAILABLE", "wrapped");
 });
 
 test("keeps a signed baseline difference with its unit at 320px with Large text", async ({ page }) => {
