@@ -166,7 +166,7 @@ export function SimulationLab({ active }: { active: boolean }) {
             <h2 id={titleId}>Simulation Lab</h2>
           </div>
           <p className="lab-description">
-            Run a simplified spacecraft power scenario and trace each verification result to the telemetry behind it.
+            Trace verification checks to the simulated readings.
           </p>
           <form className="lab-run-controls" onKeyDown={preventRepeatedRequestAction} onSubmit={submit}>
             <p className="lab-field">
@@ -197,15 +197,14 @@ export function SimulationLab({ active }: { active: boolean }) {
             <p className="lab-muted lab-fault-hint" id={faultHintId}>{FAULT_PROFILES[profile].description}</p>
             {runCompleted && (
               <p className="action-status lab-run-status" id={runStatusId}>
-                Simulation completed. The same profile would produce the same telemetry, so choose another fault
-                profile to run again.
+                The same profile produces the same telemetry. Choose another to run again.
               </p>
             )}
           </form>
           {pendingProfile && (
             <p className="lab-pending-note">
-              <strong>{FAULT_PROFILES[profile].label}</strong> is selected but has not run yet. The result below is
-              still for <strong>{FAULT_PROFILES[run.evidence.fault_profile].label}</strong>.
+              Showing <strong>{FAULT_PROFILES[run.evidence.fault_profile].label}</strong>. Run{" "}
+              <strong>{FAULT_PROFILES[profile].label}</strong> to update the result.
             </p>
           )}
           <div className="lab-evidence-actions" role="group" aria-label="Run evidence">

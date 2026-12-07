@@ -155,8 +155,8 @@ describe("Simulation Lab response handling", () => {
     const attempt = within(screen.getByRole("region", { name: "Run attempt" }));
     expect(attempt.getByText(/^No fault/)).toBeVisible();
     expect(attempt.getByText("27 Nov 2026, 10:00:00 UTC")).toHaveAttribute("datetime", scenario.executed_at);
-    expect(screen.getByText(/is selected but has not run yet/)).toHaveTextContent(
-      "Stale telemetry is selected but has not run yet. The result below is still for No fault.",
+    expect(screen.getByText(/to update the result\./)).toHaveTextContent(
+      "Showing No fault. Run Stale telemetry to update the result.",
     );
     expect(screen.getByRole("alert")).toHaveTextContent("The target exceeded its deadline.");
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -374,7 +374,7 @@ describe("Simulation Lab response handling", () => {
     expect(url).toBe("/api/simulation/eps/inspect");
     expect(init?.body).toBe(savedJson);
     expect(screen.getByRole("combobox", { name: "Fault profile" })).toHaveValue("none");
-    expect(screen.queryByText(/is selected but has not run yet/)).toBeNull();
+    expect(screen.queryByText(/to update the result\./)).toBeNull();
   });
 
   it("uses a reopened passing no-fault run as the baseline for a new fault run", async () => {
@@ -571,18 +571,18 @@ describe("Simulation Lab run state", () => {
     run();
     await screen.findByRole("link", { name: "Verification PASS" });
     expect(identity().getByText("No fault")).toBeVisible();
-    expect(screen.queryByText(/is selected but has not run yet/)).toBeNull();
+    expect(screen.queryByText(/to update the result\./)).toBeNull();
 
     fireEvent.change(screen.getByLabelText("Fault profile"), { target: { value: "payload_stuck_on" } });
-    expect(screen.getByText(/is selected but has not run yet/)).toHaveTextContent(
-      "Payload stuck on is selected but has not run yet. The result below is still for No fault.",
+    expect(screen.getByText(/to update the result\./)).toHaveTextContent(
+      "Showing No fault. Run Payload stuck on to update the result.",
     );
     expect(identity().getByText("No fault")).toBeVisible();
 
     fetchMock.mockResolvedValueOnce(response(stuck));
     run();
     await screen.findByRole("link", { name: "Verification FAIL" });
-    expect(screen.queryByText(/is selected but has not run yet/)).toBeNull();
+    expect(screen.queryByText(/to update the result\./)).toBeNull();
     expect(identity().getByText("Payload stuck on")).toBeVisible();
   });
 
@@ -620,7 +620,7 @@ describe("Simulation Lab run state", () => {
     expect(runButton).toHaveAttribute("aria-disabled", "true");
     expect(runButton).toHaveAttribute("data-completed", "true");
     expect(runButton).toHaveAccessibleDescription(
-      "Simulation completed. The same profile would produce the same telemetry, so choose another fault profile to run again.",
+      "The same profile produces the same telemetry. Choose another to run again.",
     );
     run();
     fireEvent.submit(runButton.closest("form")!);
@@ -668,7 +668,7 @@ describe("Simulation Lab run state", () => {
     expect(identity().getByText("Opened from a file and rechecked")).toBeVisible();
     expect(identity().getByText("Payload stuck on")).toBeVisible();
     expect(screen.getByLabelText("Fault profile")).toHaveValue("none");
-    expect(screen.queryByText(/is selected but has not run yet/)).toBeNull();
+    expect(screen.queryByText(/to update the result\./)).toBeNull();
     expect(fetchMock).toHaveBeenCalledWith("/api/simulation/eps/inspect", expect.anything());
   });
 });

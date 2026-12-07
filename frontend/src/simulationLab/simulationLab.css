@@ -1263,7 +1263,6 @@ input.lab-scrubber[type="range"]:focus {
     margin-block-start: 0.2rem;
   }
 
-  .lab-fault-hint,
   .lab-run-status {
     grid-column: 1 / -1;
   }
@@ -1316,6 +1315,10 @@ input.lab-scrubber[type="range"]:focus {
     display: grid;
     gap: 0.15rem;
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lab-fault-hint {
+    grid-column: auto;
   }
 
   .lab-run-actions {
