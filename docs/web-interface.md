@@ -8,7 +8,7 @@ The header shows the OrbiRig version beside its name. **Color theme** defaults t
 
 Your browser remembers both choices when it allows local storage. When storage is unavailable, the choices apply for the current page. Changing either setting preserves your current inputs and results.
 
-When space is tight beside the OrbiRig name, the appearance controls show only icons. Open either control to see its choices.
+On narrow screens or when the labels cannot fit beside the OrbiRig name, the controls show only icons. Choose the half-filled circle for **Color theme** and **Aa** for **Text size**.
 
 On narrow screens, **Open JSON file** appears as a folder icon beside the JSON field.
 

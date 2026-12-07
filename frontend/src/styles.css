@@ -193,6 +193,14 @@ main {
   max-inline-size: 100%;
 }
 
+@media (max-width: 30rem) {
+  .appearance-settings {
+    /* Keep phone headers at the compact width even when the labels would fit. */
+    flex-grow: 0;
+    margin-inline-start: auto;
+  }
+}
+
 .appearance-control {
   --appearance-padding-inline: 1.875rem;
 

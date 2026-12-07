@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-for (const width of [320, 393, 440, 768, 1024, 1440]) {
+for (const width of [320, 393, 440, 480, 481, 768, 1024, 1440]) {
   test(`the header and form title fit at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width <= 440 ? 430 : 900 });
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
@@ -10,7 +10,7 @@ for (const width of [320, 393, 440, 768, 1024, 1440]) {
     const form = page.getByRole("region", { name: "Verify observation", exact: true });
     const example = form.getByRole("button", { name: "Load example" });
 
-    for (const textSize of ["medium", "large"]) {
+    for (const textSize of ["small", "medium", "large"]) {
       await test.step(textSize, async () => {
         await sizeSelect.selectOption(textSize);
         const { brand, controls: [theme, size], available, rem, pageWidth } = await page.locator(".header-toolbar")
@@ -26,8 +26,10 @@ for (const width of [320, 393, 440, 768, 1024, 1440]) {
             pageWidth: document.documentElement.scrollWidth,
           }));
         const iconOnly = available < 15 * rem;
-        if (width <= 393) expect(iconOnly).toBe(true);
-        if (width >= 768) expect(iconOnly).toBe(false);
+        if (width <= 480) expect(iconOnly).toBe(true);
+        if (width >= 768 || width === 481 && textSize === "medium") {
+          expect(iconOnly).toBe(false);
+        }
         expect(pageWidth).toBe(width);
         expect(theme.top >= brand.bottom || theme.left >= brand.right).toBe(true);
         expect(size.top >= theme.bottom || size.left >= theme.right).toBe(true);
