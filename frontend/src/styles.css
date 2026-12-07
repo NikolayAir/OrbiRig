@@ -2501,6 +2501,10 @@ a[target="_blank"] {
     container-type: inline-size;
   }
 
+  .workflow-help-actions > button {
+    padding-inline: 0.375rem;
+  }
+
   .workflow-help-actions .workflow-help-icon {
     block-size: 1.1875rem;
     inline-size: 1.1875rem;
