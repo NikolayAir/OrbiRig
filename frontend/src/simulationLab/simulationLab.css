@@ -12,6 +12,8 @@
 }
 
 .lab-evidence-actions > .evidence-editor-heading {
+  /* The file button follows the Lab container's layout rules. */
+  container: none;
   display: contents;
 }
 
@@ -34,10 +36,13 @@
   max-inline-size: 100%;
   min-block-size: var(--touch-target);
   padding-inline: 0.85rem;
+  scroll-margin-block: 0.375rem;
 }
 
-.lab-evidence-actions svg {
+.lab-evidence-actions > button > svg {
+  block-size: 1.375rem;
   flex: none;
+  inline-size: 1.375rem;
 }
 
 .lab-compare-toggle {
@@ -279,20 +284,16 @@
 .lab-state-icon,
 .lab-annotation-icon,
 .lab-delivery-icon {
-  block-size: 0.9em;
+  block-size: 1em;
   color: var(--muted);
-  inline-size: 0.9em;
-  margin-inline-end: 0.4em;
-  vertical-align: -0.12em;
+  inline-size: 1em;
+  margin-inline-end: 0.35em;
+  vertical-align: -0.16em;
 }
 
-.lab-parameter-icon,
-.lab-table-heading-icon,
-.lab-state-icon,
-.lab-annotation-icon,
-.lab-delivery-icon {
-  block-size: 0.8em;
-  inline-size: 0.8em;
+.lab-section-icon {
+  block-size: 1.1em;
+  inline-size: 1.1em;
 }
 
 .lab-attempt {
@@ -478,14 +479,10 @@ input.lab-scrubber[type="range"]:focus {
 
 .lab-metric-icon,
 .lab-meta-icon {
-  block-size: 1em;
+  block-size: 1.2em;
   flex: none;
-  inline-size: 1em;
-  margin-block-start: 0.25em;
-}
-
-.lab-meta-icon {
-  font-size: 0.7rem;
+  inline-size: 1.2em;
+  margin-block-start: 0.15em;
 }
 
 .lab-metrics dd {
@@ -610,8 +607,8 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-parameter-list .lab-parameter-icon {
-  block-size: 0.94em;
-  inline-size: 0.94em;
+  block-size: 1.125em;
+  inline-size: 1.125em;
 }
 
 .lab-parameter-list dd {
@@ -1354,23 +1351,92 @@ input.lab-scrubber[type="range"]:focus {
 
 /* Use more of the panel width when enlarged text leaves little room for whole words. */
 @container (max-width: 9rem) {
-  .lab-run-controls,
+  .lab-evidence-actions,
+  .lab-parameters,
   .lab-telemetry-section,
   .lab-evidence-layout {
     margin-inline: clamp(-1rem, (100cqi - 9rem) / 2, 0px);
   }
 
   .lab-run-controls,
-  .lab-run-actions.form-actions .primary-action,
+  .lab-result-header {
+    margin-inline: clamp(-1.25rem, (100cqi - 9rem) / 2, 0px);
+  }
+
+  .lab-evidence-actions > :is(button, .lab-compare-toggle),
+  .lab-evidence-actions > .evidence-editor-heading > button {
+    flex-wrap: wrap;
+    gap: 0.25em;
+    justify-content: center;
+    padding-inline: 0.25rem;
+    text-align: center;
+  }
+
+  .lab-evidence-actions :is(button, .lab-compare-toggle) > span {
+    flex: 1 1 min-content;
+    min-inline-size: 0;
+    overflow-wrap: break-word;
+  }
+
+  .lab-parameters,
+  .lab-plots,
   .lab-telemetry-section,
-  .lab-metrics > div,
-  .lab-requirements {
+  .lab-metrics > div {
     padding-inline: 0.25rem;
   }
 
-  .lab-check,
-  .lab-check .lab-status {
+  .lab-metrics dt,
+  .lab-run-identity dt {
+    display: block;
+  }
+
+  .lab-metric-icon,
+  .lab-meta-icon {
+    display: inline-block;
+    margin-block-start: 0;
+    margin-inline-end: 0.35em;
+    vertical-align: -0.22em;
+  }
+
+  .lab-requirements {
+    margin-inline: -0.25rem;
+    padding-inline: 0.0625rem;
+  }
+
+  .lab-check {
+    padding-inline: 0.0625rem;
+  }
+
+  .lab-run-controls,
+  .lab-run-actions.form-actions .primary-action,
+  .lab-check-details {
     padding-inline: 0.125rem;
+  }
+
+  /* Use tighter spacing before allowing the status icon and label to wrap. */
+  :is(.lab-check, .lab-check-heading) .lab-status {
+    align-items: center;
+    box-sizing: border-box;
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.15em 0.125em;
+    max-inline-size: 100%;
+    padding-inline: 0.0625rem;
+    white-space: normal;
+  }
+
+  :is(.lab-check, .lab-check-heading) .status-icon {
+    block-size: 0.95em;
+    flex: none;
+    inline-size: 0.95em;
+    margin-inline-end: 0;
+  }
+}
+
+/* The longest label needs more room in the tightest layouts. */
+@container (max-width: 5rem) {
+  :is(.lab-check, .lab-check-heading) .lab-status[data-status="UNAVAILABLE"] {
+    font-size: 0.675rem;
   }
 }
 

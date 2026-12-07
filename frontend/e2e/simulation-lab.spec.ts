@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { visibleTextContrast } from "./contrast-support";
 
@@ -233,8 +233,10 @@ test("opens and exports a diagnostic by keyboard with enlarged text in both them
   for (const palette of ["day", "night"]) {
     await theme.selectOption(palette);
     await expect(page.locator("html")).toHaveAttribute("data-theme", palette);
-    await expect(openButton.getByText("Open run evidence", { exact: true })).toBeVisible();
-    await expect(exportButton.getByText("Export run evidence", { exact: true })).toBeVisible();
+    const labels = actions.getByText(/^(Open|Export) run evidence$/);
+    await expect(labels).toHaveCount(2);
+    for (const label of await labels.all()) await expect(label).toBeVisible();
+    expect(await labels.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
     const [openBox, exportBox] = await actions.getByRole("button").evaluateAll(buttons =>
       buttons.map(button => button.getBoundingClientRect().toJSON()));
     expect(openBox.bottom).toBeLessThanOrEqual(exportBox.top);
@@ -277,28 +279,85 @@ test("replays recorded EPS measurements on the simulation timeline", async ({ pa
 test("keeps requirement names and statuses readable with enlarged text", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 770 });
   const lab = await openLab(page);
-  await page.addStyleTag({ content: ':root { font-family: Verdana, sans-serif; font-size: 200%; }' });
+  await page.addStyleTag({
+    content: ':root { font-family: Verdana, sans-serif; font-size: calc(200% * var(--text-scale)); }',
+  });
   const run = lab.getByRole("button", { name: "Run simulation" });
+  const textSize = page.getByRole("combobox", { name: "Text size" });
+  const sizes = ["medium", "large"];
+  type BadgeLayout = "inline" | "wrapped";
+
+  async function expectStatusLayout(container: Locator, outcome: string, layout: BadgeLayout) {
+    const status = container.getByText(outcome, { exact: true });
+    await status.scrollIntoViewIfNeeded();
+    await expect(status).toBeInViewport({ ratio: 1 });
+    await expect(status.locator(".status-icon")).toBeInViewport({ ratio: 1 });
+    const { icon, label, badge, bounds, lines } = await status.evaluate(element => {
+      const range = document.createRange();
+      range.selectNode(element.lastChild!);
+      return {
+        icon: element.querySelector("svg")!.getBoundingClientRect().toJSON(),
+        label: range.getBoundingClientRect().toJSON(),
+        badge: element.getBoundingClientRect().toJSON(),
+        bounds: element.closest(".lab-check, .lab-check-details")!.getBoundingClientRect().toJSON(),
+        lines: range.getClientRects().length,
+      };
+    });
+    if (layout === "inline") {
+      expect(lines).toBe(1);
+      expect(icon.right).toBeLessThan(label.left);
+      expect(Math.max(icon.top, label.top)).toBeLessThan(Math.min(icon.bottom, label.bottom));
+    } else {
+      expect(icon.bottom).toBeLessThan(label.top);
+    }
+    for (const [inner, outer] of [[icon, badge], [label, badge], [badge, bounds]]) {
+      expect(inner.left).toBeGreaterThanOrEqual(outer.left);
+      expect(inner.right).toBeLessThanOrEqual(outer.right);
+      expect(inner.top).toBeGreaterThanOrEqual(outer.top);
+      expect(inner.bottom).toBeLessThanOrEqual(outer.bottom);
+    }
+  }
+
+  async function expectRequirementStatus(id: string, outcome: string, layout: BadgeLayout = "inline") {
+    const card = lab.getByRole("button", { name: new RegExp(`${id}.*${outcome}$`) });
+    await expectStatusLayout(card, outcome, layout);
+    if (await card.getAttribute("aria-pressed") !== "true") await card.click();
+    await expectStatusLayout(lab.getByRole("group", { name: `${id} evidence` }), outcome, layout);
+  }
+
   await run.click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
-  await expect(lab.getByRole("button", { name: /PWR-001.*PASS/ }).locator(".status-icon")).toBeVisible();
+  for (const size of sizes) {
+    await textSize.selectOption(size);
+    await expectRequirementStatus("PWR-001", "PASS");
+  }
+
   await lab.getByLabel("Fault profile").selectOption("stale_telemetry");
   await run.click();
   await expect(lab.getByRole("checkbox", { name: "Compare with baseline" })).toBeChecked();
-  await expect(lab.getByRole("button", { name: /PWR-003.*FAIL/ }).locator(".status-icon")).toBeVisible();
+  await lab.getByText("Scenario parameters", { exact: true }).click();
 
   const check = lab.getByRole("button", { name: /PWR-001.*UNAVAILABLE/ });
-  await check.scrollIntoViewIfNeeded();
   const title = check.getByText("Eclipse power and energy balance", { exact: true });
-  const status = check.getByText("UNAVAILABLE", { exact: true });
-  await expect(title).toBeInViewport({ ratio: 1 });
-  await expect(status).toBeInViewport({ ratio: 1 });
-  await expect(status.locator(".status-icon")).toBeInViewport({ ratio: 1 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-
   const intro = lab.getByRole("heading", { name: "Simulation Lab", level: 2 });
-  const splitWords = await title.or(status).or(intro).or(run).evaluateAll(wordsSplitAcrossLines);
-  expect(splitWords).toEqual([]);
+  const actionLabels = lab.getByRole("group", { name: "Run evidence" }).locator("button > span, label > span");
+  const resultLabels = lab.locator(".lab-run-identity dt, .lab-parameter-list dt, .lab-metrics dt, .lab-state-label");
+
+  for (const size of sizes) {
+    await textSize.selectOption(size);
+    await check.scrollIntoViewIfNeeded();
+    await expect(title).toBeInViewport({ ratio: 1 });
+    await expectRequirementStatus("PWR-001", "UNAVAILABLE");
+    await expectRequirementStatus("PWR-003", "FAIL");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+    const readable = title.or(intro).or(run).or(actionLabels).or(resultLabels);
+    expect(await readable.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+  }
+
+  // With further enlargement, the badge must wrap inside both containers.
+  await page.addStyleTag({ content: ":root { font-size: calc(250% * var(--text-scale)); }" });
+  await expectRequirementStatus("PWR-001", "UNAVAILABLE", "wrapped");
 });
 
 test("keeps a signed baseline difference with its unit at 320px with Large text", async ({ page }) => {
@@ -600,6 +659,15 @@ for (const { width, parameterColumns } of [
     await expect(tableHeadings).toHaveCount(5);
     if (width === 390) await expect(tableHeadings.first()).toBeHidden();
     if (width === 1440) await expect(tableHeadings.first()).toBeVisible();
+    const sizedIcons = [
+      { icon: metricIcons.first(), minimumRatio: 1.15 },
+      { icon: metaIcons.first(), minimumRatio: 1.15 },
+      { icon: lab.locator(".lab-section-icon").first(), minimumRatio: 1.05 },
+      { icon: parameters.locator(".lab-parameter-icon").first(), minimumRatio: 1.08 },
+      { icon: lab.locator(".lab-state-icon").first(), minimumRatio: 0.95 },
+    ];
+    if (width === 1440) sizedIcons.push({ icon: tableHeadings.first(), minimumRatio: 0.95 });
+    let iconProportions: number[] = [];
 
     const theme = page.getByRole("combobox", { name: "Color theme" });
     const size = page.getByRole("combobox", { name: "Text size" });
@@ -635,14 +703,18 @@ for (const { width, parameterColumns } of [
           expect(divider.width).toBeCloseTo(layout.width, 1);
           expect(divider.thickness).toBe("1px");
         }
-        const metricSize = await metricIcons.first().evaluate(icon => ({
-          width: icon.getBoundingClientRect().width,
-          label: parseFloat(getComputedStyle(icon.parentElement!).fontSize),
-        }));
-        const metaSize = await metaIcons.first().evaluate(icon => icon.getBoundingClientRect().width);
-        expect(Math.abs(metricSize.width - metricSize.label)).toBeLessThan(0.1);
-        expect(metaSize).toBeGreaterThan(0);
-        expect(metaSize).toBeLessThan(metricSize.width);
+        const iconSizes = await Promise.all(sizedIcons.map(({ icon }) => icon.evaluate(element => ({
+          width: element.getBoundingClientRect().width,
+          fontSize: parseFloat(getComputedStyle(element.parentElement!).fontSize),
+        }))));
+        const proportions = iconSizes.map(({ width, fontSize }) => width / fontSize);
+        for (const [index, proportion] of proportions.entries()) {
+          expect(proportion).toBeGreaterThanOrEqual(sizedIcons[index].minimumRatio);
+          if (iconProportions.length) expect(proportion).toBeCloseTo(iconProportions[index], 2);
+        }
+        iconProportions = proportions;
+        const [metricSize, metaSize] = iconSizes;
+        expect(metaSize.width).toBeLessThan(metricSize.width);
         const eclipseShade = await eclipseTrack.evaluate(segment => getComputedStyle(segment).backgroundColor);
         await expect(lab.locator(".lab-eclipse-band").first()).toHaveCSS("fill", eclipseShade);
         for (const selector of readable) {

@@ -99,18 +99,21 @@ test("themed options fit and respond to touch at narrow widths and enlarged text
     const theme = page.getByRole("combobox", { name: "Color theme", exact: true });
     const size = page.getByRole("combobox", { name: "Text size", exact: true });
 
-    for (const [width, height, fontSize, expectedSize] of [
-      [320, 568, "", "18px"],
-      [561, 225, "calc(200% * var(--text-scale))", "36px"],
+    for (const [width, height, fontSize, initialSize, expectedSize] of [
+      [320, 568, "", "large", "18px"],
+      [393, 852, "", "medium", "16px"],
+      [440, 956, "", "medium", "16px"],
+      [561, 225, "calc(200% * var(--text-scale))", "large", "36px"],
     ] as const) {
       await page.setViewportSize({ width, height });
       await root.evaluate((element, value) => { element.style.fontSize = value; }, fontSize);
       await theme.selectOption("night");
-      await size.selectOption("large");
+      await size.selectOption(initialSize);
       await expect(root).toHaveCSS("font-size", expectedSize);
       expect(await root.evaluate(element => element.scrollWidth)).toBe(width);
 
-      for (const [select, label] of [[theme, "Day"], [size, "Medium"]] as const) {
+      for (const [select, label] of [[theme, "Day"], [size, initialSize === "large" ? "Medium" : "Large"]] as const) {
+        await expect(select).toHaveCSS("color", "rgba(0, 0, 0, 0)");
         await select.tap();
         await expect.poll(() => isPickerOpen(select)).toBe(true);
         const options = await select.evaluate((element: HTMLSelectElement) =>
@@ -122,7 +125,9 @@ test("themed options fit and respond to touch at narrow widths and enlarged text
           expect(option.left).toBeGreaterThanOrEqual(0);
           expect(option.right).toBeLessThanOrEqual(width);
         }
-        await select.getByRole("option", { name: label, exact: true }).tap();
+        const choice = select.getByRole("option", { name: label, exact: true });
+        await expect(choice).not.toHaveCSS("color", "rgba(0, 0, 0, 0)");
+        await choice.tap();
         await expect(select).toHaveValue(label.toLowerCase());
       }
     }

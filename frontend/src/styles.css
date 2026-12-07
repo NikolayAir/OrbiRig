@@ -181,14 +181,28 @@ main {
 }
 
 .appearance-settings {
+  --appearance-compact-width: max(44px, 2rem);
+  --appearance-gap: 0.375rem;
+
+  container: appearance-settings / inline-size;
   display: flex;
+  flex: 1 1 calc(2 * var(--appearance-compact-width) + var(--appearance-gap));
   flex-wrap: wrap;
-  gap: 0.375rem;
+  gap: var(--appearance-gap);
+  justify-content: flex-end;
   max-inline-size: 100%;
 }
 
+@media (max-width: 30rem) {
+  .appearance-settings {
+    /* Keep phone headers at the compact width even when the labels would fit. */
+    flex-grow: 0;
+    margin-inline-start: auto;
+  }
+}
+
 .appearance-control {
-  --appearance-padding-inline: 1.75rem;
+  --appearance-padding-inline: 1.875rem;
 
   color: var(--accent);
   font-size: 0.875rem;
@@ -211,16 +225,55 @@ main {
 }
 
 .appearance-icon {
-  block-size: 1rem;
+  block-size: 1.1875rem;
   fill: none;
-  inline-size: 1rem;
+  inline-size: 1.1875rem;
   inset-block-start: 50%;
-  inset-inline-start: 0.5rem;
+  inset-inline-start: 0.4375rem;
   pointer-events: none;
   position: absolute;
   stroke: currentColor;
   stroke-width: 1.6;
   transform: translateY(-50%);
+}
+
+/* Use the space beside the brand for the controls before adding their labels. */
+@container appearance-settings (inline-size < 15rem) {
+  .appearance-control::before {
+    display: none;
+  }
+
+  .appearance-control select {
+    background-image: none;
+    color: transparent;
+    inline-size: var(--appearance-compact-width);
+    padding-inline: 0;
+  }
+
+  .appearance-control option {
+    color: var(--accent);
+  }
+
+  .appearance-icon {
+    block-size: 1.625rem;
+    inline-size: 1.625rem;
+    inset: 0;
+    margin: auto;
+    transform: none;
+  }
+
+  @media (forced-colors: active) {
+    /* Forced colours can restore the selected text colour. */
+    .appearance-control select {
+      appearance: none;
+      overflow: hidden;
+      text-indent: 100%;
+    }
+
+    .appearance-control option {
+      text-indent: 0;
+    }
+  }
 }
 
 h1,
@@ -388,17 +441,23 @@ button.workflow-help-trigger {
 }
 
 .workflow-help-icon,
+.workflow-choice > span > svg,
+.workflow-help-close > svg,
+.evidence-editor-heading > button > svg {
+  block-size: 1.375rem;
+  inline-size: 1.375rem;
+}
+
+.workflow-help-icon,
 .workflow-choice > span > svg {
-  block-size: 1.125rem;
-  inline-size: 1.125rem;
   margin-inline-end: 0.375rem;
   vertical-align: middle;
 }
 
 .doc-link-icon {
-  block-size: 0.9375rem;
+  block-size: 1.125rem;
   flex: none;
-  inline-size: 0.9375rem;
+  inline-size: 1.125rem;
   margin-inline-end: 0.3125rem;
   vertical-align: middle;
 }
@@ -1703,10 +1762,10 @@ button:disabled,
 }
 
 .status-icon {
-  block-size: 0.9em;
-  inline-size: 0.9em;
-  margin-inline-end: 0.3em;
-  vertical-align: -0.12em;
+  block-size: 1.1em;
+  inline-size: 1.1em;
+  margin-inline-end: 0.25em;
+  vertical-align: -0.18em;
 }
 
 .page-footer {
@@ -2433,6 +2492,30 @@ a[target="_blank"] {
   .execution-summary-fields dd,
   .observation-fields dd {
     margin-bottom: 0.6rem;
+  }
+}
+
+@media (max-width: 25rem) {
+  .workflow-help-actions {
+    column-gap: 0.625rem;
+    container-type: inline-size;
+  }
+
+  .workflow-help-actions > button {
+    padding-inline: 0.375rem;
+  }
+
+  .workflow-help-actions .workflow-help-icon {
+    block-size: 1.1875rem;
+    inline-size: 1.1875rem;
+    margin-inline-end: 0.3125rem;
+  }
+
+  /* Free room for the full labels as the row narrows or the text grows. */
+  @container (max-width: 22rem) {
+    .workflow-help-actions .workflow-help-icon {
+      display: none;
+    }
   }
 }
 

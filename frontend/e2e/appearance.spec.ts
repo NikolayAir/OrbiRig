@@ -198,6 +198,11 @@ test("keeps sequence and member status icons readable across themes and text siz
         await expect(icon).toBeVisible();
         await expect(icon).toHaveAttribute("aria-hidden", "true");
         await expect(icon).toHaveAttribute("focusable", "false");
+        const { width, textSize: labelSize } = await icon.evaluate(element => ({
+          width: element.getBoundingClientRect().width,
+          textSize: parseFloat(getComputedStyle(element.parentElement!).fontSize),
+        }));
+        expect(width).toBeGreaterThan(labelSize);
         await expect(badge.locator("span.visually-hidden")).toHaveText(/: (PASS|FAIL)$/);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1280);
@@ -222,7 +227,17 @@ test("scales the heading, fields, examples and help with a persistent text size"
   const examples = page.getByRole("button", { name: "Load example", exact: true });
   const helpTrigger = page.getByRole("button", { name: "In the browser" });
   const help = page.getByRole("dialog", { name: "How it works" });
+  const controlIcons = [
+    theme.locator("..").locator("svg"),
+    size.locator("..").locator("svg"),
+    page.getByRole("button", { name: "Show Verify observation" }).locator("svg"),
+    page.getByRole("button", { name: "Open JSON file" }).locator("svg"),
+    page.getByRole("link", { name: "Documentation (opens in a new tab)", exact: true }).locator("svg"),
+    helpTrigger.locator("svg"),
+  ];
+  const iconWidth = (icon: Locator) => icon.evaluate(element => element.getBoundingClientRect().width);
   let previous: number[] = [];
+  let iconProportions: number[] = [];
   for (const [choice, pixels] of [["small", 15], ["medium", 16], ["large", 18]] as const) {
     await size.selectOption(choice);
     await expect(page.locator("html")).toHaveCSS("font-size", pixels + "px");
@@ -231,7 +246,15 @@ test("scales the heading, fields, examples and help with a persistent text size"
     const option = page.getByRole("button", { name: "Standard example" });
     const fields = await Promise.all([heading, scenario, editor, option].map(fontSize));
     await page.keyboard.press("Escape");
+    const widths = await Promise.all(controlIcons.map(iconWidth));
     await helpTrigger.click();
+    widths.push(await iconWidth(help.getByRole("button", { name: "Close", exact: true }).locator("svg")));
+    const proportions = widths.map(width => width / pixels);
+    for (const [index, proportion] of proportions.entries()) {
+      expect(proportion).toBeGreaterThanOrEqual(1.1);
+      if (iconProportions.length) expect(proportion).toBeCloseTo(iconProportions[index], 2);
+    }
+    iconProportions = proportions;
     const computedSizes = [...fields, await fontSize(help)];
     for (const [index, priorSize] of previous.entries()) {
       expect(computedSizes[index]).toBeGreaterThan(priorSize);
