@@ -122,8 +122,9 @@ for (const width of [320, 375, 393, 440, 480, 481, 768, 1024, 1440]) {
 }
 
 test("the inline check flow adapts to the available space and text size", async ({ page }) => {
+  const widestInlineViewport = 640;
   const resize = (width: number) => page.setViewportSize({ width, height: 852 });
-  await resize(600);
+  await resize(widestInlineViewport);
   await page.goto("/");
 
   const flow = page.getByRole("list", { name: "How a check works" });
@@ -137,24 +138,36 @@ test("the inline check flow adapts to the available space and text size", async 
   let smallFittingWidth = 0;
 
   for (const size of ["small", "medium", "large"]) {
+    await resize(widestInlineViewport);
     await textSize.selectOption(size);
-    await expect(labels).toHaveText(full);
-    // Measure the visible full row independently of the application's sizing copy.
-    const spareWidth = await flow.evaluate(list => {
-      const start = list.firstElementChild!.getBoundingClientRect().left;
-      const end = list.lastElementChild!.getBoundingClientRect().right;
-      return list.getBoundingClientRect().width - (end - start);
-    });
-    const fittingWidth = Math.ceil(600 - spareWidth) + 2;
+    // Measure a copy of the visible list with full labels, including the arrows and gaps.
+    const threshold = await flow.evaluate((list, fullLabels) => {
+      const sample = list.cloneNode(true) as HTMLOListElement;
+      Object.assign(sample.style, {
+        position: "absolute",
+        visibility: "hidden",
+        width: "max-content",
+        flexWrap: "nowrap",
+        whiteSpace: "nowrap",
+      });
+      sample.querySelectorAll("strong").forEach((label, index) => { label.textContent = fullLabels[index]; });
+      list.after(sample);
+      const width = innerWidth + sample.getBoundingClientRect().width - list.getBoundingClientRect().width;
+      sample.remove();
+      return width;
+    }, full);
+    const fitsInline = threshold <= widestInlineViewport;
+    await expect(labels).toHaveText(fitsInline ? full : compact);
+
+    const fittingWidth = fitsInline
+      ? Math.min(widestInlineViewport, Math.ceil(threshold) + 2)
+      : widestInlineViewport + 1;
     if (size === "small") smallFittingWidth = fittingWidth;
 
-    await resize(fittingWidth);
-    await expect(labels).toHaveText(full);
-    await resize(fittingWidth - 4);
+    await resize(Math.min(widestInlineViewport, Math.floor(threshold) - 2));
     await expect(labels).toHaveText(compact);
     await resize(fittingWidth);
     await expect(labels).toHaveText(full);
-    await resize(600);
   }
 
   await resize(smallFittingWidth);
@@ -164,7 +177,8 @@ test("the inline check flow adapts to the available space and text size", async 
   await textSize.selectOption("large");
   await expect(labels).toHaveText(compact);
 
-  await resize(600);
+  await resize(widestInlineViewport);
+  await textSize.selectOption("medium");
   const root = page.locator("html");
   await expect(labels).toHaveText(full);
   await root.evaluate(element => { element.style.fontSize = "200%"; });
