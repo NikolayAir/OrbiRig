@@ -286,33 +286,34 @@ export function App() {
   return (
     <main>
       <header className="page-header">
-        <div className="header-toolbar">
-          <p className="brand">
-            <img src="/assets/orbirig-mark.svg#header" width="40" height="40" alt="" />
-            <span className="brand-label">
-              <span className="brand-name">OrbiRig</span>{" "}
-              <span className="brand-version">v{__ORBIRIG_VERSION__}</span>
-            </span>
-          </p>
-          <AppearanceSettings />
-        </div>
-        <div className="header-intro">
-          <div>
-            <h1>Verify spacecraft behaviour</h1>
-            <p>
-              Check a simplified spacecraft model. NOMINAL is the normal operating mode. SAFE is the protective mode.
+        <div className="header-layout">
+          <div className="header-toolbar">
+            <p className="brand">
+              <img src="/assets/orbirig-mark.svg#header" width="40" height="40" alt="" />
+              <span className="brand-label">
+                <span className="brand-name">OrbiRig</span>{" "}
+                <span className="brand-version">v{__ORBIRIG_VERSION__}</span>
+              </span>
             </p>
-            <p className="field-hint">
-              The browser sends submitted JSON and simulation requests to the server for checking.
-              On the public site, use only non-sensitive example data.
-            </p>
+            <AppearanceSettings />
           </div>
-          <OrbitalDiagram />
+          <div className="header-intro">
+            <div>
+              <h1>Verify spacecraft behaviour</h1>
+              <p>
+                Check a simplified spacecraft model. NOMINAL is the normal operating mode. SAFE is the protective mode.
+              </p>
+              <p className="field-hint">
+                The browser sends submitted JSON and simulation requests to the server for checking.
+                On the public site, use only non-sensitive example data.
+              </p>
+            </div>
+            <OrbitalDiagram />
+          </div>
+          <CheckFlow />
+          <WorkflowHelp activeWorkflow={activeWorkflow} />
         </div>
-        <CheckFlow />
       </header>
-
-      <WorkflowHelp activeWorkflow={activeWorkflow} />
 
       {activeWorkflow !== "simulation" && (
         <p className="visually-hidden" role="status" aria-atomic="true">{feedbackAnnouncement}</p>
