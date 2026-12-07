@@ -26,6 +26,8 @@ Use **Fault profile** to choose a normal run or a problem for the simulator to r
 6. Choose **Export evidence** to download the JSON exactly as the server returned it. The file name includes the fault profile and the first eight characters of the run ID. A collection error or invalid telemetry can be exported with its diagnostic.
 7. Choose **Open evidence** and select a JSON file from Simulation Lab or the CLI. Use UTF-8 without a byte-order mark (BOM) and a file size of up to 128 KiB. Python validates the file and recalculates completed run checks. **Reopened run** shows the recorded fault profile and UTC time. Replay uses the saved readings. Open a passing **No fault** run to use it as the baseline for later comparisons.
 
+On narrow screens, **Open evidence** and **Export evidence** share a row when there is room. At larger text sizes the labels can wrap, and **Compare with baseline** can appear below the file actions.
+
 Switching away from Simulation Lab cancels an unfinished local file read. A request already submitted to the server can still complete.
 
 For the selected time, the telemetry summary shows battery energy in Wh with the exact joule value and percentage of capacity, the operating mode, solar generation, total load split into base load and payload, and net power. In the power plot, the base load and payload bands add up to the total load line. A stale delivery repeats an earlier measurement: the Lab shows its age, marks its values as repeated, leaves a gap in the plots and does not calculate baseline differences from it. **Scenario parameters** lists the timeline, battery values, power levels and telemetry age limit recorded in the run evidence.

@@ -86,10 +86,10 @@ Pyright checks the package, tests, Behave steps, examples and scripts against Py
 
 ### Optional Allure test reports
 
-Use Allure when you want to inspect a pytest failure or compare comparable local
-runs. Allure Report 3 uses the project's Node.js toolchain. Install the pinned
-report generator separately from the frontend and enable the Python reporting
-group when needed.
+Use Allure to inspect the verification evidence behind pytest results and compare
+results across local runs. Allure Report 3 uses the project's Node.js toolchain.
+Install the pinned report generator separately from the frontend and enable the
+Python reporting group when needed.
 
 ```bash
 uv sync --locked --extra test --extra dev --extra web --group allure
@@ -256,7 +256,7 @@ Each .NET interoperability job installs Python 3.12, the .NET 10 SDK and the `te
 
 `CI passed` waits for the Python 3.12 job and the compatibility, browser and .NET interoperability matrices. Every selected job must succeed. Failures, cancellations and skipped jobs make the gate fail. This includes all 4 Ubuntu Python versions and .NET interoperability on pushes to `main`.
 
-The repository's active [Protect main ruleset](https://github.com/NikolayAir/OrbiRig/rules/20544719) requires pull requests and the `CI passed` check. GitHub manages required checks separately from the workflow. Verify the live rules and the checked commit before merging. The `macos-latest` runner does not establish compatibility with older macOS versions.
+The [Protect main ruleset](https://github.com/NikolayAir/OrbiRig/rules/20544719) requires pull requests. GitHub lists required checks in the live rules. Before merging, confirm that `CI passed` succeeded for the reviewed commit. The `macos-latest` runner does not establish compatibility with older macOS versions.
 
 ## Changing behaviour or dependencies
 
