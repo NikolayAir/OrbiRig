@@ -482,6 +482,8 @@ describe("Simulation Lab response handling", () => {
   });
 
   it("keeps the previous run when a cancelled evidence check returns late", async () => {
+    const savedJson = JSON.stringify(faultRun);
+    const finishRead = deferFileRead(savedJson);
     let respond!: (reply: Response) => void;
     const delayed = new Promise<Response>(resolve => { respond = resolve; });
     const fetchMock = showLab()
@@ -490,18 +492,24 @@ describe("Simulation Lab response handling", () => {
 
     run();
     const previousVerdict = await screen.findByRole("link", { name: "Verification PASS" });
-    openSavedRun(JSON.stringify(faultRun));
-    const cancel = await screen.findByRole("button", { name: "Cancel request" });
-    expect(screen.getByRole("status")).toHaveTextContent("Checking saved run evidence.");
-    expect(fetchMock).toHaveBeenNthCalledWith(2, "/api/simulation/eps/inspect", expect.anything());
+    vi.useFakeTimers();
+    try {
+      openSavedRun(savedJson);
+      await act(async () => finishRead());
+      expect(screen.getByRole("status")).toHaveTextContent("Checking saved run evidence.");
+      expect(fetchMock).toHaveBeenNthCalledWith(2, "/api/simulation/eps/inspect", expect.anything());
 
-    fireEvent.click(cancel);
-    expect(fetchMock.mock.calls[1][1]?.signal?.aborted).toBe(true);
-    await act(async () => respond(response(faultRun)));
+      act(() => vi.advanceTimersByTime(500));
+      fireEvent.click(screen.getByRole("button", { name: "Cancel request" }));
+      expect(fetchMock.mock.calls[1][1]?.signal?.aborted).toBe(true);
+      await act(async () => respond(response(faultRun)));
 
-    expect(screen.getByRole("status")).toHaveTextContent("Request cancelled.");
-    expect(previousVerdict).toBeVisible();
-    expect(screen.queryByRole("heading", { name: "Reopened run" })).toBeNull();
+      expect(screen.getByRole("status")).toHaveTextContent("Request cancelled.");
+      expect(previousVerdict).toBeVisible();
+      expect(screen.queryByRole("heading", { name: "Reopened run" })).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
