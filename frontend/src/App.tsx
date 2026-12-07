@@ -1,4 +1,4 @@
-import { type SubmitEvent, useRef, useState } from "react";
+import { type SubmitEvent, useLayoutEffect, useRef, useState } from "react";
 import { AppearanceSettings } from "./AppearanceSettings";
 import { DocLink } from "./DocLink";
 import { WorkflowHelp } from "./WorkflowHelp";
@@ -23,6 +23,52 @@ import type {
   VerificationState,
   Workflow,
 } from "./workflowTypes";
+
+const CHECK_FLOW_STEPS = [
+  { label: "Expected behaviour", shortLabel: "Expected", description: "Choose a scenario that says what you expect." },
+  { label: "Observation", description: "A recorded command result or simulated telemetry." },
+  { label: "Verification checks", shortLabel: "Checks", description: "Compare the expected and actual values." },
+  { label: "Outcome", description: "PASS or FAIL, or INCONCLUSIVE if observations are unavailable." },
+];
+
+function CheckFlow() {
+  const flowRef = useRef<HTMLOListElement>(null);
+  const fullFlowRef = useRef<HTMLOListElement>(null);
+  const [compact, setCompact] = useState(false);
+
+  useLayoutEffect(() => {
+    const flow = flowRef.current;
+    const fullFlow = fullFlowRef.current;
+    if (!flow || !fullFlow) return;
+
+    const updateLabels = () => {
+      setCompact(fullFlow.getBoundingClientRect().width > flow.getBoundingClientRect().width);
+    };
+
+    updateLabels();
+    const observer = new ResizeObserver(updateLabels);
+    observer.observe(flow);
+    observer.observe(fullFlow);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <>
+      <ol ref={flowRef} className="check-flow" aria-label="How a check works">
+        {CHECK_FLOW_STEPS.map(({ label, shortLabel, description }) => (
+          <li key={label}>
+            <strong>{compact ? shortLabel ?? label : label}</strong><span>{description}</span>
+          </li>
+        ))}
+      </ol>
+      <div className="check-flow-measure" aria-hidden="true">
+        <ol ref={fullFlowRef} className="check-flow">
+          {CHECK_FLOW_STEPS.map(({ label }) => <li key={label}><strong>{label}</strong></li>)}
+        </ol>
+      </div>
+    </>
+  );
+}
 
 export function App() {
   const [activeWorkflow, setActiveWorkflow] = useState<Workflow>("verification");
@@ -263,12 +309,7 @@ export function App() {
           </div>
           <OrbitalDiagram />
         </div>
-        <ol className="check-flow" aria-label="How a check works">
-          <li><strong>Expected behaviour</strong><span>Choose a scenario that says what you expect.</span></li>
-          <li><strong>Observation</strong><span>A recorded command result or simulated telemetry.</span></li>
-          <li><strong>Verification checks</strong><span>Compare the expected and actual values.</span></li>
-          <li><strong>Outcome</strong><span>PASS or FAIL, or INCONCLUSIVE if observations are unavailable.</span></li>
-        </ol>
+        <CheckFlow />
       </header>
 
       <WorkflowHelp activeWorkflow={activeWorkflow} />

@@ -71,6 +71,62 @@ for (const width of [320, 393, 440, 480, 481, 768, 1024, 1440]) {
   });
 }
 
+test("the inline check flow adapts to the available space and text size", async ({ page }) => {
+  const resize = (width: number) => page.setViewportSize({ width, height: 852 });
+  await resize(600);
+  await page.goto("/");
+
+  const flow = page.getByRole("list", { name: "How a check works" });
+  const labels = flow.locator("strong");
+  const full = ["Expected behaviour", "Observation", "Verification checks", "Outcome"];
+  const compact = ["Expected", "Observation", "Checks", "Outcome"];
+  const textSize = page.getByRole("combobox", { name: "Text size" });
+  let smallFittingWidth = 0;
+
+  for (const size of ["small", "medium", "large"]) {
+    await textSize.selectOption(size);
+    await expect(labels).toHaveText(full);
+    // Measure the visible full row independently of the application's sizing copy.
+    const spareWidth = await flow.evaluate(list => {
+      const start = list.firstElementChild!.getBoundingClientRect().left;
+      const end = list.lastElementChild!.getBoundingClientRect().right;
+      return list.getBoundingClientRect().width - (end - start);
+    });
+    const fittingWidth = Math.ceil(600 - spareWidth) + 2;
+    if (size === "small") smallFittingWidth = fittingWidth;
+
+    await resize(fittingWidth);
+    await expect(labels).toHaveText(full);
+    await resize(fittingWidth - 4);
+    await expect(labels).toHaveText(compact);
+    await resize(fittingWidth);
+    await expect(labels).toHaveText(full);
+    await resize(600);
+  }
+
+  await resize(smallFittingWidth);
+  await expect(labels).toHaveText(compact);
+  await textSize.selectOption("small");
+  await expect(labels).toHaveText(full);
+  await textSize.selectOption("large");
+  await expect(labels).toHaveText(compact);
+
+  await resize(600);
+  const root = page.locator("html");
+  await expect(labels).toHaveText(full);
+  await root.evaluate(element => { element.style.fontSize = "200%"; });
+  await expect(labels).toHaveText(compact);
+  await root.evaluate(element => { element.style.removeProperty("font-size"); });
+  await expect(labels).toHaveText(full);
+
+  await resize(1440);
+  await expect(labels).toHaveText(full);
+  await expect(flow).toHaveCSS("display", "grid");
+  const descriptions = flow.locator("li > span");
+  await expect(descriptions).toHaveCount(4);
+  for (const description of await descriptions.all()) await expect(description).toBeVisible();
+});
+
 test("settings and example options stay reachable at 320px with Large and doubled text", async ({ page, browserName }) => {
   await page.setViewportSize({ width: 320, height: 430 });
   await page.emulateMedia({ reducedMotion: "reduce" });

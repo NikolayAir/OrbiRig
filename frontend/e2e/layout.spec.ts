@@ -42,6 +42,30 @@ function wordsSplitAcrossLines(elements: Element[]) {
   });
 }
 
+test("the compact check flow wraps cleanly with doubled text at 320px", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/");
+  await page.addStyleTag({ content: ':root { font-family: Verdana, sans-serif; font-size: 200%; }' });
+
+  const flow = page.getByRole("list", { name: "How a check works" });
+  const steps = flow.getByRole("listitem");
+  const labels = steps.locator("strong");
+  await expect(steps).toHaveCount(4);
+  await expect(labels).toHaveText(["Expected", "Observation", "Checks", "Outcome"]);
+  await expect(labels.first()).toHaveCSS("font-size", "28px");
+  expect(await labels.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+  await expectWithinWidth(steps, 320);
+
+  const { rows, contentWidth, scrollWidth } = await flow.evaluate(list => ({
+    rows: new Set(Array.from(list.children, step => step.getBoundingClientRect().top)).size,
+    contentWidth: list.clientWidth,
+    scrollWidth: list.scrollWidth,
+  }));
+  expect(rows).toBeGreaterThan(1);
+  expect(scrollWidth).toBe(contentWidth);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
 for (const { scale, widths } of [
   { scale: 100, widths: [320, 375, 390, 430, firstTwoColumnWidth - 1, firstTwoColumnWidth, 600, 768, 1024, 1280, 1440, 1920] },
   { scale: 200, widths: [320, 375, 390, 430, 600, 768, 820, 1024, firstTwoColumnWidthWithDoubledText - 1, firstTwoColumnWidthWithDoubledText, 1280, 1440, 1920] },
