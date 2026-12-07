@@ -66,7 +66,7 @@ test("the compact check flow wraps cleanly with doubled text at 320px", async ({
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
 
-test("portrait tablet layouts enlarge the card text and add editor space", async ({ page }) => {
+test("tablet and wide layouts enlarge card text and keep both forms compact", async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1024 });
   await page.goto("/");
   const textSize = page.getByRole("combobox", { name: "Text size" });
@@ -78,35 +78,46 @@ test("portrait tablet layouts enlarge the card text and add editor space", async
     ["Inspect evidence", "Evidence JSON"],
   ]) {
     await page.getByRole("button", { name: "Show " + workflow }).click();
-    const editor = page.getByRole("textbox", { name: field, exact: true });
-    const editorLayout = () => editor.evaluate(element => {
-      const bounds = element.getBoundingClientRect();
-      const fields = element.closest("form")!.querySelector("fieldset")!.getBoundingClientRect();
-      return {
-        height: bounds.height,
-        lineHeight: parseFloat(getComputedStyle(element).lineHeight),
-        besideFields: bounds.left > fields.right,
-      };
-    });
+    await chooseExample(page);
+    const panel = page.getByRole("region", { name: workflow, exact: true });
+    const editor = panel.getByRole("textbox", { name: field, exact: true });
+
+    async function checkCompactForm(width: number, height: number) {
+      await page.setViewportSize({ width, height });
+      const layout = await editor.evaluate(element => {
+        const bounds = element.getBoundingClientRect();
+        const fields = element.closest("form")!.querySelector("fieldset")!.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        return {
+          height: bounds.height,
+          minimumInRem: parseFloat(style.minHeight) / rem,
+          resize: style.resize,
+          besideFields: bounds.left > fields.right,
+          pageWidth: document.documentElement.scrollWidth,
+        };
+      });
+      expect(layout, `${width} × ${height}`).toMatchObject({
+        minimumInRem: 11, resize: "vertical", besideFields: true, pageWidth: width,
+      });
+      return layout.height;
+    }
 
     for (const size of ["small", "medium", "large"]) {
       await test.step(`${workflow} with ${size} text`, async () => {
-        await page.setViewportSize({ width: 768, height: 1024 });
         await textSize.selectOption(size);
-        const compact = await editorLayout();
+        await checkCompactForm(768, 1024);
         const compactDescriptionSize = await descriptionSize();
-        expect(compact.besideFields).toBe(true);
-
-        await page.setViewportSize({ width: 1024, height: 1024 });
-        const shorter = await editorLayout();
-        expect(shorter.height).toBeCloseTo(compact.height, 0);
+        const shorterEditorHeight = await checkCompactForm(1024, 1024);
+        const tallerViewportEditorHeight = await checkCompactForm(1024, 1366);
+        expect(tallerViewportEditorHeight).toBeCloseTo(shorterEditorHeight, 0);
         expect(await descriptionSize()).toBeGreaterThan(compactDescriptionSize);
 
-        await page.setViewportSize({ width: 1024, height: 1366 });
-        const taller = await editorLayout();
-        expect(taller.besideFields).toBe(true);
-        expect(taller.height - shorter.height).toBeGreaterThanOrEqual(taller.lineHeight);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1024);
+        await checkCompactForm(1280, 900);
+        if (workflow === "Verify observation" && size === "medium") {
+          await page.evaluate(() => window.scrollTo(0, 0));
+          await expect(panel.getByRole("button", { name: workflow, exact: true })).toBeInViewport({ ratio: 1 });
+        }
       });
     }
   }

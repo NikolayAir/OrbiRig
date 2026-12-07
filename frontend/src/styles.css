@@ -1123,11 +1123,6 @@ fieldset {
   padding-block-start: 0.75rem;
 }
 
-.verification-evidence textarea,
-.inspection-evidence textarea {
-  min-height: 11rem;
-}
-
 .verification-evidence .form-actions {
   border-top: 0;
   margin-top: 1rem;
@@ -1177,13 +1172,6 @@ fieldset {
     flex: 0 1 auto;
     order: -1;
     text-align: right;
-  }
-
-  @media (min-height: 72rem) {
-    .verification-evidence textarea,
-    .inspection-evidence textarea {
-      min-height: 16rem;
-    }
   }
 }
 
@@ -1516,6 +1504,11 @@ textarea {
   overflow-wrap: anywhere;
   resize: vertical;
   tab-size: 2;
+}
+
+.verification-evidence textarea,
+.inspection-evidence textarea {
+  min-height: 11rem;
 }
 
 input:not([type="radio"]):hover:not(:disabled),
