@@ -122,7 +122,7 @@ telemetry cases pass when OrbiRig detects the expected faults. Tags such as
 `PWR-004` identify the requirements each case exercises.
 
 To replay a completed run, download **Simulation evidence** and open the JSON
-with **Open run evidence** in [Simulation Lab](docs/web-interface.md#simulation-lab).
+with **Open evidence** in [Simulation Lab](docs/web-interface.md#simulation-lab).
 
 For the independent target round trips, the report attaches **Verified Python
 command sequence** or **Verified C# command sequence** once both commands have

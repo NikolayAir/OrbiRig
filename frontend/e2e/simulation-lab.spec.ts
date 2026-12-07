@@ -36,14 +36,14 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   const run = lab.getByRole("button", { name: "Run simulation" });
   const profile = lab.getByLabel("Fault profile");
   const actions = lab.getByRole("group", { name: "Run evidence" });
-  await expect(actions.getByRole("button")).toHaveText(["Open run evidence"]);
+  await expect(actions.getByRole("button")).toHaveText(["Open evidence"]);
   let executions = 0;
   page.on("request", request => {
     if (new URL(request.url()).pathname === RUN_PATH && request.method() === "POST") executions++;
   });
   // Saved evidence can be opened before the first run; there is nothing to export yet.
   await expect(lab.getByRole("group", { name: "Run evidence" }).getByRole("button"))
-    .toHaveText(["Open run evidence"]);
+    .toHaveText(["Open evidence"]);
 
   await run.click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
@@ -142,14 +142,14 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await expect(lab.getByLabel("Repeated telemetry from 40:00, delivered at 43:00")).toBeVisible();
 
   const actionButtons = actions.getByRole("button");
-  await expect(actionButtons).toHaveText(["Open run evidence", "Export run evidence"]);
+  await expect(actionButtons).toHaveText(["Open evidence", "Export evidence"]);
   const [openBox, exportBox] = await actionButtons.evaluateAll(buttons =>
     buttons.map(button => button.getBoundingClientRect().toJSON()));
   expect(openBox.right).toBeLessThanOrEqual(exportBox.left);
   expect(openBox.top).toBeCloseTo(exportBox.top, 0);
 
   const downloadPending = page.waitForEvent("download");
-  await actions.getByRole("button", { name: "Export run evidence" }).click();
+  await actions.getByRole("button", { name: "Export evidence" }).click();
   const download = await downloadPending;
   const staleRun = JSON.parse(await response.text());
   expect(download.suggestedFilename()).toBe(`orbirig-simulation-run-stale-telemetry-${staleRun.run_id.slice(0, 8)}.json`);
@@ -195,6 +195,44 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   expect(executions).toBe(3);
 });
 
+test("keeps the evidence buttons together when comparison needs its own row", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  const lab = await openLab(page);
+  const run = lab.getByRole("button", { name: "Run simulation" });
+  await run.click();
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  await lab.getByLabel("Fault profile").selectOption("payload_stuck_on");
+  await run.click();
+  await expect(lab.getByRole("link", { name: "Verification FAIL" })).toBeVisible();
+
+  const actions = lab.getByRole("group", { name: "Run evidence" });
+  const buttons = actions.getByRole("button");
+  await expect(buttons.nth(0)).toHaveAccessibleName("Open evidence");
+  await expect(buttons.nth(1)).toHaveAccessibleName("Export evidence");
+  await expect(buttons).toHaveText(["Open evidence", "Export evidence"]);
+  await expect(actions.getByRole("checkbox", { name: "Compare with baseline" })).toBeChecked();
+
+  for (const { width, height, size } of [
+    { width: 393, height: 852, size: "small" },
+    { width: 440, height: 956, size: "medium" },
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.getByRole("combobox", { name: "Text size" }).selectOption(size);
+    const [open, save, compare] = await actions.locator("button, .lab-compare-toggle").evaluateAll(controls =>
+      controls.map(control => control.getBoundingClientRect().toJSON()));
+    expect(open.right).toBeLessThanOrEqual(save.left);
+    expect(Math.max(open.top, save.top)).toBeLessThan(Math.min(open.bottom, save.bottom));
+    expect(compare.top).toBeGreaterThanOrEqual(Math.max(open.bottom, save.bottom));
+    for (const control of [open, save, compare]) {
+      expect(control.width).toBeGreaterThanOrEqual(44);
+      expect(control.height).toBeGreaterThanOrEqual(44);
+      expect(control.left).toBeGreaterThanOrEqual(0);
+      expect(control.right).toBeLessThanOrEqual(width);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+});
+
 test("opens and exports a diagnostic by keyboard with enlarged text in both themes", async ({ page, browserName }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.setViewportSize({ width: 320, height: 770 });
@@ -202,8 +240,8 @@ test("opens and exports a diagnostic by keyboard with enlarged text in both them
   await page.addStyleTag({ content: ':root { font-family: Verdana, sans-serif; font-size: 200%; }' });
   const saved = await readFile(new URL("./fixtures/eps-invalid-telemetry.json", import.meta.url));
   const actions = lab.getByRole("group", { name: "Run evidence" });
-  const openButton = actions.getByRole("button", { name: "Open run evidence" });
-  const exportButton = actions.getByRole("button", { name: "Export run evidence" });
+  const openButton = actions.getByRole("button", { name: "Open evidence" });
+  const exportButton = actions.getByRole("button", { name: "Export evidence" });
   const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
   await expect(openButton).toBeEnabled();
   await expect(exportButton).toHaveCount(0);
@@ -233,13 +271,19 @@ test("opens and exports a diagnostic by keyboard with enlarged text in both them
   for (const palette of ["day", "night"]) {
     await theme.selectOption(palette);
     await expect(page.locator("html")).toHaveAttribute("data-theme", palette);
-    const labels = actions.getByText(/^(Open|Export) run evidence$/);
+    const labels = actions.getByText(/^(Open|Export) evidence$/);
     await expect(labels).toHaveCount(2);
     for (const label of await labels.all()) await expect(label).toBeVisible();
     expect(await labels.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
     const [openBox, exportBox] = await actions.getByRole("button").evaluateAll(buttons =>
       buttons.map(button => button.getBoundingClientRect().toJSON()));
     expect(openBox.bottom).toBeLessThanOrEqual(exportBox.top);
+    for (const box of [openBox, exportBox]) {
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.right).toBeLessThanOrEqual(320);
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   }
   await expect(result.getByRole("heading", { name: "Reopened run" })).toBeFocused();
@@ -626,7 +670,7 @@ test("keeps Lab controls usable with enlarged text and exposes help by keyboard"
   await page.addStyleTag({ content: ':root { font-family: Verdana, sans-serif; font-size: 200%; }' });
   await lab.getByRole("button", { name: "Run simulation" }).click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
-  await expect(lab.getByRole("button", { name: "Export run evidence" })).toBeVisible();
+  await expect(lab.getByRole("button", { name: "Export evidence" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   const telemetry = lab.getByLabel("Telemetry measured at 60:00", { exact: true });
   await expect(telemetry).toBeVisible();
@@ -651,7 +695,7 @@ test("keeps Lab controls usable with enlarged text and exposes help by keyboard"
   await expect(guidance).toContainText("Compare with baseline");
   await expect(guidance).toContainText("its difference from the baseline is unavailable.");
   await expect(guidance).toContainText("Cancel request stops the browser from waiting.");
-  await expect(guidance).toContainText("Open run evidence");
+  await expect(guidance).toContainText("Open evidence");
   const quickStart = guidance.getByRole("link", { name: /Simulation Lab quick start and diagrams/ });
   await expect(quickStart).toHaveAttribute("href", /\/README\.md#run-an-eclipse-simulation$/);
   await expect(quickStart).toHaveAttribute("target", "_blank");

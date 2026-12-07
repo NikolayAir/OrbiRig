@@ -123,11 +123,11 @@ flowchart TD
     collect -->|Usable telemetry| verify("Check readings against the fixed<br/>eclipse requirements in Python")
     verify --> completed["<b>Completed run record</b><br/>PASS, FAIL or INCONCLUSIVE"]
     collect --->|Collection error or invalid telemetry| diagnostic["<b>Diagnostic run record</b><br/>empty verdict"]
-    saved["<b>Saved run evidence</b><br/>JSON from the Lab or CLI"] -->|Open run evidence| inspect("Validate the record in Python<br/>and recompute completed run checks")
+    saved["<b>Saved run evidence</b><br/>JSON from the Lab or CLI"] -->|Open evidence| inspect("Validate the record in Python<br/>and recompute completed run checks")
     completed --> display("Show the verdict and checks<br/>or the diagnostic in Simulation Lab")
     diagnostic --> display
     inspect -->|Valid record| display
-    display -->|Export run evidence| download["Versioned JSON file"]
+    display -->|Export evidence| download["Versioned JSON file"]
     classDef action fill:#3b82f633
     class collect,verify,inspect,display action
 ```
@@ -136,7 +136,7 @@ flowchart TD
 
 [The Simulation Lab client](../frontend/src/simulationLab/api.ts) calls `POST /api/simulation/eps/run` and checks that the returned record matches the requested fault profile and fixed scenario parameters. It expects the `orbirig_eps` target and version 1 for the run format, telemetry schema and requirements.
 
-**Open run evidence** sends the selected JSON to `POST /api/simulation/eps/inspect`. Python validates the versioned record and recomputes the checks for completed runs from their recorded telemetry. It returns valid diagnostic records with their saved run metadata. The browser replays the returned readings from memory. The simulator starts only on the run route. Run results live on the current page, and exported JSON provides the saved record.
+**Open evidence** sends the selected JSON to `POST /api/simulation/eps/inspect`. Python validates the versioned record and recomputes the checks for completed runs from their recorded telemetry. It returns valid diagnostic records with their saved run metadata. The browser replays the returned readings from memory. The simulator starts only on the run route. Run results live on the current page, and exported JSON provides the saved record.
 
 A completed record must contain the four required checks in order and a verdict consistent with their outcomes. A diagnostic record must use a supported code that matches its status. For example, `target_timed_out` must have the status `collection_error`. The browser displays the results supplied by Python. It plots battery energy and power from the recorded readings, replays them by delivery time and moves to the readings that a selected check cites.
 

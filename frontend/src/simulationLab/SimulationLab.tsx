@@ -210,11 +210,11 @@ export function SimulationLab({ active }: { active: boolean }) {
           )}
           <div className="lab-evidence-actions" role="group" aria-label="Run evidence">
             <EvidenceFilePicker picker={picker} fieldLabel="run evidence" disabled={loading} actionRef={openActions}
-              openLabel="Open run evidence" fileLabel="Run evidence file" openedMessage="" />
+              openLabel="Open evidence" fileLabel="Run evidence file" openedMessage="" />
             {run && (
               <button type="button" className="secondary-action" onClick={exportRun}>
                 <OutlineIcon name="download" />
-                <span>Export run evidence</span>
+                <span>Export evidence</span>
               </button>
             )}
             {comparable && (

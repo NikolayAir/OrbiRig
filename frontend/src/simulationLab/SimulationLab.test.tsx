@@ -120,7 +120,7 @@ describe("Simulation Lab response handling", () => {
     run();
     expect(await screen.findByRole("alert")).toHaveTextContent(label + " " + message);
     expect(screen.getByText("No verification result")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Export run evidence" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Export evidence" })).toBeVisible();
     expect(screen.queryByText("Verification requirements")).toBeNull();
     expect(screen.queryByRole("link", { name: /^Verification/ })).toBeNull();
   });
@@ -433,7 +433,7 @@ describe("Simulation Lab response handling", () => {
     try {
       run();
       expect(screen.queryByRole("button", { name: "Cancel request" })).not.toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Open run evidence" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Open evidence" })).toBeDisabled();
       openSavedRun(editedEvidence);
       expect(readFile).not.toHaveBeenCalled();
       expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -443,7 +443,7 @@ describe("Simulation Lab response handling", () => {
       vi.useRealTimers();
     }
     const newVerdict = screen.getByRole("link", { name: "Verification FAIL" });
-    expect(screen.getByRole("button", { name: "Open run evidence" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Open evidence" })).toBeEnabled();
 
     openSavedRun(editedEvidence);
     expect(await screen.findByRole("alert")).toHaveTextContent("could not validate this run evidence");
@@ -473,7 +473,7 @@ describe("Simulation Lab response handling", () => {
 
     rerender(<SimulationLab active />);
     expect(previousVerdict).toBeVisible();
-    expect(screen.getByRole("button", { name: "Open run evidence" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Open evidence" })).toBeEnabled();
 
     openSavedRun(savedJson);
     const reopened = await screen.findByRole("region", { name: "Reopened run" });
@@ -791,7 +791,7 @@ describe("Simulation Lab result navigation", () => {
     const savedJson = JSON.stringify(faultRun);
     const finishRead = deferFileRead(savedJson);
     const fetchMock = showLab().mockResolvedValueOnce(response(faultRun));
-    screen.getByRole("button", { name: "Open run evidence" }).focus();
+    screen.getByRole("button", { name: "Open evidence" }).focus();
     openSavedRun(savedJson);
     expect(fetchMock).not.toHaveBeenCalled();
 
@@ -837,7 +837,7 @@ describe("Simulation Lab result navigation", () => {
     const runButton = screen.getByRole("button", { name: "Run simulation" });
     fireEvent.pointerDown(runButton);
     fireEvent.click(runButton);
-    fireEvent.click(screen.getByRole("button", { name: "Open run evidence" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open evidence" }));
     await act(async () => respond(baseline));
 
     expect(screen.getByRole("heading", { name: "Run result" })).toHaveFocus();
