@@ -111,6 +111,10 @@
   max-inline-size: 76ch;
 }
 
+.lab-description-compact {
+  display: none;
+}
+
 .lab-held-note {
   background: var(--selected-soft);
   border: 1px solid var(--line);
@@ -1279,6 +1283,10 @@ input.lab-scrubber[type="range"]:focus {
 @container (max-width: 29rem) {
   .lab-description-detail {
     display: none;
+  }
+
+  .lab-description-compact {
+    display: inline;
   }
 
   .lab-evidence-actions {

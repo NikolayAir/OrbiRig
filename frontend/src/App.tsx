@@ -300,11 +300,11 @@ export function App() {
           <div>
             <h1>Verify spacecraft behaviour</h1>
             <p>
-              In this simplified spacecraft model, NOMINAL is normal and SAFE is protective.
+              Check a simplified spacecraft model. NOMINAL is normal and SAFE is protective.
             </p>
             <p className="field-hint">
-              The server receives submitted JSON and simulation requests.
-              Use only non-sensitive example data on the public site.
+              The browser sends submitted JSON and simulation requests to the server for checking.
+              On the public site, use only non-sensitive example data.
             </p>
           </div>
           <OrbitalDiagram />
@@ -362,7 +362,7 @@ export function App() {
               </svg>
               Inspect evidence
             </span>
-            <small id="inspection-workflow-description">Check JSON evidence and confirm any saved results match its data.</small>
+            <small id="inspection-workflow-description">Read a JSON document and check that any saved results match its data.</small>
           </button>
           <button
             type="button"
@@ -380,8 +380,8 @@ export function App() {
               Simulation Lab
             </span>
             <small id="simulation-workflow-description">
-              Run an eclipse power simulation.
-              <span className="simulation-choice-detail"> Review its telemetry.</span>
+              <span className="simulation-choice-detail">Run an eclipse simulation and investigate its telemetry.</span>
+              <span className="simulation-choice-compact">Run an eclipse power simulation.</span>
             </small>
           </button>
         </div>

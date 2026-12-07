@@ -40,13 +40,13 @@ describe("App verification", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        /^In this simplified spacecraft model,/,
+        /^Check a simplified spacecraft model\./,
       ),
     ).toHaveTextContent(
       "NOMINAL is normal and SAFE is protective.",
     );
-    expect(screen.getByText(/Use only non-sensitive example data on the public site\./))
-      .toHaveTextContent("The server receives submitted JSON and simulation requests.");
+    expect(screen.getByText(/On the public site, use only non-sensitive example data\./))
+      .toHaveTextContent("The browser sends submitted JSON and simulation requests to the server for checking.");
 
     const verificationChoice = screen.getByRole("button", {
       name: "Show Verify observation",

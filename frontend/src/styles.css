@@ -890,9 +890,17 @@ button {
   }
 }
 
+.simulation-choice-compact {
+  display: none;
+}
+
 @container workflow-layout (max-width: 25rem) {
   .simulation-choice-detail {
     display: none;
+  }
+
+  .simulation-choice-compact {
+    display: inline;
   }
 }
 

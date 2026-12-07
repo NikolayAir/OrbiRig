@@ -700,8 +700,8 @@ test("shows the Lab guidance that fits as the viewport and text size change", as
   const choice = page.getByRole("button", { name: "Show Simulation Lab" });
   const size = page.getByRole("combobox", { name: "Text size" });
   const introduction = lab.locator(".lab-description");
-  const trace = "Trace verification checks to their supporting readings.";
-  const telemetry = "The simplified model reports solar generation, load and battery energy.";
+  const compactIntro = "Trace verification results to simulated telemetry.";
+  const fullIntro = "Run a simplified spacecraft power scenario and trace each verification result to the telemetry behind it.";
 
   for (const { width, textSize, choiceDetail, labDetail, enlarged } of [
     { width: 393, textSize: "medium", choiceDetail: false, labDetail: false },
@@ -721,9 +721,9 @@ test("shows the Lab guidance that fits as the viewport and text size change", as
         root.style.fontSize = doubled ? "calc(200% * var(--text-scale))" : "";
       }, Boolean(enlarged));
       await expect(choice).toHaveAccessibleDescription(choiceDetail
-        ? "Run an eclipse power simulation. Review its telemetry."
+        ? "Run an eclipse simulation and investigate its telemetry."
         : "Run an eclipse power simulation.");
-      const expectedIntro = labDetail ? `${telemetry} ${trace}` : trace;
+      const expectedIntro = labDetail ? fullIntro : compactIntro;
       await expect(introduction).toHaveText(expectedIntro, { useInnerText: true });
       await expect(introduction).toMatchAriaSnapshot(`- paragraph: ${expectedIntro}`);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
