@@ -166,7 +166,10 @@ export function SimulationLab({ active }: { active: boolean }) {
             <h2 id={titleId}>Simulation Lab</h2>
           </div>
           <p className="lab-description">
-            Trace verification checks to the simulated readings.
+            <span className="lab-description-detail">
+              The simplified model reports solar generation, load and battery energy.{" "}
+            </span>
+            Trace verification checks to their supporting readings.
           </p>
           <form className="lab-run-controls" onKeyDown={preventRepeatedRequestAction} onSubmit={submit}>
             <p className="lab-field">
@@ -197,7 +200,7 @@ export function SimulationLab({ active }: { active: boolean }) {
             <p className="lab-muted lab-fault-hint" id={faultHintId}>{FAULT_PROFILES[profile].description}</p>
             {runCompleted && (
               <p className="action-status lab-run-status" id={runStatusId}>
-                The same profile produces the same telemetry. Choose another to run again.
+                The same fault profile produces the same telemetry. Choose another to run again.
               </p>
             )}
           </form>

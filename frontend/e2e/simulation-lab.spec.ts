@@ -51,7 +51,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   // Running the same deterministic profile again would only repeat the result.
   await expect(run).toHaveAttribute("aria-disabled", "true");
   await expect(run).toHaveCSS("cursor", "not-allowed");
-  await expect(lab.getByText(/^The same profile produces the same telemetry\./)).toBeVisible();
+  await expect(lab.getByText(/^The same fault profile produces the same telemetry\./)).toBeVisible();
   // Playwright waits for aria-disabled controls to become enabled, so force the attempted repeat.
   await run.click({ force: true });
   await run.press("Enter");
@@ -694,38 +694,79 @@ for (const scale of [100, 200]) {
   }
 }
 
+test("shows the Lab guidance that fits as the viewport and text size change", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  const lab = await openLab(page);
+  const choice = page.getByRole("button", { name: "Show Simulation Lab" });
+  const size = page.getByRole("combobox", { name: "Text size" });
+  const introduction = lab.locator(".lab-description");
+  const trace = "Trace verification checks to their supporting readings.";
+  const telemetry = "The simplified model reports solar generation, load and battery energy.";
+
+  for (const { width, textSize, choiceDetail, labDetail, enlarged } of [
+    { width: 393, textSize: "medium", choiceDetail: false, labDetail: false },
+    { width: 440, textSize: "medium", choiceDetail: true, labDetail: false },
+    { width: 440, textSize: "large", choiceDetail: false, labDetail: false },
+    { width: 440, textSize: "medium", choiceDetail: true, labDetail: false },
+    { width: 768, textSize: "medium", choiceDetail: true, labDetail: true },
+    { width: 768, textSize: "medium", choiceDetail: false, labDetail: false, enlarged: true },
+    { width: 768, textSize: "medium", choiceDetail: true, labDetail: true },
+    { width: 1440, textSize: "large", choiceDetail: true, labDetail: true },
+    { width: 320, textSize: "large", choiceDetail: false, labDetail: false, enlarged: true },
+  ]) {
+    await test.step(`${width}px, ${textSize}${enlarged ? " at 200%" : ""}`, async () => {
+      await page.setViewportSize({ width, height: 1024 });
+      await size.selectOption(textSize);
+      await page.locator("html").evaluate((root, doubled) => {
+        root.style.fontSize = doubled ? "calc(200% * var(--text-scale))" : "";
+      }, Boolean(enlarged));
+      await expect(choice).toHaveAccessibleDescription(choiceDetail
+        ? "Run an eclipse power simulation. Review its telemetry."
+        : "Run an eclipse power simulation.");
+      const expectedIntro = labDetail ? `${telemetry} ${trace}` : trace;
+      await expect(introduction).toHaveText(expectedIntro, { useInnerText: true });
+      await expect(introduction).toMatchAriaSnapshot(`- paragraph: ${expectedIntro}`);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    });
+  }
+});
+
 test("keeps the fault hint below its control in the two-column form", async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1024 });
   const lab = await openLab(page);
   const profile = lab.getByRole("combobox", { name: "Fault profile" });
+  const hint = lab.locator(".lab-fault-hint");
   const size = page.getByRole("combobox", { name: "Text size" });
 
   for (const [textSize, width] of [["small", 720], ["medium", 768], ["large", 768]] as const) {
     await page.setViewportSize({ width, height: 1024 });
     await size.selectOption(textSize);
     for (const [value, description] of [
-      ["none", "Record a baseline."],
-      ["payload_stuck_on", "Keep the payload on in SAFE."],
-      ["stale_telemetry", "Repeat a reading in SAFE."],
+      ["none", "A passing run becomes the comparison baseline."],
+      ["payload_stuck_on", "Payload draws power after SAFE entry."],
+      ["stale_telemetry", "Repeat the first reading taken in SAFE."],
     ]) {
       await profile.selectOption(value);
       await expect(profile).toHaveAccessibleDescription(description);
-      const { control, hint, run, columns, lineHeight } = await lab.locator(".lab-run-controls").evaluate(form => {
-        const description = form.querySelector(".lab-fault-hint")!;
+      await expect(hint).toHaveText(description);
+      expect(await hint.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+      const { control, hintBox, run, columns, rowGap, runMargin } = await lab.locator(".lab-run-controls").evaluate(form => {
+        const actions = form.querySelector(".lab-run-actions")!;
+        const grid = getComputedStyle(form);
         return {
           control: form.querySelector("select")!.getBoundingClientRect().toJSON(),
-          hint: description.getBoundingClientRect().toJSON(),
-          run: form.querySelector(".lab-run-actions")!.getBoundingClientRect().toJSON(),
-          columns: getComputedStyle(form).gridTemplateColumns.split(" ").length,
-          lineHeight: parseFloat(getComputedStyle(description).lineHeight),
+          hintBox: form.querySelector(".lab-fault-hint")!.getBoundingClientRect().toJSON(),
+          run: actions.getBoundingClientRect().toJSON(),
+          columns: grid.gridTemplateColumns.split(" ").length,
+          rowGap: parseFloat(grid.rowGap),
+          runMargin: parseFloat(getComputedStyle(actions).marginBlockStart),
         };
       });
       expect(columns).toBe(2);
-      expect(hint.left).toBeCloseTo(control.left, 1);
-      expect(hint.right).toBeCloseTo(control.right, 1);
-      expect(hint.top).toBeGreaterThanOrEqual(control.bottom);
-      expect(hint.bottom).toBeLessThanOrEqual(run.top);
-      expect(hint.height).toBeCloseTo(lineHeight, 0);
+      expect(hintBox.left).toBeCloseTo(control.left, 1);
+      expect(hintBox.right).toBeCloseTo(control.right, 1);
+      expect(hintBox.top - control.bottom).toBeCloseTo(rowGap, 1);
+      expect(run.top - hintBox.bottom).toBeCloseTo(rowGap + runMargin, 1);
     }
   }
 });

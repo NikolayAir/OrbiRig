@@ -32,7 +32,7 @@ describe("pre-release regressions", () => {
     expect(screen.getByRole("button", { name: "Show Verify observation" }))
       .toHaveAccessibleDescription("Compare a recorded result with a scenario.");
     expect(screen.getByRole("button", { name: "Show Inspect evidence" }))
-      .toHaveAccessibleDescription("Check JSON evidence and recalculate any saved results.");
+      .toHaveAccessibleDescription("Check JSON evidence and confirm any saved results match its data.");
     for (const name of ["About Verify observation", "About Inspect evidence"]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     }

@@ -620,7 +620,7 @@ describe("Simulation Lab run state", () => {
     expect(runButton).toHaveAttribute("aria-disabled", "true");
     expect(runButton).toHaveAttribute("data-completed", "true");
     expect(runButton).toHaveAccessibleDescription(
-      "The same profile produces the same telemetry. Choose another to run again.",
+      "The same fault profile produces the same telemetry. Choose another to run again.",
     );
     run();
     fireEvent.submit(runButton.closest("form")!);

@@ -2,7 +2,7 @@
 
 In the [OrbiRig web interface](https://orbirig-evidence-inspector.onrender.com/), use **Verify observation** to check a recorded command result against a **scenario**, the behaviour you expect. Use **Inspect evidence** to review an **evidence** document, which is JSON containing an observation or saved verification results. Both workflows use recorded data. **Simulation Lab** runs a bundled power simulation and traces its requirement results to the simulated telemetry.
 
-Submitted JSON and simulation requests go to the server. Use only non-sensitive example data on the public site.
+The server receives submitted JSON and simulation requests. Use only non-sensitive example data on the public site.
 
 The header shows the OrbiRig version beside its name. **Color theme** defaults to **System**, which follows your device's light or dark setting. Choose **Day** or **Night** to keep a fixed palette. **Text size** offers **Small**, **Medium** and **Large**, with **Medium** selected by default. Changing the text size also scales the icons in workflow controls and results.
 
@@ -19,7 +19,7 @@ Open **Simulation Lab** to check how a simplified spacecraft uses power during a
 Use **Fault profile** to choose a normal run or a problem for the simulator to reproduce. OrbiRig checks each run against the same requirements.
 
 1. Select **No fault** and choose **Run simulation** to see a passing baseline.
-2. Select **Payload stuck on** to keep the spacecraft's payload equipment drawing power in SAFE, or **Stale telemetry** to make the simulator repeat the first reading taken in SAFE. Choose **Run simulation** again.
+2. Select **Payload stuck on** to keep the spacecraft's payload equipment drawing power after SAFE entry. Select **Stale telemetry** to make later deliveries repeat the first reading taken in SAFE. Choose **Run simulation** again.
 3. Use the verdict link to open the requirement list. Select a check to see its acceptance criterion, the observed values and what the outcome means. If the check cites readings, the Lab moves to the earliest supporting delivery. The plots, state timeline and telemetry table highlight every supporting delivery.
 4. Use the **Simulation time** slider, the arrow buttons or **Play replay** to follow the run, or click a plot to move to the nearest delivery. If a delivery repeats an earlier measurement, the Lab shows when it was taken and how old it was at delivery, and the plots leave a gap.
 5. After a fault run, **Compare with baseline** shows or hides the baseline readings at the selected delivery time. While comparison is on, the battery plot shows baseline energy and the power plot shows baseline total load. The result names the baseline's source, UTC execution time and run ID. The Lab keeps the latest passing **No fault** run on the current page and compares runs with matching scenario settings, model and requirements.
