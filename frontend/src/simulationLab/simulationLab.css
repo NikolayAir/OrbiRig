@@ -12,6 +12,8 @@
 }
 
 .lab-evidence-actions > .evidence-editor-heading {
+  /* The file button follows the Lab container's layout rules. */
+  container: none;
   display: contents;
 }
 
@@ -36,8 +38,10 @@
   padding-inline: 0.85rem;
 }
 
-.lab-evidence-actions svg {
+.lab-evidence-actions > button > svg {
+  block-size: 1.375rem;
   flex: none;
+  inline-size: 1.375rem;
 }
 
 .lab-compare-toggle {
@@ -279,20 +283,16 @@
 .lab-state-icon,
 .lab-annotation-icon,
 .lab-delivery-icon {
-  block-size: 0.9em;
+  block-size: 1em;
   color: var(--muted);
-  inline-size: 0.9em;
-  margin-inline-end: 0.4em;
-  vertical-align: -0.12em;
+  inline-size: 1em;
+  margin-inline-end: 0.35em;
+  vertical-align: -0.16em;
 }
 
-.lab-parameter-icon,
-.lab-table-heading-icon,
-.lab-state-icon,
-.lab-annotation-icon,
-.lab-delivery-icon {
-  block-size: 0.8em;
-  inline-size: 0.8em;
+.lab-section-icon {
+  block-size: 1.1em;
+  inline-size: 1.1em;
 }
 
 .lab-attempt {
@@ -478,14 +478,10 @@ input.lab-scrubber[type="range"]:focus {
 
 .lab-metric-icon,
 .lab-meta-icon {
-  block-size: 1em;
+  block-size: 1.2em;
   flex: none;
-  inline-size: 1em;
-  margin-block-start: 0.25em;
-}
-
-.lab-meta-icon {
-  font-size: 0.7rem;
+  inline-size: 1.2em;
+  margin-block-start: 0.15em;
 }
 
 .lab-metrics dd {
@@ -610,8 +606,8 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-parameter-list .lab-parameter-icon {
-  block-size: 0.94em;
-  inline-size: 0.94em;
+  block-size: 1.125em;
+  inline-size: 1.125em;
 }
 
 .lab-parameter-list dd {
@@ -1355,17 +1351,29 @@ input.lab-scrubber[type="range"]:focus {
 /* Use more of the panel width when enlarged text leaves little room for whole words. */
 @container (max-width: 9rem) {
   .lab-run-controls,
+  .lab-evidence-actions,
   .lab-telemetry-section,
   .lab-evidence-layout {
     margin-inline: clamp(-1rem, (100cqi - 9rem) / 2, 0px);
   }
 
+  .lab-evidence-actions > :is(button, .lab-compare-toggle),
+  .lab-evidence-actions > .evidence-editor-heading > button {
+    gap: 0.25em;
+    padding-inline: 0.25rem;
+  }
+
   .lab-run-controls,
   .lab-run-actions.form-actions .primary-action,
   .lab-telemetry-section,
-  .lab-metrics > div,
-  .lab-requirements {
+  .lab-metrics > div {
     padding-inline: 0.25rem;
+  }
+
+  /* Keep the longest outcome inside its requirement button at enlarged text sizes. */
+  .lab-requirements {
+    margin-inline: -0.25rem;
+    padding-inline: 0.125rem;
   }
 
   .lab-check,

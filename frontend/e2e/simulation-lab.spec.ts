@@ -233,8 +233,10 @@ test("opens and exports a diagnostic by keyboard with enlarged text in both them
   for (const palette of ["day", "night"]) {
     await theme.selectOption(palette);
     await expect(page.locator("html")).toHaveAttribute("data-theme", palette);
-    await expect(openButton.getByText("Open run evidence", { exact: true })).toBeVisible();
-    await expect(exportButton.getByText("Export run evidence", { exact: true })).toBeVisible();
+    const labels = actions.getByText(/^(Open|Export) run evidence$/);
+    await expect(labels).toHaveCount(2);
+    for (const label of await labels.all()) await expect(label).toBeVisible();
+    expect(await labels.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
     const [openBox, exportBox] = await actions.getByRole("button").evaluateAll(buttons =>
       buttons.map(button => button.getBoundingClientRect().toJSON()));
     expect(openBox.bottom).toBeLessThanOrEqual(exportBox.top);
@@ -294,6 +296,21 @@ test("keeps requirement names and statuses readable with enlarged text", async (
   await expect(title).toBeInViewport({ ratio: 1 });
   await expect(status).toBeInViewport({ ratio: 1 });
   await expect(status.locator(".status-icon")).toBeInViewport({ ratio: 1 });
+  const { icon, label, badge, button } = await status.evaluate(element => {
+    const range = document.createRange();
+    range.selectNode(element.lastChild!);
+    return {
+      icon: element.querySelector("svg")!.getBoundingClientRect().toJSON(),
+      label: range.getBoundingClientRect().toJSON(),
+      badge: element.getBoundingClientRect().toJSON(),
+      button: element.closest("button")!.getBoundingClientRect().toJSON(),
+    };
+  });
+  expect(icon.right).toBeLessThan(label.left);
+  expect(Math.max(icon.top, label.top)).toBeLessThan(Math.min(icon.bottom, label.bottom));
+  expect(label.right).toBeLessThanOrEqual(badge.right);
+  expect(badge.left).toBeGreaterThanOrEqual(button.left);
+  expect(badge.right).toBeLessThanOrEqual(button.right);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 
   const intro = lab.getByRole("heading", { name: "Simulation Lab", level: 2 });
@@ -600,6 +617,15 @@ for (const { width, parameterColumns } of [
     await expect(tableHeadings).toHaveCount(5);
     if (width === 390) await expect(tableHeadings.first()).toBeHidden();
     if (width === 1440) await expect(tableHeadings.first()).toBeVisible();
+    const sizedIcons = [
+      { icon: metricIcons.first(), minimumRatio: 1.15 },
+      { icon: metaIcons.first(), minimumRatio: 1.15 },
+      { icon: lab.locator(".lab-section-icon").first(), minimumRatio: 1.05 },
+      { icon: parameters.locator(".lab-parameter-icon").first(), minimumRatio: 1.08 },
+      { icon: lab.locator(".lab-state-icon").first(), minimumRatio: 0.95 },
+    ];
+    if (width === 1440) sizedIcons.push({ icon: tableHeadings.first(), minimumRatio: 0.95 });
+    let iconProportions: number[] = [];
 
     const theme = page.getByRole("combobox", { name: "Color theme" });
     const size = page.getByRole("combobox", { name: "Text size" });
@@ -635,14 +661,18 @@ for (const { width, parameterColumns } of [
           expect(divider.width).toBeCloseTo(layout.width, 1);
           expect(divider.thickness).toBe("1px");
         }
-        const metricSize = await metricIcons.first().evaluate(icon => ({
-          width: icon.getBoundingClientRect().width,
-          label: parseFloat(getComputedStyle(icon.parentElement!).fontSize),
-        }));
-        const metaSize = await metaIcons.first().evaluate(icon => icon.getBoundingClientRect().width);
-        expect(Math.abs(metricSize.width - metricSize.label)).toBeLessThan(0.1);
-        expect(metaSize).toBeGreaterThan(0);
-        expect(metaSize).toBeLessThan(metricSize.width);
+        const iconSizes = await Promise.all(sizedIcons.map(({ icon }) => icon.evaluate(element => ({
+          width: element.getBoundingClientRect().width,
+          fontSize: parseFloat(getComputedStyle(element.parentElement!).fontSize),
+        }))));
+        const proportions = iconSizes.map(({ width, fontSize }) => width / fontSize);
+        for (const [index, proportion] of proportions.entries()) {
+          expect(proportion).toBeGreaterThanOrEqual(sizedIcons[index].minimumRatio);
+          if (iconProportions.length) expect(proportion).toBeCloseTo(iconProportions[index], 2);
+        }
+        iconProportions = proportions;
+        const [metricSize, metaSize] = iconSizes;
+        expect(metaSize.width).toBeLessThan(metricSize.width);
         const eclipseShade = await eclipseTrack.evaluate(segment => getComputedStyle(segment).backgroundColor);
         await expect(lab.locator(".lab-eclipse-band").first()).toHaveCSS("fill", eclipseShade);
         for (const selector of readable) {
