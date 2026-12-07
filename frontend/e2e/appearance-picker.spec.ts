@@ -122,7 +122,9 @@ test("themed options fit and respond to touch at narrow widths and enlarged text
           expect(option.left).toBeGreaterThanOrEqual(0);
           expect(option.right).toBeLessThanOrEqual(width);
         }
-        await select.getByRole("option", { name: label, exact: true }).tap();
+        const choice = select.getByRole("option", { name: label, exact: true });
+        await expect(choice).not.toHaveCSS("color", "rgba(0, 0, 0, 0)");
+        await choice.tap();
         await expect(select).toHaveValue(label.toLowerCase());
       }
     }

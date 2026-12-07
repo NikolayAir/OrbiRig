@@ -13,15 +13,21 @@ for (const width of [320, 393, 440, 768, 1024, 1440]) {
     for (const textSize of ["medium", "large"]) {
       await test.step(textSize, async () => {
         await sizeSelect.selectOption(textSize);
-        const { brand, theme, size, pageWidth } = await page.locator(".header-toolbar").evaluate(toolbar => {
-          const bounds = (selector: string) => toolbar.querySelector(selector)!.getBoundingClientRect().toJSON();
-          return {
-            brand: bounds(".brand"),
-            theme: bounds("label:first-child > select"),
-            size: bounds("label:last-child > select"),
+        const { brand, controls: [theme, size], available, rem, pageWidth } = await page.locator(".header-toolbar")
+          .evaluate(toolbar => ({
+            brand: toolbar.querySelector(".brand")!.getBoundingClientRect().toJSON(),
+            controls: Array.from(toolbar.querySelectorAll("select"), select => ({
+              ...select.getBoundingClientRect().toJSON(),
+              icon: select.parentElement!.querySelector("svg")!.getBoundingClientRect().toJSON(),
+              labelColour: getComputedStyle(select).color,
+            })),
+            available: toolbar.querySelector(".appearance-settings")!.getBoundingClientRect().width,
+            rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
             pageWidth: document.documentElement.scrollWidth,
-          };
-        });
+          }));
+        const iconOnly = available < 15 * rem;
+        if (width <= 393) expect(iconOnly).toBe(true);
+        if (width >= 768) expect(iconOnly).toBe(false);
         expect(pageWidth).toBe(width);
         expect(theme.top >= brand.bottom || theme.left >= brand.right).toBe(true);
         expect(size.top >= theme.bottom || size.left >= theme.right).toBe(true);
@@ -30,11 +36,18 @@ for (const width of [320, 393, 440, 768, 1024, 1440]) {
           expect(control.right).toBeLessThan(width);
           expect(control.width).toBeGreaterThanOrEqual(44);
           expect(control.height).toBeGreaterThanOrEqual(44);
+          if (iconOnly) {
+            expect(control.labelColour).toBe("rgba(0, 0, 0, 0)");
+            expect(control.icon.width).toBeGreaterThanOrEqual(24);
+            expect(control.icon.x + control.icon.width / 2).toBeCloseTo(control.x + control.width / 2, 0);
+            expect(control.icon.y + control.icon.height / 2).toBeCloseTo(control.y + control.height / 2, 0);
+          } else {
+            expect(control.labelColour).not.toBe("rgba(0, 0, 0, 0)");
+          }
         }
-        if (width >= 440 && textSize === "medium") {
+        if (width >= 393 || textSize === "medium") {
+          expect(theme.top).toBeLessThan(brand.bottom);
           expect(size.top).toBeCloseTo(theme.top, 0);
-          // The settings can share a second row when the brand and version take up more room.
-          if (width >= 768) expect(theme.top).toBeLessThan(brand.bottom);
         }
 
         const heading = form.getByRole("heading", { name: "Verify observation", exact: true });
@@ -68,6 +81,8 @@ test("settings and example options stay reachable at 320px with Large and double
   await root.evaluate(element => { element.style.fontSize = "calc(200% * var(--text-scale))"; });
   await size.selectOption("large");
   await expect(root).toHaveCSS("font-size", "36px");
+  await expect(theme).toHaveCSS("color", "rgba(0, 0, 0, 0)");
+  await expect(size).toHaveCSS("color", "rgba(0, 0, 0, 0)");
 
   await theme.selectOption("night");
   await theme.focus();
@@ -119,6 +134,14 @@ test("forced colours retain native selectors and visible keyboard focus", async 
   await expect(size).toHaveCSS("background-image", "none");
   await theme.focus();
   await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
+  await expect(size).toBeFocused();
+  await expect(size).toHaveCSS("outline-style", "solid");
+
+  await page.setViewportSize({ width: 393, height: 852 });
+  for (const select of [theme, size]) {
+    await expect(select).toHaveCSS("appearance", "none");
+    await expect(select).toHaveCSS("text-indent", "100%");
+  }
   await expect(size).toBeFocused();
   await expect(size).toHaveCSS("outline-style", "solid");
 });
