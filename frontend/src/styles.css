@@ -814,8 +814,8 @@ a.workflow-help-trigger:focus-visible,
   text-transform: uppercase;
 }
 
-.workflow-selector {
-  container: workflow-selector / inline-size;
+.workflow-layout {
+  container: workflow-layout / inline-size;
 }
 
 .workflow-switcher {
@@ -868,7 +868,7 @@ button {
   border-top-left-radius: 0;
 }
 
-@container workflow-selector (min-width: 48rem) {
+@container workflow-layout (min-width: 48rem) {
   .workflow-switcher {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -988,6 +988,22 @@ button {
 /* Match the rows whose actions set their height in the other workflows. */
 .simulation-lab > .workflow-heading {
   min-block-size: var(--touch-target);
+}
+
+@container workflow-layout (width < 48rem) {
+  /* The full-width Lab choice already names the panel. */
+  .simulation-lab > .workflow-heading {
+    block-size: 1px;
+    border: 0;
+    clip: rect(0, 0, 0, 0);
+    inline-size: 1px;
+    margin: 0;
+    min-block-size: 0;
+    overflow: hidden;
+    padding: 0;
+    position: absolute;
+    white-space: nowrap;
+  }
 }
 
 .example-picker {
@@ -2351,20 +2367,6 @@ a[target="_blank"] {
   .workflow-switcher,
   .evidence-types {
     grid-template-columns: 1fr;
-  }
-
-  /* The selected Lab choice is already visible directly above this panel. */
-  .simulation-lab > .workflow-heading {
-    block-size: 1px;
-    border: 0;
-    clip: rect(0, 0, 0, 0);
-    inline-size: 1px;
-    margin: 0;
-    min-block-size: 0;
-    overflow: hidden;
-    padding: 0;
-    position: absolute;
-    white-space: nowrap;
   }
 
   /* Plain titles keep the form close to the top and do not look like buttons. */
