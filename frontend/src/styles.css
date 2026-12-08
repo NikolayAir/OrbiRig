@@ -424,6 +424,7 @@ h2 {
 
 .workflow-help > h2 {
   color: var(--muted);
+  display: none;
   font-size: 0.875rem;
   font-weight: 600;
 }
@@ -439,6 +440,23 @@ h2 {
 .workflow-help-action {
   display: flex;
   max-inline-size: 100%;
+}
+
+/* Leave room for the heading, all three labelled actions and wider fonts. */
+@media (width > 40rem) {
+  @container page-header (min-width: 34rem) {
+    .workflow-help > h2 {
+      display: block;
+    }
+
+    .workflow-help-actions {
+      flex-grow: 1;
+    }
+
+    .workflow-help-actions > :last-child {
+      margin-inline-start: auto;
+    }
+  }
 }
 
 .workflow-help-tooltip {
@@ -584,8 +602,10 @@ h2 {
         padding-bottom: 0.5rem;
       }
 
-      .workflow-help > h2 {
-        display: block;
+      @media (width > 40rem) {
+        .workflow-help > h2 {
+          display: block;
+        }
       }
 
       .workflow-help-actions {

@@ -107,7 +107,7 @@ test("help below the verification diagram keeps visual and keyboard order aligne
   const next = macWebKit ? "Alt+Tab" : "Tab";
   const previous = macWebKit ? "Alt+Shift+Tab" : "Shift+Tab";
 
-  const widths = [320, 375, 390, 393, 430, 440, 480, 600];
+  const widths = [320, 375, 390, 393, 430, 440, 480, 600, 641];
   const sizes = widths.flatMap(width => [100, 200].map(scale => ({ width, scale })));
   sizes.push({ width: 393, scale: 112.5 });
   for (const { width, scale } of sizes) {
@@ -115,10 +115,11 @@ test("help below the verification diagram keeps visual and keyboard order aligne
       await page.setViewportSize({ width, height: 852 });
       await page.locator("html").evaluate((element, scale) => { element.style.fontSize = `${scale}%`; }, scale);
       await expect(documentation).toHaveCount(1);
-      const compact = width <= 640;
+      const headingShown = width === 641 && scale === 100;
+      await expect(heading).toHaveCount(headingShown ? 1 : 0);
       // Use DOMRect dimensions to avoid rounding the 44px touch targets in Firefox.
-      const [flow, help, title, link, browserButton, cliButton] = await Promise.all(
-        [summary, section, heading, documentation, browser, cli].map(element => element.evaluate(node => {
+      const [flow, help, link, browserButton, cliButton] = await Promise.all(
+        [summary, section, documentation, browser, cli].map(element => element.evaluate(node => {
           const { x, y, width, height } = node.getBoundingClientRect();
           const fitsContent = node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight;
           return { x, y, width, height, fitsContent };
@@ -128,9 +129,7 @@ test("help below the verification diagram keeps visual and keyboard order aligne
       const gapAbove = help.y - (flow.y + flow.height);
       expect(gapAbove).toBeGreaterThanOrEqual(0);
       expect(gapAbove).toBeLessThanOrEqual(rem / 2);
-      const desktopRow = !compact && scale === 100;
-      const visualOrder = [title, browserButton, cliButton, link];
-      expect(title.x).toBeCloseTo(help.x, 0);
+      const visualOrder = [browserButton, cliButton, link];
       for (const [index, second] of visualOrder.slice(1).entries()) {
         const first = visualOrder[index];
         const sameRow = first.y < second.y + second.height && second.y < first.y + first.height;
@@ -139,15 +138,18 @@ test("help below the verification diagram keeps visual and keyboard order aligne
         } else {
           expect(second.y).toBeGreaterThanOrEqual(first.y + first.height);
         }
-        if (desktopRow) expect(sameRow).toBe(true);
+        if (headingShown) expect(sameRow).toBe(true);
       }
-      if (desktopRow) {
+      if (headingShown) {
+        const title = await heading.evaluate(node => node.getBoundingClientRect().toJSON());
+        expect(title.x).toBeCloseTo(help.x, 0);
+        expect(title.y + title.height / 2).toBeCloseTo(browserButton.y + browserButton.height / 2, 0);
+        expect(browserButton.x).toBeGreaterThanOrEqual(title.x + title.width);
         expect(browserButton.x - (title.x + title.width)).toBeLessThanOrEqual(0.75 * rem + 0.5);
-      }
-      if (compact) {
-        const gapBeforeButtons = browserButton.y - (title.y + title.height);
-        expect(gapBeforeButtons).toBeGreaterThanOrEqual(0);
-        expect(gapBeforeButtons).toBeLessThanOrEqual(rem / 2);
+        expect(link.x + link.width).toBeCloseTo(help.x + help.width, 0);
+      } else {
+        expect(browserButton.x).toBeCloseTo(help.x, 0);
+        expect(browserButton.y).toBeCloseTo(help.y, 0);
       }
       for (const bounds of [link, browserButton, cliButton]) {
         expect(bounds.width).toBeGreaterThanOrEqual(44);
@@ -156,7 +158,7 @@ test("help below the verification diagram keeps visual and keyboard order aligne
         expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
         expect(bounds.fitsContent).toBe(true);
       }
-      if (compact) {
+      if (width <= 640) {
         const row = await section.locator(".workflow-help-actions").evaluate(element => ({
           width: element.getBoundingClientRect().width,
           gap: parseFloat(getComputedStyle(element).columnGap),
@@ -167,6 +169,7 @@ test("help below the verification diagram keeps visual and keyboard order aligne
         }
         if (browserButton.width + cliButton.width + link.width + 2 * row.gap <= row.width) {
           expect(link.y).toBeCloseTo(browserButton.y, 0);
+          expect(link.x - cliButton.x - cliButton.width).toBeCloseTo(row.gap, 0);
         }
       }
       for (const trigger of [browser, cli]) {
@@ -200,20 +203,21 @@ for (const textSize of ["small", "medium", "large"]) {
       { width: 1440, mode: "labels" },
       { width: 1016, mode: textSize === "large" ? "icons" : "labels", font: 'Verdana, "DejaVu Sans", sans-serif' },
       { width: 880, mode: "icons" },
-      { width: 768, mode: textSize === "large" ? "below" : "icons" },
+      { width: 768, mode: textSize === "large" ? "below" : "icons", headingShown: textSize === "large" },
       { width: 393, mode: "below" },
       { width: 880, mode: "icons" },
       { width: 1440, mode: "labels" },
       { width: 2460, mode: "labels", enlarged: true },
       { width: 1700, mode: "icons", enlarged: true },
-      { width: 1440, mode: textSize === "small" ? "icons" : "below", enlarged: true },
+      { width: 1440, mode: textSize === "small" ? "icons" : "below", enlarged: true, headingShown: textSize !== "small" },
+      { width: 768, mode: "below", enlarged: true },
       { width: 320, mode: "below", enlarged: true },
       { width: 1700, mode: "icons", enlarged: true },
       { width: 2460, mode: "labels", enlarged: true },
       { width: 1440, mode: "labels" },
     ];
 
-    for (const { width, mode, enlarged = false, font = "" } of widths) {
+    for (const { width, mode, enlarged = false, font = "", headingShown = false } of widths) {
       await test.step(`at ${width}px with ${enlarged ? 200 : 100}% text${font ? " and a wider font" : ""}`, async () => {
         await page.setViewportSize({ width, height: 900 });
         await page.locator("html").evaluate((root, { enlarged, font }) => {
@@ -244,7 +248,7 @@ for (const textSize of ["small", "medium", "large"]) {
 
         expect(pageWidth).toBe(width);
         expect(controls).toHaveLength(3);
-        expect(headingVisible).toBe(mode === "below");
+        expect(headingVisible).toBe(headingShown);
         for (const control of controls) {
           expect(control.width).toBeGreaterThanOrEqual(44);
           expect(control.height).toBeGreaterThanOrEqual(44);
@@ -267,6 +271,7 @@ for (const textSize of ["small", "medium", "large"]) {
           }
         } else {
           expect(help.top).toBeGreaterThanOrEqual(flow.bottom);
+          if (headingShown) expect(controls[2].right).toBeCloseTo(help.right, 0);
         }
       });
     }
@@ -387,17 +392,38 @@ test.describe("help with a touch-only pointer", () => {
     const diagram = page.getByRole("list", { name: "How a check works" });
     await expect(labels).toHaveCount(3);
 
-    for (const width of [1440, 880, 393, 880, 1440]) {
-      await page.setViewportSize({ width, height: 900 });
+    const documentation = help.getByRole("link", { name: "Documentation (opens in a new tab)", exact: true });
+    const guide = help.getByRole("button", { name: "Browser guide", exact: true });
+    for (const { width, height, headingShown, enlarged = false } of [
+      { width: 1440, height: 900, headingShown: false },
+      { width: 880, height: 900, headingShown: true },
+      { width: 768, height: 1024, headingShown: true },
+      { width: 768, height: 1024, headingShown: false, enlarged: true },
+      { width: 393, height: 852, headingShown: false },
+      { width: 768, height: 1024, headingShown: true },
+      { width: 1440, height: 900, headingShown: false },
+    ]) {
+      await page.setViewportSize({ width, height });
+      await page.locator("html").evaluate((root, doubled) => {
+        root.style.fontSize = doubled ? "200%" : "";
+      }, enlarged);
       for (const label of await labels.all()) {
         await expect(label).toHaveCSS("clip-path", "none");
       }
-      if (width === 1440) {
-        await expect(heading).toBeHidden();
-      } else {
-        await expect(heading).toBeVisible();
+      await expect(heading).toHaveCount(headingShown ? 1 : 0);
+      if (width < 1440) {
         const [helpBox, flowBox] = await Promise.all([help.boundingBox(), diagram.boundingBox()]);
         expect(helpBox!.y).toBeGreaterThanOrEqual(flowBox!.y + flowBox!.height);
+        if (headingShown) {
+          const [title, browserButton, link] = await Promise.all([
+            heading.evaluate(node => node.getBoundingClientRect().toJSON()),
+            guide.evaluate(node => node.getBoundingClientRect().toJSON()),
+            documentation.evaluate(node => node.getBoundingClientRect().toJSON()),
+          ]);
+          expect(title.top + title.height / 2).toBeCloseTo(browserButton.top + browserButton.height / 2, 0);
+          expect(link.top).toBeCloseTo(browserButton.top, 0);
+          expect(link.right).toBeCloseTo(helpBox!.x + helpBox!.width, 0);
+        }
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     }
