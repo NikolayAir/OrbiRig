@@ -301,11 +301,21 @@ export function App() {
             <div>
               <h1>Verify spacecraft behaviour</h1>
               <p>
-                Check a simplified spacecraft model. NOMINAL is the normal operating mode. SAFE is the protective mode.
+                <span className="guidance-detail">
+                  Check a simplified spacecraft model. NOMINAL is the normal operating mode. SAFE is the protective mode.
+                </span>
+                <span className="guidance-compact">
+                  Check a simplified spacecraft model with normal (NOMINAL) and protective (SAFE) modes.
+                </span>
               </p>
               <p className="field-hint">
-                The browser sends submitted JSON and simulation requests to the server for checking.
-                On the public site, use only non-sensitive example data.
+                <span className="guidance-detail">
+                  The browser sends submitted JSON and simulation requests to the server for checking.
+                  On the public site, use only non-sensitive example data.
+                </span>
+                <span className="guidance-compact">
+                  The server checks submitted JSON and simulation requests. On the public site, use only non-sensitive example data.
+                </span>
               </p>
             </div>
             <OrbitalDiagram />
@@ -363,7 +373,10 @@ export function App() {
               </svg>
               Inspect evidence
             </span>
-            <small id="inspection-workflow-description">Read a JSON document and check that any saved results match its data.</small>
+            <small id="inspection-workflow-description">
+              <span className="guidance-detail">Read a JSON document and check that any saved results match its data.</span>
+              <span className="guidance-compact">Check JSON evidence and recheck any saved results.</span>
+            </small>
           </button>
           <button
             type="button"

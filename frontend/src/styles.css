@@ -313,6 +313,10 @@ h2 {
   margin: 0.375rem 0 0;
 }
 
+.guidance-compact {
+  display: none;
+}
+
 .orbital-diagram {
   color: var(--control-line);
   display: none;
@@ -2519,6 +2523,16 @@ a[target="_blank"] {
 @media (max-width: 40rem) {
   main {
     padding: 0.75rem 1rem 2.5rem;
+  }
+
+  @container (max-width: 28rem) {
+    .guidance-detail {
+      display: none;
+    }
+
+    .guidance-compact {
+      display: inline;
+    }
   }
 
   .workflow-switcher,
