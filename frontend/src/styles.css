@@ -651,15 +651,17 @@ h2 {
         z-index: 1;
       }
 
-      .workflow-help-actions:not([data-tooltip-dismissed]) :is(
-        .workflow-help-action:hover > .workflow-help-tooltip,
-        .workflow-help-trigger:focus-visible + .workflow-help-tooltip
-      ) {
+      .workflow-help-action:not([data-tooltip-dismissed]):is(
+        :hover,
+        :has(> .workflow-help-trigger:focus-visible)
+      ) > .workflow-help-tooltip {
         display: block;
       }
 
-      /* Give keyboard focus priority and keep hints out of an open dialog. */
-      .workflow-help-actions:has(.workflow-help-trigger:focus-visible)
+      /* Give an undismissed keyboard tooltip priority over pointer hover. */
+      .workflow-help-actions:has(
+        .workflow-help-action:not([data-tooltip-dismissed]) > .workflow-help-trigger:focus-visible
+      )
         .workflow-help-trigger:not(:focus-visible) + .workflow-help-tooltip,
       .workflow-help:has(> dialog[open]) .workflow-help-tooltip {
         visibility: hidden;

@@ -358,6 +358,40 @@ test("compact ghost actions show dismissible hover guidance in Day and Night", a
   }
 });
 
+test("hovering another help action keeps the dismissed keyboard tooltip hidden", async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 880, height: 900 });
+  await page.goto("/");
+  const group = page.getByRole("region", { name: "How it works", exact: true });
+  const browserGuide = group.getByRole("button", { name: "Browser guide", exact: true });
+  const cliGuide = group.getByRole("button", { name: "CLI guide", exact: true });
+  const browserHint = group.getByText("Open the browser guide", { exact: true });
+  const cliHint = group.getByText("Open the command-line guide", { exact: true });
+  const macWebKit = browserName === "webkit" && process.platform === "darwin";
+  const next = macWebKit ? "Alt+Tab" : "Tab";
+  const previous = macWebKit ? "Alt+Shift+Tab" : "Shift+Tab";
+
+  await page.getByRole("combobox", { name: "Text size" }).focus();
+  await page.keyboard.press(next);
+  await expect(browserGuide).toBeFocused();
+  await expect(browserHint).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(browserHint).toBeHidden();
+
+  await cliGuide.hover();
+  await expect(browserGuide).toBeFocused();
+  await expect(browserHint).toBeHidden();
+  await expect(cliHint).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(cliHint).toBeHidden();
+  await expect(browserHint).toBeHidden();
+
+  await page.mouse.move(0, 0);
+  await page.keyboard.press(next);
+  await expect(cliHint).toBeVisible();
+  await page.keyboard.press(previous);
+  await expect(browserHint).toBeVisible();
+});
+
 test("forced colours keep compact help focus and the tooltip visible", async ({ page, browserName }) => {
   await page.setViewportSize({ width: 880, height: 900 });
   await page.emulateMedia({ forcedColors: "active" });

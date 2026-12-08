@@ -54,13 +54,37 @@ function HelpDocumentationLink() {
   );
 }
 
-function HelpAction({ children, tooltip, onEnter }: {
+function HelpAction({ children, tooltip }: {
   children: ReactNode;
   tooltip: string;
-  onEnter: () => void;
 }) {
+  const actionRef = useRef<HTMLSpanElement>(null);
+  const [tooltipDismissed, setTooltipDismissed] = useState(false);
+
+  // Escape can dismiss this tooltip while the keyboard focus is elsewhere.
+  useEffect(() => {
+    function dismissTooltip(event: globalThis.KeyboardEvent) {
+      if (event.key === "Escape" && actionRef.current?.matches(":hover, :focus-within")) {
+        setTooltipDismissed(true);
+      }
+    }
+
+    document.addEventListener("keydown", dismissTooltip, true);
+    return () => document.removeEventListener("keydown", dismissTooltip, true);
+  }, []);
+
+  function revealTooltip() {
+    setTooltipDismissed(false);
+  }
+
   return (
-    <span className="workflow-help-action" onPointerEnter={onEnter} onFocus={onEnter}>
+    <span
+      ref={actionRef}
+      className="workflow-help-action"
+      data-tooltip-dismissed={tooltipDismissed || undefined}
+      onPointerEnter={revealTooltip}
+      onFocus={revealTooltip}
+    >
       {children}
       <span className="workflow-help-tooltip" aria-hidden="true">{tooltip}</span>
     </span>
@@ -90,7 +114,6 @@ function scrollFocusedControlIntoView(scroller: HTMLElement, element: HTMLElemen
 }
 
 export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
-  const actionsRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const openRequested = useRef(false);
   const backdropPress = useRef(false);
@@ -118,23 +141,6 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
   const browserOpened = useRef<{ id: ExpandableSection; top: number } | null>(null);
   const section = help?.section;
   const browserWorkflow = help?.browserWorkflow;
-  const [tooltipDismissed, setTooltipDismissed] = useState(false);
-
-  // Escape also dismisses the tooltip when the pointer is over an unfocused action.
-  useEffect(() => {
-    function dismissTooltip(event: globalThis.KeyboardEvent) {
-      if (event.key === "Escape" && actionsRef.current?.matches(":hover, :focus-within")) {
-        setTooltipDismissed(true);
-      }
-    }
-
-    document.addEventListener("keydown", dismissTooltip, true);
-    return () => document.removeEventListener("keydown", dismissTooltip, true);
-  }, []);
-
-  function allowTooltip() {
-    setTooltipDismissed(false);
-  }
 
   // Only a guide button opens the dialog. A pending scroll-mode change can
   // arrive after the browser has closed it, before the close event is delivered.
@@ -345,8 +351,8 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
   return (
     <section className="workflow-help" aria-label="How it works">
       <h2>How it works</h2>
-      <div ref={actionsRef} className="workflow-help-actions" data-tooltip-dismissed={tooltipDismissed || undefined}>
-        <HelpAction tooltip="Open the browser guide" onEnter={allowTooltip}>
+      <div className="workflow-help-actions">
+        <HelpAction tooltip="Open the browser guide">
           <button
             type="button"
             className="workflow-help-trigger"
@@ -358,7 +364,7 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
             <span className="workflow-help-label">Browser guide</span>
           </button>
         </HelpAction>
-        <HelpAction tooltip="Open the command-line guide" onEnter={allowTooltip}>
+        <HelpAction tooltip="Open the command-line guide">
           <button
             type="button"
             className="workflow-help-trigger"
@@ -370,7 +376,7 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
             <span className="workflow-help-label">CLI guide</span>
           </button>
         </HelpAction>
-        <HelpAction tooltip="Open documentation in a new tab" onEnter={allowTooltip}>
+        <HelpAction tooltip="Open documentation in a new tab">
           <HelpDocumentationLink />
         </HelpAction>
       </div>
