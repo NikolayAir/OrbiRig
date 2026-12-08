@@ -41,6 +41,10 @@ Open **Simulation Lab** in the browser. Use **Fault profile** to choose a normal
 2. Select **Payload stuck on** and run again. Choose **Verification FAIL**, then select **Payload shutdown in SAFE**. Replay moves to 40:00, where the check shows an expected draw of 0 W and an observed draw of 12 W. With **Compare with baseline** on, the readings also show 0 W for the passing run at the same delivery time.
 3. Choose **Export evidence** to save the run or its diagnostic as JSON. Use **Open evidence** to recheck a saved file and replay the recorded readings of a completed run. Keep the file to reopen the run after closing the page.
 
+![Simulation Lab replay at 40:00 with Verification FAIL, the No fault baseline and PWR-004 selected](docs/images/orbirig-simulation-lab-payload-stuck-on.png)
+
+*At 40:00, PWR-004 detects 12 W of payload draw in SAFE. The passing baseline records the expected 0 W.*
+
 ```mermaid
 ---
 config:
