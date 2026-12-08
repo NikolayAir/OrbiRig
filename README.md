@@ -18,7 +18,7 @@ The command scenarios describe a simplified, non-operational spacecraft with two
 
 ## Quick start
 
-### Try it in the browser
+### Verify a command result in the browser
 
 The hosted interface runs on Render's free plan. After 15 minutes of inactivity, the service spins down, so the next visit may take about a minute to load.
 
@@ -40,6 +40,10 @@ Open **Simulation Lab** in the browser. Use **Fault profile** to choose a normal
 1. Select **No fault** and choose **Run simulation**. The Lab shows **Verification PASS** for this baseline run.
 2. Select **Payload stuck on** and run again. Choose **Verification FAIL**, then select **Payload shutdown in SAFE**. Replay moves to 40:00, where the check shows an expected draw of 0 W and an observed draw of 12 W. With **Compare with baseline** on, the readings also show 0 W for the passing run at the same delivery time.
 3. Choose **Export evidence** to save the run or its diagnostic as JSON. Use **Open evidence** to recheck a saved file and replay the recorded readings of a completed run. Keep the file to reopen the run after closing the page.
+
+![Simulation Lab replay at 40:00 with Verification FAIL, the No fault baseline and PWR-004 selected](docs/images/orbirig-simulation-lab-payload-stuck-on.png)
+
+*At 40:00, PWR-004 detects 12 W of payload draw in SAFE. The passing baseline records the expected 0 W.*
 
 ```mermaid
 ---
@@ -66,10 +70,10 @@ For the available profiles and how to read their results, see the [Simulation La
 
 Install [Git](https://git-scm.com/downloads) and [uv](https://docs.astral.sh/uv/getting-started/installation/), which can use an installed Python 3.12–3.15 interpreter or download one if needed.
 
-In a terminal, clone the repository, install OrbiRig and verify the included observation file.
+In a terminal, clone the repository at v0.13.0, install OrbiRig and verify the included observation file.
 
 ```bash
-git clone https://github.com/NikolayAir/OrbiRig.git
+git clone --branch v0.13.0 https://github.com/NikolayAir/OrbiRig.git
 cd OrbiRig
 uv sync --locked
 uv run --no-sync orbirig verify-observation docs/examples/nominal-to-safe.json \
