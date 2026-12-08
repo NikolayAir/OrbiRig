@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { DocLink } from "./DocLink";
 import { scrollDeltaToReveal } from "./helpSectionScroll";
@@ -20,41 +20,74 @@ const BROWSER_WORKFLOW_LABELS = {
   simulation: "Simulation Lab",
 };
 
-function HelpSectionLabel({ section }: { section: HelpSection }) {
-  const browser = section === "browser";
+function HelpSectionIcon({ section }: { section: HelpSection }) {
   return (
-    <>
-      <svg
-        className="workflow-help-icon"
-        width="18"
-        height="18"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <rect x="3" y="4" width="18" height="16" rx="2" />
-        <path d={browser ? "M3 9h18 M6.5 6.5h.01 M9.5 6.5h.01" : "m7 9 3 3-3 3m6 0h4"} />
-      </svg>
-      <span>{browser ? "In the browser" : "From the command line"}</span>
-    </>
+    <svg
+      className="workflow-help-icon"
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d={section === "browser" ? "M3 9h18 M6.5 6.5h.01 M9.5 6.5h.01" : "m7 9 3 3-3 3m6 0h4"} />
+    </svg>
   );
 }
 
-function HelpDocumentationLink({ layout }: { layout: "compact" | "wide" }) {
+function HelpDocumentationLink() {
   return (
-    <DocLink href={LINKS.documentation} className={`workflow-help-trigger workflow-help-${layout}-link`}>
+    <DocLink href={LINKS.documentation} className="workflow-help-trigger">
       <svg className="doc-link-icon" width="15" height="15" viewBox="0 0 24 24"
         fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
         strokeLinejoin="round" aria-hidden="true" focusable="false">
         <path d="M12 6a5 5 0 0 0-4-2H3v15h5a5 5 0 0 1 4 2 5 5 0 0 1 4-2h5V4h-5a5 5 0 0 0-4 2Zm0 0v15" />
       </svg>
-      Documentation
+      <span className="workflow-help-label">Documentation</span>{" "}
     </DocLink>
+  );
+}
+
+function HelpAction({ children, tooltip }: {
+  children: ReactNode;
+  tooltip: string;
+}) {
+  const actionRef = useRef<HTMLSpanElement>(null);
+  const [tooltipDismissed, setTooltipDismissed] = useState(false);
+
+  // Escape can dismiss this tooltip while the keyboard focus is elsewhere.
+  useEffect(() => {
+    function dismissTooltip(event: globalThis.KeyboardEvent) {
+      if (event.key === "Escape" && actionRef.current?.matches(":hover, :focus-within")) {
+        setTooltipDismissed(true);
+      }
+    }
+
+    document.addEventListener("keydown", dismissTooltip, true);
+    return () => document.removeEventListener("keydown", dismissTooltip, true);
+  }, []);
+
+  function revealTooltip() {
+    setTooltipDismissed(false);
+  }
+
+  return (
+    <span
+      ref={actionRef}
+      className="workflow-help-action"
+      data-tooltip-dismissed={tooltipDismissed || undefined}
+      onPointerEnter={revealTooltip}
+      onFocus={revealTooltip}
+    >
+      {children}
+      <span className="workflow-help-tooltip" aria-hidden="true">{tooltip}</span>
+    </span>
   );
 }
 
@@ -82,6 +115,7 @@ function scrollFocusedControlIntoView(scroller: HTMLElement, element: HTMLElemen
 
 export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const openRequested = useRef(false);
   const backdropPress = useRef(false);
   const headerRef = useRef<HTMLDivElement>(null);
   const browserTabRef = useRef<HTMLButtonElement>(null);
@@ -108,14 +142,17 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
   const section = help?.section;
   const browserWorkflow = help?.browserWorkflow;
 
-  // Set the scroll position after opening the guide, navigating within it, or
-  // changing scroll modes. The effect below measures the resulting layout.
+  // Only a guide button opens the dialog. A pending scroll-mode change can
+  // arrive after the browser has closed it, before the close event is delivered.
   useLayoutEffect(() => {
     if (help !== null && dialogRef.current !== null) {
-      if (!dialogRef.current.open) {
+      if (openRequested.current && !dialogRef.current.open) {
         dialogRef.current.showModal();
         dialogRef.current.scrollTop = 0;
       }
+      openRequested.current = false;
+      if (!dialogRef.current.open) return;
+
       const panel = help.section === "browser" ? browserPanelRef.current : cliPanelRef.current;
       if (panel !== null) {
         const tabs = browserWorkflowsRef.current;
@@ -225,8 +262,21 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
   function openHelp(section: HelpSection, trigger: HTMLButtonElement) {
     // Create a new state object even when reopening the same guide.
     // This lets the effect reopen the dialog even if its close event has not been delivered yet.
+    openRequested.current = true;
     setHelp({ section, trigger, browserWorkflow: activeWorkflow, scrollToWorkflow: false });
     setOpenSection(null);
+  }
+
+  function restoreTriggerFocus() {
+    const trigger = help?.trigger;
+    if (!trigger || dialogRef.current?.open) return;
+
+    trigger.focus({ preventScroll: true });
+    const bounds = trigger.getBoundingClientRect();
+    const outline = focusOutlineOutset(getComputedStyle(trigger));
+    if (bounds.top < outline || bounds.bottom > window.innerHeight - outline) {
+      trigger.scrollIntoView({ block: "nearest", behavior: "instant" });
+    }
   }
 
   function selectHelp(section: HelpSection) {
@@ -299,33 +349,37 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
   }
 
   return (
-    <section className="workflow-help" aria-labelledby="workflow-help-section-title">
-      <h2 id="workflow-help-section-title">How it works</h2>
-      {/* Each layout exposes its link in the order shown on screen. */}
-      <HelpDocumentationLink layout="compact" />
+    <section className="workflow-help" aria-label="How it works">
+      <h2>How it works</h2>
       <div className="workflow-help-actions">
-        <button
-          type="button"
-          className="workflow-help-trigger"
-          aria-haspopup="dialog"
-          aria-controls="workflow-help-dialog"
-          tabIndex={0}
-          onClick={(event) => openHelp("browser", event.currentTarget)}
-        >
-          <HelpSectionLabel section="browser" />
-        </button>
-        <button
-          type="button"
-          className="workflow-help-trigger"
-          aria-haspopup="dialog"
-          aria-controls="workflow-help-dialog"
-          tabIndex={0}
-          onClick={(event) => openHelp("cli", event.currentTarget)}
-        >
-          <HelpSectionLabel section="cli" />
-        </button>
+        <HelpAction tooltip="Open the browser guide">
+          <button
+            type="button"
+            className="workflow-help-trigger"
+            aria-haspopup="dialog"
+            aria-controls="workflow-help-dialog"
+            onClick={(event) => openHelp("browser", event.currentTarget)}
+          >
+            <HelpSectionIcon section="browser" />
+            <span className="workflow-help-label">Browser guide</span>
+          </button>
+        </HelpAction>
+        <HelpAction tooltip="Open the command-line guide">
+          <button
+            type="button"
+            className="workflow-help-trigger"
+            aria-haspopup="dialog"
+            aria-controls="workflow-help-dialog"
+            onClick={(event) => openHelp("cli", event.currentTarget)}
+          >
+            <HelpSectionIcon section="cli" />
+            <span className="workflow-help-label">CLI guide</span>
+          </button>
+        </HelpAction>
+        <HelpAction tooltip="Open documentation in a new tab">
+          <HelpDocumentationLink />
+        </HelpAction>
       </div>
-      <HelpDocumentationLink layout="wide" />
       <dialog
         ref={dialogRef}
         id="workflow-help-dialog"
@@ -341,7 +395,7 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
             scrollFocusedControlIntoView(dialogRef.current, event.target);
           }
         }}
-        onClose={() => help?.trigger.focus({ preventScroll: true })}
+        onClose={restoreTriggerFocus}
         onPointerDown={(event) => {
           // A selection can start inside but produce a click outside on release.
           const bounds = event.currentTarget.getBoundingClientRect();
@@ -415,7 +469,8 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
               onClick={() => selectHelp("browser")}
               onKeyDown={(event) => navigateTabs(event, "browser")}
             >
-              <HelpSectionLabel section="browser" />
+              <HelpSectionIcon section="browser" />
+              <span>In the browser</span>
             </button>
             <button
               ref={cliTabRef}
@@ -429,7 +484,8 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
               onClick={() => selectHelp("cli")}
               onKeyDown={(event) => navigateTabs(event, "cli")}
             >
-              <HelpSectionLabel section="cli" />
+              <HelpSectionIcon section="cli" />
+              <span>From the command line</span>
             </button>
           </div>
         </div>

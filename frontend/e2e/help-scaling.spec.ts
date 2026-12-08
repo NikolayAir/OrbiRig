@@ -3,11 +3,11 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { expectBottomClearance, expectFocusedControlFullyVisible, sectionPosition } from "./help-support";
 
 const SECTIONS = [
-  { guide: "In the browser", workflow: "Verify observation", title: "When a command returns no result" },
-  { guide: "In the browser", workflow: "Verify observation", title: "Understanding results and further reading" },
-  { guide: "In the browser", workflow: "Inspect evidence", title: "Understanding inspection and further reading" },
-  { guide: "From the command line", workflow: null, title: "Understanding CLI results and exit codes" },
-  { guide: "From the command line", workflow: null, title: "Verify a C#/.NET program" },
+  { guide: "Browser guide", workflow: "Verify observation", title: "When a command returns no result" },
+  { guide: "Browser guide", workflow: "Verify observation", title: "Understanding results and further reading" },
+  { guide: "Browser guide", workflow: "Inspect evidence", title: "Understanding inspection and further reading" },
+  { guide: "CLI guide", workflow: null, title: "Understanding CLI results and exit codes" },
+  { guide: "CLI guide", workflow: null, title: "Verify a C#/.NET program" },
 ] as const;
 
 for (const { width, height, textScale } of [
@@ -83,7 +83,7 @@ for (const { width, height, textScale } of [
 test("collapsed browser and command-line help have the same bottom spacing", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
-  await page.getByRole("button", { name: "In the browser", exact: true }).click();
+  await page.getByRole("button", { name: "Browser guide", exact: true }).click();
   const help = page.getByRole("dialog", { name: "How it works" });
   for (const tab of ["In the browser", "From the command line"]) {
     await help.getByRole("tab", { name: tab, exact: true }).click();
@@ -95,19 +95,19 @@ test("collapsed browser and command-line help have the same bottom spacing", asy
   }
 });
 
-test("compact help keeps visual and keyboard order aligned", async ({ page, browserName }) => {
+test("help below the verification diagram keeps visual and keyboard order aligned", async ({ page, browserName }) => {
   await page.goto("/");
   const summary = page.getByRole("list", { name: "How a check works" });
   const section = page.getByRole("region", { name: "How it works", exact: true });
   const heading = section.getByRole("heading", { name: "How it works", exact: true });
-  const browser = section.getByRole("button", { name: "In the browser", exact: true });
-  const cli = section.getByRole("button", { name: "From the command line", exact: true });
+  const browser = section.getByRole("button", { name: "Browser guide", exact: true });
+  const cli = section.getByRole("button", { name: "CLI guide", exact: true });
   const documentation = section.getByRole("link", { name: "Documentation (opens in a new tab)", exact: true });
   const macWebKit = browserName === "webkit" && process.platform === "darwin";
   const next = macWebKit ? "Alt+Tab" : "Tab";
   const previous = macWebKit ? "Alt+Shift+Tab" : "Shift+Tab";
 
-  const widths = [320, 375, 390, 393, 430, 440, 480, 1440];
+  const widths = [320, 375, 390, 393, 430, 440, 480, 600, 641];
   const sizes = widths.flatMap(width => [100, 200].map(scale => ({ width, scale })));
   sizes.push({ width: 393, scale: 112.5 });
   for (const { width, scale } of sizes) {
@@ -115,10 +115,11 @@ test("compact help keeps visual and keyboard order aligned", async ({ page, brow
       await page.setViewportSize({ width, height: 852 });
       await page.locator("html").evaluate((element, scale) => { element.style.fontSize = `${scale}%`; }, scale);
       await expect(documentation).toHaveCount(1);
-      const compact = width <= 640;
+      const headingShown = width === 641 && scale === 100;
+      await expect(heading).toHaveCount(headingShown ? 1 : 0);
       // Use DOMRect dimensions to avoid rounding the 44px touch targets in Firefox.
-      const [flow, help, title, link, browserButton, cliButton] = await Promise.all(
-        [summary, section, heading, documentation, browser, cli].map(element => element.evaluate(node => {
+      const [flow, help, link, browserButton, cliButton] = await Promise.all(
+        [summary, section, documentation, browser, cli].map(element => element.evaluate(node => {
           const { x, y, width, height } = node.getBoundingClientRect();
           const fitsContent = node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight;
           return { x, y, width, height, fitsContent };
@@ -128,12 +129,7 @@ test("compact help keeps visual and keyboard order aligned", async ({ page, brow
       const gapAbove = help.y - (flow.y + flow.height);
       expect(gapAbove).toBeGreaterThanOrEqual(0);
       expect(gapAbove).toBeLessThanOrEqual(rem / 2);
-      const desktopRow = !compact && scale === 100;
-      const visualOrder = compact
-        ? [title, link, browserButton, cliButton]
-        : [title, browserButton, cliButton, link];
-      expect(title.x).toBeCloseTo(help.x, 0);
-      expect(link.x + link.width).toBeCloseTo(help.x + help.width, 0);
+      const visualOrder = [browserButton, cliButton, link];
       for (const [index, second] of visualOrder.slice(1).entries()) {
         const first = visualOrder[index];
         const sameRow = first.y < second.y + second.height && second.y < first.y + first.height;
@@ -142,16 +138,18 @@ test("compact help keeps visual and keyboard order aligned", async ({ page, brow
         } else {
           expect(second.y).toBeGreaterThanOrEqual(first.y + first.height);
         }
-        if (desktopRow) expect(sameRow).toBe(true);
+        if (headingShown) expect(sameRow).toBe(true);
       }
-      if (desktopRow) {
-        expect(browserButton.x - (title.x + title.width)).toBeLessThanOrEqual(1.5 * rem + 0.5);
-      }
-      if (compact) {
-        if (scale === 100) expect(link.y).toBeLessThan(title.y + title.height);
-        const gapBeforeButtons = browserButton.y - Math.max(title.y + title.height, link.y + link.height);
-        expect(gapBeforeButtons).toBeGreaterThanOrEqual(0);
-        expect(gapBeforeButtons).toBeLessThanOrEqual(rem / 2);
+      if (headingShown) {
+        const title = await heading.evaluate(node => node.getBoundingClientRect().toJSON());
+        expect(title.x).toBeCloseTo(help.x, 0);
+        expect(title.y + title.height / 2).toBeCloseTo(browserButton.y + browserButton.height / 2, 0);
+        expect(browserButton.x).toBeGreaterThanOrEqual(title.x + title.width);
+        expect(browserButton.x - (title.x + title.width)).toBeLessThanOrEqual(0.75 * rem + 0.5);
+        expect(link.x + link.width).toBeCloseTo(help.x + help.width, 0);
+      } else {
+        expect(browserButton.x).toBeCloseTo(help.x, 0);
+        expect(browserButton.y).toBeCloseTo(help.y, 0);
       }
       for (const bounds of [link, browserButton, cliButton]) {
         expect(bounds.width).toBeGreaterThanOrEqual(44);
@@ -160,7 +158,7 @@ test("compact help keeps visual and keyboard order aligned", async ({ page, brow
         expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
         expect(bounds.fitsContent).toBe(true);
       }
-      if (compact) {
+      if (width <= 640) {
         const row = await section.locator(".workflow-help-actions").evaluate(element => ({
           width: element.getBoundingClientRect().width,
           gap: parseFloat(getComputedStyle(element).columnGap),
@@ -168,6 +166,10 @@ test("compact help keeps visual and keyboard order aligned", async ({ page, brow
         // The labels take up different amounts of space with different system fonts.
         if (browserButton.width + cliButton.width + row.gap <= row.width) {
           expect(cliButton.y).toBeCloseTo(browserButton.y, 0);
+        }
+        if (browserButton.width + cliButton.width + link.width + 2 * row.gap <= row.width) {
+          expect(link.y).toBeCloseTo(browserButton.y, 0);
+          expect(link.x - cliButton.x - cliButton.width).toBeCloseTo(row.gap, 0);
         }
       }
       for (const trigger of [browser, cli]) {
@@ -182,9 +184,8 @@ test("compact help keeps visual and keyboard order aligned", async ({ page, brow
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
 
-      const [first, second, last] = compact ? [documentation, browser, cli] : [browser, cli, documentation];
-      await first.focus();
-      for (const [key, control] of [[next, second], [next, last], [previous, second], [previous, first]] as const) {
+      await browser.focus();
+      for (const [key, control] of [[next, cli], [next, documentation], [previous, cli], [previous, browser]] as const) {
         await page.keyboard.press(key);
         await expect(control).toBeFocused();
         if (control === documentation) await expect(documentation).toHaveCSS("outline-offset", "4px");
@@ -193,10 +194,285 @@ test("compact help keeps visual and keyboard order aligned", async ({ page, brow
   }
 });
 
+for (const textSize of ["small", "medium", "large"]) {
+  test(`help moves between labels, icons and the diagram with ${textSize} text`, async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("combobox", { name: "Text size" }).selectOption(textSize);
+    const header = page.locator(".page-header");
+    const widths = [
+      { width: 1440, mode: "labels" },
+      { width: 1016, mode: textSize === "large" ? "icons" : "labels", font: 'Verdana, "DejaVu Sans", sans-serif' },
+      { width: 880, mode: "icons" },
+      { width: 768, mode: textSize === "large" ? "below" : "icons", headingShown: textSize === "large" },
+      { width: 393, mode: "below" },
+      { width: 880, mode: "icons" },
+      { width: 1440, mode: "labels" },
+      { width: 2460, mode: "labels", enlarged: true },
+      { width: 1700, mode: "icons", enlarged: true },
+      { width: 1440, mode: textSize === "small" ? "icons" : "below", enlarged: true, headingShown: textSize !== "small" },
+      { width: 768, mode: "below", enlarged: true },
+      { width: 320, mode: "below", enlarged: true },
+      { width: 1700, mode: "icons", enlarged: true },
+      { width: 2460, mode: "labels", enlarged: true },
+      { width: 1440, mode: "labels" },
+    ];
+
+    for (const { width, mode, enlarged = false, font = "", headingShown = false } of widths) {
+      await test.step(`at ${width}px with ${enlarged ? 200 : 100}% text${font ? " and a wider font" : ""}`, async () => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.locator("html").evaluate((root, { enlarged, font }) => {
+          root.style.fontSize = enlarged ? "calc(200% * var(--text-scale))" : "";
+          root.style.fontFamily = font;
+        }, { enlarged, font });
+        const { toolbar, brand, settings, selectors, flow, help, headingVisible, controls, pageWidth } = await header.evaluate(element => {
+          const bounds = (selector: string) => element.querySelector(selector)!.getBoundingClientRect().toJSON();
+          return {
+            toolbar: bounds(".header-toolbar"),
+            brand: bounds(".brand"),
+            settings: bounds(".appearance-settings"),
+            selectors: Array.from(element.querySelectorAll(".appearance-settings select"))
+              .map(control => control.getBoundingClientRect().toJSON()),
+            flow: bounds(".check-flow"),
+            help: bounds(".workflow-help"),
+            headingVisible: element.querySelector(".workflow-help > h2")!.getClientRects().length > 0,
+            controls: Array.from(element.querySelectorAll(".workflow-help-trigger"))
+              .map(control => ({
+                ...control.getBoundingClientRect().toJSON(),
+                labelVisible: getComputedStyle(control.querySelector(".workflow-help-label")!).clipPath === "none",
+                iconVisible: control.querySelector("svg")!.getClientRects().length > 0,
+                fits: control.scrollWidth <= control.clientWidth && control.scrollHeight <= control.clientHeight,
+              })),
+            pageWidth: document.documentElement.scrollWidth,
+          };
+        });
+
+        expect(pageWidth).toBe(width);
+        expect(controls).toHaveLength(3);
+        expect(headingVisible).toBe(headingShown);
+        for (const control of controls) {
+          expect(control.width).toBeGreaterThanOrEqual(44);
+          expect(control.height).toBeGreaterThanOrEqual(44);
+          expect(control.left).toBeGreaterThanOrEqual(help.left - 0.5);
+          expect(control.right).toBeLessThanOrEqual(help.right + 0.5);
+          expect(control.fits).toBe(true);
+          expect(control.labelVisible).toBe(mode !== "icons");
+        }
+
+        if (mode !== "below") {
+          expect(help.top).toBeGreaterThanOrEqual(toolbar.top);
+          expect(help.bottom).toBeLessThanOrEqual(toolbar.bottom);
+          expect(help.left).toBeGreaterThan(brand.right);
+          expect(help.right).toBeLessThan(settings.left);
+          expect(selectors[0].top).toBeCloseTo(selectors[1].top, 0);
+          for (const control of controls) {
+            expect(control.top + control.height / 2).toBeCloseTo(help.top + help.height / 2, 0);
+            expect(control.iconVisible).toBe(true);
+            if (mode === "icons") expect(control.width).toBeCloseTo(control.height, 0);
+          }
+        } else {
+          expect(help.top).toBeGreaterThanOrEqual(flow.bottom);
+          if (headingShown) expect(controls[2].right).toBeCloseTo(help.right, 0);
+        }
+      });
+    }
+  });
+}
+
+test("toolbar help keeps its tab order and restores focus after the layout changes", async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const theme = page.getByRole("combobox", { name: "Color theme" });
+  const size = page.getByRole("combobox", { name: "Text size" });
+  const browser = page.getByRole("button", { name: "Browser guide", exact: true });
+  const cli = page.getByRole("button", { name: "CLI guide", exact: true });
+  const documentation = page.getByRole("link", { name: "Documentation (opens in a new tab)", exact: true });
+  const macWebKit = browserName === "webkit" && process.platform === "darwin";
+  const next = macWebKit ? "Alt+Tab" : "Tab";
+  const previous = macWebKit ? "Alt+Shift+Tab" : "Shift+Tab";
+
+  await theme.focus();
+  for (const control of [size, browser, cli, documentation]) {
+    await page.keyboard.press(next);
+    await expect(control).toBeFocused();
+  }
+  await page.keyboard.press(previous);
+  await expect(cli).toBeFocused();
+  await page.setViewportSize({ width: 880, height: 900 });
+  const commandHint = page.getByText("Open the command-line guide", { exact: true });
+  await expect(cli).toBeFocused();
+  await expect(commandHint).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(commandHint).toBeHidden();
+  await expect(cli).toBeFocused();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "How it works" });
+  await expect(dialog.getByRole("tab", { name: "From the command line", exact: true })).toHaveAttribute("aria-selected", "true");
+
+  await page.setViewportSize({ width: 320, height: 480 });
+  await page.locator("html").evaluate(root => { root.style.fontSize = "200%"; });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(cli).toBeFocused();
+  await expect(cli).toBeInViewport({ ratio: 1 });
+  await expect(cli).toHaveCSS("outline-style", "solid");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.locator("html").evaluate(root => { root.style.fontSize = ""; });
+  await expect(cli).toBeFocused();
+});
+
+test("compact ghost actions show dismissible hover guidance in Day and Night", async ({ page }) => {
+  await page.setViewportSize({ width: 880, height: 900 });
+  await page.goto("/");
+  const group = page.getByRole("region", { name: "How it works", exact: true });
+  const actions = [
+    { control: group.getByRole("button", { name: "Browser guide" }), hint: "Open the browser guide" },
+    { control: group.getByRole("button", { name: "CLI guide" }), hint: "Open the command-line guide" },
+    { control: group.getByRole("link", { name: "Documentation (opens in a new tab)", exact: true }), hint: "Open documentation in a new tab" },
+  ];
+
+  for (const theme of ["day", "night"]) {
+    await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+    for (const { control, hint } of actions) {
+      await page.mouse.move(0, 0);
+      await expect(control).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(control).toHaveCSS("text-decoration-line", "none");
+      await expect(control).toHaveCSS("border-radius", "6px");
+      const tooltip = group.getByText(hint, { exact: true });
+      await expect(tooltip).toBeHidden();
+      await control.hover();
+      await expect(control).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      const hoverColour = await control.evaluate(node => getComputedStyle(node).backgroundColor);
+      await page.mouse.down();
+      const pressedColour = await control.evaluate(node => getComputedStyle(node).backgroundColor);
+      await page.mouse.move(0, 0);
+      await page.mouse.up();
+      expect(pressedColour).not.toBe(hoverColour);
+      await control.hover();
+      await expect(tooltip).toBeVisible();
+      await tooltip.hover();
+      await expect(tooltip).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(tooltip).toBeHidden();
+    }
+  }
+});
+
+test("hovering another help action keeps the dismissed keyboard tooltip hidden", async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 880, height: 900 });
+  await page.goto("/");
+  const group = page.getByRole("region", { name: "How it works", exact: true });
+  const browserGuide = group.getByRole("button", { name: "Browser guide", exact: true });
+  const cliGuide = group.getByRole("button", { name: "CLI guide", exact: true });
+  const browserHint = group.getByText("Open the browser guide", { exact: true });
+  const cliHint = group.getByText("Open the command-line guide", { exact: true });
+  const macWebKit = browserName === "webkit" && process.platform === "darwin";
+  const next = macWebKit ? "Alt+Tab" : "Tab";
+  const previous = macWebKit ? "Alt+Shift+Tab" : "Shift+Tab";
+
+  await page.getByRole("combobox", { name: "Text size" }).focus();
+  await page.keyboard.press(next);
+  await expect(browserGuide).toBeFocused();
+  await expect(browserHint).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(browserHint).toBeHidden();
+
+  await cliGuide.hover();
+  await expect(browserGuide).toBeFocused();
+  await expect(browserHint).toBeHidden();
+  await expect(cliHint).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(cliHint).toBeHidden();
+  await expect(browserHint).toBeHidden();
+
+  await page.mouse.move(0, 0);
+  await page.keyboard.press(next);
+  await expect(cliHint).toBeVisible();
+  await page.keyboard.press(previous);
+  await expect(browserHint).toBeVisible();
+});
+
+test("forced colours keep compact help focus and the tooltip visible", async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 880, height: 900 });
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto("/");
+  test.skip(!await page.evaluate(() => matchMedia("(forced-colors: active)").matches), "Forced colours unavailable in this engine");
+
+  const group = page.getByRole("region", { name: "How it works", exact: true });
+  const guide = group.getByRole("button", { name: "Browser guide" });
+  await page.getByRole("combobox", { name: "Text size" }).focus();
+  await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
+  await expect(guide).toBeFocused();
+  await expect(guide).toHaveCSS("outline-style", "solid");
+  const tooltip = group.getByText("Open the browser guide", { exact: true });
+  await expect(tooltip).toBeVisible();
+  expect(await tooltip.evaluate(node => {
+    const style = getComputedStyle(node);
+    return style.color !== style.backgroundColor && style.borderTopStyle === "solid";
+  })).toBe(true);
+});
+
+test.describe("help with a touch-only pointer", () => {
+  test.use({ hasTouch: true });
+
+  test("keeps labels visible in and below the toolbar", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    test.skip(!await page.evaluate(() => matchMedia("(hover: none)").matches), "Touch-only media unavailable in this engine");
+
+    const help = page.getByRole("region", { name: "How it works", exact: true });
+    const heading = help.getByRole("heading", { name: "How it works" });
+    const labels = help.locator(".workflow-help-label");
+    const diagram = page.getByRole("list", { name: "How a check works" });
+    await expect(labels).toHaveCount(3);
+
+    const documentation = help.getByRole("link", { name: "Documentation (opens in a new tab)", exact: true });
+    const guide = help.getByRole("button", { name: "Browser guide", exact: true });
+    for (const { width, height, headingShown, enlarged = false } of [
+      { width: 1440, height: 900, headingShown: false },
+      { width: 880, height: 900, headingShown: true },
+      { width: 768, height: 1024, headingShown: true },
+      { width: 768, height: 1024, headingShown: false, enlarged: true },
+      { width: 393, height: 852, headingShown: false },
+      { width: 768, height: 1024, headingShown: true },
+      { width: 1440, height: 900, headingShown: false },
+    ]) {
+      await page.setViewportSize({ width, height });
+      await page.locator("html").evaluate((root, doubled) => {
+        root.style.fontSize = doubled ? "200%" : "";
+      }, enlarged);
+      for (const label of await labels.all()) {
+        await expect(label).toHaveCSS("clip-path", "none");
+      }
+      await expect(heading).toHaveCount(headingShown ? 1 : 0);
+      if (width < 1440) {
+        const [helpBox, flowBox] = await Promise.all([help.boundingBox(), diagram.boundingBox()]);
+        expect(helpBox!.y).toBeGreaterThanOrEqual(flowBox!.y + flowBox!.height);
+        if (headingShown) {
+          const [title, browserButton, link] = await Promise.all([
+            heading.evaluate(node => node.getBoundingClientRect().toJSON()),
+            guide.evaluate(node => node.getBoundingClientRect().toJSON()),
+            documentation.evaluate(node => node.getBoundingClientRect().toJSON()),
+          ]);
+          expect(title.top + title.height / 2).toBeCloseTo(browserButton.top + browserButton.height / 2, 0);
+          expect(link.top).toBeCloseTo(browserButton.top, 0);
+          expect(link.right).toBeCloseTo(helpBox!.x + helpBox!.width, 0);
+        }
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
+
+    await page.setViewportSize({ width: 880, height: 900 });
+    await help.getByRole("button", { name: "CLI guide" }).tap();
+    await expect(page.getByRole("dialog", { name: "How it works" })
+      .getByRole("tab", { name: "From the command line", selected: true })).toBeVisible();
+  });
+});
+
 test("the command-line tab uses the spare width beside the shorter tab", async ({ page }) => {
   await page.setViewportSize({ width: 430, height: 900 });
   await page.goto("/");
-  await page.getByRole("button", { name: "In the browser", exact: true }).click();
+  await page.getByRole("button", { name: "Browser guide", exact: true }).click();
   const tabs = page.getByRole("tablist", { name: "Help sections", exact: true });
   const columns = () => tabs.evaluate(list => {
     const rowTop = list.getBoundingClientRect().top;
@@ -242,7 +518,7 @@ test("a one-pixel increase in a short window keeps the help header visible", asy
   const width = 390;
   await page.setViewportSize({ width, height: 480 });
   await page.goto("/");
-  await page.getByRole("button", { name: "From the command line", exact: true }).click();
+  await page.getByRole("button", { name: "CLI guide", exact: true }).click();
   const help = page.getByRole("dialog", { name: "How it works" });
   const heading = help.locator("summary", { hasText: "Verify a C#/.NET program" });
 
@@ -287,7 +563,7 @@ for (const { guide, width, height, textScale, scrollWhole, fit, largeTitle, atEn
       // A taller header makes the whole dialog scroll with room for the next heading.
       await page.addStyleTag({ content: ".workflow-help-heading h2 { font-size: 3rem; }" });
     }
-    await page.getByRole("button", { name: guide === "browser" ? "In the browser" : "From the command line", exact: true }).click();
+    await page.getByRole("button", { name: guide === "browser" ? "Browser guide" : "CLI guide", exact: true }).click();
     const help = page.getByRole("dialog", { name: "How it works" });
     const heading = help.locator("summary", { hasText: guide === "browser" ? "When a command returns no result" : "Understanding CLI results and exit codes" });
     const following = help.locator("summary", { hasText: guide === "browser" ? "Understanding results and further reading" : "Verify a C#/.NET program" });
@@ -320,7 +596,7 @@ for (const { guide, width, height, textScale, scrollWhole, fit, largeTitle, atEn
 test("opening a help section by mouse leaves space below the following heading", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 880 });
   await page.goto("/");
-  await page.getByRole("button", { name: "In the browser", exact: true }).click();
+  await page.getByRole("button", { name: "Browser guide", exact: true }).click();
   const help = page.getByRole("dialog", { name: "How it works" });
   const heading = help.locator("summary", { hasText: "When a command returns no result" });
   const details = heading.locator("..");
@@ -337,7 +613,7 @@ test("opening a help section by mouse leaves space below the following heading",
 test("reveals the following help heading when there is room for the outline but not the usual margin", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
-  await page.getByRole("button", { name: "In the browser", exact: true }).click();
+  await page.getByRole("button", { name: "Browser guide", exact: true }).click();
   const help = page.getByRole("dialog", { name: "How it works" });
   const heading = help.locator("summary", { hasText: "When a command returns no result" });
   const following = help.locator("summary", { hasText: "Understanding results and further reading" });
@@ -373,7 +649,7 @@ test.describe("on a touch screen", () => {
 
   test("help sections open, switch and close by touch", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "In the browser", exact: true }).tap();
+    await page.getByRole("button", { name: "Browser guide", exact: true }).tap();
     const help = page.getByRole("dialog", { name: "How it works" });
     const example = help.locator("summary", { hasText: "When a command returns no result" });
     const results = help.locator("summary", { hasText: "Understanding results and further reading" });
@@ -402,7 +678,7 @@ for (const { width, height, textScale, scrollWhole } of [
     await page.setViewportSize({ width, height });
     await page.goto("/");
     await page.locator("html").evaluate((element, scale) => { element.style.fontSize = `${scale}%`; }, textScale);
-    await page.getByRole("button", { name: "In the browser", exact: true }).click();
+    await page.getByRole("button", { name: "Browser guide", exact: true }).click();
     const help = page.getByRole("dialog", { name: "How it works" });
     await expect(help).toHaveAttribute("data-scroll-whole", String(scrollWhole));
     const example = help.locator("summary", { hasText: "When a command returns no result" }).locator("..");
@@ -431,7 +707,7 @@ test("opening a help section moves without animation when reduced motion is requ
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await page.getByRole("button", { name: "In the browser", exact: true }).click();
+  await page.getByRole("button", { name: "Browser guide", exact: true }).click();
   const summary = page.getByRole("dialog", { name: "How it works" }).locator("summary", { hasText: "Understanding results and further reading" });
   const details = summary.locator("..");
   await summary.click();
@@ -454,7 +730,7 @@ for (const { before, after, scrollWhole, control } of [
   test(`the focused ${control} stays visible when resizing switches scrolling to the ${scroller}`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: before });
     await page.goto("/");
-    await page.getByRole("button", { name: "From the command line", exact: true }).click();
+    await page.getByRole("button", { name: "CLI guide", exact: true }).click();
     const help = page.getByRole("dialog", { name: "How it works" });
     const heading = help.locator("summary", { hasText: "Verify a C#/.NET program" });
     const details = heading.locator("..");
@@ -489,7 +765,7 @@ test("only one help section stays open across workflows and command-line guidanc
   await page.goto("/");
   const input = page.getByLabel("Execution ID", { exact: true });
   await input.fill("keep-during-sections");
-  const trigger = page.getByRole("button", { name: "In the browser", exact: true });
+  const trigger = page.getByRole("button", { name: "Browser guide", exact: true });
   await trigger.click();
   const help = page.getByRole("dialog", { name: "How it works" });
   const summary = (title: string) => help.locator("summary", { hasText: title });
@@ -560,7 +836,7 @@ for (const { width, height, textScale, columns } of [
     await page.setViewportSize({ width, height });
     await page.goto("/");
     await page.locator("html").evaluate((element, scale) => { element.style.fontSize = `${scale}%`; }, textScale);
-    await page.getByRole("button", { name: "In the browser", exact: true }).click();
+    await page.getByRole("button", { name: "Browser guide", exact: true }).click();
     const help = page.getByRole("dialog", { name: "How it works" });
     const tabKey = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
     const dialogWidth = (await help.boundingBox())!.width;
@@ -636,7 +912,7 @@ for (const { height, textScale, fontFamily } of [
         element.style.fontSize = `${scale}%`;
         if (fontFamily) element.style.fontFamily = fontFamily;
       }, { scale: textScale, fontFamily });
-      const trigger = page.getByRole("button", { name: "In the browser", exact: true });
+      const trigger = page.getByRole("button", { name: "Browser guide", exact: true });
       await trigger.click();
       const help = page.getByRole("dialog", { name: "How it works" });
       const close = help.getByRole("button", { name: "Close", exact: true });
@@ -650,7 +926,7 @@ for (const { height, textScale, fontFamily } of [
     });
 
     test("scrolls Verify observation instructions and Close into view", async ({ page }) => {
-      const trigger = page.getByRole("button", { name: "In the browser", exact: true });
+      const trigger = page.getByRole("button", { name: "Browser guide", exact: true });
       const help = page.getByRole("dialog", { name: "How it works" });
       const close = help.getByRole("button", { name: "Close", exact: true });
       const bounds = (await help.boundingBox())!;
@@ -668,7 +944,7 @@ for (const { height, textScale, fontFamily } of [
     });
 
     test("keeps keyboard navigation and explanations reachable", async ({ page, browserName }) => {
-      const trigger = page.getByRole("button", { name: "In the browser", exact: true });
+      const trigger = page.getByRole("button", { name: "Browser guide", exact: true });
       const help = page.getByRole("dialog", { name: "How it works" });
       const close = help.getByRole("button", { name: "Close", exact: true });
       const bounds = (await help.boundingBox())!;
@@ -775,7 +1051,7 @@ for (const { height, textScale, fontFamily } of [
     });
 
     test("scrolls Inspect evidence instructions and Close into view", async ({ page }) => {
-      const trigger = page.getByRole("button", { name: "In the browser", exact: true });
+      const trigger = page.getByRole("button", { name: "Browser guide", exact: true });
       const help = page.getByRole("dialog", { name: "How it works" });
       const close = help.getByRole("button", { name: "Close", exact: true });
       const bounds = (await help.boundingBox())!;
@@ -792,7 +1068,7 @@ for (const { height, textScale, fontFamily } of [
     });
 
     test("restores panel scrolling after resizing", async ({ page }) => {
-      const trigger = page.getByRole("button", { name: "In the browser", exact: true });
+      const trigger = page.getByRole("button", { name: "Browser guide", exact: true });
       const help = page.getByRole("dialog", { name: "How it works" });
       const close = help.getByRole("button", { name: "Close", exact: true });
       await close.click();
@@ -836,7 +1112,7 @@ for (const { height, textScale, fontFamily } of [
 test("ordinary scrolling clips workflow tabs at the content boundary below the fixed header", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 600 });
   await page.goto("/");
-  await page.getByRole("button", { name: "In the browser", exact: true }).click();
+  await page.getByRole("button", { name: "Browser guide", exact: true }).click();
   const help = page.getByRole("dialog", { name: "How it works" });
   const header = help.locator(".workflow-help-header");
   const panel = help.getByRole("tabpanel", { name: "In the browser", exact: true });

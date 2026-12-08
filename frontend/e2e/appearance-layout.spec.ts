@@ -58,6 +58,67 @@ async function expectWorkflowHeadingLayout(panel: Locator) {
   expect(button.height).toBeGreaterThanOrEqual(44);
 }
 
+test("introductory guidance follows the width and text size without duplicating accessible text", async ({ page }) => {
+  const introduction = [
+    [
+      "Check a simplified spacecraft model. NOMINAL is the normal operating mode. SAFE is the protective mode.",
+      "Check a simplified spacecraft model with normal (NOMINAL) and protective (SAFE) modes.",
+    ],
+    [
+      "The browser sends submitted JSON and simulation requests to the server for checking. On the public site, use only non-sensitive example data.",
+      "The server checks submitted JSON and simulation requests. On the public site, use only non-sensitive example data.",
+    ],
+  ] as const;
+  const inspectionDescriptions = [
+    "Read a JSON document and check that any saved results match its data.",
+    "Check JSON evidence and recheck any saved results.",
+  ] as const;
+  await page.goto("/");
+  const size = page.getByRole("combobox", { name: "Text size" });
+  const inspection = page.getByRole("button", { name: "Show Inspect evidence" });
+  const cases = [
+    { width: 1440, height: 900, compact: false },
+    { width: 440, height: 956, compact: true },
+    { width: 393, height: 852, compact: true },
+    { width: 320, height: 800, compact: true },
+    { width: 320, height: 800, compact: true, enlarged: true },
+    { width: 393, height: 852, compact: true, enlarged: true },
+    { width: 440, height: 956, compact: true, enlarged: true },
+    { width: 768, height: 1024, compact: false, enlarged: true },
+    { width: 768, height: 1024, compact: false },
+  ];
+
+  for (const textSize of ["small", "medium", "large"]) {
+    await size.selectOption(textSize);
+    for (const { width, height, compact, enlarged = false } of cases) {
+      await test.step(`${width} × ${height} with ${textSize} text at ${enlarged ? 200 : 100}%`, async () => {
+        await page.setViewportSize({ width, height });
+        await page.locator("html").evaluate((root, enlarged) => {
+          root.style.fontSize = enlarged ? "calc(200% * var(--text-scale))" : "";
+        }, enlarged);
+        const intro = await page.locator(".header-intro").ariaSnapshot();
+        for (const [detail, shortened] of introduction) {
+          const [shown, hidden] = compact ? [shortened, detail] : [detail, shortened];
+          await expect(page.getByText(shown, { exact: true })).toBeVisible();
+          await expect(page.getByText(hidden, { exact: true })).toBeHidden();
+          expect(intro).toContain(shown);
+          expect(intro).not.toContain(hidden);
+        }
+        const inspectionVariant = compact ? 1 : 0;
+        await expect(inspection).toHaveAccessibleDescription(inspectionDescriptions[inspectionVariant]);
+        await expect(inspection.getByText(inspectionDescriptions[inspectionVariant], { exact: true })).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      });
+    }
+  }
+
+  await page.setViewportSize({ width: 480, height: 900 });
+  for (const [textSize, variant] of [["small", 0], ["large", 1], ["small", 0]] as const) {
+    await size.selectOption(textSize);
+    await expect(inspection).toHaveAccessibleDescription(inspectionDescriptions[variant]);
+  }
+});
+
 for (const width of [320, 375, 393, 440, 480, 481, 768, 1024, 1440]) {
   test(`the header and workflow titles fit at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width <= 440 ? 430 : 900 });

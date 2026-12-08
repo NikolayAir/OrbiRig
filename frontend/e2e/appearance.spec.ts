@@ -146,7 +146,7 @@ for (const palette of ["day", "night"]) {
     await expect(editor).toHaveValue(observed);
     await theme.selectOption(palette);
 
-    const browserHelp = page.getByRole("button", { name: "In the browser" });
+    const browserHelp = page.getByRole("button", { name: "Browser guide" });
     await browserHelp.click();
     await expectReadable(page.getByRole("dialog", { name: "How it works" }));
     await page.keyboard.press("Escape");
@@ -225,7 +225,7 @@ test("scales the heading, fields, examples and help with a persistent text size"
   const scenario = page.getByRole("combobox", { name: "Scenario" });
   const editor = page.getByRole("textbox", { name: "Observation evidence JSON" });
   const examples = page.getByRole("button", { name: "Load example", exact: true });
-  const helpTrigger = page.getByRole("button", { name: "In the browser" });
+  const helpTrigger = page.getByRole("button", { name: "Browser guide" });
   const help = page.getByRole("dialog", { name: "How it works" });
   const controlIcons = [
     theme.locator("..").locator("svg"),
@@ -317,7 +317,7 @@ test("keeps edited observations and open sequence details when appearance change
 test("keeps the active help tab, disclosure and focus through a System palette change", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.goto("/");
-  const trigger = page.getByRole("button", { name: "From the command line" });
+  const trigger = page.getByRole("button", { name: "CLI guide" });
   await trigger.click();
   const help = page.getByRole("dialog", { name: "How it works" });
   const section = help.locator("summary", { hasText: "Understanding CLI results and exit codes" });

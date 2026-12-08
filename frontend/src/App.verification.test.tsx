@@ -43,10 +43,10 @@ describe("App verification", () => {
         /^Check a simplified spacecraft model\./,
       ),
     ).toHaveTextContent(
-      "NOMINAL is normal and SAFE is protective.",
+      "NOMINAL is the normal operating mode. SAFE is the protective mode.",
     );
-    expect(screen.getByText(/On the public site, use only non-sensitive example data\./))
-      .toHaveTextContent("The browser sends submitted JSON and simulation requests to the server for checking.");
+    expect(screen.getByText(/^The browser sends submitted JSON and simulation requests to the server for checking\./))
+      .toHaveTextContent("On the public site, use only non-sensitive example data.");
 
     const verificationChoice = screen.getByRole("button", {
       name: "Show Verify observation",

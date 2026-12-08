@@ -162,17 +162,18 @@ for (const viewport of [
       // The shared setup loads the page before the viewport changes. Reload so
       // the header measures the target width on mount, before geometry checks.
       await page.reload();
-      const browserTrigger = page.getByRole("button", { name: "In the browser", exact: true });
-      const cliTrigger = page.getByRole("button", { name: "From the command line", exact: true });
+      const browserTrigger = page.getByRole("button", { name: "Browser guide", exact: true });
+      const cliTrigger = page.getByRole("button", { name: "CLI guide", exact: true });
       const trigger = guide === "In the browser" ? browserTrigger : cliTrigger;
       const otherGuide = guide === "In the browser" ? "From the command line" : "In the browser";
-      const otherTrigger = page.getByRole("button", { name: otherGuide, exact: true });
+      const otherTrigger = guide === "In the browser" ? cliTrigger : browserTrigger;
       const help = page.getByRole("dialog", { name: "How it works" });
       const activePanel = help.getByRole("tabpanel", { name: /^(In the browser|From the command line)$/ });
       const chooser = page.getByRole("group", { name: "Choose what to do" });
       const chooserTop = await chooser.evaluate((element) => element.getBoundingClientRect().top + window.scrollY);
 
-      await expect(page.getByRole("heading", { name: "How it works", level: 2 })).toBeVisible();
+      const helpActions = page.getByRole("region", { name: "How it works" });
+      await expect(helpActions).toBeVisible();
       await expect(browserTrigger).toBeVisible();
       await expect(cliTrigger).toBeVisible();
       const browserBounds = (await browserTrigger.boundingBox())!;
@@ -187,7 +188,7 @@ for (const viewport of [
         expect(bounds.x).toBeGreaterThanOrEqual(0);
         expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width);
       }
-      const helpBounds = (await page.getByRole("region", { name: "How it works" }).boundingBox())!;
+      const helpBounds = (await helpActions.boundingBox())!;
       const chooserBounds = (await chooser.boundingBox())!;
       expect(helpBounds.y + helpBounds.height).toBeLessThan(chooserBounds.y);
       await expect(page.locator("dialog")).toHaveCount(1);
@@ -198,10 +199,6 @@ for (const viewport of [
       for (const name of ["Color theme", "Text size"]) {
         await page.keyboard.press(next);
         await expect(page.getByRole("combobox", { name })).toBeFocused();
-      }
-      if (viewport.width <= 640) {
-        await page.keyboard.press(next);
-        await expect(page.getByRole("link", { name: "Documentation (opens in a new tab)", exact: true })).toBeFocused();
       }
       await page.keyboard.press(next);
       await expect(browserTrigger).toBeFocused();
@@ -449,7 +446,7 @@ test.describe("Touch browser instructions", () => {
 
   test("switches instructions by touch without changing the form", async ({ page }) => {
     await page.getByLabel("Execution ID", { exact: true }).fill("touch-preserved");
-    await page.getByRole("button", { name: "In the browser", exact: true }).tap();
+    await page.getByRole("button", { name: "Browser guide", exact: true }).tap();
     const help = page.getByRole("dialog", { name: "How it works" });
     for (const name of ["Inspect evidence", "Verify observation"]) {
       const tab = help.getByRole("tab", { name, exact: true });
@@ -468,7 +465,7 @@ for (const guide of ["In the browser", "From the command line"] as const) {
   test(`${guide} help preserves form inputs and completed results`, async ({ page }) => {
     const evidence = evidenceFile("accepted.json");
     const submittedText = await fillVerification(page, "nominal_to_safe_mode", evidence);
-    const trigger = page.getByRole("button", { name: guide, exact: true });
+    const trigger = page.getByRole("button", { name: guide === "In the browser" ? "Browser guide" : "CLI guide", exact: true });
     const help = page.getByRole("dialog", { name: "How it works" });
     const close = help.getByRole("button", { name: "Close", exact: true });
     async function browseInstructions(workflow: "Verify observation" | "Inspect evidence") {

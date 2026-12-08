@@ -117,7 +117,7 @@ for (const workflow of ["verification", "inspection"] as const) {
         const field = workflow === "verification" ? "Observation evidence JSON" : "Evidence JSON";
         await page.getByRole("button", { name: `About ${field}`, exact: true }).focus();
       } else {
-        await page.getByRole("button", { name: "In the browser", exact: true }).click();
+        await page.getByRole("button", { name: "Browser guide", exact: true }).click();
         await expect(page.getByRole("dialog", { name: "How it works" })).toBeVisible();
         if (destination === "closed help") await page.keyboard.press("Escape");
       }

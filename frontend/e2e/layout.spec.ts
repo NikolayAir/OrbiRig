@@ -262,7 +262,8 @@ for (const viewport of [
     await page.goto("/");
 
     if (viewport.width >= 1280) {
-      const introductionLines = await page.locator(".header-intro p:not(.field-hint)").evaluate(element => {
+      const introduction = page.locator(".header-intro p:not(.field-hint) > span:visible");
+      const introductionLines = await introduction.evaluate(element => {
         const range = document.createRange();
         range.selectNodeContents(element);
         return range.getClientRects().length;

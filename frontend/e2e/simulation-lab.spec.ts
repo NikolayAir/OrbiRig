@@ -790,7 +790,7 @@ test("keeps Lab controls usable with enlarged text and exposes help by keyboard"
   await expect(readings.first()).toBeVisible();
   expect(await readings.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
 
-  await page.getByRole("button", { name: "In the browser" }).click();
+  await page.getByRole("button", { name: "Browser guide" }).click();
   const labTab = page.getByRole("tab", { name: "Simulation Lab" });
   await expect(labTab).toHaveAttribute("aria-selected", "true");
   await labTab.focus();
