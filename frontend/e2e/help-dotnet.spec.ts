@@ -22,7 +22,7 @@ for (const { width, height, textScale, clearance } of [
     await page.locator("html").evaluate((element, scale) => { element.style.fontSize = `${scale}%`; }, textScale);
     const input = page.getByLabel("Execution ID", { exact: true });
     await input.fill("keep-during-dotnet-help");
-    const trigger = page.getByRole("button", { name: "From the command line", exact: true });
+    const trigger = page.getByRole("button", { name: "CLI guide", exact: true });
     await trigger.click();
     const help = page.getByRole("dialog", { name: "How it works" });
     const panel = help.getByRole("tabpanel", { name: "From the command line", exact: true });

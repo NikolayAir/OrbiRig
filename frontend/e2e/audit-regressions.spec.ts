@@ -22,7 +22,7 @@ test("field help remains hoverable and dismissible across the gap", async ({ pag
 test("text selection ending outside help does not dismiss the dialog", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
-  const trigger = page.getByRole("button", { name: "From the command line", exact: true });
+  const trigger = page.getByRole("button", { name: "CLI guide", exact: true });
   await trigger.click();
   const dialog = page.getByRole("dialog", { name: "How it works" });
   const command = dialog.getByRole("region", { name: "CLI verification command" });
@@ -144,7 +144,7 @@ test("touch dismisses help only after an intentional backdrop tap", async ({ bro
   try {
     const page = await context.newPage();
     await page.goto("/");
-    const trigger = page.getByRole("button", { name: "From the command line", exact: true });
+    const trigger = page.getByRole("button", { name: "CLI guide", exact: true });
     await trigger.tap();
     const dialog = page.getByRole("dialog", { name: "How it works" });
     await dialog.getByRole("region", { name: "CLI verification command" }).tap();

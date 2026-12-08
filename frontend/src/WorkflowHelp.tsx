@@ -20,40 +20,36 @@ const BROWSER_WORKFLOW_LABELS = {
   simulation: "Simulation Lab",
 };
 
-function HelpSectionLabel({ section }: { section: HelpSection }) {
-  const browser = section === "browser";
+function HelpSectionIcon({ section }: { section: HelpSection }) {
   return (
-    <>
-      <svg
-        className="workflow-help-icon"
-        width="18"
-        height="18"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <rect x="3" y="4" width="18" height="16" rx="2" />
-        <path d={browser ? "M3 9h18 M6.5 6.5h.01 M9.5 6.5h.01" : "m7 9 3 3-3 3m6 0h4"} />
-      </svg>
-      <span>{browser ? "In the browser" : "From the command line"}</span>
-    </>
+    <svg
+      className="workflow-help-icon"
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d={section === "browser" ? "M3 9h18 M6.5 6.5h.01 M9.5 6.5h.01" : "m7 9 3 3-3 3m6 0h4"} />
+    </svg>
   );
 }
 
-function HelpDocumentationLink({ layout }: { layout: "compact" | "wide" }) {
+function HelpDocumentationLink() {
   return (
-    <DocLink href={LINKS.documentation} className={`workflow-help-trigger workflow-help-${layout}-link`}>
+    <DocLink href={LINKS.documentation} className="workflow-help-trigger">
       <svg className="doc-link-icon" width="15" height="15" viewBox="0 0 24 24"
         fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
         strokeLinejoin="round" aria-hidden="true" focusable="false">
         <path d="M12 6a5 5 0 0 0-4-2H3v15h5a5 5 0 0 1 4 2 5 5 0 0 1 4-2h5V4h-5a5 5 0 0 0-4 2Zm0 0v15" />
       </svg>
-      Documentation
+      <span className="workflow-help-label">Documentation</span>{" "}
     </DocLink>
   );
 }
@@ -299,33 +295,31 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
   }
 
   return (
-    <section className="workflow-help" aria-labelledby="workflow-help-section-title">
-      <h2 id="workflow-help-section-title">How it works</h2>
-      {/* Each layout exposes its link in the order shown on screen. */}
-      <HelpDocumentationLink layout="compact" />
+    <section className="workflow-help" aria-label="How it works">
+      <h2>How it works</h2>
       <div className="workflow-help-actions">
         <button
           type="button"
           className="workflow-help-trigger"
           aria-haspopup="dialog"
           aria-controls="workflow-help-dialog"
-          tabIndex={0}
           onClick={(event) => openHelp("browser", event.currentTarget)}
         >
-          <HelpSectionLabel section="browser" />
+          <HelpSectionIcon section="browser" />
+          <span className="workflow-help-label">Browser guide</span>
         </button>
         <button
           type="button"
           className="workflow-help-trigger"
           aria-haspopup="dialog"
           aria-controls="workflow-help-dialog"
-          tabIndex={0}
           onClick={(event) => openHelp("cli", event.currentTarget)}
         >
-          <HelpSectionLabel section="cli" />
+          <HelpSectionIcon section="cli" />
+          <span className="workflow-help-label">CLI guide</span>
         </button>
+        <HelpDocumentationLink />
       </div>
-      <HelpDocumentationLink layout="wide" />
       <dialog
         ref={dialogRef}
         id="workflow-help-dialog"
@@ -415,7 +409,8 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
               onClick={() => selectHelp("browser")}
               onKeyDown={(event) => navigateTabs(event, "browser")}
             >
-              <HelpSectionLabel section="browser" />
+              <HelpSectionIcon section="browser" />
+              <span>In the browser</span>
             </button>
             <button
               ref={cliTabRef}
@@ -429,7 +424,8 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
               onClick={() => selectHelp("cli")}
               onKeyDown={(event) => navigateTabs(event, "cli")}
             >
-              <HelpSectionLabel section="cli" />
+              <HelpSectionIcon section="cli" />
+              <span>From the command line</span>
             </button>
           </div>
         </div>

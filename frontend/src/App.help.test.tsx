@@ -12,10 +12,15 @@ import {
 
 setupAppTests();
 
+const GUIDE_TRIGGERS = {
+  "In the browser": "Browser guide",
+  "From the command line": "CLI guide",
+} as const;
+
 describe("App help", () => {
   it("shows the steps first and reveals explanations and documentation on demand", () => {
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: "In the browser" }));
+    fireEvent.click(screen.getByRole("button", { name: "Browser guide" }));
     const help = within(screen.getByRole("dialog", { name: "How it works" }));
     expect(help.getByText(/^An observation records the command/)).toBeVisible();
     for (const name of ["Verify observation", "Inspect evidence"]) {
@@ -32,22 +37,22 @@ describe("App help", () => {
     }
   });
 
-  it.each(["In the browser", "From the command line"])("opens only the requested %s guidance", (name) => {
+  it.each(["In the browser", "From the command line"] as const)("opens only the requested %s guidance", (name) => {
     render(<App />);
 
     const entryPoints = within(screen.getByRole("region", { name: "How it works" }));
     const triggers = entryPoints.getAllByRole("button");
     expect(triggers.map((button) => button.textContent)).toEqual([
-      "In the browser", "From the command line",
+      "Browser guide", "CLI guide",
     ]);
     expect(entryPoints.getByRole("heading", { name: "How it works", level: 2 })).toBeVisible();
-    const trigger = entryPoints.getByRole("button", { name });
+    const trigger = entryPoints.getByRole("button", { name: GUIDE_TRIGGERS[name] });
     const help = screen.getByRole("dialog", { hidden: true });
 
     for (const button of triggers) {
       expect(button).toHaveAttribute("aria-haspopup", "dialog");
       expect(button).toHaveAttribute("aria-controls", help.id);
-      expect(button).toHaveAttribute("tabindex", "0");
+      expect(button.tabIndex).toBe(0);
       expect(button).not.toHaveAttribute("aria-pressed");
     }
     expect(screen.getAllByRole("dialog", { hidden: true })).toHaveLength(1);
@@ -82,12 +87,12 @@ describe("App help", () => {
     expect(scrollIntoViewMock).not.toHaveBeenCalled();
   });
 
-  it.each(["In the browser", "From the command line"])("switches help tabs without reopening the dialog opened by %s", (name) => {
+  it.each(["In the browser", "From the command line"] as const)("switches help tabs without reopening the dialog opened by %s", (name) => {
     render(<App />);
     const help = screen.getByRole("dialog", { hidden: true }) as HTMLDialogElement;
     const showModal = vi.spyOn(help, "showModal");
     const close = vi.spyOn(help, "close");
-    const trigger = screen.getByRole("button", { name });
+    const trigger = screen.getByRole("button", { name: GUIDE_TRIGGERS[name] });
     fireEvent.click(trigger);
     const otherName = name === "In the browser" ? "From the command line" : "In the browser";
     const otherTab = within(help).getByRole("tab", { name: otherName });
@@ -114,7 +119,7 @@ describe("App help", () => {
 
   it("selects and focuses help tabs with arrows, Home and End", () => {
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: "In the browser" }));
+    fireEvent.click(screen.getByRole("button", { name: "Browser guide" }));
     const help = screen.getByRole("dialog", { name: "How it works" });
     const tabs = within(help).getByRole("tablist", { name: "Help sections" });
     within(tabs).getByRole("tab", { name: "In the browser" }).focus();
@@ -142,7 +147,7 @@ describe("App help", () => {
     if (workflow === "inspection") selectInspectionWorkflow();
     const selectedName = workflow === "verification" ? "Verify observation" : "Inspect evidence";
     const otherName = workflow === "verification" ? "Inspect evidence" : "Verify observation";
-    const trigger = screen.getByRole("button", { name: "In the browser" });
+    const trigger = screen.getByRole("button", { name: "Browser guide" });
     fireEvent.click(trigger);
     const help = within(screen.getByRole("dialog", { name: "How it works" }));
     expect(help.getByRole("tab", { name: selectedName, selected: true })).toBeVisible();
@@ -161,7 +166,7 @@ describe("App help", () => {
 
   it("navigates browser instruction tabs independently and retains their selection through CLI help", () => {
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: "In the browser" }));
+    fireEvent.click(screen.getByRole("button", { name: "Browser guide" }));
     const help = screen.getByRole("dialog", { name: "How it works" }) as HTMLDialogElement;
     const showModal = vi.spyOn(help, "showModal");
     const close = vi.spyOn(help, "close");
@@ -210,7 +215,7 @@ describe("App help", () => {
     render(<App />);
     const help = screen.getByRole("dialog", { hidden: true });
 
-    for (const name of ["In the browser", "In the browser", "From the command line", "From the command line", "In the browser"]) {
+    for (const name of ["Browser guide", "Browser guide", "CLI guide", "CLI guide", "Browser guide"]) {
       fireEvent.click(screen.getByRole("button", { name }));
       expect(screen.getByRole("dialog", { name: "How it works" })).toBeVisible();
       expect(within(help).getByRole("tabpanel", { name: /^(In the browser|From the command line)$/ }).scrollTop).toBe(0);
@@ -219,9 +224,9 @@ describe("App help", () => {
     }
   });
 
-  it.each(["In the browser", "From the command line"])("reopens %s before the native close event arrives", (name) => {
+  it.each(["In the browser", "From the command line"] as const)("reopens %s before the native close event arrives", (name) => {
     render(<App />);
-    const trigger = screen.getByRole("button", { name });
+    const trigger = screen.getByRole("button", { name: GUIDE_TRIGGERS[name] });
     fireEvent.click(trigger);
     const help = screen.getByRole("dialog", { name: "How it works" }) as HTMLDialogElement;
 
@@ -235,7 +240,7 @@ describe("App help", () => {
 
   it("explains the browser steps and keeps verification meaning precise", () => {
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: "In the browser" }));
+    fireEvent.click(screen.getByRole("button", { name: "Browser guide" }));
 
     const guidance = within(screen.getByRole("dialog", { name: "How it works" }));
     const verificationSteps = guidance.getByRole("tabpanel", { name: "Verify observation" }).querySelector<HTMLOListElement>(":scope > ol")!;
@@ -299,7 +304,7 @@ describe("App help", () => {
     render(<App />);
     const input = screen.getByLabelText("Execution ID", { exact: true });
     fireEvent.change(input, { target: { value: "keep-during-dotnet-help" } });
-    const trigger = screen.getByRole("button", { name: "From the command line" });
+    const trigger = screen.getByRole("button", { name: "CLI guide" });
     fireEvent.click(trigger);
     const help = within(screen.getByRole("dialog", { name: "How it works" }));
     const panel = within(help.getByRole("tabpanel", { name: "From the command line" }));
@@ -335,7 +340,7 @@ describe("App help", () => {
 
   it("illustrates a missing command response separately from a verified FAIL without executing anything", () => {
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: "In the browser" }));
+    fireEvent.click(screen.getByRole("button", { name: "Browser guide" }));
     const help = within(screen.getByRole("dialog", { name: "How it works" }));
     const summary = help.getByText("When a command returns no result (Python API example)", { selector: "summary" });
     const example = summary.closest("details")!;
@@ -396,9 +401,9 @@ describe("App help", () => {
     const CLI_RESULTS = "Understanding CLI results and exit codes";
     const DOTNET = "Verify a C#/.NET program (optional)";
 
-    function openGuide(name: "In the browser" | "From the command line") {
+    function openGuide(name: keyof typeof GUIDE_TRIGGERS) {
       render(<App />);
-      fireEvent.click(screen.getByRole("button", { name }));
+      fireEvent.click(screen.getByRole("button", { name: GUIDE_TRIGGERS[name] }));
       const dialog = screen.getByRole("dialog", { name: "How it works" });
       const help = within(dialog);
       return {
@@ -444,7 +449,7 @@ describe("App help", () => {
 
       toggle(DOTNET);
       fireEvent.click(help.getByRole("button", { name: "Close" }));
-      fireEvent.click(screen.getByRole("button", { name: "From the command line" }));
+      fireEvent.click(screen.getByRole("button", { name: "CLI guide" }));
       expect(opened()).toEqual([]);
       expect(fetchMock).not.toHaveBeenCalled();
     });
@@ -476,7 +481,7 @@ describe("App help", () => {
 
     function openExample() {
       render(<App />);
-      fireEvent.click(screen.getByRole("button", { name: "In the browser" }));
+      fireEvent.click(screen.getByRole("button", { name: "Browser guide" }));
       const dialog = screen.getByRole("dialog", { name: "How it works" }) as HTMLDialogElement;
       const panel = within(dialog).getByRole("tabpanel", { name: "In the browser" });
       const summary = within(dialog).getByText("When a command returns no result (Python API example)", { selector: "summary" });
@@ -560,7 +565,7 @@ describe("App help", () => {
 
   it("explains local CLI setup and shows a complete selectable command", () => {
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: "From the command line" }));
+    fireEvent.click(screen.getByRole("button", { name: "CLI guide" }));
 
     const help = screen.getByRole("dialog", { name: "How it works" });
     const guidance = within(help);
@@ -597,7 +602,7 @@ describe("App help", () => {
 
   it("keeps the CLI essentials visible and puts exit codes and documentation in their own section", () => {
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: "From the command line" }));
+    fireEvent.click(screen.getByRole("button", { name: "CLI guide" }));
 
     const cli = within(screen.getByRole("dialog", { name: "How it works" }));
     const summary = cli.getByText("Understanding CLI results and exit codes", { selector: "summary" });
@@ -644,7 +649,7 @@ describe("App help", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it.each(["In the browser", "From the command line"])("preserves verification inputs through %s help and workflow switches", (name) => {
+  it.each(["In the browser", "From the command line"] as const)("preserves verification inputs through %s help and workflow switches", (name) => {
     render(<App />);
 
     fireEvent.change(screen.getByLabelText("Execution ID"), {
@@ -660,7 +665,7 @@ describe("App help", () => {
       target: { value: "preserved observation" },
     });
 
-    fireEvent.click(screen.getByRole("button", { name }));
+    fireEvent.click(screen.getByRole("button", { name: GUIDE_TRIGGERS[name] }));
     const help = screen.getByRole("dialog", { name: "How it works" });
     expect(help).toHaveAttribute("open");
     const otherGuide = name === "In the browser" ? "From the command line" : "In the browser";
@@ -701,7 +706,7 @@ describe("App help", () => {
     expect(screen.queryByRole("button", { name: `About ${title}` })).not.toBeInTheDocument();
     expect(within(screen.getByRole("button", { name: `Show ${title}` })).getByText(guidance)).toBeVisible();
 
-    fireEvent.click(screen.getByRole("button", { name: "In the browser" }));
+    fireEvent.click(screen.getByRole("button", { name: "Browser guide" }));
     const help = within(screen.getByRole("dialog", { name: "How it works" }));
     fireEvent.click(help.getByRole("tab", { name: title }));
     const instructions = help.getByRole("tabpanel", { name: title });
@@ -884,7 +889,7 @@ describe("App help", () => {
     ["Inspect evidence", ["Evidence formats and JSON rules", "How saved evidence is rechecked", "What validation establishes"]],
   ])("links %s guidance to its documentation without leaving the page", (tab, names) => {
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: "In the browser" }));
+    fireEvent.click(screen.getByRole("button", { name: "Browser guide" }));
     const guidance = within(screen.getByRole("dialog", { name: "How it works" }));
     fireEvent.click(guidance.getByRole("tab", { name: tab }));
     const links = within(guidance.getByRole("tabpanel", { name: tab }).querySelector(".workflow-help-links")!).getAllByRole("link");
@@ -895,13 +900,12 @@ describe("App help", () => {
     }
   });
 
-  it("offers the same documentation link in both help layouts", () => {
+  it("offers one documentation link that keeps the current page open", () => {
     render(<App />);
     const section = within(screen.getByRole("region", { name: "How it works" }));
-    const links = section.getAllByRole("link", { name: /^Documentation/ });
-    expect(links).toHaveLength(2);
-    for (const link of links) {
-      expect(link).toHaveAttribute("href", "https://github.com/NikolayAir/OrbiRig#documentation");
-    }
+    const link = section.getByRole("link", { name: "Documentation (opens in a new tab)" });
+    expect(link).toHaveAttribute("href", "https://github.com/NikolayAir/OrbiRig#documentation");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noreferrer");
   });
 });
