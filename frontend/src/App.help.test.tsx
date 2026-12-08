@@ -238,6 +238,35 @@ describe("App help", () => {
     expect(screen.getByRole("dialog", { name: "How it works" })).toBeVisible();
   });
 
+  it("keeps help closed when a pending resize changes the scroll mode", () => {
+    let resizeDialog: (() => void) | undefined;
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(private readonly callback: () => void) {}
+      observe(element: Element) {
+        if (element instanceof HTMLDialogElement) resizeDialog = this.callback;
+      }
+      disconnect() {}
+    });
+    const showModal = vi.spyOn(HTMLDialogElement.prototype, "showModal");
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "CLI guide" }));
+    const dialog = screen.getByRole("dialog", { name: "How it works" }) as HTMLDialogElement;
+    const panel = within(dialog).getByRole("tabpanel", { name: "From the command line" });
+    panel.style.lineHeight = "20px";
+    panel.style.padding = "0px";
+    Object.defineProperty(dialog, "clientHeight", { configurable: true, value: 10 });
+    expect(dialog).toHaveAttribute("data-scroll-whole", "false");
+
+    act(() => {
+      resizeDialog!();
+      dialog.open = false;
+    });
+
+    expect(dialog).toHaveAttribute("data-scroll-whole", "true");
+    expect(dialog).not.toHaveAttribute("open");
+    expect(showModal).toHaveBeenCalledTimes(1);
+  });
+
   it("explains the browser steps and keeps verification meaning precise", () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Browser guide" }));

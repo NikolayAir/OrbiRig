@@ -78,6 +78,7 @@ function scrollFocusedControlIntoView(scroller: HTMLElement, element: HTMLElemen
 
 export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const openRequested = useRef(false);
   const backdropPress = useRef(false);
   const headerRef = useRef<HTMLDivElement>(null);
   const browserTabRef = useRef<HTMLButtonElement>(null);
@@ -104,14 +105,17 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
   const section = help?.section;
   const browserWorkflow = help?.browserWorkflow;
 
-  // Set the scroll position after opening the guide, navigating within it, or
-  // changing scroll modes. The effect below measures the resulting layout.
+  // Only a guide button opens the dialog. A pending scroll-mode change can
+  // arrive after the browser has closed it, before the close event is delivered.
   useLayoutEffect(() => {
     if (help !== null && dialogRef.current !== null) {
-      if (!dialogRef.current.open) {
+      if (openRequested.current && !dialogRef.current.open) {
         dialogRef.current.showModal();
         dialogRef.current.scrollTop = 0;
       }
+      openRequested.current = false;
+      if (!dialogRef.current.open) return;
+
       const panel = help.section === "browser" ? browserPanelRef.current : cliPanelRef.current;
       if (panel !== null) {
         const tabs = browserWorkflowsRef.current;
@@ -221,6 +225,7 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
   function openHelp(section: HelpSection, trigger: HTMLButtonElement) {
     // Create a new state object even when reopening the same guide.
     // This lets the effect reopen the dialog even if its close event has not been delivered yet.
+    openRequested.current = true;
     setHelp({ section, trigger, browserWorkflow: activeWorkflow, scrollToWorkflow: false });
     setOpenSection(null);
   }
