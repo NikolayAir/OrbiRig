@@ -107,7 +107,7 @@ test("help below the verification diagram keeps visual and keyboard order aligne
   const next = macWebKit ? "Alt+Tab" : "Tab";
   const previous = macWebKit ? "Alt+Shift+Tab" : "Shift+Tab";
 
-  const widths = [320, 375, 390, 393, 430, 440, 480, 768];
+  const widths = [320, 375, 390, 393, 430, 440, 480, 600];
   const sizes = widths.flatMap(width => [100, 200].map(scale => ({ width, scale })));
   sizes.push({ width: 393, scale: 112.5 });
   for (const { width, scale } of sizes) {
@@ -165,6 +165,9 @@ test("help below the verification diagram keeps visual and keyboard order aligne
         if (browserButton.width + cliButton.width + row.gap <= row.width) {
           expect(cliButton.y).toBeCloseTo(browserButton.y, 0);
         }
+        if (browserButton.width + cliButton.width + link.width + 2 * row.gap <= row.width) {
+          expect(link.y).toBeCloseTo(browserButton.y, 0);
+        }
       }
       for (const trigger of [browser, cli]) {
         const icon = trigger.locator("svg");
@@ -189,31 +192,35 @@ test("help below the verification diagram keeps visual and keyboard order aligne
 });
 
 for (const textSize of ["small", "medium", "large"]) {
-  test(`help fits the header or moves below the diagram with ${textSize} text`, async ({ page }) => {
+  test(`help moves between labels, icons and the diagram with ${textSize} text`, async ({ page }) => {
     await page.goto("/");
     await page.getByRole("combobox", { name: "Text size" }).selectOption(textSize);
     const header = page.locator(".page-header");
     const widths = [
-      { width: 1440, enlarged: false, inToolbar: true },
-      { width: 1280, enlarged: false, inToolbar: textSize !== "large" },
-      { width: 1216, enlarged: false, inToolbar: textSize !== "large" },
-      { width: 1216, enlarged: false, inToolbar: textSize !== "large", font: 'Verdana, "DejaVu Sans", sans-serif' },
-      { width: 1024, enlarged: false, inToolbar: false },
-      { width: 768, enlarged: false, inToolbar: false },
-      { width: 393, enlarged: false, inToolbar: false },
-      { width: 1440, enlarged: true, inToolbar: false },
-      { width: 768, enlarged: true, inToolbar: false },
-      { width: 320, enlarged: true, inToolbar: false },
+      { width: 1440, mode: "labels" },
+      { width: 1016, mode: textSize === "large" ? "icons" : "labels", font: 'Verdana, "DejaVu Sans", sans-serif' },
+      { width: 880, mode: "icons" },
+      { width: 768, mode: textSize === "large" ? "below" : "icons" },
+      { width: 393, mode: "below" },
+      { width: 880, mode: "icons" },
+      { width: 1440, mode: "labels" },
+      { width: 2460, mode: "labels", enlarged: true },
+      { width: 1700, mode: "icons", enlarged: true },
+      { width: 1440, mode: textSize === "small" ? "icons" : "below", enlarged: true },
+      { width: 320, mode: "below", enlarged: true },
+      { width: 1700, mode: "icons", enlarged: true },
+      { width: 2460, mode: "labels", enlarged: true },
+      { width: 1440, mode: "labels" },
     ];
 
-    for (const { width, enlarged, inToolbar, font = "" } of widths) {
+    for (const { width, mode, enlarged = false, font = "" } of widths) {
       await test.step(`at ${width}px with ${enlarged ? 200 : 100}% text${font ? " and a wider font" : ""}`, async () => {
         await page.setViewportSize({ width, height: 900 });
         await page.locator("html").evaluate((root, { enlarged, font }) => {
           root.style.fontSize = enlarged ? "calc(200% * var(--text-scale))" : "";
           root.style.fontFamily = font;
         }, { enlarged, font });
-        const { toolbar, brand, settings, selectors, flow, help, controls, pageWidth } = await header.evaluate(element => {
+        const { toolbar, brand, settings, selectors, flow, help, headingVisible, controls, pageWidth } = await header.evaluate(element => {
           const bounds = (selector: string) => element.querySelector(selector)!.getBoundingClientRect().toJSON();
           return {
             toolbar: bounds(".header-toolbar"),
@@ -223,10 +230,12 @@ for (const textSize of ["small", "medium", "large"]) {
               .map(control => control.getBoundingClientRect().toJSON()),
             flow: bounds(".check-flow"),
             help: bounds(".workflow-help"),
+            headingVisible: element.querySelector(".workflow-help > h2")!.getClientRects().length > 0,
             controls: Array.from(element.querySelectorAll(".workflow-help-trigger"))
-              .filter(control => control.getClientRects().length > 0)
               .map(control => ({
                 ...control.getBoundingClientRect().toJSON(),
+                labelVisible: getComputedStyle(control.querySelector(".workflow-help-label")!).clipPath === "none",
+                iconVisible: control.querySelector("svg")!.getClientRects().length > 0,
                 fits: control.scrollWidth <= control.clientWidth && control.scrollHeight <= control.clientHeight,
               })),
             pageWidth: document.documentElement.scrollWidth,
@@ -235,15 +244,17 @@ for (const textSize of ["small", "medium", "large"]) {
 
         expect(pageWidth).toBe(width);
         expect(controls).toHaveLength(3);
+        expect(headingVisible).toBe(mode === "below");
         for (const control of controls) {
           expect(control.width).toBeGreaterThanOrEqual(44);
           expect(control.height).toBeGreaterThanOrEqual(44);
           expect(control.left).toBeGreaterThanOrEqual(help.left - 0.5);
           expect(control.right).toBeLessThanOrEqual(help.right + 0.5);
           expect(control.fits).toBe(true);
+          expect(control.labelVisible).toBe(mode !== "icons");
         }
 
-        if (inToolbar) {
+        if (mode !== "below") {
           expect(help.top).toBeGreaterThanOrEqual(toolbar.top);
           expect(help.bottom).toBeLessThanOrEqual(toolbar.bottom);
           expect(help.left).toBeGreaterThan(brand.right);
@@ -251,6 +262,8 @@ for (const textSize of ["small", "medium", "large"]) {
           expect(selectors[0].top).toBeCloseTo(selectors[1].top, 0);
           for (const control of controls) {
             expect(control.top + control.height / 2).toBeCloseTo(help.top + help.height / 2, 0);
+            expect(control.iconVisible).toBe(true);
+            if (mode === "icons") expect(control.width).toBeCloseTo(control.height, 0);
           }
         } else {
           expect(help.top).toBeGreaterThanOrEqual(flow.bottom);
@@ -279,18 +292,121 @@ test("toolbar help keeps its tab order and restores focus after the layout chang
   }
   await page.keyboard.press(previous);
   await expect(cli).toBeFocused();
+  await page.setViewportSize({ width: 880, height: 900 });
+  const commandHint = page.getByText("Open the command-line guide", { exact: true });
+  await expect(cli).toBeFocused();
+  await expect(commandHint).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(commandHint).toBeHidden();
+  await expect(cli).toBeFocused();
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "How it works" });
   await expect(dialog.getByRole("tab", { name: "From the command line", exact: true })).toHaveAttribute("aria-selected", "true");
 
-  await page.setViewportSize({ width: 393, height: 852 });
+  await page.setViewportSize({ width: 320, height: 480 });
+  await page.locator("html").evaluate(root => { root.style.fontSize = "200%"; });
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(cli).toBeFocused();
   await expect(cli).toBeInViewport({ ratio: 1 });
+  await expect(cli).toHaveCSS("outline-style", "solid");
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.locator("html").evaluate(root => { root.style.fontSize = ""; });
   await expect(cli).toBeFocused();
+});
+
+test("compact ghost actions show dismissible hover guidance in Day and Night", async ({ page }) => {
+  await page.setViewportSize({ width: 880, height: 900 });
+  await page.goto("/");
+  const group = page.getByRole("region", { name: "How it works", exact: true });
+  const actions = [
+    { control: group.getByRole("button", { name: "Browser guide" }), hint: "Open the browser guide" },
+    { control: group.getByRole("button", { name: "CLI guide" }), hint: "Open the command-line guide" },
+    { control: group.getByRole("link", { name: "Documentation (opens in a new tab)", exact: true }), hint: "Open documentation in a new tab" },
+  ];
+
+  for (const theme of ["day", "night"]) {
+    await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+    for (const { control, hint } of actions) {
+      await page.mouse.move(0, 0);
+      await expect(control).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(control).toHaveCSS("text-decoration-line", "none");
+      await expect(control).toHaveCSS("border-radius", "6px");
+      const tooltip = group.getByText(hint, { exact: true });
+      await expect(tooltip).toBeHidden();
+      await control.hover();
+      await expect(control).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      const hoverColour = await control.evaluate(node => getComputedStyle(node).backgroundColor);
+      await page.mouse.down();
+      const pressedColour = await control.evaluate(node => getComputedStyle(node).backgroundColor);
+      await page.mouse.move(0, 0);
+      await page.mouse.up();
+      expect(pressedColour).not.toBe(hoverColour);
+      await control.hover();
+      await expect(tooltip).toBeVisible();
+      await tooltip.hover();
+      await expect(tooltip).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(tooltip).toBeHidden();
+    }
+  }
+});
+
+test("forced colours keep compact help focus and the tooltip visible", async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 880, height: 900 });
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto("/");
+  test.skip(!await page.evaluate(() => matchMedia("(forced-colors: active)").matches), "Forced colours unavailable in this engine");
+
+  const group = page.getByRole("region", { name: "How it works", exact: true });
+  const guide = group.getByRole("button", { name: "Browser guide" });
+  await page.getByRole("combobox", { name: "Text size" }).focus();
+  await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
+  await expect(guide).toBeFocused();
+  await expect(guide).toHaveCSS("outline-style", "solid");
+  const tooltip = group.getByText("Open the browser guide", { exact: true });
+  await expect(tooltip).toBeVisible();
+  expect(await tooltip.evaluate(node => {
+    const style = getComputedStyle(node);
+    return style.color !== style.backgroundColor && style.borderTopStyle === "solid";
+  })).toBe(true);
+});
+
+test.describe("help with a touch-only pointer", () => {
+  test.use({ hasTouch: true });
+
+  test("keeps labels visible in and below the toolbar", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    test.skip(!await page.evaluate(() => matchMedia("(hover: none)").matches), "Touch-only media unavailable in this engine");
+
+    const help = page.getByRole("region", { name: "How it works", exact: true });
+    const heading = help.getByRole("heading", { name: "How it works" });
+    const labels = help.locator(".workflow-help-label");
+    const diagram = page.getByRole("list", { name: "How a check works" });
+    await expect(labels).toHaveCount(3);
+
+    for (const width of [1440, 880, 393, 880, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const label of await labels.all()) {
+        await expect(label).toHaveCSS("clip-path", "none");
+      }
+      if (width === 1440) {
+        await expect(heading).toBeHidden();
+      } else {
+        await expect(heading).toBeVisible();
+        const [helpBox, flowBox] = await Promise.all([help.boundingBox(), diagram.boundingBox()]);
+        expect(helpBox!.y).toBeGreaterThanOrEqual(flowBox!.y + flowBox!.height);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
+
+    await page.setViewportSize({ width: 880, height: 900 });
+    await help.getByRole("button", { name: "CLI guide" }).tap();
+    await expect(page.getByRole("dialog", { name: "How it works" })
+      .getByRole("tab", { name: "From the command line", selected: true })).toBeVisible();
+  });
 });
 
 test("the command-line tab uses the spare width beside the shorter tab", async ({ page }) => {

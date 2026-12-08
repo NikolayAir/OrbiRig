@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { DocLink } from "./DocLink";
 import { scrollDeltaToReveal } from "./helpSectionScroll";
@@ -54,6 +54,19 @@ function HelpDocumentationLink() {
   );
 }
 
+function HelpAction({ children, tooltip, onEnter }: {
+  children: ReactNode;
+  tooltip: string;
+  onEnter: () => void;
+}) {
+  return (
+    <span className="workflow-help-action" onPointerEnter={onEnter} onFocus={onEnter}>
+      {children}
+      <span className="workflow-help-tooltip" aria-hidden="true">{tooltip}</span>
+    </span>
+  );
+}
+
 function focusOutlineOutset(style: CSSStyleDeclaration) {
   if (style.outlineStyle === "none") return 0;
   return Math.max(0, (parseFloat(style.outlineWidth) || 0) + (parseFloat(style.outlineOffset) || 0));
@@ -77,6 +90,7 @@ function scrollFocusedControlIntoView(scroller: HTMLElement, element: HTMLElemen
 }
 
 export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
+  const actionsRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const openRequested = useRef(false);
   const backdropPress = useRef(false);
@@ -104,6 +118,23 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
   const browserOpened = useRef<{ id: ExpandableSection; top: number } | null>(null);
   const section = help?.section;
   const browserWorkflow = help?.browserWorkflow;
+  const [tooltipDismissed, setTooltipDismissed] = useState(false);
+
+  // Escape also dismisses the tooltip when the pointer is over an unfocused action.
+  useEffect(() => {
+    function dismissTooltip(event: globalThis.KeyboardEvent) {
+      if (event.key === "Escape" && actionsRef.current?.matches(":hover, :focus-within")) {
+        setTooltipDismissed(true);
+      }
+    }
+
+    document.addEventListener("keydown", dismissTooltip, true);
+    return () => document.removeEventListener("keydown", dismissTooltip, true);
+  }, []);
+
+  function allowTooltip() {
+    setTooltipDismissed(false);
+  }
 
   // Only a guide button opens the dialog. A pending scroll-mode change can
   // arrive after the browser has closed it, before the close event is delivered.
@@ -230,6 +261,18 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
     setOpenSection(null);
   }
 
+  function restoreTriggerFocus() {
+    const trigger = help?.trigger;
+    if (!trigger || dialogRef.current?.open) return;
+
+    trigger.focus({ preventScroll: true });
+    const bounds = trigger.getBoundingClientRect();
+    const outline = focusOutlineOutset(getComputedStyle(trigger));
+    if (bounds.top < outline || bounds.bottom > window.innerHeight - outline) {
+      trigger.scrollIntoView({ block: "nearest", behavior: "instant" });
+    }
+  }
+
   function selectHelp(section: HelpSection) {
     setHelp((current) => current === null || current.section === section
       ? current
@@ -302,28 +345,34 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
   return (
     <section className="workflow-help" aria-label="How it works">
       <h2>How it works</h2>
-      <div className="workflow-help-actions">
-        <button
-          type="button"
-          className="workflow-help-trigger"
-          aria-haspopup="dialog"
-          aria-controls="workflow-help-dialog"
-          onClick={(event) => openHelp("browser", event.currentTarget)}
-        >
-          <HelpSectionIcon section="browser" />
-          <span className="workflow-help-label">Browser guide</span>
-        </button>
-        <button
-          type="button"
-          className="workflow-help-trigger"
-          aria-haspopup="dialog"
-          aria-controls="workflow-help-dialog"
-          onClick={(event) => openHelp("cli", event.currentTarget)}
-        >
-          <HelpSectionIcon section="cli" />
-          <span className="workflow-help-label">CLI guide</span>
-        </button>
-        <HelpDocumentationLink />
+      <div ref={actionsRef} className="workflow-help-actions" data-tooltip-dismissed={tooltipDismissed || undefined}>
+        <HelpAction tooltip="Open the browser guide" onEnter={allowTooltip}>
+          <button
+            type="button"
+            className="workflow-help-trigger"
+            aria-haspopup="dialog"
+            aria-controls="workflow-help-dialog"
+            onClick={(event) => openHelp("browser", event.currentTarget)}
+          >
+            <HelpSectionIcon section="browser" />
+            <span className="workflow-help-label">Browser guide</span>
+          </button>
+        </HelpAction>
+        <HelpAction tooltip="Open the command-line guide" onEnter={allowTooltip}>
+          <button
+            type="button"
+            className="workflow-help-trigger"
+            aria-haspopup="dialog"
+            aria-controls="workflow-help-dialog"
+            onClick={(event) => openHelp("cli", event.currentTarget)}
+          >
+            <HelpSectionIcon section="cli" />
+            <span className="workflow-help-label">CLI guide</span>
+          </button>
+        </HelpAction>
+        <HelpAction tooltip="Open documentation in a new tab" onEnter={allowTooltip}>
+          <HelpDocumentationLink />
+        </HelpAction>
       </div>
       <dialog
         ref={dialogRef}
@@ -340,7 +389,7 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
             scrollFocusedControlIntoView(dialogRef.current, event.target);
           }
         }}
-        onClose={() => help?.trigger.focus({ preventScroll: true })}
+        onClose={restoreTriggerFocus}
         onPointerDown={(event) => {
           // A selection can start inside but produce a click outside on release.
           const bounds = event.currentTarget.getBoundingClientRect();

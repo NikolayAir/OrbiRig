@@ -130,7 +130,7 @@ Results and request errors usually receive keyboard focus and are brought into v
 
 ## Help in the interface
 
-On wide layouts, **Browser guide**, **CLI guide** and **Documentation** sit in the header beside the appearance controls. When there is less room, the actions appear under **How it works** below the verification diagram. **Documentation** opens the guide index in a new tab.
+On wide layouts, **Browser guide**, **CLI guide** and **Documentation** sit in the header beside the appearance controls. When there is room for icons alone, hover over an icon or focus it with Tab to see its action. On narrower layouts, the labelled actions appear under **How it works** below the verification diagram. Touch layouts keep visible labels. **Documentation** opens the guide index in a new tab.
 
 - **In the browser** gives steps for the selected workflow. Under **Verify observation**, **When a command returns no result (Python API example)** describes a [local Python run](stateful-target.md#simulate-a-response-failure-after-state-commit) where the program saves a change before a collection error.
 - **From the command line** covers [CLI setup](cli.md), a command you can run and the expected output. **Understanding CLI results and exit codes** explains the return codes. **Verify a C#/.NET program (optional)** explains the outcomes of a [local .NET run](dotnet-stateful-target.md).
