@@ -18,7 +18,7 @@ The command scenarios describe a simplified, non-operational spacecraft with two
 
 ## Quick start
 
-### Try it in the browser
+### Verify a command result in the browser
 
 The hosted interface runs on Render's free plan. After 15 minutes of inactivity, the service spins down, so the next visit may take about a minute to load.
 
@@ -70,10 +70,10 @@ For the available profiles and how to read their results, see the [Simulation La
 
 Install [Git](https://git-scm.com/downloads) and [uv](https://docs.astral.sh/uv/getting-started/installation/), which can use an installed Python 3.12–3.15 interpreter or download one if needed.
 
-In a terminal, clone the repository, install OrbiRig and verify the included observation file.
+In a terminal, clone the repository at v0.13.0, install OrbiRig and verify the included observation file.
 
 ```bash
-git clone https://github.com/NikolayAir/OrbiRig.git
+git clone --branch v0.13.0 https://github.com/NikolayAir/OrbiRig.git
 cd OrbiRig
 uv sync --locked
 uv run --no-sync orbirig verify-observation docs/examples/nominal-to-safe.json \
@@ -167,12 +167,6 @@ The [Python stateful target](docs/stateful-target.md) and optional [C#/.NET 10 t
 ## Releases and support
 
 See [GitHub Releases](https://github.com/NikolayAir/OrbiRig/releases) for release notes. Read the documentation at the matching tag for your version.
-
-For the examples in v0.13.0, clone the matching tag and continue the quick start from `cd OrbiRig`.
-
-```bash
-git clone --branch v0.13.0 https://github.com/NikolayAir/OrbiRig.git
-```
 
 Use [GitHub Issues](https://github.com/NikolayAir/OrbiRig/issues) for questions and reproducible bugs. Follow [SECURITY.md](SECURITY.md) to report suspected vulnerabilities privately.
 
