@@ -99,3 +99,32 @@ identified explicitly.
 These results describe the recorded observations and their internal
 consistency. The command records and pointing intervals provide context for
 reviewing changes in current.
+
+## Save and recheck an investigation
+
+The installed Python package can generate and reopen investigation JSON
+offline. The saved file contains the observations, their source, analysis
+settings and results. Its document type is `mars_express_investigation`.
+The file format and analysis rules each have their own version.
+
+```python
+from pathlib import Path
+
+from orbirig.mars_express.evidence import example_evidence, inspect_investigation
+
+saved_file = Path("mars-express-investigation.json")
+saved_file.write_bytes(example_evidence())
+reopened = inspect_investigation(saved_file.read_bytes())
+```
+
+On reopening, Python validates the file and calculates the SHA-256 of the
+canonical snapshot JSON. It recalculates the findings and statistics from
+the embedded observations and checks the entire saved document against the
+rebuilt result. Valid evidence can contain inconsistent or incomplete
+observations. Malformed files and results that disagree with the recalculation
+raise `InvestigationEvidenceError`.
+
+The `matches_bundled_snapshot` field reports a separate comparison between the
+recomputed SHA-256 and the packaged checksum. A match identifies the bundled
+observations by content. The [data notice](../src/orbirig/mars_express/data/LICENCE.txt)
+and archive checks describe where those observations came from.
