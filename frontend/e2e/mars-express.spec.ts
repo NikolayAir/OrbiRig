@@ -154,6 +154,21 @@ test("keeps the recorded case through invalid files and a transport error", asyn
   await expect(panel.getByRole("heading", { name: "15 April 2009 UTC" })).toBeVisible();
 });
 
+test("aligns the three timelines on the same UTC scale", async ({ page }) => {
+  const { panel } = await openCase(page);
+  const timeline = panel.getByRole("group", { name: "Synchronised timeline in UTC" });
+  const plots = timeline.getByRole("img");
+  await expect(plots).toHaveCount(3);
+  const bounds = await plots.evaluateAll(elements => elements.map(element => {
+    const { left, right } = element.getBoundingClientRect();
+    return { left, right };
+  }));
+  for (const { left, right } of bounds.slice(1)) {
+    expect(left).toBeCloseTo(bounds[0].left, 1);
+    expect(right).toBeCloseTo(bounds[0].right, 1);
+  }
+});
+
 test("cancels delayed requests explicitly and when leaving the investigation", async ({ page }) => {
   const { panel } = await openCase(page);
   const channel = panel.getByRole("combobox", { name: "Thermal current channel" });

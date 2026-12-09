@@ -1,0 +1,148 @@
+import { useMemo } from "react";
+
+import type { Eclipse, Investigation, Sample, Span } from "./api";
+import { numberText, utcTime } from "./format";
+
+const WIDTH = 800;
+const HEIGHT = 110;
+const OPERATIONS_HEIGHT = 42;
+const ANGLES = ["Panel normal", "Body X", "Body Y", "Body Z"];
+function pathFor(
+  rows: readonly Sample[], column: number, domain: Span, bounds: Span, gaps: ReadonlySet<number>,
+) {
+  const [start, end] = domain;
+  const [min, max] = bounds;
+  let previous = false;
+  const path = [];
+  for (const row of rows) {
+    const value = row[column];
+    if (row[0] < start) continue;
+    if (row[0] >= end) break;
+    if (value === null || value === undefined) {
+      previous = false;
+      continue;
+    }
+    const x = (row[0] - start) / (end - start) * WIDTH;
+    const y = HEIGHT - 3 - (value - min) / (max - min) * (HEIGHT - 6);
+    const point = x.toFixed(2) + " " + y.toFixed(2);
+    // A round cap shows a lone measurement even when neither neighbour is observed.
+    path.push(previous && !gaps.has(row[0]) ? "L" + point : "M" + point + "h0");
+    previous = true;
+  }
+  return path.join(" ");
+}
+
+interface Props {
+  investigation: Investigation;
+  domain: Span;
+  channelIndex: number;
+}
+
+export function TelemetryPlots({ investigation, domain, channelIndex }: Props) {
+  const { snapshot, results } = investigation;
+  const { coverage, eclipses } = results;
+  const [start, end] = domain;
+  const channel = snapshot.source.channels[channelIndex].id;
+  const scale = (time: number) => (time - start) / (end - start) * WIDTH;
+
+  const currentPlot = useMemo(() => {
+    let min = 0;
+    let max = 0.1;
+    for (const row of snapshot.currents) {
+      const value = row[channelIndex + 1];
+      if (value != null) {
+        min = Math.min(min, value);
+        max = Math.max(max, value);
+      }
+    }
+    const bounds: Span = [min, max];
+    return {
+      bounds,
+      path: pathFor(snapshot.currents, channelIndex + 1, domain, bounds,
+        new Set(coverage.current_gaps_ms.map(gap => gap[1]))),
+    };
+  }, [channelIndex, coverage.current_gaps_ms, domain, snapshot.currents]);
+
+  const anglePaths = useMemo(() => {
+    const gaps = new Set(coverage.angle_gaps_ms.map(gap => gap[1]));
+    return ANGLES.map((_, index) => pathFor(snapshot.angles, index + 1, domain, [0, 180], gaps));
+  }, [coverage.angle_gaps_ms, domain, snapshot.angles]);
+
+  function spanRect(span: Span, className: string, key: string, height = HEIGHT, y = 0) {
+    const left = Math.max(start, span[0]);
+    const right = Math.min(end, span[1]);
+    return left < right ? <rect key={key} className={className} x={scale(left)} y={y}
+      width={scale(right) - scale(left)} height={height} /> : null;
+  }
+
+  function eclipseBands(eclipse: Eclipse, height = HEIGHT) {
+    return [
+      spanRect(eclipse.penumbra_ms, "mars-penumbra", "p" + eclipse.penumbra_ms[0], height),
+      ...eclipse.umbra_ms.map(span => spanRect(span, "mars-umbra", "u" + span[0], height)),
+    ];
+  }
+
+  function eventMarks(events: Investigation["snapshot"]["events"], y: number) {
+    return events.filter(([time]) => start <= time && time < end)
+      .map(([time]) => "M" + scale(time).toFixed(2) + " " + y + "v8").join("");
+  }
+
+  function times() {
+    return [start, (start + end) / 2, end].map(time => (
+      <span key={time}>{time === snapshot.window_ms[1] && start === snapshot.window_ms[0] ? "24:00" : utcTime(time, "minute")}</span>
+    ));
+  }
+
+  return (
+    <div className="mars-plots" role="group" aria-label="Synchronised timeline in UTC">
+      <div className="mars-legend">
+        <span><i className="mars-penumbra" /> Penumbra</span>
+        <span><i className="mars-umbra" /> Umbra</span>
+        <span><i className="mars-gap" /> Data gap</span>
+      </div>
+      <figure className="mars-panel">
+        <figcaption><strong>{channel} current</strong>
+          <small>{numberText(currentPlot.bounds[0], 3)} to {numberText(currentPlot.bounds[1], 3)} A</small>
+        </figcaption>
+        <svg viewBox={"0 0 " + WIDTH + " " + HEIGHT} preserveAspectRatio="none"
+          role="img" aria-label={channel + " current chart in amperes"}>
+          {eclipses.flatMap(eclipse => eclipseBands(eclipse))}
+          {coverage.current_gaps_ms.map(gap => spanRect(gap, "mars-gap", "c" + gap[0]))}
+          <path className="mars-grid" d="M0 27.5h800M0 55h800M0 82.5h800" />
+          <path className="mars-trace" d={currentPlot.path} />
+        </svg>
+      </figure>
+      <figure className="mars-panel">
+        <figcaption><strong>Solar aspect angles</strong><small>0 to 180°</small></figcaption>
+        <svg viewBox={"0 0 " + WIDTH + " " + HEIGHT} preserveAspectRatio="none"
+          role="img" aria-label="Solar panel and spacecraft-axis angles in degrees">
+          {eclipses.flatMap(eclipse => eclipseBands(eclipse))}
+          {coverage.angle_gaps_ms.map(gap => spanRect(gap, "mars-gap", "a" + gap[0]))}
+          <path className="mars-grid" d="M0 27.5h800M0 55h800M0 82.5h800" />
+          {anglePaths.map((path, index) => <path key={ANGLES[index]} className={"mars-trace mars-angle-" + index} d={path} />)}
+        </svg>
+        <div className="mars-legend" aria-label="Angle legend">
+          {ANGLES.map((angle, index) => <span key={angle}><i className={"mars-angle-" + index} /> {angle}</span>)}
+        </div>
+      </figure>
+      <figure className="mars-panel mars-operations-plot">
+        <figcaption><strong>Operations and events</strong><small>Shared time axis · UTC</small></figcaption>
+        <div className="mars-operations-tracks">
+          <div className="mars-track-labels" aria-hidden="true"><span>Pointing</span><span>Commands</span><span>Events</span></div>
+          <div>
+            <svg viewBox={"0 0 " + WIDTH + " " + OPERATIONS_HEIGHT} preserveAspectRatio="none" role="img"
+              aria-label="Pointing intervals, command entries and flight events">
+              {eclipses.flatMap(eclipse => eclipseBands(eclipse, OPERATIONS_HEIGHT))}
+              {snapshot.pointings.map(([a, b, label], index) => (
+                spanRect([a, b], "mars-pointing mars-pointing-" + (label === "EARTH" ? "earth" : "other"), "ftl" + index, 7, 4)
+              ))}
+              <path className="mars-commands" d={eventMarks(snapshot.commands, 17)} />
+              <path className="mars-events" d={eventMarks(snapshot.events, 30)} />
+            </svg>
+            <div className="mars-x-ticks">{times()}</div>
+          </div>
+        </div>
+      </figure>
+    </div>
+  );
+}

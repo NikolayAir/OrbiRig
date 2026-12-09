@@ -1,18 +1,13 @@
-import { useId, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 
 import { DocLink } from "../DocLink";
-import type { Eclipse, Investigation, Phase } from "./api";
-import { utcTime } from "./format";
+import type { Eclipse, Investigation, Phase, Span } from "./api";
+import { numberText, utcTime } from "./format";
+import { TelemetryPlots } from "./TelemetryPlots";
 
 const PHASES: readonly [Phase, string][] = [
   ["before", "Before penumbra"], ["umbra", "Full shadow"], ["after", "After penumbra"],
 ];
-
-function numberText(value: number | null | undefined, digits = 4) {
-  if (value == null) return "Unavailable";
-  if (value !== 0 && Math.abs(value) < 10 ** -digits) return value.toExponential(3);
-  return value.toLocaleString("en-GB", { maximumFractionDigits: digits });
-}
 
 function dateLabel(start: number) {
   return new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" }).format(start);
@@ -143,6 +138,12 @@ function CaseHeader({ document, channelIndex, onChannelChange }: {
   );
 }
 
+function viewDomain(eclipse: Eclipse | undefined, document: Investigation): Span {
+  if (!eclipse) return document.snapshot.window_ms;
+  const margin = document.configuration.before_and_after_ms;
+  return [eclipse.penumbra_ms[0] - margin, eclipse.penumbra_ms[1] + margin];
+}
+
 export function InvestigationResult({ document }: { document: Investigation }) {
   const { snapshot, results: { eclipses } } = document;
   const [eclipseIndex, setEclipseIndex] = useState<number | null>(null);
@@ -150,6 +151,7 @@ export function InvestigationResult({ document }: { document: Investigation }) {
   const viewControls = useRef<HTMLDivElement>(null);
   const eclipse = eclipseIndex === null ? undefined : eclipses[eclipseIndex];
   const channel = snapshot.source.channels[channelIndex].id;
+  const domain = useMemo(() => viewDomain(eclipse, document), [eclipse, document]);
 
   return (
     <div className="mars-case">
@@ -173,6 +175,7 @@ export function InvestigationResult({ document }: { document: Investigation }) {
             viewControls.current?.querySelectorAll("button")[index + 1]?.focus();
           }} />}
       </section>
+      <TelemetryPlots investigation={document} domain={domain} channelIndex={channelIndex} />
       <SourceDetails document={document} />
     </div>
   );
