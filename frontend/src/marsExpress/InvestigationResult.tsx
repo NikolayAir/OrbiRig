@@ -88,7 +88,7 @@ function eclipseDurationNote(ltdataMinutes: number | null, eclipses: readonly Ec
   const durations = eclipses.map(({ penumbra_ms: [start, end] }) => numberText((end - start) / 60_000, 3));
   return ltdata + (durations.length
     ? " The Mars penumbrae in EVTF last " + DURATION_LIST.format(durations) + " min."
-    : " EVTF has no Mars penumbra on this day.");
+    : " No complete Mars penumbra interval is available in EVTF for this day.");
 }
 
 function SourceDetails({ document }: { document: Investigation }) {

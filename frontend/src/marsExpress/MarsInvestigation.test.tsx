@@ -100,6 +100,32 @@ describe("MarsInvestigation", () => {
     expect(screen.getByText("Differs from the bundled snapshot")).toBeTruthy();
   });
 
+  it("reports an incomplete penumbra interval when reopening an investigation", async () => {
+    const example = investigation(false);
+    const incomplete = {
+      ...example,
+      snapshot: { ...example.snapshot, events: [[DAY_MS + 42 * MINUTE_MS, "MAR_PENUMBRA_START"]] },
+      results: {
+        ...example.results,
+        eclipses: [],
+        eclipse_check: {
+          status: "insufficient", paired_phases: 0,
+          issues: [{ status: "insufficient", code: "ending_boundary_missing", marker_indices: [0] }],
+        },
+        daily_eclipse_context: { ...example.results.daily_eclipse_context, evtf_mars_penumbra_ms_in_day: 0 },
+      },
+    };
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(JSON.stringify(incomplete))));
+    render(<MarsInvestigation active />);
+    fireEvent.change(screen.getByLabelText("Investigation file"), {
+      target: { files: [new File([JSON.stringify(incomplete)], "incomplete.json")] },
+    });
+
+    await screen.findByText("Investigation evidence rechecked.");
+    fireEvent.click(screen.getByText("Source and licence", { exact: true }));
+    expect(screen.getByText(/No complete Mars penumbra interval is available in EVTF for this day\./)).toBeVisible();
+  });
+
   it("lists each full-shadow interval separately", async () => {
     const example = investigation(false);
     const first = example.results.eclipses[0];
