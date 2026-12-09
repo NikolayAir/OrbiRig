@@ -1,0 +1,126 @@
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { MarsInvestigation } from "./MarsInvestigation";
+
+const DAY_MS = 1_239_753_600_000;
+const MINUTE_MS = 60_000;
+const CHANNELS = ["NPWD2372", "NPWD2721", "NPWD2771"];
+
+function phase(start: number, end: number) {
+  const stats = { count: 1, mean_a: 0.2, median_a: 0.2, min_a: 0.2, max_a: 0.2 };
+  return {
+    windows_ms: [[start, end]], rows: 1, coverage: "observed",
+    channels: Object.fromEntries(CHANNELS.map(channel => [channel, stats])),
+  };
+}
+
+function eclipse(start: number, durationMs: number, firstMarker: number) {
+  const end = start + durationMs;
+  return {
+    penumbra_ms: [start, end], penumbra_markers: [firstMarker, firstMarker + 3],
+    umbra_ms: [[start + MINUTE_MS, end - MINUTE_MS]], umbra_markers: [[firstMarker + 1, firstMarker + 2]],
+    pointing_at_entry: [],
+    before: phase(start - 10 * MINUTE_MS, start),
+    umbra: phase(start + MINUTE_MS, end - MINUTE_MS),
+    after: phase(end, end + 10 * MINUTE_MS),
+  };
+}
+
+// The component displays the returned statistics. The browser test checks
+// the observations and results from FastAPI.
+function investigation(matchesBundledSnapshot: boolean) {
+  const first = DAY_MS + 42 * MINUTE_MS;
+  const second = DAY_MS + 456 * MINUTE_MS;
+  return {
+    schema_version: 1, document_type: "mars_express_investigation", analysis_version: 1,
+    matches_bundled_snapshot: matchesBundledSnapshot, snapshot_sha256: "a".repeat(64),
+    configuration: { before_and_after_ms: 10 * MINUTE_MS, nearest_angle_ms: 30_000, display_gap_after_ms: 70_000 },
+    snapshot: {
+      window_ms: [DAY_MS, DAY_MS + 1440 * MINUTE_MS],
+      source: {
+        mission: "Mars Express", dataset: "Mars Express Power Challenge dataset", version: "1.0.0",
+        doi: "10.5281/zenodo.6327379", attribution: "Marcus Märtens and Dario Izzo, European Space Agency (ESA)",
+        licence: "https://creativecommons.org/licenses/by/4.0/", changes: "UTC window and channel selection.",
+        channels: CHANNELS.map(id => ({ id, unit: "A", group: "AEXT" })),
+        archive: { name: "mars-express-power-3years.zip", publisher_md5: "0".repeat(32), sha256: "1".repeat(64) },
+        members: { power: "power.csv" },
+      },
+      currents: [[first, 0.1, 0.2, 0.3]],
+      angles: [[first, 90, 0, 90, 90]],
+      events: [first, second].flatMap(start => [
+        "MAR_PENUMBRA_START", "MAR_UMBRA_START", "MAR_UMBRA_END", "MAR_PENUMBRA_END",
+      ].map((label, index) => [start + index, label])),
+      commands: [],
+      pointings: [],
+    },
+    results: {
+      eclipses: [eclipse(first, 2_404_000, 0), eclipse(second, 2_394_000, 4)],
+      eclipse_check: { status: "consistent", paired_phases: 4, issues: [] },
+      geometry: {
+        status: "consistent", evaluated: 1, supported_at_ms: first, missing_ms: [], inconsistent_ms: [],
+        out_of_range_ms: [], panel_missing_ms: [], panel_out_of_range_ms: [],
+      },
+      coverage: {
+        day_current_rows: 1, day_angle_rows: 1, matched_current_rows: 1, largest_offset_ms: 0,
+        alignment: [[first, first, 0]], current_gaps_ms: [], angle_gaps_ms: [],
+      },
+      daily_eclipse_context: { ltdata_minutes: 40.0666666666667, evtf_mars_penumbra_ms_in_day: 4_798_000 },
+    },
+  };
+}
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe("MarsInvestigation", () => {
+  it.each([
+    ["a missing eclipse record", [null]],
+    ["a marker reference outside the event list", [eclipse(DAY_MS, 2_404_000, 99)]],
+  ])("rejects %s and keeps the open investigation", async (_, eclipses) => {
+    const valid = investigation(true);
+    const incompatible = { ...valid, results: { ...valid.results, eclipses } };
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify(valid)))
+      .mockResolvedValueOnce(new Response(JSON.stringify(incompatible))));
+    render(<MarsInvestigation active />);
+    const open = screen.getByRole("button", { name: "Open recorded case" });
+    fireEvent.click(open);
+    await screen.findByRole("heading", { name: "15 April 2009 UTC" });
+
+    fireEvent.click(open);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("The investigation uses an unsupported format.");
+    expect(screen.getByRole("heading", { name: "15 April 2009 UTC" })).toBeVisible();
+  });
+
+  it("keeps the previous investigation when a reply arrives after switching workflows", async () => {
+    const original = investigation(true);
+    const replacement = investigation(false);
+    let reply: (response: Response) => void = () => { throw new Error("Request not started"); };
+    const fetch = vi.fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify(original)))
+      .mockImplementationOnce(() => new Promise(resolve => { reply = resolve; }));
+    vi.stubGlobal("fetch", fetch);
+    const { rerender } = render(<MarsInvestigation active />);
+    fireEvent.click(screen.getByRole("button", { name: "Open recorded case" }));
+    await screen.findByRole("heading", { name: "15 April 2009 UTC" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Reload recorded case" }));
+    expect(screen.getByRole("button", { name: "Cancel request" })).toBeVisible();
+    const signal = fetch.mock.calls[1][1]?.signal;
+    expect(signal?.aborted).toBe(false);
+    rerender(<MarsInvestigation active={false} />);
+    expect(signal?.aborted).toBe(true);
+
+    await act(async () => { reply(new Response(JSON.stringify(replacement))); });
+    rerender(<MarsInvestigation active />);
+    expect(screen.getByRole("status")).toHaveTextContent("Opening cancelled. The previous investigation is still available.");
+    expect(screen.getByRole("heading", { name: "15 April 2009 UTC" })).toBeVisible();
+    expect(screen.queryByText(/differ from the bundled ESA excerpt/)).not.toBeInTheDocument();
+  });
+
+});

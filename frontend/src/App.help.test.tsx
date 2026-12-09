@@ -179,10 +179,12 @@ describe("App help", () => {
     for (const [key, name] of [
       ["ArrowRight", "Inspect evidence"],
       ["ArrowRight", "Simulation Lab"],
+      ["ArrowRight", "Telemetry investigation"],
       ["ArrowRight", "Verify observation"],
+      ["ArrowLeft", "Telemetry investigation"],
       ["ArrowLeft", "Simulation Lab"],
       ["ArrowLeft", "Inspect evidence"],
-      ["End", "Simulation Lab"],
+      ["End", "Telemetry investigation"],
       ["Home", "Verify observation"],
       ["ArrowRight", "Inspect evidence"],
     ]) {

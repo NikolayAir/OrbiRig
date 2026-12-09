@@ -233,6 +233,20 @@ export function SimulationHelpContent() {
   );
 }
 
+export function TelemetryHelpContent() {
+  return (
+    <>
+      <ol>
+        <li>
+          In <strong>Telemetry investigation</strong>, choose <strong>Open recorded case</strong> to load the
+          Mars Express observations for 15 April 2009 UTC.
+        </li>
+      </ol>
+      <p><DocLink href={LINKS.marsExpress}>Mars Express data and analysis guide</DocLink></p>
+    </>
+  );
+}
+
 export function CommandLineHelpContent(props: HelpContentProps) {
   return (
     <>

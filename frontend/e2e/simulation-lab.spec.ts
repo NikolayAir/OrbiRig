@@ -639,9 +639,9 @@ for (const scale of [100, 200]) {
     ...[320, 375, 393, 440, 640].map(width => ({ width, height: 852, columns: 1 })),
     { width: 641, height: 900, columns: 2 },
     ...(scale === 100
-      ? [{ width: 1024, height: 1366, columns: 3 }, { width: 1440, height: 900, columns: 3 }]
-      : [{ width: 1440, height: 900, columns: 2 }, { width: 1920, height: 900, columns: 3 }]),
-    // The final resize checks the return from three columns to two.
+      ? [{ width: 1024, height: 1366, columns: 4 }, { width: 1440, height: 900, columns: 4 }]
+      : [{ width: 1440, height: 900, columns: 2 }, { width: 1920, height: 900, columns: 4 }]),
+    // The final resize checks the return from four columns to two.
     { width: 768, height: 1024, columns: 2 },
   ];
 
@@ -669,15 +669,16 @@ for (const scale of [100, 200]) {
           const firstRow = choices.filter(choice => Math.abs(choice.top - choices[0].top) < 1);
           expect(firstRow).toHaveLength(columns);
           expect(lab.introAboveControls).toBe(true);
-          if (columns < 3) {
-            expect(choices[2].left).toBeCloseTo(firstRow[0].left, 1);
-            expect(choices[2].right).toBeCloseTo(firstRow.at(-1)!.right, 1);
+          for (const [index, choice] of choices.entries()) {
+            expect(choice.left).toBeCloseTo(firstRow[index % columns].left, 1);
+            expect(choice.width).toBeCloseTo(firstRow[0].width, 0);
+          }
+          if (columns < 4) {
             expect(lab.rowPosition).toBe("absolute");
             expect(lab.rowClip).not.toBe("auto");
             expect(lab.rowHeight).toBeLessThanOrEqual(1);
             expect(lab.introTop).toBeCloseTo(lab.contentTop, 1);
           } else {
-            for (const choice of choices) expect(choice.width).toBeCloseTo(choices[0].width, 0);
             expect(lab.rowClip).toBe("auto");
             expect(lab.introTop).toBeGreaterThan(lab.contentTop);
           }
@@ -687,7 +688,7 @@ for (const scale of [100, 200]) {
           await verifyChoice.click();
           const verification = await workflowPanelLayout(page.getByRole("region", { name: "Verify observation" }));
           expect(lab.frame).toEqual(verification.frame);
-          if (columns === 3) {
+          if (columns === 4) {
             expect(lab.headingInset).toBeCloseTo(verification.headingInset, 1);
             expect(lab.headingSize).toBe(verification.headingSize);
             expect(lab.divider).toBeCloseTo(verification.divider, 1);
@@ -798,6 +799,9 @@ test("keeps Lab controls usable with enlarged text and exposes help by keyboard"
   const inspectTab = page.getByRole("tab", { name: "Inspect evidence" });
   await expect(inspectTab).toBeFocused();
   await inspectTab.press("End");
+  const telemetryTab = page.getByRole("tab", { name: "Telemetry investigation" });
+  await expect(telemetryTab).toBeFocused();
+  await telemetryTab.press("ArrowLeft");
   await expect(labTab).toBeFocused();
   const guidance = page.getByRole("tabpanel", { name: "Simulation Lab" });
   await expect(guidance).toContainText("Run simulation for a normal run");
