@@ -235,9 +235,15 @@ describe("MarsInvestigation", () => {
   it("displays returned findings and unavailable statistics as part of the investigation", async () => {
     const example = investigation(false);
     const [first, ...others] = example.results.eclipses;
+    const [angleTime] = example.snapshot.angles[0];
+    const laterAngleTimes = [angleTime + MINUTE_MS, angleTime + 2 * MINUTE_MS];
     const unavailable = { count: 0, mean_a: null, median_a: null, min_a: null, max_a: null };
     const reopened = {
       ...example,
+      snapshot: {
+        ...example.snapshot,
+        angles: [[angleTime, 90, 0, 0, 0], ...laterAngleTimes.map(time => [time, 90, -1, 90, 90])],
+      },
       results: {
         ...example.results,
         eclipses: [{ ...first, umbra: {
@@ -247,7 +253,11 @@ describe("MarsInvestigation", () => {
           ...example.results.eclipse_check, status: "insufficient",
           issues: [{ status: "insufficient", code: "ending_boundary_missing", marker_indices: [0] }],
         },
-        geometry: { ...example.results.geometry, status: "inconsistent", inconsistent_ms: [DAY_MS + 42 * MINUTE_MS] },
+        geometry: {
+          ...example.results.geometry, status: "inconsistent",
+          inconsistent_ms: [angleTime], out_of_range_ms: laterAngleTimes,
+        },
+        coverage: { ...example.results.coverage, day_angle_rows: 3 },
       },
     };
     vi.stubGlobal("fetch", vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(new Response(JSON.stringify(reopened))));
@@ -263,5 +273,8 @@ describe("MarsInvestigation", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Eclipse 1/ }));
     expect(screen.getByText(/partial coverage/)).toBeVisible();
     expect(screen.getByText("Statistics unavailable")).toBeVisible();
+    expect(screen.getByText("Observations checked for a geometrically consistent Sun direction · 1")).toBeVisible();
+    expect(screen.getByText("Axis observations with an angle outside 0–180° · 2")).toBeVisible();
+    expect(screen.getByText("Axis observations that fail the geometry check · 1")).toBeVisible();
   });
 });

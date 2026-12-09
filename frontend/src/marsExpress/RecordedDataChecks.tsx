@@ -23,7 +23,8 @@ export function RecordedDataChecks({ document, onShowSource, onInspectEvent }: {
 }) {
   const { snapshot, configuration, results: { geometry, coverage, eclipse_check: eclipseCheck } } = document;
   const supportingAngleTime = geometry.supported_at_ms;
-  const axisProblems = geometry.inconsistent_ms.length + geometry.out_of_range_ms.length;
+  const axesOutOfRange = geometry.out_of_range_ms.length;
+  const axesInconsistent = geometry.inconsistent_ms.length;
   const panelProblems = geometry.panel_out_of_range_ms.length + geometry.panel_missing_ms.length;
   const dayGaps = coverage.current_gaps_ms.filter(
     ([start, end]) => start < snapshot.window_ms[1] && end > snapshot.window_ms[0],
@@ -51,9 +52,11 @@ export function RecordedDataChecks({ document, onShowSource, onInspectEvent }: {
         <div className="mars-phase">
           <h5>Spacecraft-axis angles</h5>
           <p className="mars-status" data-status={geometry.status}>{CHECK_LABELS[geometry.status]}</p>
-          <p>{numberText(geometry.evaluated)} observations checked for a geometrically consistent Sun direction.</p>
-          {geometry.missing_ms.length > 0 && <p>{geometry.missing_ms.length} axis observations incomplete.</p>}
-          {axisProblems > 0 && <p>{axisProblems} axis observations inconsistent.</p>}
+          <p>Observations checked for a geometrically consistent Sun direction · {numberText(geometry.evaluated)}</p>
+          {geometry.missing_ms.length > 0 &&
+            <p>Incomplete axis observations · {numberText(geometry.missing_ms.length)}</p>}
+          {axesOutOfRange > 0 && <p>Axis observations with an angle outside 0–180° · {numberText(axesOutOfRange)}</p>}
+          {axesInconsistent > 0 && <p>Axis observations that fail the geometry check · {numberText(axesInconsistent)}</p>}
           {panelProblems > 0 && <p>{panelProblems} panel angles missing or outside 0–180°.</p>}
           {supportingAngleTime !== null && <button type="button" className="mars-text-button"
             onClick={() => onShowSource({ kind: "angle", time: supportingAngleTime }, true)}>
