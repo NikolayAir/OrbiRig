@@ -154,14 +154,16 @@
   font-size: 0.82rem;
 }
 
-.mars-legend i {
-  display: inline-block;
-  vertical-align: middle;
+.mars-legend svg {
+  display: block;
   width: 0.9rem;
   height: 0.45rem;
-  border: 1px solid var(--line);
-  background: var(--series-colour, var(--surface));
+  stroke: var(--line);
   flex: none;
+}
+
+.mars-legend .mars-angle-swatch {
+  width: 1.5rem;
 }
 
 .mars-legend > span {
@@ -191,7 +193,8 @@
   overflow-wrap: normal;
 }
 
-.mars-panel svg {
+.mars-panel > svg,
+.mars-operations-tracks svg {
   display: block;
   width: 100%;
   height: 6rem;
@@ -212,17 +215,14 @@
 
 .mars-penumbra {
   fill: var(--mars-penumbra-fill);
-  --series-colour: var(--mars-penumbra-fill);
 }
 
 .mars-umbra {
   fill: var(--mars-umbra-fill);
-  --series-colour: var(--mars-umbra-fill);
 }
 
 .mars-gap {
   fill: var(--mars-gap-fill);
-  --series-colour: var(--mars-gap-fill);
 }
 
 .mars-grid,
@@ -515,7 +515,7 @@
 
 @media (forced-colors: active) {
   .mars-penumbra { fill: Canvas; stroke: GrayText; }
-  .mars-umbra { fill: Highlight; }
+  .mars-umbra { fill: Highlight; fill-opacity: 0.25; stroke: Highlight; }
   .mars-gap { fill: Canvas; stroke: CanvasText; stroke-dasharray: 4 3; }
   .mars-trace { stroke: CanvasText; }
   .mars-cursor { stroke: LinkText; }

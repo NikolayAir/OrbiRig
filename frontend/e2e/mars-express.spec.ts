@@ -1,4 +1,4 @@
-import { expect, test, type Download, type Page } from "@playwright/test";
+import { expect, test, type Download, type Locator, type Page } from "@playwright/test";
 import { wordsSplitAcrossLines } from "./text-layout-support";
 
 const EXAMPLE = "/api/telemetry/mars-express/example";
@@ -198,6 +198,38 @@ test("follows eclipse markers and geometry findings to their source records", as
   await expect(source.getByText("2009-04-15 00:06:49.000 UTC", { exact: true })).toBeVisible();
   await expect(source.getByText("ASSSF06A0", { exact: true })).toBeVisible();
   await expect(source.locator("dd").filter({ hasText: /INERTIAL.*2009-04-14.*2009-04-15/ })).toBeVisible();
+});
+
+test("keeps the timeline legend distinguishable in forced colours", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  const { panel } = await openCase(page);
+  test.skip(!await page.evaluate(() => matchMedia("(forced-colors: active)").matches),
+    "This browser does not emulate forced colours");
+  const timeline = panel.getByRole("group", { name: "Synchronised timeline in UTC" });
+  const current = timeline.getByRole("img", { name: /current chart in amperes/ });
+  const angles = timeline.getByRole("img", { name: "Solar panel and spacecraft-axis angles in degrees" });
+  const bands = timeline.locator(".mars-legend").first();
+  const angleLegend = timeline.locator('[aria-label="Angle legend"]');
+  const paint = (symbol: Locator) => symbol.evaluate(element => {
+    const { fill, fillOpacity, stroke, strokeDasharray } = getComputedStyle(element);
+    return [fill, fillOpacity, stroke, strokeDasharray].join("/");
+  });
+
+  const bandStyles = [];
+  for (const phase of ["penumbra", "umbra", "gap"]) {
+    const style = await paint(bands.locator(`rect.mars-${phase}`));
+    expect(style).toBe(await paint(current.locator(`.mars-${phase}`).first()));
+    bandStyles.push(style);
+  }
+  expect(new Set(bandStyles).size).toBe(3);
+
+  const angleStyles = [];
+  for (let index = 0; index < 4; index += 1) {
+    const style = await paint(angleLegend.locator(`line.mars-angle-${index}`));
+    expect(style).toBe(await paint(angles.locator(`.mars-angle-${index}`)));
+    angleStyles.push(style);
+  }
+  expect(new Set(angleStyles).size).toBe(4);
 });
 
 test("brings a supporting record into view when widening an eclipse to the full day", async ({ page }) => {

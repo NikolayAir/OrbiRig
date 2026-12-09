@@ -6,6 +6,7 @@ import { numberText, utcTime } from "./format";
 const WIDTH = 800;
 const HEIGHT = 110;
 const OPERATIONS_HEIGHT = 42;
+const BANDS = [["mars-penumbra", "Penumbra"], ["mars-umbra", "Umbra"], ["mars-gap", "Data gap"]] as const;
 const ANGLES = ["Panel normal", "Body X", "Body Y", "Body Z"];
 const OPERATIONS = ["pointing", "command", "event"] as const;
 export type TimelineTrack = "current" | "angle" | (typeof OPERATIONS)[number];
@@ -120,9 +121,14 @@ export function TelemetryPlots({ investigation, domain, channelIndex, cursorTime
   return (
     <div className="mars-plots" role="group" aria-label="Synchronised timeline in UTC">
       <div className="mars-legend">
-        <span><i className="mars-penumbra" /> Penumbra</span>
-        <span><i className="mars-umbra" /> Umbra</span>
-        <span><i className="mars-gap" /> Data gap</span>
+        {BANDS.map(([className, label]) => (
+          <span key={className}>
+            <svg viewBox="0 0 16 8" aria-hidden="true" focusable="false">
+              <rect className={className} x="0.5" y="0.5" width="15" height="7" />
+            </svg>
+            {label}
+          </span>
+        ))}
       </div>
       <figure className="mars-panel">
         <figcaption><strong>{channel} current</strong>
@@ -148,7 +154,14 @@ export function TelemetryPlots({ investigation, domain, channelIndex, cursorTime
           {cursor()}
         </svg>
         <div className="mars-legend" aria-label="Angle legend">
-          {ANGLES.map((angle, index) => <span key={angle}><i className={"mars-angle-" + index} /> {angle}</span>)}
+          {ANGLES.map((angle, index) => (
+            <span key={angle}>
+              <svg className="mars-angle-swatch" viewBox="0 0 24 8" aria-hidden="true" focusable="false">
+                <line className={"mars-trace mars-angle-" + index} x1="1" x2="23" y1="4" y2="4" />
+              </svg>
+              {angle}
+            </span>
+          ))}
         </div>
       </figure>
       <figure className="mars-panel mars-operations-plot">
