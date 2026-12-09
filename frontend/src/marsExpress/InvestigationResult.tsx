@@ -86,7 +86,7 @@ function eclipseDurationNote(ltdataMinutes: number | null, eclipses: readonly Ec
 }
 
 function SourceDetails({ document }: { document: Investigation }) {
-  const { snapshot, snapshot_sha256: checksum } = document;
+  const { snapshot, snapshot_sha256: checksum, matches_bundled_snapshot: matches } = document;
   const { source } = snapshot;
   const { daily_eclipse_context: daily, eclipses } = document.results;
   return (
@@ -95,6 +95,7 @@ function SourceDetails({ document }: { document: Investigation }) {
       <p>{source.attribution}. {source.changes}</p>
       <dl className="mars-summary">
         <dt>Snapshot SHA-256</dt><dd><code>{checksum}</code></dd>
+        <dt>Snapshot identity</dt><dd>{matches ? "Matches the bundled snapshot" : "Differs from the bundled snapshot"}</dd>
         <dt>Archive</dt><dd>{source.archive.name}</dd>
         <dt>Publisher MD5</dt><dd><code>{source.archive.publisher_md5}</code></dd>
         <dt>Archive SHA-256</dt><dd><code>{source.archive.sha256}</code></dd>
@@ -129,6 +130,9 @@ function CaseHeader({ document, channelIndex, onChannelChange }: {
           <small id={channelId + "-unit"}>{snapshot.source.channels[channelIndex].group} · amperes (A)</small>
         </div>
       </div>
+      {!document.matches_bundled_snapshot && <p className="mars-snapshot-notice">
+        These observations differ from the bundled ESA excerpt. OrbiRig recalculated the results from them
+        but cannot confirm where they came from.</p>}
     </>
   );
 }

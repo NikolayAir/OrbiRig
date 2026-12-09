@@ -1,3 +1,5 @@
+export const INVESTIGATION_FILE_LIMIT = { bytes: 512 * 1024, label: "512 KiB" };
+
 export type Span = readonly [number, number];
 export type Sample = readonly [number, ...(number | null)[]];
 export type RecordedEvent = readonly [number, string];
@@ -87,6 +89,8 @@ export interface Investigation {
 
 export interface OpenInvestigation {
   document: Investigation;
+  json: string;
+  fromFile: boolean;
 }
 
 function object(value: unknown): value is Record<string, unknown> {
@@ -204,8 +208,14 @@ function supportedView(value: unknown): value is Investigation {
     && object(daily) && nullableNumber(daily.ltdata_minutes) && count(daily.evtf_mars_penumbra_ms_in_day);
 }
 
-export async function openInvestigation(signal: AbortSignal): Promise<OpenInvestigation> {
-  const response = await fetch("/api/telemetry/mars-express/example", { signal });
+export async function openInvestigation(signal: AbortSignal, saved?: string): Promise<OpenInvestigation> {
+  const base = "/api/telemetry/mars-express";
+  const response = await fetch(base + (saved === undefined ? "/example" : "/inspect"), {
+    signal,
+    ...(saved === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: saved }),
+  });
+  // Send the original file text to Python so it can reject duplicate keys and
+  // retain the returned JSON so downloading preserves the server's UTF-8 bytes.
   const json = await response.text();
   let decoded: unknown;
   try {
@@ -219,5 +229,5 @@ export async function openInvestigation(signal: AbortSignal): Promise<OpenInvest
       ? detail.message : "The investigation could not be opened.");
   }
   if (!supportedView(decoded)) throw new Error("The investigation uses an unsupported format.");
-  return { document: decoded };
+  return { document: decoded, json, fromFile: saved !== undefined };
 }
