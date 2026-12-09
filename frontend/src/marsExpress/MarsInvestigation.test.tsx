@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { MarsInvestigation } from "./MarsInvestigation";
@@ -70,9 +70,9 @@ function investigation(matchesBundledSnapshot: boolean) {
   };
 }
 
-async function openCase(matchesBundledSnapshot: boolean) {
+async function openCase(document = investigation(true)) {
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(
-    async () => new Response(JSON.stringify(investigation(matchesBundledSnapshot))),
+    async () => new Response(JSON.stringify(document)),
   ));
   render(<MarsInvestigation active />);
   fireEvent.click(screen.getByRole("button", { name: "Open recorded case" }));
@@ -87,7 +87,7 @@ afterEach(() => {
 
 describe("MarsInvestigation", () => {
   it("compares the LTDATA eclipse duration with single EVTF penumbrae", async () => {
-    await openCase(true);
+    await openCase();
     expect(screen.getByText(
       "LTDATA lists 40.067 min for one eclipse. The Mars penumbrae in EVTF last 40.067 and 39.9 min.",
     )).toBeTruthy();
@@ -95,9 +95,27 @@ describe("MarsInvestigation", () => {
   });
 
   it("states visibly when the observations differ from the bundled excerpt", async () => {
-    await openCase(false);
+    await openCase(investigation(false));
     expect(screen.getByText(/These observations differ from the bundled ESA excerpt/)).toBeTruthy();
     expect(screen.getByText("Differs from the bundled snapshot")).toBeTruthy();
+  });
+
+  it("lists each full-shadow interval separately", async () => {
+    const example = investigation(false);
+    const first = example.results.eclipses[0];
+    const windows = [
+      [DAY_MS + 43 * MINUTE_MS, DAY_MS + 50 * MINUTE_MS],
+      [DAY_MS + 51 * MINUTE_MS, DAY_MS + 61 * MINUTE_MS],
+    ];
+    first.umbra_ms = windows;
+    first.umbra.windows_ms = windows;
+    await openCase(example);
+    fireEvent.click(screen.getByRole("button", { name: /^Eclipse 1/ }));
+
+    const shadow = within(screen.getByRole("region", { name: "Full shadow" }));
+    expect(shadow.getAllByRole("listitem").map(item => item.textContent)).toEqual([
+      "00:43:00–00:50:00 UTC", "00:51:00–01:01:00 UTC",
+    ]);
   });
 
   it.each([
@@ -173,5 +191,4 @@ describe("MarsInvestigation", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Opening cancelled. The previous investigation is still available.");
     expect(screen.getByRole("button", { name: "Open JSON" })).toBeEnabled();
   });
-
 });

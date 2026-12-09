@@ -57,7 +57,13 @@ function PhaseDetails({ eclipse, channel }: { eclipse: Eclipse; channel: string 
         return (
           <section key={phase} className="mars-phase" aria-labelledby={headingPrefix + phase}>
             <h4 id={headingPrefix + phase}>{title}</h4>
-            {windows.map(([start, end]) => <small key={start}>{utcTime(start)}–{utcTime(end)} UTC</small>)}
+            {windows.length > 0 && (
+              <ul className="mars-phase-windows" role="list">
+                {windows.map(([start, end]) => (
+                  <li key={start}><small>{utcTime(start)}–{utcTime(end)} UTC</small></li>
+                ))}
+              </ul>
+            )}
             <p><strong>{stats.count} samples</strong>{coverage === "partial" && " · partial coverage"}</p>
             {stats.count > 0 ? <dl className="mars-summary">
               <dt>Mean</dt><dd>{numberText(stats.mean_a)} A</dd>

@@ -1,7 +1,7 @@
 .mars-intro,
 .mars-note,
 .mars-case-header p,
-.mars-phase > small,
+.mars-phase-windows,
 .mars-table small {
   color: var(--muted);
 }
@@ -219,6 +219,12 @@
 
 .mars-phase p {
   margin: 0.35rem 0;
+}
+
+.mars-phase-windows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
 .mars-files {
