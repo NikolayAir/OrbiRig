@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { Sample } from "./api";
 import { MarsInvestigation } from "./MarsInvestigation";
 
 const DAY_MS = 1_239_753_600_000;
@@ -112,6 +113,32 @@ describe("MarsInvestigation", () => {
 
     const chart = screen.getByRole("img", { name: "NPWD2372 current chart in amperes" });
     expect(chart.querySelector(".mars-trace")).toHaveAttribute("d", "M23.33 3.00h0 L23.47 55.00 L23.61 107.00");
+  });
+
+  it("breaks the current trace at a reported gap and a null reading", async () => {
+    const example = investigation(false);
+    const [first] = example.snapshot.currents[0];
+    const currents: Sample[] = [
+      [first, 0.1, 0.2, 0.3],
+      [first + 32_000, 0.2, 0.2, 0.3],
+      [first + 128_000, 0.3, 0.2, 0.3],
+      [first + 160_000, 0.2, 0.2, 0.3],
+      [first + 192_000, null, 0.2, 0.3],
+      [first + 224_000, 0.1, 0.2, 0.3],
+    ];
+    await openCase({
+      ...example,
+      snapshot: { ...example.snapshot, currents },
+      results: {
+        ...example.results,
+        coverage: { ...example.results.coverage, current_gaps_ms: [[first + 32_000, first + 128_000]] },
+      },
+    });
+
+    const chart = screen.getByRole("img", { name: "NPWD2372 current chart in amperes" });
+    const path = chart.querySelector(".mars-trace")?.getAttribute("d");
+    expect(path?.match(/[ML]/g)).toEqual(["M", "L", "M", "L", "M"]);
+    expect(chart.querySelector(".mars-gap")).toBeInTheDocument();
   });
 
   it("reports an incomplete penumbra interval when reopening an investigation", async () => {
