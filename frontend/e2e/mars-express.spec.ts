@@ -177,12 +177,23 @@ test("follows eclipse markers and geometry findings to their source records", as
 
   await panel.getByRole("button", { name: "Investigate eclipse 1 at 00:42:57" }).press("Enter");
   await expect(panel.getByRole("button", { name: /^Eclipse 1/ })).toBeFocused();
+  const checks = panel.getByRole("navigation", { name: "Recorded data check summary" });
+  const eclipseCheck = panel.getByRole("heading", { name: "Eclipse event sequence" });
+  await checks.getByRole("link", { name: "Eclipse records · Consistent" }).press("Enter");
+  await expect(eclipseCheck).toBeFocused();
+  await expect(eclipseCheck).toBeInViewport();
+
   await panel.getByRole("button", { name: "Umbra entry 00:43:19 UTC" }).press("Enter");
   await expect(heading).toBeFocused();
   await expect(heading).toHaveCSS("outline-style", "solid");
   await expect(source.getByText("2009-04-15 00:43:19.000 UTC", { exact: true })).toBeVisible();
   await expect(source.getByText("MAR_UMBRA_START", { exact: true })).toBeVisible();
 
+  await checks.getByRole("link", { name: "Axis angles · Consistent" }).press("Enter");
+  const angleCheck = panel.getByRole("heading", { name: "Spacecraft-axis angles" });
+  await expect(angleCheck).toBeFocused();
+  await expect(angleCheck).toBeInViewport();
+  await expect(panel.getByRole("button", { name: /^Eclipse 1/ })).toHaveAttribute("aria-pressed", "true");
   await panel.getByRole("button", { name: "Show supporting angles" }).press("Enter");
   await expect(panel.getByRole("button", { name: "Full day" })).toHaveAttribute("aria-pressed", "true");
   await expect(heading).toBeFocused();

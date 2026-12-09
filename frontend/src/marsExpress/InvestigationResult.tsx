@@ -4,7 +4,7 @@ import { DocLink } from "../DocLink";
 import { focusAndScrollToResult } from "../feedbackScroll";
 import type { Eclipse, Investigation, Phase, Span } from "./api";
 import { numberText, utcTime } from "./format";
-import { RecordedDataChecks } from "./RecordedDataChecks";
+import { DataCheckSummary, RecordedDataChecks } from "./RecordedDataChecks";
 import { inView, SourceObservations, type SourceSelection } from "./SourceObservations";
 import { TelemetryPlots, type TimelineTrack } from "./TelemetryPlots";
 
@@ -161,6 +161,7 @@ export function InvestigationResult({ document }: { document: Investigation }) {
   const [eclipseIndex, setEclipseIndex] = useState<number | null>(null);
   const [channelIndex, setChannelIndex] = useState(0);
   const [picked, setPicked] = useState<SourceSelection | null>(null);
+  const checksHeadingId = useId();
   const observationsHeading = useRef<HTMLHeadingElement>(null);
   const revealNextRecord = useRef(false);
   const viewControls = useRef<HTMLDivElement>(null);
@@ -223,6 +224,7 @@ export function InvestigationResult({ document }: { document: Investigation }) {
           </button>
         ))}
       </div>
+      <DataCheckSummary results={document.results} headingId={checksHeadingId} />
       <section className="mars-section">
         <h4>{eclipse ? "Selected eclipse" : "Compare eclipses"} · {channel}</h4>
         {eclipse ? <>
@@ -247,7 +249,8 @@ export function InvestigationResult({ document }: { document: Investigation }) {
         cursorTime={selection?.time ?? null} onSeek={seek} />
       <SourceObservations document={document} domain={domain} selection={selection} channelIndex={channelIndex}
         currents={currents} headingRef={observationsHeading} onSelect={showSource} />
-      <RecordedDataChecks document={document} onShowSource={showSource} onInspectEvent={inspectEvent} />
+      <RecordedDataChecks document={document} headingId={checksHeadingId} onShowSource={showSource}
+        onInspectEvent={inspectEvent} />
       <SourceDetails document={document} />
     </div>
   );

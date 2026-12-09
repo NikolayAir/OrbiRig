@@ -126,6 +126,26 @@
   margin: 1rem 0;
 }
 
+.mars-check-summary {
+  border-block-start: 1px solid var(--line);
+}
+
+.mars-check-summary nav {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1rem;
+}
+
+.mars-check-summary a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--touch-target);
+}
+
+.mars-check-summary p {
+  margin: 0;
+}
+
 .mars-investigation button[aria-pressed="true"] {
   border-color: var(--accent);
   background: var(--surface-pressed);
@@ -370,6 +390,7 @@
 
 .mars-table-scroll:focus-visible,
 .mars-observations h4:focus,
+.mars-checks h5:focus,
 .mars-observations summary:focus-visible,
 .mars-provenance summary:focus-visible {
   outline: 2px solid var(--focus-edge);

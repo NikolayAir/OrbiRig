@@ -18,8 +18,33 @@ const ISSUE_LABELS: Record<string, string> = {
   umbra_outside_penumbra: "Umbra lies outside its penumbra",
 };
 
-export function RecordedDataChecks({ document, onShowSource, onInspectEvent }: {
-  document: Investigation; onShowSource: (target: SourceSelection, reveal: boolean) => void; onInspectEvent: (index: number) => void;
+export function DataCheckSummary({ results, headingId }: {
+  results: Investigation["results"]; headingId: string;
+}) {
+  return (
+    <div className="mars-check-summary">
+      <nav aria-label="Recorded data check summary">
+        <a href={"#" + headingId + "-eclipse"}>
+          <span>Eclipse records · <strong className="mars-status" data-status={results.eclipse_check.status}>
+            {CHECK_LABELS[results.eclipse_check.status]}
+          </strong></span>
+        </a>
+        <a href={"#" + headingId + "-angles"}>
+          <span>Axis angles · <strong className="mars-status" data-status={results.geometry.status}>
+            {CHECK_LABELS[results.geometry.status]}
+          </strong></span>
+        </a>
+      </nav>
+      <p className="mars-note">Angle checks cover the UTC day. Eclipse checks use all retained event records.</p>
+    </div>
+  );
+}
+
+export function RecordedDataChecks({ document, headingId, onShowSource, onInspectEvent }: {
+  document: Investigation;
+  headingId: string;
+  onShowSource: (target: SourceSelection, reveal: boolean) => void;
+  onInspectEvent: (index: number) => void;
 }) {
   const { snapshot, configuration, results: { geometry, coverage, eclipse_check: eclipseCheck } } = document;
   const supportingAngleTime = geometry.supported_at_ms;
@@ -31,11 +56,11 @@ export function RecordedDataChecks({ document, onShowSource, onInspectEvent }: {
   );
   const firstGap = dayGaps[0];
   return (
-    <section className="mars-section">
-      <h4>Recorded data checks</h4>
+    <section className="mars-section" aria-labelledby={headingId}>
+      <h4 id={headingId}>Recorded data checks</h4>
       <div className="mars-checks">
         <div className="mars-phase">
-          <h5>Eclipse event sequence</h5>
+          <h5 id={headingId + "-eclipse"} tabIndex={-1}>Eclipse event sequence</h5>
           <p className="mars-status" data-status={eclipseCheck.status}>{CHECK_LABELS[eclipseCheck.status]}</p>
           <p>{numberText(eclipseCheck.paired_phases)} paired phases in the retained event records.</p>
           {eclipseCheck.issues.length > 0 && <ul className="mars-check-issues">{eclipseCheck.issues.map((issue, index) => (
@@ -53,7 +78,7 @@ export function RecordedDataChecks({ document, onShowSource, onInspectEvent }: {
           ))}</ul>}
         </div>
         <div className="mars-phase">
-          <h5>Spacecraft-axis angles</h5>
+          <h5 id={headingId + "-angles"} tabIndex={-1}>Spacecraft-axis angles</h5>
           <p className="mars-status" data-status={geometry.status}>{CHECK_LABELS[geometry.status]}</p>
           <p>Observations checked for a geometrically consistent Sun direction · {numberText(geometry.evaluated)}</p>
           {geometry.missing_ms.length > 0 &&

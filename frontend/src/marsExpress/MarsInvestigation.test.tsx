@@ -296,9 +296,15 @@ describe("MarsInvestigation", () => {
     await screen.findByRole("heading", { name: "15 April 2009 UTC" });
 
     expect(screen.getByRole("status")).toHaveTextContent("Investigation evidence rechecked.");
-    expect(screen.getByText("Insufficient context")).toBeVisible();
-    expect(screen.getByText("Inconsistent", { exact: true })).toBeVisible();
+    const checks = within(screen.getByRole("region", { name: "Recorded data checks" }));
+    expect(checks.getByText("Insufficient context")).toBeVisible();
+    expect(checks.getByText("Inconsistent", { exact: true })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: /^Eclipse 1/ }));
+    const summary = within(screen.getByRole("navigation", { name: "Recorded data check summary" }));
+    expect(summary.getByRole("link", { name: "Eclipse records · Insufficient context" })).toBeVisible();
+    expect(summary.getByRole("link", { name: "Axis angles · Inconsistent" })).toBeVisible();
+    expect(screen.getByText("Angle checks cover the UTC day. Eclipse checks use all retained event records."))
+      .toBeVisible();
     expect(screen.getByText(/partial coverage/)).toBeVisible();
     expect(screen.getByText("Statistics unavailable")).toBeVisible();
     expect(screen.getByText("Observations checked for a geometrically consistent Sun direction · 1")).toBeVisible();
