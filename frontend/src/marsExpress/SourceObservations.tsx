@@ -11,12 +11,22 @@ export function inView(time: number, [start, end]: Span) {
   return start <= time && time < end;
 }
 
-function nearestAngleText(alignment: Investigation["results"]["coverage"]["alignment"][number] | undefined) {
+function RecordedTimestamp({ time }: { time: number }) {
+  const iso = new Date(time).toISOString();
+  return (
+    <time dateTime={iso}>
+      <span className="mars-time-part">{iso.slice(0, 10)}</span>{" "}
+      <span className="mars-time-part">{iso.slice(11, 19)}<wbr />{iso.slice(19, 23)}</span>{" UTC"}
+    </time>
+  );
+}
+
+function nearestAngleReading(alignment: Investigation["results"]["coverage"]["alignment"][number] | undefined) {
   if (!alignment) return "Outside the UTC day used for alignment";
   const [, angleTime, offset] = alignment;
   if (angleTime === null || offset === null) return "No match in the retained alignment window";
   const signedOffset = (offset >= 0 ? "+" : "") + numberText(offset / 1000, 3);
-  return utcTimestamp(angleTime) + " (" + signedOffset + " s relative to current)";
+  return <><RecordedTimestamp time={angleTime} />{" (" + signedOffset + " s relative to current)"}</>;
 }
 
 function Readings({ document, selection, channelIndex }: {
@@ -35,7 +45,7 @@ function Readings({ document, selection, channelIndex }: {
       {current && <>
         <dt>{channel} measured current</dt>
         <dd>{current[channelIndex + 1] == null ? "Unavailable" : numberText(current[channelIndex + 1], 8) + " A"}</dd>
-        <dt>Nearest angle sample</dt><dd>{nearestAngleText(alignment)}</dd>
+        <dt>Nearest angle sample</dt><dd>{nearestAngleReading(alignment)}</dd>
       </>}
       {angle && <>
         <dt>Solar aspect angles</dt>
@@ -47,7 +57,9 @@ function Readings({ document, selection, channelIndex }: {
       <dt>Pointing at selected time</dt>
       <dd>{pointing.length ? <ul>
         {pointing.map(([start, end, label, comms], index) => (
-          <li key={index}>{label}{comms && " · communications flagged"} · {utcTimestamp(start)} to {utcTimestamp(end)}</li>
+          <li key={index}>{label}{comms && " · communications flagged"} ·{" "}
+            <RecordedTimestamp time={start} /> to <RecordedTimestamp time={end} />
+          </li>
         ))}
       </ul> : "No covering interval"}</dd>
     </dl>
@@ -89,7 +101,7 @@ function OperationsList({ snapshot, domain, onSelect }: {
                 <button type="button" className="mars-text-button" onClick={() => {
                   onSelect({ kind: "pointing", time: Math.max(start, domain[0]) });
                 }}>
-                  {label} · {utcTimestamp(start)} to {utcTimestamp(end)}
+                  {label} · <RecordedTimestamp time={start} /> to <RecordedTimestamp time={end} />
                 </button>
               </li>
           ))}</ul> : <p>No intervals in this view.</p>}
@@ -128,7 +140,7 @@ export function SourceObservations({ document, domain, selection, channelIndex, 
         {!selection && <p className="mars-note">No current samples in this view. The timeline and the operations list can show other records.</p>}
         {selection && <>
           <p className="mars-cursor-time">
-            <time dateTime={new Date(selection.time).toISOString()}>{utcTimestamp(selection.time)}</time>
+            <RecordedTimestamp time={selection.time} />
             {"label" in selection && <> · <code>{selection.label}</code></>}
           </p>
           {!inView(selection.time, domain) && <p className="mars-note">This source record is outside the visible time range.</p>}

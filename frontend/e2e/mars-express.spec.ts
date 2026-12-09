@@ -247,6 +247,7 @@ test("brings a supporting record into view when widening an eclipse to the full 
   await expect(heading).toBeInViewport({ ratio: 1 });
   await expect(heading).toHaveCSS("outline-style", "solid");
   await expect(source.getByText("2009-04-15 00:00:11.000 UTC", { exact: true })).toBeInViewport();
+  expect(await source.locator("time").evaluateAll(wordsSplitAcrossLines)).toEqual([]);
 });
 
 test("cancels delayed requests explicitly and when leaving the investigation", async ({ page }) => {

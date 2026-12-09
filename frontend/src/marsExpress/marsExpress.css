@@ -428,6 +428,11 @@
   margin-inline-end: 0.75rem;
 }
 
+.mars-time-part {
+  display: inline-block;
+  max-inline-size: 100%;
+}
+
 .mars-summary ul {
   margin: 0;
   padding-inline-start: 1rem;
@@ -492,9 +497,17 @@
   }
 
   .mars-panel,
-  .mars-observations,
   .mars-phase {
     padding-inline: min(0.75rem, 3vw);
+  }
+
+  .mars-observations {
+    padding-inline: min(0.75rem, 1.5vw);
+  }
+
+  .mars-observations .mars-summary ul {
+    list-style-position: inside;
+    padding-inline-start: 0;
   }
 
   .mars-open-controls .secondary-action {
