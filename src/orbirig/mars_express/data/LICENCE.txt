@@ -1,0 +1,11 @@
+Mars Express Power Challenge dataset, version 1.0.0
+Marcus Märtens and Dario Izzo, European Space Agency (ESA)
+https://doi.org/10.5281/zenodo.6327379
+
+This data excerpt is shared under Creative Commons Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/
+
+OrbiRig selected the 15 April 2009 UTC interval and three current channels from
+the original Kelvins CSVs, retained surrounding observations and event context,
+and converted the selected rows to JSON. The dataset licence applies to these
+data files. OrbiRig source code has its own MIT licence.

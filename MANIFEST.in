@@ -17,4 +17,5 @@ include examples/dotnet_stateful_target/README.md
 # Evidence diagnostics tests read these JSON examples from the source archive.
 include docs/examples/*.json
 include docs/eps-simulator.md
+include docs/mars-express.md
 include docs/simulation-verification.md

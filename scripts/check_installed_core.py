@@ -212,6 +212,15 @@ def check_simulation() -> None:
     print("Installed EPS simulation: baseline, both faults, replay and broken pipe passed", flush=True)
 
 
+def check_mars_express_excerpt() -> None:
+    from orbirig.mars_express.dataset import load_bundled_snapshot
+
+    snapshot = load_bundled_snapshot()
+    assert (1239753608454, (0.001821, 0.159668, 0.201381)) in snapshot.currents
+    assert (1239756177000, "MAR_PENUMBRA_START") in snapshot.events
+    print("Installed Mars Express excerpt: checksum, JSON and recorded values passed", flush=True)
+
+
 def main() -> None:
     if not __debug__:
         raise RuntimeError("Installed core checks require Python assertions; do not use -O")
@@ -301,6 +310,7 @@ def main() -> None:
     ) == failed
     check_cli(distribution)
     check_simulation()
+    check_mars_express_excerpt()
     for name, module in tuple(sys.modules.items()):
         if name == "orbirig" or name.startswith("orbirig."):
             assert module.__file__ is not None

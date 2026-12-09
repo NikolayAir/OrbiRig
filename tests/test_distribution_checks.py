@@ -415,6 +415,7 @@ def sdist_files(wheel_files):
         "tests/fixtures/subprocess_observation_peer.py": b"Subprocess observation peer",
         "tests/fixtures/simulation-run-v1-results.json": b"{}",
         "tests/simulation_support.py": b"Independent simulated telemetry",
+        "tests/test_mars_express_dataset.py": b"Mars Express excerpt tests",
         "examples/stateful_target.py": b"Independent stateful target",
         "examples/dotnet_stateful_target/Program.cs": b"Independent C# target",
         "examples/dotnet_stateful_target/StatefulTarget.csproj": b".NET project",
@@ -424,6 +425,7 @@ def sdist_files(wheel_files):
         "docs/examples/verified-execution.json": b"{}",
         "docs/examples/verified-sequence.json": b"{}",
         "docs/eps-simulator.md": b"EPS model and target protocol",
+        "docs/mars-express.md": b"Mars Express excerpt guide",
         "docs/simulation-verification.md": b"EPS verification guide",
         "PKG-INFO": wheel_files[f"orbirig-{PROJECT['version']}.dist-info/METADATA"],
     })
@@ -451,6 +453,7 @@ def test_sdist_checker_accepts_required_files(sdist_files, tmp_path):
     "src/orbirig/_cli_support.py",
     "pyproject.toml", "LICENSE",
     "scripts/verify_distributions.py", "scripts/check_installed_core.py",
+    "tests/test_mars_express_dataset.py",
     "scripts/run_allure.py", "tests/conftest.py",
     "tests/fixtures/subprocess_observation_peer.py",
     "tests/fixtures/simulation-run-v1-results.json",
@@ -464,6 +467,7 @@ def test_sdist_checker_accepts_required_files(sdist_files, tmp_path):
     "docs/examples/verified-execution.json",
     "docs/examples/verified-sequence.json",
     "docs/eps-simulator.md", "docs/simulation-verification.md",
+    "docs/mars-express.md", "src/orbirig/mars_express/data/LICENCE.txt",
     "src/orbirig_eps_target/__main__.py",
 ])
 def test_sdist_checker_rejects_missing_or_empty_required_files(
