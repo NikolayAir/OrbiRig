@@ -66,6 +66,35 @@ test("compares the four recorded eclipses and reopens the downloaded investigati
   await expect(channel).toHaveValue("2");
 });
 
+test("forced colours distinguish the selected eclipse from keyboard focus", async ({ page, browserName }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  const { panel } = await openCase(page);
+  test.skip(!await page.evaluate(() => matchMedia("(forced-colors: active)").matches),
+    "This browser does not emulate forced colours");
+
+  const views = panel.getByRole("group", { name: "Investigation view" });
+  const selected = views.getByRole("button", { name: /^Eclipse 2/ });
+  const next = views.getByRole("button", { name: /^Eclipse 3/ });
+  await selected.press("Enter");
+  await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
+  await expect(next).toBeFocused();
+  await expect(next).toHaveCSS("outline-style", "solid");
+  await expect(selected).toHaveAttribute("aria-pressed", "true");
+  await expect(next).toHaveAttribute("aria-pressed", "false");
+
+  const highlight = await page.evaluate(() => {
+    const sample = document.createElement("span");
+    sample.style.color = "Highlight";
+    document.body.append(sample);
+    const colour = getComputedStyle(sample).color;
+    sample.remove();
+    return colour;
+  });
+  await expect(selected).toHaveCSS("border-top-color", highlight);
+  await expect(selected).toHaveCSS("border-top-width", "2px");
+  await expect(next).toHaveCSS("border-top-width", "1px");
+});
+
 test("keeps keyboard focus on Open JSON while rechecking an investigation", async ({ page, browserName }) => {
   const { panel, example } = await openCase(page);
   const evidence = await example.body();

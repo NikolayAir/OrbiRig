@@ -119,6 +119,12 @@
   color: var(--heading);
 }
 
+@media (forced-colors: active) {
+  .mars-view-controls button[aria-pressed="true"] {
+    border: 2px solid Highlight;
+  }
+}
+
 .mars-view-controls small {
   color: var(--muted);
   font-weight: 500;
