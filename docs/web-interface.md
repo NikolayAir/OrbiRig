@@ -1,6 +1,6 @@
 # Web interface
 
-In the [OrbiRig web interface](https://orbirig-evidence-inspector.onrender.com/), use **Verify observation** to check a recorded command result against a **scenario**, the behaviour you expect. Use **Inspect evidence** to review an **evidence** document, which is JSON containing an observation or saved verification results. Both workflows use recorded data. **Simulation Lab** runs a bundled power simulation and traces its requirement results to the simulated telemetry.
+In the [OrbiRig web interface](https://orbirig-evidence-inspector.onrender.com/), use **Verify observation** to check a recorded command result against a **scenario**, the behaviour you expect. Use **Inspect evidence** to review an **evidence** document, which is JSON containing an observation or saved verification results. **Simulation Lab** runs a bundled power simulation and traces its requirement results to the simulated telemetry. **Telemetry investigation** compares archived Mars Express observations around four recorded eclipses.
 
 The browser sends submitted JSON and simulation requests to the server for checking. On the public site, use only non-sensitive example data.
 
@@ -56,6 +56,15 @@ If the Lab cannot reach the simulation service, it shows a connection message an
 
 See the [EPS simulation verification guide](simulation-verification.md) for the model, HTTP endpoints and run format.
 
+## Telemetry investigation
+
+Choose **Telemetry investigation**, then **Open recorded case**. The case covers 15 April 2009 UTC. The result links to the dataset and its licence. **Source and licence** gives the archive, the excerpt checksum and the data attribution.
+
+1. Use **Thermal current channel** to choose from the three streams of electrical current readings. Each reading is in amperes and comes from a spacecraft thermal circuit.
+2. **Full day** compares the mean current in each interval across the four eclipses. Select one eclipse to see the sample count, mean, median, minimum and maximum for the ten minutes before penumbra entry, full shadow and the ten minutes after penumbra exit. If the eclipse has multiple full-shadow intervals, the view lists their times and summarises the readings from those intervals together. Partial coverage marks gaps or missing readings. Statistics are unavailable for a channel with no readings.
+
+Choose **Download JSON** to save the observations and calculated results together. **Open JSON** sends the original UTF-8 text to Python for rechecking. Files can be up to 512 KiB. **Source and licence** reports whether the saved observations match the bundled excerpt. A failed or cancelled open leaves the previous investigation available. Switching workflows cancels pending file reads and requests.
+
 ## Verify an observation
 
 1. Switch to the **Verify observation** workflow.
@@ -66,7 +75,7 @@ Choose a UTF-8 file of up to 4 MiB without a byte-order mark (BOM). Opening it f
 
 **Standard example** uses the selected scenario or **NOMINAL to SAFE** when you have not selected one. The screenshot shows the completed default example in **Day** with **Medium** text.
 
-![All three workflows, the verification form and a PASS result for the NOMINAL-to-SAFE example in Day with Medium text](images/orbirig-web-interface.png)
+![Four workflow choices above the verification form and a PASS result for the NOMINAL-to-SAFE example](images/orbirig-web-interface.png)
 
 **Failing example** fills in an observation whose telemetry (a separate report of the operating mode) disagrees with the recorded ending mode. Verifying it gives `FAIL`.
 

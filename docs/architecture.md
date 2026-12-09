@@ -154,3 +154,9 @@ The [HTTP adapter](../src/orbirig/mars_express/web.py) serves the bundled exampl
 and passes saved JSON bytes to the same reader used offline. See the
 [investigation guide](mars-express.md#use-the-http-endpoints) for the routes and
 error responses.
+
+The [browser workflow](web-interface.md#telemetry-investigation) shows the eclipse
+comparisons and channel statistics returned by Python.
+It retains the original response text for downloads and submits saved JSON
+text to the inspection endpoint. When users leave the workflow, it cancels
+pending work and keeps the last completed investigation available.

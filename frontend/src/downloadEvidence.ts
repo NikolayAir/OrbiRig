@@ -5,7 +5,7 @@ import type { EvidenceType } from "./workflowTypes";
 // characters that file systems do not accept. A suffix must come from values
 // with a closed character set, such as a fault profile or a canonical UUID.
 export function downloadEvidence(
-  evidenceJson: string, evidenceType: EvidenceType | "simulation-run", suffix?: string,
+  evidenceJson: string, evidenceType: EvidenceType | "simulation-run" | "mars-express-investigation", suffix?: string,
 ) {
   const url = URL.createObjectURL(new Blob([evidenceJson], { type: "application/json" }));
   // A link that is never added to the page still starts the download when clicked.

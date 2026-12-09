@@ -12,7 +12,7 @@ The command scenarios describe a simplified, non-operational spacecraft with two
 
 | Interface | Tasks |
 | --- | --- |
-| [Browser](https://orbirig-evidence-inspector.onrender.com/) | Verify an observation or inspect saved observations, verified executions and sequences. Run an eclipse simulation, review its checks and reopen saved runs in [Simulation Lab](docs/web-interface.md#simulation-lab). |
+| [Browser](https://orbirig-evidence-inspector.onrender.com/) | Verify an observation or inspect saved observations, verified executions and sequences. Run an eclipse simulation in [Simulation Lab](docs/web-interface.md#simulation-lab). Compare recorded Mars Express readings and reopen saved investigations in [Telemetry investigation](docs/web-interface.md#telemetry-investigation). |
 | [Command line](docs/cli.md) | Verify an observation file and save the result as JSON. Run a simulation and recheck a saved run with the [simulation commands](docs/simulation-verification.md#run-and-replay). |
 | [Python API](docs/python.md) | Verify observations and sequences, run reference commands and collect observations from separate programs. Analyse recorded Mars Express telemetry and [recheck a saved investigation](docs/mars-express.md#save-and-recheck-an-investigation). |
 
@@ -65,6 +65,12 @@ flowchart LR
 ```
 
 For the available profiles and how to read their results, see the [Simulation Lab guide](docs/web-interface.md#simulation-lab). For the full path from the run request to the browser result, see the [detailed EPS diagram](docs/architecture.md#eps-simulation).
+
+### Investigate recorded Mars Express eclipses
+
+In **Telemetry investigation**, choose **Open recorded case** for the Mars Express observations from 15 April 2009 UTC. Choose a thermal current channel and compare the four eclipses in **Full day**. Select one eclipse to see the sample counts and statistics before, during and after it.
+
+The [Telemetry investigation guide](docs/web-interface.md#telemetry-investigation) explains how to compare current readings and reopen downloaded investigations.
 
 ### Verify a file from the command line
 
@@ -160,7 +166,7 @@ The [Python stateful target](docs/stateful-target.md) and optional [C#/.NET 10 t
 | Verify an independent C#/.NET program and detect stale telemetry | [.NET stateful target](docs/dotnet-stateful-target.md) |
 | Use or run the browser interface and HTTP endpoints | [Web interface](docs/web-interface.md) |
 | Understand the eclipse checks or run the simulator from a terminal | [EPS simulation verification](docs/simulation-verification.md) |
-| Use the archived Mars Express telemetry excerpt | [Mars Express telemetry](docs/mars-express.md) |
+| Reproduce the archived Mars Express excerpt or understand its analysis | [Mars Express telemetry](docs/mars-express.md) |
 | Check JSON formats, execution IDs and timestamps | [Evidence format reference](docs/evidence-formats.md) |
 | Set up development and run tests | [Contributing and development](CONTRIBUTING.md) |
 | Generate local test reports | [Optional Allure test reports](CONTRIBUTING.md#optional-allure-test-reports) |

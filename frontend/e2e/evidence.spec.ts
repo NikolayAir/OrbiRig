@@ -126,7 +126,9 @@ test("keyboard workflow selection stays separate from help and preserves edited 
   const help = page.getByRole("region", { name: "How it works" });
   const chooser = page.getByRole("group", { name: "Choose what to do" });
   await expect(help.getByRole("button")).toHaveCount(2);
-  await expect(chooser.getByRole("button")).toHaveCount(3);
+  await expect(chooser.getByRole("button")).toHaveText([
+    /Verify observation/, /Inspect evidence/, /Simulation Lab/, /Telemetry investigation/,
+  ]);
 
   await page.getByLabel("Execution ID", { exact: true }).fill("keyboard-review");
   const verify = chooser.getByRole("button", { name: "Show Verify observation" });
@@ -290,16 +292,17 @@ for (const viewport of [
         const browserTabs = help.getByRole("tablist", { name: "Browser instructions" });
         // Read DOMRect heights: Firefox's protocol can report the 44px minimum a fraction short.
         const browserTabHeights = await browserTabs.getByRole("tab").evaluateAll(elements => elements.map(element => element.getBoundingClientRect().height));
-        expect(browserTabHeights).toHaveLength(3);
+        expect(browserTabHeights).toHaveLength(4);
         for (const height of browserTabHeights) {
           expect(height).toBeGreaterThanOrEqual(44);
         }
         await browserTabs.getByRole("tab", { name: "Inspect evidence" }).focus();
         for (const [key, name] of [
           ["Home", "Verify observation"],
-          ["ArrowLeft", "Simulation Lab"],
+          ["ArrowLeft", "Telemetry investigation"],
           ["ArrowRight", "Verify observation"],
-          ["End", "Simulation Lab"],
+          ["End", "Telemetry investigation"],
+          ["ArrowLeft", "Simulation Lab"],
           ["ArrowLeft", "Inspect evidence"],
         ]) {
           await activePanel.evaluate(element => { element.scrollTop = element.scrollHeight; });

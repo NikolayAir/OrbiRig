@@ -700,7 +700,9 @@ for (const [field, helpId] of [
     const tooltip = page.locator(`#${helpId}`);
     const optionTab = browserName === "webkit" && process.platform === "darwin";
     const tab = optionTab ? "Alt+Tab" : "Tab";
-    // Tab through the workflow selector and form, using Option-Tab on macOS WebKit.
+    // Start at the end of the workflow selector and tab into the form.
+    const choices = page.getByRole("group", { name: "Choose what to do" });
+    await choices.getByRole("button").last().focus();
     for (let index = 0; index < 16 && !await help.evaluate(element => document.activeElement === element); index++) {
       await page.keyboard.press(tab);
     }

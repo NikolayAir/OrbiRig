@@ -5,6 +5,8 @@ import { WorkflowHelp } from "./WorkflowHelp";
 import { VerificationPanel } from "./VerificationPanel";
 import { InspectionPanel } from "./InspectionPanel";
 import { OrbitalDiagram } from "./OrbitalDiagram";
+import { OutlineIcon } from "./OutlineIcon";
+import { MarsInvestigation } from "./marsExpress/MarsInvestigation";
 import { SimulationLab } from "./simulationLab/SimulationLab";
 import type { SequenceView } from "./EvidenceDetails";
 import { type ExampleVariant, type InspectionExampleVariant, inspectionExample, verificationExample } from "./examples";
@@ -325,7 +327,7 @@ export function App() {
         </div>
       </header>
 
-      {activeWorkflow !== "simulation" && (
+      {(activeWorkflow === "verification" || activeWorkflow === "inspection") && (
         <p className="visually-hidden" role="status" aria-atomic="true">{feedbackAnnouncement}</p>
       )}
 
@@ -380,7 +382,7 @@ export function App() {
           </button>
           <button
             type="button"
-            className="workflow-choice simulation-choice"
+            className="workflow-choice"
             aria-label="Show Simulation Lab"
             aria-describedby="simulation-workflow-description"
             aria-pressed={activeWorkflow === "simulation"}
@@ -397,6 +399,17 @@ export function App() {
               <span className="simulation-choice-detail">Run an eclipse simulation and investigate its telemetry.</span>
               <span className="simulation-choice-compact">Run an eclipse power simulation.</span>
             </small>
+          </button>
+          <button
+            type="button"
+            className="workflow-choice"
+            aria-label="Show Telemetry investigation"
+            aria-describedby="telemetry-workflow-description"
+            aria-pressed={activeWorkflow === "telemetry"}
+            onClick={() => selectWorkflow("telemetry")}
+          >
+            <span><OutlineIcon name="activity" /> Telemetry investigation</span>
+            <small id="telemetry-workflow-description">Explore recorded Mars Express eclipses.</small>
           </button>
         </div>
 
@@ -448,6 +461,7 @@ export function App() {
         <div hidden={activeWorkflow !== "simulation"}>
           <SimulationLab active={activeWorkflow === "simulation"} />
         </div>
+        <MarsInvestigation active={activeWorkflow === "telemetry"} />
       </div>
 
       <footer className="page-footer">

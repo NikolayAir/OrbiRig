@@ -56,6 +56,7 @@ export const LINKS = {
   simulation: `${DOCS_URL}/simulation-verification.md`,
   simulationQuickStart: `${REPOSITORY_URL}/blob/main/README.md#run-an-eclipse-simulation`,
   simulationCommands: `${DOCS_URL}/simulation-verification.md#run-and-replay`,
+  marsExpress: `${DOCS_URL}/mars-express.md`,
   source: REPOSITORY_URL,
   documentation: `${REPOSITORY_URL}#documentation`,
   cli: `${DOCS_URL}/cli.md`,

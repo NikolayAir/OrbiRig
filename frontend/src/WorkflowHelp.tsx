@@ -6,6 +6,7 @@ import {
   CommandLineHelpContent,
   InspectionHelpContent,
   SimulationHelpContent,
+  TelemetryHelpContent,
   VerificationHelpContent,
   type ExpandableSection,
 } from "./WorkflowHelpContent";
@@ -13,11 +14,12 @@ import { LINKS } from "./workflowContent";
 import type { Workflow } from "./workflowTypes";
 
 type HelpSection = "browser" | "cli";
-const BROWSER_WORKFLOWS = ["verification", "inspection", "simulation"] as const;
+const BROWSER_WORKFLOWS = ["verification", "inspection", "simulation", "telemetry"] as const;
 const BROWSER_WORKFLOW_LABELS = {
   verification: "Verify observation",
   inspection: "Inspect evidence",
   simulation: "Simulation Lab",
+  telemetry: "Telemetry investigation",
 };
 
 function HelpSectionIcon({ section }: { section: HelpSection }) {
@@ -126,7 +128,10 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
   const verificationTabRef = useRef<HTMLButtonElement>(null);
   const inspectionTabRef = useRef<HTMLButtonElement>(null);
   const simulationTabRef = useRef<HTMLButtonElement>(null);
-  const browserTaskTabs = { verification: verificationTabRef, inspection: inspectionTabRef, simulation: simulationTabRef };
+  const telemetryTabRef = useRef<HTMLButtonElement>(null);
+  const browserTaskTabs = {
+    verification: verificationTabRef, inspection: inspectionTabRef, simulation: simulationTabRef, telemetry: telemetryTabRef,
+  };
   const [help, setHelp] = useState<{
     section: HelpSection;
     browserWorkflow: Workflow;
@@ -317,7 +322,7 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
         next = "verification";
         break;
       case "End":
-        next = "simulation";
+        next = "telemetry";
         break;
       default:
         return;
@@ -561,6 +566,16 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
                 tabIndex={0}
               >
                 <SimulationHelpContent />
+              </div>
+              <div
+                className="workflow-help-instructions"
+                role="tabpanel"
+                id="workflow-help-telemetry-panel"
+                aria-labelledby="workflow-help-telemetry-tab"
+                hidden={browserWorkflow !== "telemetry"}
+                tabIndex={0}
+              >
+                <TelemetryHelpContent />
               </div>
             </>
           )}

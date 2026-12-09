@@ -117,6 +117,7 @@ type Props = {
   picker: ReturnType<typeof useEvidenceFilePicker>;
   fieldLabel: string;
   disabled: boolean;
+  keepFocusWhileDisabled?: boolean;
   children?: ReactNode;
   actionRef?: Ref<HTMLDivElement>;
   openLabel?: string;
@@ -125,7 +126,7 @@ type Props = {
 };
 
 export function EvidenceFilePicker({
-  picker, fieldLabel, disabled, children, actionRef, openLabel = "Open JSON file",
+  picker, fieldLabel, disabled, keepFocusWhileDisabled = false, children, actionRef, openLabel = "Open JSON file",
   fileLabel = "Evidence file", openedMessage = "File opened.",
 }: Props) {
   const { state } = picker;
@@ -133,6 +134,9 @@ export function EvidenceFilePicker({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const openFileButtonRef = useRef<HTMLButtonElement>(null);
   const reading = state.kind === "reading";
+  const unavailable = disabled || reading;
+  // An ARIA-disabled button can retain keyboard focus during the file check.
+  const nativeDisabled = disabled && !keepFocusWhileDisabled;
   const actionLabel = reading ? "Opening file…" : openLabel;
 
   return (
@@ -143,12 +147,12 @@ export function EvidenceFilePicker({
           type="button"
           className="secondary-action"
           ref={openFileButtonRef}
-          disabled={disabled}
+          disabled={nativeDisabled}
           aria-label={actionLabel}
-          aria-disabled={reading || undefined}
+          aria-disabled={(!nativeDisabled && unavailable) || undefined}
           aria-describedby={state.kind === "error" ? errorId : undefined}
           onClick={event => {
-            if (reading) return;
+            if (unavailable) return;
             event.currentTarget.focus({ preventScroll: true });
             fileInputRef.current?.click();
           }}
@@ -172,7 +176,7 @@ export function EvidenceFilePicker({
             input.value = "";
             if (file && !disabled) picker.readFile(file);
           }}
-          disabled={disabled || reading}
+          disabled={unavailable}
           hidden
         />
       </div>

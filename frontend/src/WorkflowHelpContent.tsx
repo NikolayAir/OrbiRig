@@ -233,6 +233,29 @@ export function SimulationHelpContent() {
   );
 }
 
+export function TelemetryHelpContent() {
+  return (
+    <>
+      <ol>
+        <li>
+          In <strong>Telemetry investigation</strong>, choose <strong>Open recorded case</strong> to load the
+          Mars Express observations for 15 April 2009 UTC.
+        </li>
+        <li>
+          Choose a <strong>Thermal current channel</strong>. Compare the four eclipses in <strong>Full day</strong>
+          {" "}or select an eclipse to see the sample counts and statistics for each interval.
+        </li>
+        <li>
+          Choose <strong>Download JSON</strong> to save the investigation with its observations and results.
+          {" "}<strong>Open JSON</strong> rechecks a saved investigation and reports whether its observations
+          match the bundled excerpt.
+        </li>
+      </ol>
+      <p><DocLink href={LINKS.marsExpress}>Mars Express data and analysis guide</DocLink></p>
+    </>
+  );
+}
+
 export function CommandLineHelpContent(props: HelpContentProps) {
   return (
     <>
