@@ -41,11 +41,14 @@ export function RecordedDataChecks({ document, onShowSource, onInspectEvent }: {
           {eclipseCheck.issues.length > 0 && <ul className="mars-check-issues">{eclipseCheck.issues.map((issue, index) => (
             <li key={index}>
               {ISSUE_LABELS[issue.code] ?? issue.code}
-              <div className="mars-marker-links">{issue.marker_indices.map(marker => (
-                <button type="button" className="mars-text-button" key={marker} onClick={() => onInspectEvent(marker)}>
-                  Show marker at {utcTime(snapshot.events[marker][0], "millisecond")} UTC
-                </button>
-              ))}</div>
+              <div className="mars-marker-links">{issue.marker_indices.map(marker => {
+                const [time, label] = snapshot.events[marker];
+                return (
+                  <button type="button" className="mars-text-button" key={marker} onClick={() => onInspectEvent(marker)}>
+                    Show <code>{label}</code> at {utcTime(time, "millisecond")} UTC
+                  </button>
+                );
+              })}</div>
             </li>
           ))}</ul>}
         </div>

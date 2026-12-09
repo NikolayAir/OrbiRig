@@ -70,7 +70,7 @@ function investigation(matchesBundledSnapshot: boolean) {
   };
 }
 
-async function openCase(document = investigation(true)) {
+async function openCase(document: unknown = investigation(true)) {
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(
     async () => new Response(JSON.stringify(document)),
   ));
@@ -156,6 +156,34 @@ describe("MarsInvestigation", () => {
     expect(shadow.getAllByRole("listitem").map(item => item.textContent)).toEqual([
       "00:43:00–00:50:00 UTC", "00:51:00–01:01:00 UTC",
     ]);
+  });
+
+  it("distinguishes conflicting eclipse markers recorded at the same time", async () => {
+    const example = investigation(false);
+    const [time] = example.snapshot.events[0];
+    await openCase({
+      ...example,
+      snapshot: { ...example.snapshot, events: [[time, "MAR_PENUMBRA_START"], [time, "MAR_PENUMBRA_END"]] },
+      results: {
+        ...example.results,
+        eclipses: [],
+        eclipse_check: {
+          status: "inconsistent",
+          paired_phases: 0,
+          issues: [{ status: "inconsistent", code: "nonpositive_duration", marker_indices: [0, 1] }],
+        },
+        daily_eclipse_context: { ...example.results.daily_eclipse_context, evtf_mars_penumbra_ms_in_day: 0 },
+      },
+    });
+
+    const records = within(screen.getByRole("region", { name: "Source records" }));
+    const heading = records.getByRole("heading", { name: "Source records" });
+    Object.defineProperty(heading, "scrollIntoView", { value: vi.fn() });
+    for (const label of ["MAR_PENUMBRA_START", "MAR_PENUMBRA_END"]) {
+      fireEvent.click(screen.getByRole("button", { name: "Show " + label + " at 00:42:00.000 UTC" }));
+      expect(records.getByText(label, { exact: true })).toBeVisible();
+      expect(heading).toHaveFocus();
+    }
   });
 
   it.each([
