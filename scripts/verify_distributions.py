@@ -200,8 +200,9 @@ def check_sdist(path: Path, project: dict) -> None:
     for name in (
         "pyproject.toml", "README.md", "LICENSE",
         "scripts/verify_distributions.py", "scripts/check_installed_core.py",
+        "scripts/prepare_mars_express.py",
         "scripts/run_allure.py", "tests/conftest.py",
-        "tests/test_mars_express_dataset.py",
+        "tests/test_mars_express_dataset.py", "tests/test_prepare_mars_express.py",
         "tests/fixtures/subprocess_observation_peer.py",
         "tests/fixtures/simulation-run-v1-results.json",
         "tests/simulation_support.py",

@@ -35,3 +35,19 @@ The [packaged data notice](../src/orbirig/mars_express/data/LICENCE.txt)
 credits Marcus Märtens, Dario Izzo and ESA and describes the selection and
 conversion. The excerpt is shared under the
 [CC BY 4.0 licence](https://creativecommons.org/licenses/by/4.0/).
+
+## Reproduce the excerpt
+
+Save the original ZIP as `build/mars-express-power-3years.zip` in a development
+checkout. The `build/` directory is ignored by Git. Run these commands from the
+repository root after setting up the [development environment](../CONTRIBUTING.md#python-environment).
+
+```bash
+uv run --no-sync python scripts/prepare_mars_express.py build/mars-express-power-3years.zip build/mars-express
+cmp build/mars-express/mars-express-2009-04-15.json src/orbirig/mars_express/data/mars-express-2009-04-15.json
+cmp build/mars-express/mars-express-2009-04-15.json.sha256 src/orbirig/mars_express/data/mars-express-2009-04-15.json.sha256
+```
+
+The script checks the publisher's MD5 and a pinned SHA-256 before reading the
+original CSV files directly from the ZIP. Both `cmp` commands succeed when the
+generated JSON and checksum match the bundled files byte for byte.

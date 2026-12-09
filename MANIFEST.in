@@ -1,5 +1,6 @@
 include scripts/verify_distributions.py
 include scripts/check_installed_core.py
+include scripts/prepare_mars_express.py
 # The runner tests load the optional Allure script from the source archive.
 include scripts/run_allure.py
 # Extracted source archives must also contain these test support files.
