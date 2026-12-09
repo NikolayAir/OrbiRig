@@ -1,4 +1,5 @@
 import { expect, test, type Download, type Page } from "@playwright/test";
+import { wordsSplitAcrossLines } from "./text-layout-support";
 
 const EXAMPLE = "/api/telemetry/mars-express/example";
 const INSPECT = "/api/telemetry/mars-express/inspect";
@@ -158,4 +159,62 @@ test("cancels delayed requests explicitly and when leaving the investigation", a
       await expect(channel).toHaveValue("2");
     });
   }
+});
+
+test("keeps the investigation usable with enlarged text and keyboard input", async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  const { panel } = await openCase(page);
+  const theme = page.getByRole("combobox", { name: "Color theme" });
+  const text = page.getByRole("combobox", { name: "Text size" });
+  await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+  const eclipse = panel.getByRole("button", { name: /^Eclipse 3/ });
+  const actionButtons = panel.locator(".mars-open-controls").getByRole("button");
+
+  for (const colour of ["day", "night"]) {
+    await theme.selectOption(colour);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", colour);
+    for (const size of ["small", "medium", "large"]) {
+      await text.selectOption(size);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+      await expect(panel.getByRole("combobox", { name: "Thermal current channel" })).toBeVisible();
+      expect(await actionButtons.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+      for (const action of await actionButtons.all()) {
+        expect(await action.evaluate(button => {
+          const { width, height } = button.getBoundingClientRect();
+          return width >= 44 && height >= 44 && button.scrollWidth <= button.clientWidth;
+        })).toBe(true);
+      }
+      for (const button of await page.getByRole("group", { name: "Choose what to do" }).getByRole("button").all()) {
+        const box = (await button.boundingBox())!;
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.x + box.width).toBeLessThanOrEqual(320);
+      }
+    }
+  }
+
+  await panel.getByRole("button", { name: "Full day" }).focus();
+  const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  for (let advance = 0; advance < 3; advance += 1) await page.keyboard.press(tab);
+  await expect(eclipse).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(eclipse).toHaveAttribute("aria-pressed", "true");
+  await expect(eclipse).toHaveCSS("outline-style", "solid");
+  await expect(panel.getByRole("heading", { name: "Selected eclipse · NPWD2372" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+
+  await panel.getByRole("button", { name: "Reload recorded case" }).focus();
+  await page.keyboard.press(tab);
+  const openFile = panel.getByRole("button", { name: "Open JSON", exact: true });
+  await expect(openFile).toBeFocused();
+  await expect(openFile).toHaveCSS("outline-style", "solid");
+  await page.keyboard.press(tab);
+  const download = panel.getByRole("button", { name: "Download JSON", exact: true });
+  await expect(download).toBeFocused();
+  await expect(download).toHaveCSS("outline-style", "solid");
+
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await expect(eclipse).toHaveAttribute("aria-pressed", "true");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(768);
+  await page.setViewportSize({ width: 320, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });

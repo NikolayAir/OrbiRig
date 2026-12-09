@@ -232,13 +232,28 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 36rem) {
-  .mars-provenance dt { overflow-wrap: anywhere; }
-  .mars-summary { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
-}
-
 @container workflow-layout (max-width: 22rem) {
   .mars-investigation {
     padding-inline: min(0.75rem, 3.5vw);
+  }
+}
+
+@container (max-width: 31rem) {
+  .mars-phase {
+    padding-inline: min(0.75rem, 3vw);
+  }
+
+  .mars-open-controls .secondary-action {
+    column-gap: min(0.375rem, 2vw);
+    padding-inline: min(0.625rem, 3vw);
+  }
+
+  .mars-channel select {
+    background-position: right 0.5em center;
+    padding-inline: 0.625em 1.75em;
+  }
+
+  .mars-provenance .mars-summary {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
