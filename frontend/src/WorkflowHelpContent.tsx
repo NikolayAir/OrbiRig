@@ -247,6 +247,7 @@ export function TelemetryHelpContent() {
         </li>
         <li>
           Click a plot or move <strong>Current sample</strong> with the arrow keys to inspect readings in UTC.
+          Select an eclipse marker or <strong>Show supporting angles</strong> to reach the original record.
         </li>
         <li>
           Choose <strong>Download JSON</strong> to save the investigation with its observations and results.

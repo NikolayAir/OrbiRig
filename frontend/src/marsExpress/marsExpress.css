@@ -22,6 +22,7 @@
 }
 
 .mars-view-controls,
+.mars-marker-links,
 .mars-legend {
   display: flex;
   flex-wrap: wrap;
@@ -330,7 +331,8 @@
 }
 
 .mars-phases,
-.mars-event-list {
+.mars-event-list,
+.mars-checks {
   display: grid;
   gap: 0.75rem;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
@@ -442,6 +444,18 @@
 .mars-event-list button {
   text-align: left;
 }
+
+.mars-check-issues {
+  padding-inline-start: 1rem;
+}
+
+.mars-status {
+  font-weight: 750;
+}
+
+.mars-status[data-status="consistent"] { color: var(--positive); }
+.mars-status[data-status="inconsistent"] { color: var(--negative); }
+.mars-status[data-status="insufficient"] { color: var(--muted); }
 
 @container workflow-layout (max-width: 22rem) {
   .mars-investigation {

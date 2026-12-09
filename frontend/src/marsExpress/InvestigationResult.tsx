@@ -3,6 +3,7 @@ import { useId, useMemo, useRef, useState } from "react";
 import { DocLink } from "../DocLink";
 import type { Eclipse, Investigation, Phase, Span } from "./api";
 import { numberText, utcTime } from "./format";
+import { RecordedDataChecks } from "./RecordedDataChecks";
 import { inView, SourceObservations, type SourceSelection } from "./SourceObservations";
 import { TelemetryPlots, type TimelineTrack } from "./TelemetryPlots";
 
@@ -182,6 +183,11 @@ export function InvestigationResult({ document }: { document: Investigation }) {
     if (reveal) observationsHeading.current?.focus();
   }
 
+  function inspectEvent(index: number) {
+    const [time, label] = snapshot.events[index];
+    showSource({ kind: "event", time, label }, true);
+  }
+
   function seek(time: number, track: TimelineTrack) {
     if (track === "pointing") {
       showSource({ kind: track, time });
@@ -209,8 +215,19 @@ export function InvestigationResult({ document }: { document: Investigation }) {
       </div>
       <section className="mars-section">
         <h4>{eclipse ? "Selected eclipse" : "Compare eclipses"} · {channel}</h4>
-        {eclipse ? <PhaseDetails eclipse={eclipse} channel={channel} />
-          : <Comparison eclipses={eclipses} channel={channel} select={index => {
+        {eclipse ? <>
+          <PhaseDetails eclipse={eclipse} channel={channel} />
+          <div className="mars-marker-links" role="group" aria-label="Recorded eclipse markers">
+            {[...eclipse.penumbra_markers, ...eclipse.umbra_markers.flat()].sort((a, b) => a - b).map(index => {
+              const [time, label] = snapshot.events[index];
+              return <button type="button" key={index} className="mars-text-button" onClick={() => inspectEvent(index)}>
+                {label.includes("PENUMBRA") ? "Penumbra" : "Umbra"}
+                {label.endsWith("START") ? " entry " : " exit "}
+                {utcTime(time)} UTC
+              </button>;
+            })}
+          </div>
+        </> : <Comparison eclipses={eclipses} channel={channel} select={index => {
           showEclipse(index);
           // The comparison table goes away when a single eclipse is selected.
           viewControls.current?.querySelectorAll("button")[index + 1]?.focus();
@@ -220,6 +237,7 @@ export function InvestigationResult({ document }: { document: Investigation }) {
         cursorTime={selection?.time ?? null} onSeek={seek} />
       <SourceObservations document={document} domain={domain} selection={selection} channelIndex={channelIndex}
         currents={currents} headingRef={observationsHeading} onSelect={showSource} />
+      <RecordedDataChecks document={document} onShowSource={showSource} onInspectEvent={inspectEvent} />
       <SourceDetails document={document} />
     </div>
   );

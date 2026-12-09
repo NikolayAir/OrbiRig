@@ -154,7 +154,7 @@ test("keeps the recorded case through invalid files and a transport error", asyn
   await expect(panel.getByRole("heading", { name: "15 April 2009 UTC" })).toBeVisible();
 });
 
-test("inspects recorded current, angles and commands on the timeline", async ({ page }) => {
+test("follows eclipse markers and geometry findings to their source records", async ({ page }) => {
   const { panel } = await openCase(page);
   const timeline = panel.getByRole("group", { name: "Synchronised timeline in UTC" });
   const plots = timeline.getByRole("img");
@@ -163,6 +163,9 @@ test("inspects recorded current, angles and commands on the timeline", async ({ 
   const heading = source.getByRole("heading", { name: "Source records", exact: true });
   await expect(source.getByText("2009-04-15 00:00:08.454 UTC", { exact: true })).toBeVisible();
   await expect(source.getByText("2009-04-15 00:00:11.000 UTC (+2.546 s relative to current)")).toBeVisible();
+  await expect(panel.getByText("2,693 of 2,693 current timestamps", { exact: false })).toBeVisible();
+  await expect(panel.getByText("1 current gap over 70 s in the day.", { exact: false })).toBeVisible();
+
   const bounds = await plots.evaluateAll(elements => elements.map(element => {
     const { left, right } = element.getBoundingClientRect();
     return { left, right };
@@ -171,6 +174,20 @@ test("inspects recorded current, angles and commands on the timeline", async ({ 
     expect(left).toBeCloseTo(bounds[0].left, 1);
     expect(right).toBeCloseTo(bounds[0].right, 1);
   }
+
+  await panel.getByRole("button", { name: "Investigate eclipse 1 at 00:42:57" }).press("Enter");
+  await expect(panel.getByRole("button", { name: /^Eclipse 1/ })).toBeFocused();
+  await panel.getByRole("button", { name: "Umbra entry 00:43:19 UTC" }).press("Enter");
+  await expect(heading).toBeFocused();
+  await expect(heading).toHaveCSS("outline-style", "solid");
+  await expect(source.getByText("2009-04-15 00:43:19.000 UTC", { exact: true })).toBeVisible();
+  await expect(source.getByText("MAR_UMBRA_START", { exact: true })).toBeVisible();
+
+  await panel.getByRole("button", { name: "Show supporting angles" }).press("Enter");
+  await expect(panel.getByRole("button", { name: "Full day" })).toHaveAttribute("aria-pressed", "true");
+  await expect(heading).toBeFocused();
+  await expect(source.getByText("X 21.5°", { exact: true })).toBeVisible();
+  await expect(source.getByText("2009-04-15 00:00:11.000 UTC", { exact: true })).toBeVisible();
 
   await timeline.getByRole("img", { name: "Solar panel and spacecraft-axis angles in degrees" }).click();
   await expect(source.getByText("Solar aspect angles", { exact: true })).toBeVisible();

@@ -217,4 +217,37 @@ describe("MarsInvestigation", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Opening cancelled. The previous investigation is still available.");
     expect(screen.getByRole("button", { name: "Open JSON" })).toBeEnabled();
   });
+
+  it("displays returned findings and unavailable statistics as part of the investigation", async () => {
+    const example = investigation(false);
+    const [first, ...others] = example.results.eclipses;
+    const unavailable = { count: 0, mean_a: null, median_a: null, min_a: null, max_a: null };
+    const reopened = {
+      ...example,
+      results: {
+        ...example.results,
+        eclipses: [{ ...first, umbra: {
+          ...first.umbra, coverage: "partial", channels: { ...first.umbra.channels, NPWD2372: unavailable },
+        } }, ...others],
+        eclipse_check: {
+          ...example.results.eclipse_check, status: "insufficient",
+          issues: [{ status: "insufficient", code: "ending_boundary_missing", marker_indices: [0] }],
+        },
+        geometry: { ...example.results.geometry, status: "inconsistent", inconsistent_ms: [DAY_MS + 42 * MINUTE_MS] },
+      },
+    };
+    vi.stubGlobal("fetch", vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(new Response(JSON.stringify(reopened))));
+    render(<MarsInvestigation active />);
+    fireEvent.change(screen.getByLabelText("Investigation file"), {
+      target: { files: [new File(["{}"], "review.json")] },
+    });
+    await screen.findByRole("heading", { name: "15 April 2009 UTC" });
+
+    expect(screen.getByRole("status")).toHaveTextContent("Investigation evidence rechecked.");
+    expect(screen.getByText("Insufficient context")).toBeVisible();
+    expect(screen.getByText("Inconsistent", { exact: true })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /^Eclipse 1/ }));
+    expect(screen.getByText(/partial coverage/)).toBeVisible();
+    expect(screen.getByText("Statistics unavailable")).toBeVisible();
+  });
 });
