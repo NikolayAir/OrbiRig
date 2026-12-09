@@ -28,6 +28,8 @@ PACKAGE_FILES = frozenset(
         "orbirig/cli",
         "orbirig/evidence",
         "orbirig/execution",
+        "orbirig/mars_express/__init__",
+        "orbirig/mars_express/dataset",
         "orbirig/models",
         "orbirig/reference_sut",
         "orbirig/subprocess_collection",
@@ -45,7 +47,11 @@ PACKAGE_FILES = frozenset(
         "orbirig_eps_target/__init__",
         "orbirig_eps_target/__main__",
     )
-)
+) | {
+    "orbirig/mars_express/data/LICENCE.txt",
+    "orbirig/mars_express/data/mars-express-2009-04-15.json",
+    "orbirig/mars_express/data/mars-express-2009-04-15.json.sha256",
+}
 # Portable, fixed-length hashes with at least 256-bit digests.
 RECORD_HASH_ALGORITHMS = hashlib.algorithms_guaranteed - {
     "md5", "sha1", "sha224", "sha3_224", "shake_128", "shake_256",
@@ -111,7 +117,7 @@ def check_metadata(data: bytes, project: dict) -> Message:
 
 
 def check_package_files(files: dict[str, bytes], prefix: str = "") -> None:
-    """Keep the required modules explicit so missing source files cannot pass."""
+    """Require the core modules and the files they load at runtime."""
     for name in PACKAGE_FILES:
         assert files.get(prefix + name), f"Missing or empty package file: {name}"
     assert not any(
@@ -194,7 +200,9 @@ def check_sdist(path: Path, project: dict) -> None:
     for name in (
         "pyproject.toml", "README.md", "LICENSE",
         "scripts/verify_distributions.py", "scripts/check_installed_core.py",
+        "scripts/prepare_mars_express.py",
         "scripts/run_allure.py", "tests/conftest.py",
+        "tests/test_mars_express_dataset.py", "tests/test_prepare_mars_express.py",
         "tests/fixtures/subprocess_observation_peer.py",
         "tests/fixtures/simulation-run-v1-results.json",
         "tests/simulation_support.py",
@@ -207,6 +215,7 @@ def check_sdist(path: Path, project: dict) -> None:
         "docs/examples/verified-execution.json",
         "docs/examples/verified-sequence.json",
         "docs/eps-simulator.md",
+        "docs/mars-express.md",
         "docs/simulation-verification.md",
     ):
         assert files.get(prefix + name), f"Missing or empty sdist file: {name}"

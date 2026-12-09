@@ -160,6 +160,7 @@ The [Python stateful target](docs/stateful-target.md) and optional [C#/.NET 10 t
 | Verify an independent C#/.NET program and detect stale telemetry | [.NET stateful target](docs/dotnet-stateful-target.md) |
 | Use or run the browser interface and HTTP endpoints | [Web interface](docs/web-interface.md) |
 | Understand the eclipse checks or run the simulator from a terminal | [EPS simulation verification](docs/simulation-verification.md) |
+| Use the archived Mars Express telemetry excerpt | [Mars Express telemetry](docs/mars-express.md) |
 | Check JSON formats, execution IDs and timestamps | [Evidence format reference](docs/evidence-formats.md) |
 | Set up development and run tests | [Contributing and development](CONTRIBUTING.md) |
 | Generate local test reports | [Optional Allure test reports](CONTRIBUTING.md#optional-allure-test-reports) |
@@ -170,4 +171,4 @@ See [GitHub Releases](https://github.com/NikolayAir/OrbiRig/releases) for releas
 
 Use [GitHub Issues](https://github.com/NikolayAir/OrbiRig/issues) for questions and reproducible bugs. Follow [SECURITY.md](SECURITY.md) to report suspected vulnerabilities privately.
 
-OrbiRig is licensed under the [MIT License](LICENSE).
+OrbiRig's source code is licensed under the [MIT License](LICENSE). The bundled Mars Express excerpt is shared under CC BY 4.0 as described in its [data notice](src/orbirig/mars_express/data/LICENCE.txt).
