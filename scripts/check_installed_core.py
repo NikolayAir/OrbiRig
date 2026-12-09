@@ -214,11 +214,18 @@ def check_simulation() -> None:
 
 def check_mars_express_excerpt() -> None:
     from orbirig.mars_express.dataset import load_bundled_snapshot
+    from orbirig.mars_express.evidence import inspect_investigation, write_investigation
 
     snapshot = load_bundled_snapshot()
     assert (1239753608454, (0.001821, 0.159668, 0.201381)) in snapshot.currents
     assert (1239756177000, "MAR_PENUMBRA_START") in snapshot.events
-    print("Installed Mars Express excerpt: checksum, JSON and recorded values passed", flush=True)
+    evidence = write_investigation(snapshot)
+    reopened = inspect_investigation(evidence)
+    assert reopened == evidence
+    document = json.loads(reopened)
+    assert document["matches_bundled_snapshot"] is True
+    assert len(document["results"]["eclipses"]) == 4
+    print("Installed Mars Express excerpt and investigation: checksum, four eclipses and reopening passed", flush=True)
 
 
 def main() -> None:

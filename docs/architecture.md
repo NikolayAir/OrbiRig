@@ -141,3 +141,16 @@ flowchart TD
 A completed record must contain the four required checks in order and a verdict consistent with their outcomes. A diagnostic record must use a supported code that matches its status. For example, `target_timed_out` must have the status `collection_error`. The browser displays the results supplied by Python. It plots battery energy and power from the recorded readings, replays them by delivery time and moves to the readings that a selected check cites.
 
 The Lab keeps the latest passing **No fault** run on the page. It compares readings at the same delivery time when the scenario settings, model and requirements match.
+
+## Recorded Mars Express investigations
+
+The [Mars Express core](../src/orbirig/mars_express) loads a checksummed excerpt
+and analyses the currents, times and angles in the recorded observations.
+Its versioned evidence keeps the snapshot and the derived results together.
+When reopening evidence, Python recalculates those results and separately
+reports whether the snapshot matches the bundled excerpt.
+
+The [HTTP adapter](../src/orbirig/mars_express/web.py) serves the bundled example
+and passes saved JSON bytes to the same reader used offline. See the
+[investigation guide](mars-express.md#use-the-http-endpoints) for the routes and
+error responses.

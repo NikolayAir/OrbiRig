@@ -51,3 +51,98 @@ cmp build/mars-express/mars-express-2009-04-15.json.sha256 src/orbirig/mars_expr
 The script checks the publisher's MD5 and a pinned SHA-256 before reading the
 original CSV files directly from the ZIP. Both `cmp` commands succeed when the
 generated JSON and checksum match the bundled files byte for byte.
+
+## Analyse the recorded eclipses
+
+`analyse(snapshot)` in `orbirig.mars_express.analysis` compares current
+readings around the four Mars eclipses. It pairs the EVTF start and end
+records for the partial shadow (penumbra) and full shadow (umbra) of each
+body in source order. A full-shadow interval must fit inside the partial
+shadow of the same body. An incomplete pair leaves insufficient context.
+Repeated starts and contradictory boundaries are reported as inconsistencies.
+
+On this date, LTDATA records 40 minutes 4 seconds, which matches the first
+penumbra in EVTF. Together the four penumbrae cover 159 minutes 16 seconds.
+The analysis reports the two values separately and uses the EVTF boundaries
+to place the current readings.
+
+### Compare current readings
+
+The analysis compares the ten minutes before penumbra entry, full shadow and
+the ten minutes after penumbra exit. Each interval includes its start and
+excludes its end. For each channel, the sample count, mean, median, minimum
+and maximum use the available readings in amperes. Gaps and missing readings
+are left as recorded. A channel with no readings has a count of zero and
+`null` statistics.
+
+Coverage is unavailable when all three channels lack readings for the
+interval. When there are readings, coverage is partial if a row has a missing
+value, the interval extends beyond the excerpt, or a gap longer than 70 seconds
+intersects or lies at an edge of the interval. This threshold allows the usual
+30- or 60-second spacing described in the [ESA file guide](https://kelvins.esa.int/mars-express-power-challenge/data/).
+
+### Check and align Sun angles
+
+The squared cosines of the three spacecraft-axis angles (`sx`, `sy` and
+`sz`) sum to one for a consistent Sun direction. Rounding each angle to the
+nearest hundredth of a degree can change its squared cosine by at most
+0.005 degrees expressed in radians. The check allows about 0.000262 for the
+three angles combined. The panel-normal angle (`sa`) has a separate range
+diagnostic.
+
+Each current reading within the UTC day is matched to the nearest solar-angle
+record with at least one measured angle, within 30 seconds in either direction.
+A tie uses the earlier record. The result keeps both source timestamps and the
+signed offset in milliseconds, calculated as the angle time minus the current
+time. Unmatched readings are identified explicitly.
+
+The angle row count includes every source angle record in the day. Gap
+detection uses timestamps with measured angles.
+
+These results describe the recorded observations and their internal
+consistency. The command records and pointing intervals provide context for
+reviewing changes in current.
+
+## Save and recheck an investigation
+
+The installed Python package can generate and reopen investigation JSON
+offline. The saved file contains the observations, their source, analysis
+settings and results. Its document type is `mars_express_investigation`.
+The file format and analysis rules each have their own version.
+
+```python
+from pathlib import Path
+
+from orbirig.mars_express.evidence import example_evidence, inspect_investigation
+
+saved_file = Path("mars-express-investigation.json")
+saved_file.write_bytes(example_evidence())
+reopened = inspect_investigation(saved_file.read_bytes())
+```
+
+On reopening, Python validates the file and calculates the SHA-256 of the
+canonical snapshot JSON. It recalculates the findings and statistics from
+the embedded observations and checks the entire saved document against the
+rebuilt result. Valid evidence can contain inconsistent or incomplete
+observations. Malformed files and results that disagree with the recalculation
+raise `InvestigationEvidenceError`.
+
+The `matches_bundled_snapshot` field reports a separate comparison between the
+recomputed SHA-256 and the packaged checksum. A match identifies the bundled
+observations by content. The [data notice](../src/orbirig/mars_express/data/LICENCE.txt)
+and archive checks describe where those observations came from.
+
+## Use the HTTP endpoints
+
+The optional FastAPI server provides two operations for this evidence.
+
+- `GET /api/telemetry/mars-express/example` returns the bundled investigation
+  as JSON.
+- `POST /api/telemetry/mars-express/inspect` accepts the saved UTF-8 JSON in
+  the request body with `Content-Type: application/json`. It returns the
+  recalculated investigation as canonical JSON.
+
+The inspection request can contain up to 512 KiB. An unsupported content
+type returns HTTP 415, a larger body returns HTTP 413, and invalid evidence
+returns HTTP 422. A valid file with findings of inconsistency still returns
+the investigation.

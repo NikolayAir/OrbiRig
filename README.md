@@ -6,7 +6,7 @@ For a command check, choose a **scenario** that defines the expected behaviour. 
 
 The command scenarios describe a simplified, non-operational spacecraft with two operating modes. `NOMINAL` is normal operation, and `SAFE` is a protective mode. OrbiRig checks the modes before and after the command, the **acknowledgement** (whether the program reported accepting or rejecting the command) and **telemetry** (a separate report of the operating mode).
 
-**Evidence** is a JSON document (structured text) for an observation, a verified execution, a sequence of verified executions or a simulation run. A verified execution keeps the observation, chosen scenario and check results together so you can review them later. A completed simulation record keeps the readings and verification results. If OrbiRig cannot collect usable readings, the record carries a diagnostic that explains the problem.
+**Evidence** is a JSON document (structured text) for an observation, a verified execution, a sequence of verified executions, a simulation run or a Mars Express investigation. A verified execution keeps the observation, chosen scenario and check results together so you can review them later. A completed simulation record keeps the readings and verification results. If OrbiRig cannot collect usable readings, the record carries a diagnostic that explains the problem.
 
 ## What you can do with OrbiRig
 
@@ -14,7 +14,7 @@ The command scenarios describe a simplified, non-operational spacecraft with two
 | --- | --- |
 | [Browser](https://orbirig-evidence-inspector.onrender.com/) | Verify an observation or inspect saved observations, verified executions and sequences. Run an eclipse simulation, review its checks and reopen saved runs in [Simulation Lab](docs/web-interface.md#simulation-lab). |
 | [Command line](docs/cli.md) | Verify an observation file and save the result as JSON. Run a simulation and recheck a saved run with the [simulation commands](docs/simulation-verification.md#run-and-replay). |
-| [Python API](docs/python.md) | Verify observations and sequences, run reference commands and collect observations from separate programs. |
+| [Python API](docs/python.md) | Verify observations and sequences, run reference commands and collect observations from separate programs. Analyse recorded Mars Express telemetry and [recheck a saved investigation](docs/mars-express.md#save-and-recheck-an-investigation). |
 
 ## Quick start
 
