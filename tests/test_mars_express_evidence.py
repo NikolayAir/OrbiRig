@@ -99,6 +99,21 @@ def test_writer_rejects_invalid_python_observations() -> None:
         write_investigation(invalid)
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        pytest.param("daily_context", (), id="empty-daily-context"),
+        pytest.param("daily_context", (WINDOW_START_MS, (1.0,) * 6, "extra"), id="extra-daily-context-field"),
+        pytest.param("currents", None, id="non-iterable-current-stream"),
+        pytest.param("angles", ((WINDOW_START_MS,),), id="short-angle-row"),
+    ],
+)
+def test_writer_rejects_malformed_snapshot_shapes(field: str, value: object) -> None:
+    invalid = replace(load_bundled_snapshot(), **{field: value})
+    with pytest.raises(InvestigationEvidenceError, match="invalid Mars Express snapshot shape"):
+        write_investigation(invalid)
+
+
 @pytest.mark.parametrize("edit", ["reverse", "boolean", "non-finite"])
 def test_reader_rejects_invalid_observations(edit: str) -> None:
     document = json.loads(example_evidence())

@@ -93,6 +93,11 @@ class Snapshot:
     daily_context: DailyContext | None
 
     def document(self) -> dict[str, object]:
+        daily_context = None
+        if self.daily_context is not None:
+            time, values = self.daily_context
+            daily_context = [time, *values]
+
         return {
             "snapshot_version": SNAPSHOT_VERSION,
             "source": source_metadata(),
@@ -102,9 +107,7 @@ class Snapshot:
             "events": [list(row) for row in self.events],
             "commands": [list(row) for row in self.commands],
             "pointings": [list(row) for row in self.pointings],
-            "daily_context": (
-                [self.daily_context[0], *self.daily_context[1]] if self.daily_context is not None else None
-            ),
+            "daily_context": daily_context,
         }
 
 

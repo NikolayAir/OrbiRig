@@ -54,10 +54,15 @@ def _encode_investigation(snapshot: Snapshot) -> bytes:
 
 
 def write_investigation(snapshot: Snapshot) -> bytes:
-    """Validate observations and derive a deterministic investigation document."""
+    """Derive deterministic evidence or raise InvestigationEvidenceError for invalid observations."""
+    try:
+        document = snapshot.document()
+    except (TypeError, ValueError) as error:
+        raise InvestigationEvidenceError("invalid Mars Express snapshot shape") from error
+
     try:
         # Apply the same observation contract to Python callers and saved JSON.
-        return _encode_investigation(parse_snapshot(snapshot.document()))
+        return _encode_investigation(parse_snapshot(document))
     except (SnapshotError, UnicodeEncodeError) as error:
         raise InvestigationEvidenceError("invalid observations for a Mars Express investigation") from error
 
