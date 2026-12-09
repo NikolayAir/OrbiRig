@@ -51,3 +51,12 @@ cmp build/mars-express/mars-express-2009-04-15.json.sha256 src/orbirig/mars_expr
 The script checks the publisher's MD5 and a pinned SHA-256 before reading the
 original CSV files directly from the ZIP. Both `cmp` commands succeed when the
 generated JSON and checksum match the bundled files byte for byte.
+
+## Pair eclipse phases
+
+Use `eclipse_phases(snapshot.events)` from `orbirig.mars_express.analysis` to
+pair EVTF start and end records for partial shadow (penumbra) and full shadow
+(umbra). The pairing uses the source event order and retains the original
+timestamps. A full-shadow interval must fit inside the partial shadow of the
+same body. An incomplete pair leaves insufficient context. Repeated starts
+and contradictory boundaries are reported as inconsistencies.
