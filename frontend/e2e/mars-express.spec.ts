@@ -154,11 +154,15 @@ test("keeps the recorded case through invalid files and a transport error", asyn
   await expect(panel.getByRole("heading", { name: "15 April 2009 UTC" })).toBeVisible();
 });
 
-test("aligns the three timelines on the same UTC scale", async ({ page }) => {
+test("inspects recorded current, angles and commands on the timeline", async ({ page }) => {
   const { panel } = await openCase(page);
   const timeline = panel.getByRole("group", { name: "Synchronised timeline in UTC" });
   const plots = timeline.getByRole("img");
   await expect(plots).toHaveCount(3);
+  const source = panel.getByRole("region", { name: "Source records" });
+  const heading = source.getByRole("heading", { name: "Source records", exact: true });
+  await expect(source.getByText("2009-04-15 00:00:08.454 UTC", { exact: true })).toBeVisible();
+  await expect(source.getByText("2009-04-15 00:00:11.000 UTC (+2.546 s relative to current)")).toBeVisible();
   const bounds = await plots.evaluateAll(elements => elements.map(element => {
     const { left, right } = element.getBoundingClientRect();
     return { left, right };
@@ -167,6 +171,16 @@ test("aligns the three timelines on the same UTC scale", async ({ page }) => {
     expect(left).toBeCloseTo(bounds[0].left, 1);
     expect(right).toBeCloseTo(bounds[0].right, 1);
   }
+
+  await timeline.getByRole("img", { name: "Solar panel and spacecraft-axis angles in degrees" }).click();
+  await expect(source.getByText("Solar aspect angles", { exact: true })).toBeVisible();
+  await expect(source.getByText("Nearest angle sample", { exact: true })).toHaveCount(0);
+  await source.getByText("Pointing, commands and flight events", { exact: true }).press("Enter");
+  await source.getByRole("button", { name: "00:06:49.000 UTC · ASSSF06A0", exact: true }).press("Enter");
+  await expect(heading).toBeFocused();
+  await expect(source.getByText("2009-04-15 00:06:49.000 UTC", { exact: true })).toBeVisible();
+  await expect(source.getByText("ASSSF06A0", { exact: true })).toBeVisible();
+  await expect(source.locator("dd").filter({ hasText: /INERTIAL.*2009-04-14.*2009-04-15/ })).toBeVisible();
 });
 
 test("cancels delayed requests explicitly and when leaving the investigation", async ({ page }) => {
@@ -212,6 +226,7 @@ test("keeps the investigation usable with enlarged text and keyboard input", asy
   const text = page.getByRole("combobox", { name: "Text size" });
   await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
   const eclipse = panel.getByRole("button", { name: /^Eclipse 3/ });
+  const slider = panel.getByRole("slider", { name: "Current sample" });
   const actionButtons = panel.locator(".mars-open-controls").getByRole("button");
 
   for (const colour of ["day", "night"]) {
@@ -221,7 +236,9 @@ test("keeps the investigation usable with enlarged text and keyboard input", asy
       await text.selectOption(size);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
       await expect(panel.getByRole("combobox", { name: "Thermal current channel" })).toBeVisible();
-      expect(await actionButtons.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+      expect(await panel.locator(
+        ".mars-open-controls button, .mars-panel figcaption strong, .mars-legend > span",
+      ).evaluateAll(wordsSplitAcrossLines)).toEqual([]);
       for (const action of await actionButtons.all()) {
         expect(await action.evaluate(button => {
           const { width, height } = button.getBoundingClientRect();
@@ -243,6 +260,11 @@ test("keeps the investigation usable with enlarged text and keyboard input", asy
   await page.keyboard.press("Enter");
   await expect(eclipse).toHaveAttribute("aria-pressed", "true");
   await expect(eclipse).toHaveCSS("outline-style", "solid");
+  const previous = await slider.getAttribute("aria-valuetext");
+  await slider.press("ArrowRight");
+  await expect(slider).toBeFocused();
+  await expect(slider).toHaveCSS("outline-style", "solid");
+  await expect(slider).not.toHaveAttribute("aria-valuetext", previous ?? "");
   await expect(panel.getByRole("heading", { name: "Selected eclipse · NPWD2372" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 
@@ -260,5 +282,6 @@ test("keeps the investigation usable with enlarged text and keyboard input", asy
   await expect(eclipse).toHaveAttribute("aria-pressed", "true");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(768);
   await page.setViewportSize({ width: 320, height: 800 });
+  await expect(slider).not.toHaveAttribute("aria-valuetext", previous ?? "");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });

@@ -246,6 +246,9 @@ export function TelemetryHelpContent() {
           {" "}or select an eclipse to see the sample counts and statistics for each interval.
         </li>
         <li>
+          Click a plot or move <strong>Current sample</strong> with the arrow keys to inspect readings in UTC.
+        </li>
+        <li>
           Choose <strong>Download JSON</strong> to save the investigation with its observations and results.
           {" "}<strong>Open JSON</strong> rechecks a saved investigation and reports whether its observations
           match the bundled excerpt.

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { type MouseEvent, useMemo } from "react";
 
 import type { Eclipse, Investigation, Sample, Span } from "./api";
 import { numberText, utcTime } from "./format";
@@ -7,6 +7,8 @@ const WIDTH = 800;
 const HEIGHT = 110;
 const OPERATIONS_HEIGHT = 42;
 const ANGLES = ["Panel normal", "Body X", "Body Y", "Body Z"];
+const OPERATIONS = ["pointing", "command", "event"] as const;
+export type TimelineTrack = "current" | "angle" | (typeof OPERATIONS)[number];
 function pathFor(
   rows: readonly Sample[], column: number, domain: Span, bounds: Span, gaps: ReadonlySet<number>,
 ) {
@@ -36,9 +38,11 @@ interface Props {
   investigation: Investigation;
   domain: Span;
   channelIndex: number;
+  cursorTime: number | null;
+  onSeek: (time: number, track: TimelineTrack) => void;
 }
 
-export function TelemetryPlots({ investigation, domain, channelIndex }: Props) {
+export function TelemetryPlots({ investigation, domain, channelIndex, cursorTime, onSeek }: Props) {
   const { snapshot, results } = investigation;
   const { coverage, eclipses } = results;
   const [start, end] = domain;
@@ -82,6 +86,26 @@ export function TelemetryPlots({ investigation, domain, channelIndex }: Props) {
     ];
   }
 
+  function seek(event: MouseEvent<SVGSVGElement>, track?: TimelineTrack) {
+    const transform = event.currentTarget.getScreenCTM();
+    if (!transform) return;
+    // Work in the shared SVG coordinates after CSS scales each plot.
+    const { x, y } = new DOMPoint(event.clientX, event.clientY).matrixTransform(transform.inverse());
+    const fraction = Math.min(1, Math.max(0, x / WIDTH));
+    const time = Math.min(end - 1, start + Math.round(fraction * (end - start)));
+    if (track) {
+      onSeek(time, track);
+    } else {
+      const lane = Math.floor(y / OPERATIONS_HEIGHT * OPERATIONS.length);
+      onSeek(time, OPERATIONS[Math.max(0, Math.min(OPERATIONS.length - 1, lane))]);
+    }
+  }
+
+  function cursor(height = HEIGHT) {
+    if (cursorTime === null || cursorTime < start || cursorTime >= end) return null;
+    return <line className="mars-cursor" x1={scale(cursorTime)} x2={scale(cursorTime)} y1="0" y2={height} />;
+  }
+
   function eventMarks(events: Investigation["snapshot"]["events"], y: number) {
     return events.filter(([time]) => start <= time && time < end)
       .map(([time]) => "M" + scale(time).toFixed(2) + " " + y + "v8").join("");
@@ -105,21 +129,23 @@ export function TelemetryPlots({ investigation, domain, channelIndex }: Props) {
           <small>{numberText(currentPlot.bounds[0], 3)} to {numberText(currentPlot.bounds[1], 3)} A</small>
         </figcaption>
         <svg viewBox={"0 0 " + WIDTH + " " + HEIGHT} preserveAspectRatio="none"
-          role="img" aria-label={channel + " current chart in amperes"}>
+          role="img" aria-label={channel + " current chart in amperes"} onClick={event => seek(event, "current")}>
           {eclipses.flatMap(eclipse => eclipseBands(eclipse))}
           {coverage.current_gaps_ms.map(gap => spanRect(gap, "mars-gap", "c" + gap[0]))}
           <path className="mars-grid" d="M0 27.5h800M0 55h800M0 82.5h800" />
           <path className="mars-trace" d={currentPlot.path} />
+          {cursor()}
         </svg>
       </figure>
       <figure className="mars-panel">
         <figcaption><strong>Solar aspect angles</strong><small>0 to 180°</small></figcaption>
         <svg viewBox={"0 0 " + WIDTH + " " + HEIGHT} preserveAspectRatio="none"
-          role="img" aria-label="Solar panel and spacecraft-axis angles in degrees">
+          role="img" aria-label="Solar panel and spacecraft-axis angles in degrees" onClick={event => seek(event, "angle")}>
           {eclipses.flatMap(eclipse => eclipseBands(eclipse))}
           {coverage.angle_gaps_ms.map(gap => spanRect(gap, "mars-gap", "a" + gap[0]))}
           <path className="mars-grid" d="M0 27.5h800M0 55h800M0 82.5h800" />
           {anglePaths.map((path, index) => <path key={ANGLES[index]} className={"mars-trace mars-angle-" + index} d={path} />)}
+          {cursor()}
         </svg>
         <div className="mars-legend" aria-label="Angle legend">
           {ANGLES.map((angle, index) => <span key={angle}><i className={"mars-angle-" + index} /> {angle}</span>)}
@@ -131,13 +157,14 @@ export function TelemetryPlots({ investigation, domain, channelIndex }: Props) {
           <div className="mars-track-labels" aria-hidden="true"><span>Pointing</span><span>Commands</span><span>Events</span></div>
           <div>
             <svg viewBox={"0 0 " + WIDTH + " " + OPERATIONS_HEIGHT} preserveAspectRatio="none" role="img"
-              aria-label="Pointing intervals, command entries and flight events">
+              aria-label="Pointing intervals, command entries and flight events" onClick={event => seek(event)}>
               {eclipses.flatMap(eclipse => eclipseBands(eclipse, OPERATIONS_HEIGHT))}
               {snapshot.pointings.map(([a, b, label], index) => (
                 spanRect([a, b], "mars-pointing mars-pointing-" + (label === "EARTH" ? "earth" : "other"), "ftl" + index, 7, 4)
               ))}
               <path className="mars-commands" d={eventMarks(snapshot.commands, 17)} />
               <path className="mars-events" d={eventMarks(snapshot.events, 30)} />
+              {cursor(OPERATIONS_HEIGHT)}
             </svg>
             <div className="mars-x-ticks">{times()}</div>
           </div>
