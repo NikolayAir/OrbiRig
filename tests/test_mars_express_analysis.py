@@ -1,9 +1,57 @@
-"""Independent checks of recorded eclipse phase pairing."""
+"""Analytical reference cases independent of the recorded mission fixture."""
 
-from orbirig.mars_express.analysis import eclipse_phases
-from orbirig.mars_express.dataset import WINDOW_START_MS, Events
+import pytest
+
+from orbirig.mars_express.analysis import (
+    AXIS_RESIDUAL_LIMIT,
+    align_angles,
+    analyse,
+    check_geometry,
+    eclipse_phases,
+    measurement_gaps,
+    phase_statistics,
+)
+from orbirig.mars_express.dataset import WINDOW_START_MS, Events, load_bundled_snapshot
 
 T = WINDOW_START_MS
+
+
+@pytest.mark.parametrize(
+    ("angles", "status"),
+    [
+        ((180, 0, 90, 90), "consistent"),
+        ((0, 90, 180, 90), "consistent"),
+        ((90, 54.74, 54.74, 54.74), "consistent"),
+        ((90, 54.73, 54.73, 54.73), "inconsistent"),
+        ((90, 60, 60, 60), "inconsistent"),
+        ((90, 0, 90, 181), "inconsistent"),
+        ((90, None, 90, 90), "insufficient"),
+    ],
+)
+def test_independent_axis_geometries(angles, status: str) -> None:
+    result = check_geometry(((T + 10, angles),))
+    assert result["status"] == status
+    assert result["supported_at_ms"] == T + 10
+    assert AXIS_RESIDUAL_LIMIT == pytest.approx(0.0002617993877991494)
+
+
+def test_panel_angle_is_a_separate_range_check_and_missing_axes_are_visible() -> None:
+    result = check_geometry(((T, (181, 90, 90, 0)), (T + 1, (None, 0, 90, None))))
+    assert result["evaluated"] == 1
+    assert result["status"] == "insufficient"
+    assert result["missing_ms"] == [T + 1]
+    assert result["panel_out_of_range_ms"] == [T]
+    assert result["panel_missing_ms"] == [T + 1]
+
+
+def test_geometry_points_to_the_earliest_observation_supporting_the_result() -> None:
+    result = check_geometry((
+        (T, (90, None, 90, 90)),
+        (T + 1, (90, 60, 60, 60)),
+        (T + 2, (90, 181, 90, 90)),
+    ))
+    assert result["status"] == "inconsistent"
+    assert result["supported_at_ms"] == T + 1
 
 
 def test_pairs_a_boundary_crossing_penumbra_and_a_partial_eclipse_by_body() -> None:
@@ -61,3 +109,100 @@ def test_zero_duration_and_a_second_end_are_inconsistent() -> None:
         (T, "MAR_UMBRA_START"), (T, "MAR_UMBRA_END"), (T + 1, "MAR_UMBRA_END"),
     ))
     assert [i["code"] for i in issues] == ["nonpositive_duration", "unexpected_end"]
+
+
+def test_nearest_match_is_bounded_and_prefers_earlier_on_a_tie() -> None:
+    assert align_angles((T, T + 3, T + 20, T + 30040, T + 30041), (T - 20, T + 20, T + 40)) == [
+        (T, T - 20, -20),
+        (T + 3, T + 20, 17),
+        (T + 20, T + 20, 0),
+        (T + 30040, T + 40, -30000),
+        (T + 30041, None, None),
+    ]
+    assert align_angles((T,), ()) == [(T, None, None)]
+
+
+def test_phase_statistics_use_observed_values_and_half_open_bounds() -> None:
+    points = ((T - 1, (99.0, None, 1.0)), (T, (1.0, None, 3.0)),
+              (T + 50000, (5.0, 7.0, 3.0)), (T + 160000, (99.0, 2.0, 3.0)))
+    gaps = measurement_gaps(tuple(t for t, _ in points))
+    assert gaps == [(T + 50000, T + 160000)]
+    result = phase_statistics(points, ((T, T + 160000),), gaps)
+    assert result["rows"] == 2
+    assert result["coverage"] == "partial"
+    assert result["channels"] == {
+        "NPWD2372": {"count": 2, "mean_a": 3.0, "median_a": 3.0, "min_a": 1.0, "max_a": 5.0},
+        "NPWD2721": {"count": 1, "mean_a": 7.0, "median_a": 7.0, "min_a": 7.0, "max_a": 7.0},
+        "NPWD2771": {"count": 2, "mean_a": 3.0, "median_a": 3.0, "min_a": 3.0, "max_a": 3.0},
+    }
+    empty = phase_statistics(points, ((T + 1, T + 2),), gaps)
+    assert empty["coverage"] == "unavailable"
+    assert empty["rows"] == 0
+
+
+def test_phase_statistics_expose_unobserved_edges_without_an_internal_gap() -> None:
+    points = ((T + 100_000, (2.0, 3.0, 4.0)),)
+    result = phase_statistics(points, ((T, T + 200_000),), [])
+    assert result["rows"] == 1
+    assert result["coverage"] == "partial"
+
+
+@pytest.mark.parametrize(
+    ("readings", "coverage"),
+    [
+        ((1.0, 2.0, 3.0), "observed"),
+        ((1.0, None, 3.0), "partial"),
+        ((None, None, None), "unavailable"),
+    ],
+)
+def test_missing_values_affect_coverage_even_with_a_sample_on_the_boundary(
+    readings: tuple[float | None, ...], coverage: str,
+) -> None:
+    result = phase_statistics(((T, readings),), ((T, T + 70_000),), [])
+    assert result["rows"] == 1
+    assert result["coverage"] == coverage
+
+
+def test_phase_statistics_keep_finite_averages_for_large_readings() -> None:
+    result = phase_statistics(
+        ((T, (1e308, -1e308, 1e308)), (T + 1, (1e308, -1e308, -1e308))),
+        ((T, T + 2),), [],
+    )
+    assert result["channels"] == {
+        "NPWD2372": {"count": 2, "mean_a": 1e308, "median_a": 1e308, "min_a": 1e308, "max_a": 1e308},
+        "NPWD2721": {"count": 2, "mean_a": -1e308, "median_a": -1e308, "min_a": -1e308, "max_a": -1e308},
+        "NPWD2771": {"count": 2, "mean_a": 0.0, "median_a": 0.0, "min_a": -1e308, "max_a": 1e308},
+    }
+
+
+def test_recorded_eclipses_and_statistics_match_the_source_csv() -> None:
+    # Reference intervals and statistics read directly from the EVTF and POWER CSVs.
+    result = analyse(load_bundled_snapshot())
+    assert result["eclipse_check"] == {"status": "consistent", "paired_phases": 8, "issues": []}
+    eclipses = result["eclipses"]
+    assert isinstance(eclipses, list)
+    assert [eclipse["penumbra_ms"] for eclipse in eclipses] == [
+        (1239756177000, 1239758581000),
+        (1239781010000, 1239783404000),
+        (1239805842000, 1239808226000),
+        (1239830675000, 1239833049000),
+    ]
+    assert [eclipse["umbra_ms"] for eclipse in eclipses] == [
+        ((1239756199000, 1239758570000),),
+        ((1239781032000, 1239783393000),),
+        ((1239805864000, 1239808214000),),
+        ((1239830697000, 1239833037000),),
+    ]
+    umbra = [eclipse["umbra"]["channels"]["NPWD2372"] for eclipse in eclipses]
+    assert [channel["count"] for channel in umbra] == [75, 74, 74, 73]
+    assert [channel["mean_a"] for channel in umbra] == pytest.approx(
+        [0.159806464, 0.177273421622, 0.202377551351, 0.093402115068], abs=1e-12,
+    )
+    assert [channel["median_a"] for channel in umbra] == [0.0021852, 0.0021852, 0.368583, 0.001821]
+    assert eclipses[0]["before"]["channels"]["NPWD2721"]["mean_a"] == pytest.approx(0.326967421053)
+    assert eclipses[1]["after"]["channels"]["NPWD2771"]["count"] == 18
+    assert eclipses[1]["after"]["channels"]["NPWD2771"]["max_a"] == 0.201381
+    assert result["daily_eclipse_context"] == {
+        "ltdata_minutes": 40.0666666666667,
+        "evtf_mars_penumbra_ms_in_day": 9_556_000,
+    }

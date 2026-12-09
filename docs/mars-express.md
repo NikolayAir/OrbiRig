@@ -52,11 +52,50 @@ The script checks the publisher's MD5 and a pinned SHA-256 before reading the
 original CSV files directly from the ZIP. Both `cmp` commands succeed when the
 generated JSON and checksum match the bundled files byte for byte.
 
-## Pair eclipse phases
+## Analyse the recorded eclipses
 
-Use `eclipse_phases(snapshot.events)` from `orbirig.mars_express.analysis` to
-pair EVTF start and end records for partial shadow (penumbra) and full shadow
-(umbra). The pairing uses the source event order and retains the original
-timestamps. A full-shadow interval must fit inside the partial shadow of the
-same body. An incomplete pair leaves insufficient context. Repeated starts
-and contradictory boundaries are reported as inconsistencies.
+`analyse(snapshot)` in `orbirig.mars_express.analysis` compares current
+readings around the four Mars eclipses. It pairs the EVTF start and end
+records for the partial shadow (penumbra) and full shadow (umbra) of each
+body in source order. A full-shadow interval must fit inside the partial
+shadow of the same body. An incomplete pair leaves insufficient context.
+Repeated starts and contradictory boundaries are reported as inconsistencies.
+
+On this date, LTDATA records 40 minutes 4 seconds, which matches the first
+penumbra in EVTF. Together the four penumbrae cover 159 minutes 16 seconds.
+The analysis reports the two values separately and uses the EVTF boundaries
+to place the current readings.
+
+### Compare current readings
+
+The analysis compares the ten minutes before penumbra entry, full shadow and
+the ten minutes after penumbra exit. Each interval includes its start and
+excludes its end. For each channel, the sample count, mean, median, minimum
+and maximum use the available readings in amperes. Gaps and missing readings
+are left as recorded. A channel with no readings has a count of zero and
+`null` statistics.
+
+Coverage is unavailable when all three channels lack readings for the
+interval. When there are readings, coverage is partial if a row has a missing
+value, the interval extends beyond the excerpt, or a gap longer than 70 seconds
+intersects or lies at an edge of the interval. This threshold allows the usual
+30- or 60-second spacing described in the [ESA file guide](https://kelvins.esa.int/mars-express-power-challenge/data/).
+
+### Check and align Sun angles
+
+The squared cosines of the three spacecraft-axis angles (`sx`, `sy` and
+`sz`) sum to one for a consistent Sun direction. Rounding each angle to the
+nearest hundredth of a degree can change its squared cosine by at most
+0.005 degrees expressed in radians. The check allows about 0.000262 for the
+three angles combined. The panel-normal angle (`sa`) has a separate range
+diagnostic.
+
+Each current reading within the UTC day is matched to the nearest solar-angle
+record within 30 seconds in either direction. A tie uses the earlier record.
+The result keeps both source timestamps and the signed offset in milliseconds,
+calculated as the angle time minus the current time. Unmatched readings are
+identified explicitly.
+
+These results describe the recorded observations and their internal
+consistency. The command records and pointing intervals provide context for
+reviewing changes in current.
