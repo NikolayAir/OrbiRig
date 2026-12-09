@@ -100,6 +100,20 @@ describe("MarsInvestigation", () => {
     expect(screen.getByText("Differs from the bundled snapshot")).toBeTruthy();
   });
 
+  it("plots extreme finite currents at the top and bottom with zero between them", async () => {
+    const example = investigation(false);
+    const [first] = example.snapshot.currents[0];
+    example.snapshot.currents = [
+      [first, Number.MAX_VALUE, 0.2, 0.3],
+      [first + 15_000, 0, 0.2, 0.3],
+      [first + 30_000, -Number.MAX_VALUE, 0.2, 0.3],
+    ];
+    await openCase(example);
+
+    const chart = screen.getByRole("img", { name: "NPWD2372 current chart in amperes" });
+    expect(chart.querySelector(".mars-trace")).toHaveAttribute("d", "M23.33 3.00h0 L23.47 55.00 L23.61 107.00");
+  });
+
   it("reports an incomplete penumbra interval when reopening an investigation", async () => {
     const example = investigation(false);
     const incomplete = {

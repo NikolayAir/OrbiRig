@@ -15,6 +15,10 @@ function pathFor(
 ) {
   const [start, end] = domain;
   const [min, max] = bounds;
+  // Halving the bounds keeps the span finite even at both numeric extremes.
+  const valueScale = Number.isFinite(max - min) ? 1 : 0.5;
+  const scaledMin = min * valueScale;
+  const span = max * valueScale - scaledMin;
   let previous = false;
   const path = [];
   for (const row of rows) {
@@ -26,7 +30,8 @@ function pathFor(
       continue;
     }
     const x = (row[0] - start) / (end - start) * WIDTH;
-    const y = HEIGHT - 3 - (value - min) / (max - min) * (HEIGHT - 6);
+    const fraction = (value * valueScale - scaledMin) / span;
+    const y = HEIGHT - 3 - fraction * (HEIGHT - 6);
     const point = x.toFixed(2) + " " + y.toFixed(2);
     // A round cap shows a lone measurement even when neither neighbour is observed.
     path.push(previous && !gaps.has(row[0]) ? "L" + point : "M" + point + "h0");
