@@ -1,7 +1,8 @@
 import { type Ref, useId, useState } from "react";
 
 import type { Investigation, RecordedEvent, Sample, Span } from "./api";
-import { numberText, utcTimestamp, utcTime } from "./format";
+import { CurrentSampleControl } from "./CurrentSampleControl";
+import { numberText, utcTime } from "./format";
 
 export type SourceSelection =
   | { kind: "current" | "angle" | "pointing" | "time"; time: number }
@@ -125,21 +126,15 @@ export function SourceObservations({ document, domain, selection, channelIndex, 
   onSelect: (selection: SourceSelection, reveal?: boolean) => void;
 }) {
   const headingId = useId();
-  const currentIndex = selection?.kind === "current" ? currents.findIndex(([time]) => time === selection.time) : -1;
   return (
     <>
-      {currents.length > 0 && (
-        <label className="mars-scrubber">Current sample
-          <input type="range" min={currentIndex < 0 ? -1 : 0} max={currents.length - 1} value={currentIndex}
-            aria-valuetext={currentIndex >= 0 ? utcTimestamp(currents[currentIndex][0]) : "Select a current observation"}
-            onChange={event => onSelect({ kind: "current", time: currents[Number(event.currentTarget.value)][0] })} />
-        </label>
-      )}
+      {currents.length > 0 && selection && <CurrentSampleControl currents={currents} time={selection.time}
+        currentSelected={selection.kind === "current"} onSelect={time => onSelect({ kind: "current", time })} />}
       <section className="mars-observations" aria-labelledby={headingId}>
         <h4 id={headingId} ref={headingRef} tabIndex={-1}>Source records</h4>
         {!selection && <p className="mars-note">No current samples in this view. The timeline and the operations list can show other records.</p>}
         {selection && <>
-          <p className="mars-cursor-time">
+          <p className="mars-cursor-time" aria-live="polite" aria-atomic="true">
             <RecordedTimestamp time={selection.time} />
             {"label" in selection && <> · <code>{selection.label}</code></>}
           </p>

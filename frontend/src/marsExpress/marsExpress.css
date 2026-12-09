@@ -168,6 +168,10 @@
   gap: 0.75rem;
 }
 
+.mars-plot-hint {
+  margin: 0;
+}
+
 .mars-legend {
   gap: 0.25rem 0.875rem;
   color: var(--muted);
@@ -306,18 +310,48 @@
   color: var(--muted);
 }
 
-.mars-scrubber {
+.mars-scrubber,
+.mars-scrubber-range,
+.mars-sample-steps {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 0.875rem;
   align-items: center;
+  gap: 0.375rem 0.75rem;
+  min-inline-size: 0;
+}
+
+.mars-scrubber {
   margin: 0.75rem 0;
+}
+
+.mars-scrubber-range {
+  flex: 1 1 24rem;
+}
+
+.mars-scrubber-range label {
   font-weight: 650;
 }
 
-.mars-scrubber input {
+.mars-scrubber-range input {
   flex: 1 1 12rem;
   min-width: 0;
+}
+
+.mars-sample-steps button {
+  min-inline-size: var(--touch-target);
+  padding-inline: 0.65em;
+}
+
+.mars-sample-steps button[aria-disabled="true"] {
+  background: var(--disabled-surface);
+  border-color: var(--control-line);
+  color: var(--disabled-ink);
+  cursor: default;
+}
+
+.mars-sample-steps p {
+  margin: 0;
+  color: var(--muted);
 }
 
 .mars-summary {
@@ -548,6 +582,7 @@
 }
 
 @media (forced-colors: active) {
+  .mars-sample-steps button[aria-disabled="true"] { color: GrayText; }
   .mars-penumbra { fill: Canvas; stroke: GrayText; }
   .mars-umbra { fill: Highlight; fill-opacity: 0.25; stroke: Highlight; }
   .mars-gap { fill: Canvas; stroke: CanvasText; stroke-dasharray: 4 3; }
