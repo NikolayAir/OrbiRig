@@ -70,7 +70,7 @@ function investigation(matchesBundledSnapshot: boolean) {
   };
 }
 
-async function openCase(document = investigation(true)) {
+async function openCase(document: unknown = investigation(true)) {
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(
     async () => new Response(JSON.stringify(document)),
   ));
@@ -98,6 +98,20 @@ describe("MarsInvestigation", () => {
     await openCase(investigation(false));
     expect(screen.getByText(/These observations differ from the bundled ESA excerpt/)).toBeTruthy();
     expect(screen.getByText("Differs from the bundled snapshot")).toBeTruthy();
+  });
+
+  it("plots extreme finite currents at the top and bottom with zero between them", async () => {
+    const example = investigation(false);
+    const [first] = example.snapshot.currents[0];
+    example.snapshot.currents = [
+      [first, Number.MAX_VALUE, 0.2, 0.3],
+      [first + 15_000, 0, 0.2, 0.3],
+      [first + 30_000, -Number.MAX_VALUE, 0.2, 0.3],
+    ];
+    await openCase(example);
+
+    const chart = screen.getByRole("img", { name: "NPWD2372 current chart in amperes" });
+    expect(chart.querySelector(".mars-trace")).toHaveAttribute("d", "M23.33 3.00h0 L23.47 55.00 L23.61 107.00");
   });
 
   it("reports an incomplete penumbra interval when reopening an investigation", async () => {
@@ -142,6 +156,34 @@ describe("MarsInvestigation", () => {
     expect(shadow.getAllByRole("listitem").map(item => item.textContent)).toEqual([
       "00:43:00–00:50:00 UTC", "00:51:00–01:01:00 UTC",
     ]);
+  });
+
+  it("distinguishes conflicting eclipse markers recorded at the same time", async () => {
+    const example = investigation(false);
+    const [time] = example.snapshot.events[0];
+    await openCase({
+      ...example,
+      snapshot: { ...example.snapshot, events: [[time, "MAR_PENUMBRA_START"], [time, "MAR_PENUMBRA_END"]] },
+      results: {
+        ...example.results,
+        eclipses: [],
+        eclipse_check: {
+          status: "inconsistent",
+          paired_phases: 0,
+          issues: [{ status: "inconsistent", code: "nonpositive_duration", marker_indices: [0, 1] }],
+        },
+        daily_eclipse_context: { ...example.results.daily_eclipse_context, evtf_mars_penumbra_ms_in_day: 0 },
+      },
+    });
+
+    const records = within(screen.getByRole("region", { name: "Source records" }));
+    const heading = records.getByRole("heading", { name: "Source records" });
+    Object.defineProperty(heading, "scrollIntoView", { value: vi.fn() });
+    for (const label of ["MAR_PENUMBRA_START", "MAR_PENUMBRA_END"]) {
+      fireEvent.click(screen.getByRole("button", { name: "Show " + label + " at 00:42:00.000 UTC" }));
+      expect(records.getByText(label, { exact: true })).toBeVisible();
+      expect(heading).toHaveFocus();
+    }
   });
 
   it.each([
@@ -216,5 +258,51 @@ describe("MarsInvestigation", () => {
     expect(fetch).toHaveBeenCalledOnce();
     expect(screen.getByRole("status")).toHaveTextContent("Opening cancelled. The previous investigation is still available.");
     expect(screen.getByRole("button", { name: "Open JSON" })).toBeEnabled();
+  });
+
+  it("displays returned findings and unavailable statistics as part of the investigation", async () => {
+    const example = investigation(false);
+    const [first, ...others] = example.results.eclipses;
+    const [angleTime] = example.snapshot.angles[0];
+    const laterAngleTimes = [angleTime + MINUTE_MS, angleTime + 2 * MINUTE_MS];
+    const unavailable = { count: 0, mean_a: null, median_a: null, min_a: null, max_a: null };
+    const reopened = {
+      ...example,
+      snapshot: {
+        ...example.snapshot,
+        angles: [[angleTime, 90, 0, 0, 0], ...laterAngleTimes.map(time => [time, 90, -1, 90, 90])],
+      },
+      results: {
+        ...example.results,
+        eclipses: [{ ...first, umbra: {
+          ...first.umbra, coverage: "partial", channels: { ...first.umbra.channels, NPWD2372: unavailable },
+        } }, ...others],
+        eclipse_check: {
+          ...example.results.eclipse_check, status: "insufficient",
+          issues: [{ status: "insufficient", code: "ending_boundary_missing", marker_indices: [0] }],
+        },
+        geometry: {
+          ...example.results.geometry, status: "inconsistent",
+          inconsistent_ms: [angleTime], out_of_range_ms: laterAngleTimes,
+        },
+        coverage: { ...example.results.coverage, day_angle_rows: 3 },
+      },
+    };
+    vi.stubGlobal("fetch", vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(new Response(JSON.stringify(reopened))));
+    render(<MarsInvestigation active />);
+    fireEvent.change(screen.getByLabelText("Investigation file"), {
+      target: { files: [new File(["{}"], "review.json")] },
+    });
+    await screen.findByRole("heading", { name: "15 April 2009 UTC" });
+
+    expect(screen.getByRole("status")).toHaveTextContent("Investigation evidence rechecked.");
+    expect(screen.getByText("Insufficient context")).toBeVisible();
+    expect(screen.getByText("Inconsistent", { exact: true })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /^Eclipse 1/ }));
+    expect(screen.getByText(/partial coverage/)).toBeVisible();
+    expect(screen.getByText("Statistics unavailable")).toBeVisible();
+    expect(screen.getByText("Observations checked for a geometrically consistent Sun direction · 1")).toBeVisible();
+    expect(screen.getByText("Axis observations with an angle outside 0–180° · 2")).toBeVisible();
+    expect(screen.getByText("Axis observations that fail the geometry check · 1")).toBeVisible();
   });
 });

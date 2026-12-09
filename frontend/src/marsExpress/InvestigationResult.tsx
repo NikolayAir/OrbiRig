@@ -1,18 +1,16 @@
-import { useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { DocLink } from "../DocLink";
-import type { Eclipse, Investigation, Phase } from "./api";
-import { utcTime } from "./format";
+import { focusAndScrollToResult } from "../feedbackScroll";
+import type { Eclipse, Investigation, Phase, Span } from "./api";
+import { numberText, utcTime } from "./format";
+import { RecordedDataChecks } from "./RecordedDataChecks";
+import { inView, SourceObservations, type SourceSelection } from "./SourceObservations";
+import { TelemetryPlots, type TimelineTrack } from "./TelemetryPlots";
 
 const PHASES: readonly [Phase, string][] = [
   ["before", "Before penumbra"], ["umbra", "Full shadow"], ["after", "After penumbra"],
 ];
-
-function numberText(value: number | null | undefined, digits = 4) {
-  if (value == null) return "Unavailable";
-  if (value !== 0 && Math.abs(value) < 10 ** -digits) return value.toExponential(3);
-  return value.toLocaleString("en-GB", { maximumFractionDigits: digits });
-}
 
 function dateLabel(start: number) {
   return new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" }).format(start);
@@ -143,36 +141,113 @@ function CaseHeader({ document, channelIndex, onChannelChange }: {
   );
 }
 
+function viewDomain(eclipse: Eclipse | undefined, document: Investigation): Span {
+  if (!eclipse) return document.snapshot.window_ms;
+  const margin = document.configuration.before_and_after_ms;
+  return [eclipse.penumbra_ms[0] - margin, eclipse.penumbra_ms[1] + margin];
+}
+
+function nearestRow<Row extends readonly [number, ...unknown[]]>(rows: readonly Row[], time: number, domain: Span) {
+  let nearest: Row | undefined;
+  for (const row of rows) {
+    if (!inView(row[0], domain)) continue;
+    if (!nearest || Math.abs(row[0] - time) < Math.abs(nearest[0] - time)) nearest = row;
+  }
+  return nearest;
+}
+
 export function InvestigationResult({ document }: { document: Investigation }) {
   const { snapshot, results: { eclipses } } = document;
   const [eclipseIndex, setEclipseIndex] = useState<number | null>(null);
   const [channelIndex, setChannelIndex] = useState(0);
+  const [picked, setPicked] = useState<SourceSelection | null>(null);
+  const observationsHeading = useRef<HTMLHeadingElement>(null);
+  const revealNextRecord = useRef(false);
   const viewControls = useRef<HTMLDivElement>(null);
   const eclipse = eclipseIndex === null ? undefined : eclipses[eclipseIndex];
   const channel = snapshot.source.channels[channelIndex].id;
+  const domain = useMemo(() => viewDomain(eclipse, document), [eclipse, document]);
+  const currents = useMemo(() => snapshot.currents.filter(([time]) => inView(time, domain)), [domain, snapshot.currents]);
+  const selection = picked ?? (currents[0] && { kind: "current" as const, time: currents[0][0] });
+
+  useLayoutEffect(() => {
+    if (!revealNextRecord.current) return;
+    revealNextRecord.current = false;
+    // The full-day view can move the source heading when it replaces an eclipse.
+    const heading = observationsHeading.current;
+    if (heading) focusAndScrollToResult(heading, heading, { smooth: false });
+  }, [picked]);
+
+  function showEclipse(index: number | null) {
+    setEclipseIndex(index);
+    const selected = index === null ? undefined : eclipses[index];
+    const range = viewDomain(selected, document);
+    const interval = selected?.umbra_ms[0] ?? selected?.penumbra_ms;
+    const current = nearestRow(snapshot.currents, interval ? (interval[0] + interval[1]) / 2 : range[0], range);
+    setPicked(current ? { kind: "current", time: current[0] } : null);
+  }
+
+  function showSource(target: SourceSelection, reveal = false) {
+    revealNextRecord.current = reveal;
+    if (!inView(target.time, domain)) setEclipseIndex(null);
+    setPicked(target);
+  }
+
+  function inspectEvent(index: number) {
+    const [time, label] = snapshot.events[index];
+    showSource({ kind: "event", time, label }, true);
+  }
+
+  function seek(time: number, track: TimelineTrack) {
+    if (track === "pointing") {
+      showSource({ kind: track, time });
+    } else if (track === "current" || track === "angle") {
+      const sample = nearestRow(track === "current" ? currents : snapshot.angles, time, domain);
+      showSource(sample ? { kind: track, time: sample[0] } : { kind: "time", time });
+    } else {
+      const entry = nearestRow(track === "command" ? snapshot.commands : snapshot.events, time, domain);
+      showSource(entry ? { kind: track, time: entry[0], label: entry[1] } : { kind: "time", time });
+    }
+  }
 
   return (
     <div className="mars-case">
       <CaseHeader document={document} channelIndex={channelIndex} onChannelChange={setChannelIndex} />
       <div className="mars-view-controls" ref={viewControls} role="group" aria-label="Investigation view">
         <button type="button" className="secondary-action" aria-pressed={eclipseIndex === null}
-          onClick={() => setEclipseIndex(null)}>Full day</button>
+          onClick={() => showEclipse(null)}>Full day</button>
         {eclipses.map((item, index) => (
           <button type="button" className="secondary-action" key={item.penumbra_ms[0]}
-            aria-pressed={index === eclipseIndex} onClick={() => setEclipseIndex(index)}>
+            aria-pressed={index === eclipseIndex} onClick={() => showEclipse(index)}>
             <span>Eclipse {index + 1}</span> <small>{utcTime(item.penumbra_ms[0], "minute")} UTC</small>
           </button>
         ))}
       </div>
       <section className="mars-section">
         <h4>{eclipse ? "Selected eclipse" : "Compare eclipses"} · {channel}</h4>
-        {eclipse ? <PhaseDetails eclipse={eclipse} channel={channel} />
-          : <Comparison eclipses={eclipses} channel={channel} select={index => {
-            setEclipseIndex(index);
-            // The comparison table goes away when a single eclipse is selected.
-            viewControls.current?.querySelectorAll("button")[index + 1]?.focus();
-          }} />}
+        {eclipse ? <>
+          <PhaseDetails eclipse={eclipse} channel={channel} />
+          <div className="mars-marker-links" role="group" aria-label="Recorded eclipse markers">
+            {[...eclipse.penumbra_markers, ...eclipse.umbra_markers.flat()].sort((a, b) => a - b).map(index => {
+              const [time, label] = snapshot.events[index];
+              return <button type="button" key={index} className="mars-text-button" onClick={() => inspectEvent(index)}>
+                {label.includes("PENUMBRA") ? "Penumbra" : "Umbra"}
+                {label.endsWith("START") ? " entry " : " exit "}
+                {utcTime(time)} UTC
+              </button>;
+            })}
+          </div>
+        </> : <Comparison eclipses={eclipses} channel={channel} select={index => {
+          showEclipse(index);
+          // The comparison table goes away when a single eclipse is selected.
+          viewControls.current?.querySelectorAll("button")[index + 1]?.focus();
+        }} />}
       </section>
+      <TelemetryPlots investigation={document} domain={domain} channelIndex={channelIndex}
+        cursorTime={selection?.time ?? null} onSeek={seek} />
+      <SourceObservations document={document} domain={domain} selection={selection} channelIndex={channelIndex}
+        currents={currents} headingRef={observationsHeading} onSelect={showSource} />
+      <RecordedDataChecks document={document} onShowSource={showSource} onInspectEvent={inspectEvent} />
       <SourceDetails document={document} />
     </div>
   );
