@@ -140,6 +140,8 @@
   display: inline-flex;
   align-items: center;
   min-block-size: var(--touch-target);
+  color: var(--accent-strong);
+  text-underline-offset: 0.15em;
 }
 
 .mars-check-summary p {
@@ -423,6 +425,7 @@
 }
 
 .mars-table-scroll:focus-visible,
+.mars-check-summary a:focus-visible,
 .mars-observations h4:focus,
 .mars-checks h5:focus,
 .mars-observations summary:focus-visible,
@@ -577,6 +580,12 @@
 
   .mars-observations .mars-summary,
   .mars-provenance .mars-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container (max-width: 16rem) {
+  .mars-phase .mars-summary {
     grid-template-columns: minmax(0, 1fr);
   }
 }

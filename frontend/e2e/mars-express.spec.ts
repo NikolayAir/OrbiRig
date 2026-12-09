@@ -28,6 +28,8 @@ test("compares the four recorded eclipses and reopens the downloaded investigati
   await expect(panel.getByRole("link", { name: /CC BY 4.0/ })).toHaveAttribute("href", "https://creativecommons.org/licenses/by/4.0/");
   const comparison = panel.getByRole("region", { name: "Comparison across Mars eclipses" });
   await expect(comparison.getByRole("row")).toHaveCount(5);
+  const timeline = panel.getByRole("group", { name: "Synchronised timeline in UTC" });
+  expect((await comparison.boundingBox())!.y).toBeLessThan((await timeline.boundingBox())!.y);
   await panel.getByRole("button", { name: /^Eclipse 1/ }).click();
   const shadow = panel.getByRole("region", { name: "Full shadow" });
   await expect(shadow.getByText("75 samples", { exact: true })).toBeVisible();
@@ -179,7 +181,10 @@ test("follows eclipse markers and geometry findings to their source records", as
   await expect(panel.getByRole("button", { name: /^Eclipse 1/ })).toBeFocused();
   const checks = panel.getByRole("navigation", { name: "Recorded data check summary" });
   const eclipseCheck = panel.getByRole("heading", { name: "Eclipse event sequence" });
-  await checks.getByRole("link", { name: "Eclipse records · Consistent" }).press("Enter");
+  const eclipseSummary = checks.getByRole("link", { name: "Eclipse records · Consistent" });
+  await eclipseSummary.focus();
+  await expect(eclipseSummary).toHaveCSS("outline-style", "solid");
+  await eclipseSummary.press("Enter");
   await expect(eclipseCheck).toBeFocused();
   await expect(eclipseCheck).toBeInViewport();
 
@@ -391,6 +396,12 @@ test("keeps the investigation usable with enlarged text and keyboard input", asy
   await expect(panel.getByRole("region", { name: "Source records" })
     .getByText("2009-04-15 14:51:20.433 UTC", { exact: true })).toBeVisible();
   await expect(panel.getByRole("heading", { name: "Selected eclipse · NPWD2372" })).toBeVisible();
+  const timeline = panel.getByRole("group", { name: "Synchronised timeline in UTC" });
+  const records = panel.getByRole("region", { name: "Source records" });
+  const statistics = panel.getByRole("region", { name: "Current statistics for NPWD2372" });
+  expect((await timeline.boundingBox())!.y).toBeLessThan((await records.boundingBox())!.y);
+  expect((await records.boundingBox())!.y).toBeLessThan((await statistics.boundingBox())!.y);
+  expect(await statistics.locator(".mars-summary dd").evaluateAll(wordsSplitAcrossLines)).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 
   await panel.getByRole("button", { name: "Reload recorded case" }).focus();

@@ -40,7 +40,8 @@ function Comparison({ eclipses, channel, select }: {
           ))}</tbody>
         </table>
       </div>
-      <p className="mars-note">Means use the recorded samples. The before and after windows are ten minutes each.</p>
+      <p className="mars-note">Means use the recorded samples. The before and after windows are ten minutes each.
+        {" "}Coverage includes all three current channels.</p>
     </>
   );
 }
@@ -54,7 +55,7 @@ function PhaseDetails({ eclipse, channel }: { eclipse: Eclipse; channel: string 
         const stats = channels[channel];
         return (
           <section key={phase} className="mars-phase" aria-labelledby={headingPrefix + phase}>
-            <h4 id={headingPrefix + phase}>{title}</h4>
+            <h5 id={headingPrefix + phase}>{title}</h5>
             {windows.length > 0 && (
               <ul className="mars-phase-windows" role="list">
                 {windows.map(([start, end]) => (
@@ -162,6 +163,7 @@ export function InvestigationResult({ document }: { document: Investigation }) {
   const [channelIndex, setChannelIndex] = useState(0);
   const [picked, setPicked] = useState<SourceSelection | null>(null);
   const checksHeadingId = useId();
+  const statisticsHeadingId = useId();
   const observationsHeading = useRef<HTMLHeadingElement>(null);
   const revealNextRecord = useRef(false);
   const viewControls = useRef<HTMLDivElement>(null);
@@ -227,8 +229,7 @@ export function InvestigationResult({ document }: { document: Investigation }) {
       <DataCheckSummary results={document.results} headingId={checksHeadingId} />
       <section className="mars-section">
         <h4>{eclipse ? "Selected eclipse" : "Compare eclipses"} · {channel}</h4>
-        {eclipse ? <>
-          <PhaseDetails eclipse={eclipse} channel={channel} />
+        {eclipse ? (
           <div className="mars-marker-links" role="group" aria-label="Recorded eclipse markers">
             {[...eclipse.penumbra_markers, ...eclipse.umbra_markers.flat()].sort((a, b) => a - b).map(index => {
               const [time, label] = snapshot.events[index];
@@ -239,16 +240,25 @@ export function InvestigationResult({ document }: { document: Investigation }) {
               </button>;
             })}
           </div>
-        </> : <Comparison eclipses={eclipses} channel={channel} select={index => {
-          showEclipse(index);
-          // The comparison table goes away when a single eclipse is selected.
-          viewControls.current?.querySelectorAll("button")[index + 1]?.focus();
-        }} />}
+        ) : (
+          <Comparison eclipses={eclipses} channel={channel} select={index => {
+            showEclipse(index);
+            // The comparison table goes away when a single eclipse is selected.
+            viewControls.current?.querySelectorAll("button")[index + 1]?.focus();
+          }} />
+        )}
       </section>
       <TelemetryPlots investigation={document} domain={domain} channelIndex={channelIndex}
         cursorTime={selection?.time ?? null} onSeek={seek} />
       <SourceObservations document={document} domain={domain} selection={selection} channelIndex={channelIndex}
         currents={currents} headingRef={observationsHeading} onSelect={showSource} />
+      {eclipse && (
+        <section className="mars-section" aria-labelledby={statisticsHeadingId}>
+          <h4 id={statisticsHeadingId}>Current statistics for {channel}</h4>
+          <p className="mars-note">Coverage includes all three current channels.</p>
+          <PhaseDetails eclipse={eclipse} channel={channel} />
+        </section>
+      )}
       <RecordedDataChecks document={document} headingId={checksHeadingId} onShowSource={showSource}
         onInspectEvent={inspectEvent} />
       <SourceDetails document={document} />
