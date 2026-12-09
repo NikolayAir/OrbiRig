@@ -243,18 +243,25 @@ export function TelemetryHelpContent() {
         </li>
         <li>
           Choose a <strong>Thermal current channel</strong>. Compare the four eclipses in <strong>Full day</strong>
-          {" "}or select an eclipse to see the sample counts and statistics for each interval.
+          {" "}or select one eclipse to see its phase boundaries, plots and current statistics.
         </li>
         <li>
-          Click a plot or move <strong>Current sample</strong> with the arrow keys to inspect readings in UTC.
-          Select an eclipse marker or <strong>Show supporting angles</strong> to reach the original record.
+          Select a time in a plot to inspect source records in UTC. Use <strong>Previous</strong>, <strong>Next</strong>
+          {" "}or the <strong>Current sample</strong> slider's arrow keys to step through adjacent current readings.
+          Choose a phase boundary or <strong>Show supporting angles</strong> to reach the original record.
         </li>
         <li>
           Choose <strong>Download JSON</strong> to save the investigation with its observations and results.
-          {" "}<strong>Open JSON</strong> rechecks a saved investigation and reports whether its observations
-          match the bundled excerpt.
+          {" "}<strong>Open JSON</strong> rechecks a saved investigation.
         </li>
       </ol>
+      <p>
+        Coverage describes all three current channels. <strong>Recorded data checks</strong> shows whether the
+        retained eclipse markers and the spacecraft-axis angles for the UTC day are consistent.
+        {" "}<strong>Insufficient context</strong> means missing records or values leave a check unresolved.
+        {" "}<strong>Snapshot identity</strong> in <strong>Source and licence</strong> reports whether the
+        observations match the bundled excerpt.
+      </p>
       <p><DocLink href={LINKS.marsExpress}>Mars Express data and analysis guide</DocLink></p>
     </>
   );

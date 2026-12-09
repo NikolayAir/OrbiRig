@@ -61,13 +61,26 @@ See the [EPS simulation verification guide](simulation-verification.md) for the 
 Choose **Telemetry investigation**, then **Open recorded case**. The case covers 15 April 2009 UTC. The result links to the dataset and its licence. **Source and licence** gives the archive, the excerpt checksum and the data attribution.
 
 1. Use **Thermal current channel** to choose from the three streams of electrical current readings. Each reading is in amperes and comes from a spacecraft thermal circuit.
-2. **Full day** compares the mean current in each interval across the four eclipses. Select one eclipse to see the sample count, mean, median, minimum and maximum for the ten minutes before penumbra entry, full shadow and the ten minutes after penumbra exit. If the eclipse has multiple full-shadow intervals, the view lists their times and summarises the readings from those intervals together. Partial coverage marks gaps or missing readings. Statistics are unavailable for a channel with no readings.
-3. Use **Current sample** with the arrow keys or click a plot to inspect a time on the shared UTC scale. The plots mark the penumbra (partial shadow), umbra (full shadow) and measurement gaps. **Source records** shows the recorded timestamp and any matched solar-angle reading. A positive offset means the angle was recorded after the current.
-4. Choose a phase boundary or **Show supporting angles** to move focus to the supporting record. Open **Pointing, commands and flight events** to inspect the operations recorded in the visible interval.
+2. Read **Eclipse records** and **Axis angles** below the view controls. Each status links to its check details. The angle check covers the UTC day. The eclipse check uses all retained events, including records from outside the day.
+3. Use **Full day** to compare mean currents across the four eclipses. Select an eclipse to see its phase boundaries and plots. The plots share a UTC scale and mark the penumbra (partial shadow), umbra (full shadow) and measurement gaps.
+4. Select a time in a plot or use **Previous**, **Next** or the arrow keys on **Current sample**. When you select an event or angle, the sample controls step to the nearest current reading earlier or later than that time. **Source records** shows the recorded timestamp and any matched solar-angle reading. A positive offset means the angle was recorded after the current.
+5. Choose a phase boundary or **Show supporting angles** to move focus to the supporting record. Open **Pointing, commands and flight events** to inspect operations in the visible interval.
 
-**Recorded data checks** describes the consistency of the eclipse markers and spacecraft-axis angles. **Insufficient context** means the available records leave a check unresolved. See the [Mars Express analysis guide](mars-express.md#analyse-the-recorded-eclipses) for the time windows, coverage rules and angle checks.
+Below **Source records**, the selected eclipse lists the sample count, mean, median, minimum and maximum for the ten minutes before penumbra entry, full shadow and the ten minutes after penumbra exit. If the eclipse has several full-shadow intervals, the view lists each interval and summarises their readings together. Partial coverage marks gaps, missing readings or time windows that extend beyond the excerpt. Coverage describes all three channels, so a missing value in another channel can make coverage partial even when the selected channel has values for every recorded timestamp. Statistics are unavailable for a channel with no readings.
 
-Choose **Download JSON** to save the observations and calculated results together. **Open JSON** sends the original UTF-8 text to Python for rechecking. Files can be up to 512 KiB. **Source and licence** reports whether the saved observations match the bundled excerpt. A failed or cancelled open leaves the previous investigation available. Switching workflows cancels pending file reads and requests.
+In **Recorded data checks**, **Insufficient context** means missing records or values leave a check unresolved. **Inconsistent** means the records contradict the check's rules. The angle details give separate counts for observations with an angle outside 0–180° and observations that fail the geometry check. See the [Mars Express analysis guide](mars-express.md#analyse-the-recorded-eclipses) for the analysis rules.
+
+Choose **Download JSON** to save the observations and calculated results together. **Open JSON** sends the original UTF-8 text to Python for rechecking. Files can be up to 512 KiB. **Snapshot identity** in **Source and licence** reports whether the saved observations match the bundled excerpt. A failed or cancelled open leaves the previous investigation available. Switching workflows cancels pending file reads and requests.
+
+### Explore current during Eclipse 1
+
+1. Open the recorded case, keep **NPWD2372** selected and choose **Eclipse 1**.
+2. Look at the current plot. During full shadow, the readings alternate between levels near 0 A and 0.37 A.
+3. In **Current statistics for NPWD2372**, compare the full-shadow mean of 0.1598 A with the median of 0.0022 A. The higher readings raise the mean, while the median remains near the lower level shown in the plot.
+4. Choose **Umbra entry 00:43:19 UTC** to see the original event. Choose **Next** to see the current reading recorded at 00:43:20.434 UTC. Open **Pointing, commands and flight events** to inspect the surrounding operations.
+5. Choose **Download JSON**, then reopen the file with **Open JSON** to review the same observations and findings.
+
+![Eclipse 1 with the data check summary above the current, angle and operations plots, and the sample controls below](images/orbirig-mars-express-timeline.png)
 
 ## Verify an observation
 
