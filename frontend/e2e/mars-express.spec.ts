@@ -65,6 +65,38 @@ test("compares the four recorded eclipses and reopens the downloaded investigati
   await expect(channel).toHaveValue("2");
 });
 
+test("keeps keyboard focus on Open JSON while rechecking an investigation", async ({ page, browserName }) => {
+  const { panel, example } = await openCase(page);
+  const evidence = await example.body();
+  const open = panel.getByRole("button", { name: "Open JSON", exact: true });
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**" + INSPECT, async route => {
+    const response = await route.fetch();
+    await gate;
+    await route.fulfill({ response });
+  });
+
+  try {
+    await panel.getByRole("button", { name: "Reload recorded case" }).focus();
+    await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
+    await expect(open).toBeFocused();
+    const choosing = page.waitForEvent("filechooser");
+    await page.keyboard.press("Enter");
+    await (await choosing).setFiles({ name: "saved.json", mimeType: "application/json", buffer: evidence });
+    await expect(panel.getByRole("status")).toHaveText("Checking investigation evidence…");
+    await expect(open).toBeDisabled();
+    await expect(open).toBeFocused();
+    await expect(open).toHaveCSS("outline-style", "solid");
+  } finally {
+    release();
+    await page.unrouteAll({ behavior: "wait" });
+  }
+  await expect(panel.getByRole("status")).toHaveText("Investigation evidence rechecked.");
+  await expect(open).toBeEnabled();
+  await expect(open).toBeFocused();
+});
+
 test("keeps the recorded case through invalid files and a transport error", async ({ page }) => {
   const { panel, example } = await openCase(page);
   const channel = panel.getByRole("combobox", { name: "Thermal current channel" });

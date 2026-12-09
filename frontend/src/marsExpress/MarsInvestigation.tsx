@@ -79,7 +79,7 @@ export function MarsInvestigation({ active }: { active: boolean }) {
             onClick={() => {
               if (!busy && picker.clearFeedback()) start();
             }}>{current && !current.fromFile ? "Reload recorded case" : "Open recorded case"}</button>
-          <EvidenceFilePicker picker={picker} fieldLabel="Investigation evidence" disabled={busy}
+          <EvidenceFilePicker picker={picker} fieldLabel="Investigation evidence" disabled={busy} keepFocusWhileDisabled
             openLabel="Open JSON" fileLabel="Investigation file" openedMessage="" />
           {current && <button type="button" className="secondary-action" onClick={download}>
             <OutlineIcon name="download" /> <span>Download JSON</span></button>}
