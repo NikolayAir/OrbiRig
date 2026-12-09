@@ -62,6 +62,10 @@ Choose **Telemetry investigation**, then **Open recorded case**. The case covers
 
 1. Use **Thermal current channel** to choose from the three streams of electrical current readings. Each reading is in amperes and comes from a spacecraft thermal circuit.
 2. **Full day** compares the mean current in each interval across the four eclipses. Select one eclipse to see the sample count, mean, median, minimum and maximum for the ten minutes before penumbra entry, full shadow and the ten minutes after penumbra exit. If the eclipse has multiple full-shadow intervals, the view lists their times and summarises the readings from those intervals together. Partial coverage marks gaps or missing readings. Statistics are unavailable for a channel with no readings.
+3. Use **Current sample** with the arrow keys or click a plot to inspect a time on the shared UTC scale. The plots mark the penumbra (partial shadow), umbra (full shadow) and measurement gaps. **Source records** shows the recorded timestamp and any matched solar-angle reading. A positive offset means the angle was recorded after the current.
+4. Choose a phase boundary or **Show supporting angles** to move focus to the supporting record. Open **Pointing, commands and flight events** to inspect the operations recorded in the visible interval.
+
+**Recorded data checks** describes the consistency of the eclipse markers and spacecraft-axis angles. **Insufficient context** means the available records leave a check unresolved. See the [Mars Express analysis guide](mars-express.md#analyse-the-recorded-eclipses) for the time windows, coverage rules and angle checks.
 
 Choose **Download JSON** to save the observations and calculated results together. **Open JSON** sends the original UTF-8 text to Python for rechecking. Files can be up to 512 KiB. **Source and licence** reports whether the saved observations match the bundled excerpt. A failed or cancelled open leaves the previous investigation available. Switching workflows cancels pending file reads and requests.
 
