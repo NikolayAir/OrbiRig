@@ -364,6 +364,10 @@
   overflow-x: auto;
 }
 
+.mars-observations h4 {
+  scroll-margin-block-start: 0.5rem;
+}
+
 .mars-table-scroll:focus-visible,
 .mars-observations h4:focus,
 .mars-observations summary:focus-visible,

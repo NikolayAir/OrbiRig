@@ -1,6 +1,7 @@
-import { useId, useMemo, useRef, useState } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { DocLink } from "../DocLink";
+import { focusAndScrollToResult } from "../feedbackScroll";
 import type { Eclipse, Investigation, Phase, Span } from "./api";
 import { numberText, utcTime } from "./format";
 import { RecordedDataChecks } from "./RecordedDataChecks";
@@ -161,12 +162,21 @@ export function InvestigationResult({ document }: { document: Investigation }) {
   const [channelIndex, setChannelIndex] = useState(0);
   const [picked, setPicked] = useState<SourceSelection | null>(null);
   const observationsHeading = useRef<HTMLHeadingElement>(null);
+  const revealNextRecord = useRef(false);
   const viewControls = useRef<HTMLDivElement>(null);
   const eclipse = eclipseIndex === null ? undefined : eclipses[eclipseIndex];
   const channel = snapshot.source.channels[channelIndex].id;
   const domain = useMemo(() => viewDomain(eclipse, document), [eclipse, document]);
   const currents = useMemo(() => snapshot.currents.filter(([time]) => inView(time, domain)), [domain, snapshot.currents]);
   const selection = picked ?? (currents[0] && { kind: "current" as const, time: currents[0][0] });
+
+  useLayoutEffect(() => {
+    if (!revealNextRecord.current) return;
+    revealNextRecord.current = false;
+    // The full-day view can move the source heading when it replaces an eclipse.
+    const heading = observationsHeading.current;
+    if (heading) focusAndScrollToResult(heading, heading, { smooth: false });
+  }, [picked]);
 
   function showEclipse(index: number | null) {
     setEclipseIndex(index);
@@ -178,9 +188,9 @@ export function InvestigationResult({ document }: { document: Investigation }) {
   }
 
   function showSource(target: SourceSelection, reveal = false) {
+    revealNextRecord.current = reveal;
     if (!inView(target.time, domain)) setEclipseIndex(null);
     setPicked(target);
-    if (reveal) observationsHeading.current?.focus();
   }
 
   function inspectEvent(index: number) {

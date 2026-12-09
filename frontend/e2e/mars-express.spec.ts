@@ -200,6 +200,23 @@ test("follows eclipse markers and geometry findings to their source records", as
   await expect(source.locator("dd").filter({ hasText: /INERTIAL.*2009-04-14.*2009-04-15/ })).toBeVisible();
 });
 
+test("brings a supporting record into view when widening an eclipse to the full day", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  const { panel } = await openCase(page);
+  await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+  await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+  await panel.getByRole("button", { name: /^Eclipse 1/ }).click();
+  await panel.getByRole("button", { name: "Show supporting angles" }).press("Enter");
+
+  await expect(panel.getByRole("button", { name: "Full day" })).toHaveAttribute("aria-pressed", "true");
+  const source = panel.getByRole("region", { name: "Source records" });
+  const heading = source.getByRole("heading", { name: "Source records", exact: true });
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport({ ratio: 1 });
+  await expect(heading).toHaveCSS("outline-style", "solid");
+  await expect(source.getByText("2009-04-15 00:00:11.000 UTC", { exact: true })).toBeInViewport();
+});
+
 test("cancels delayed requests explicitly and when leaving the investigation", async ({ page }) => {
   const { panel } = await openCase(page);
   const channel = panel.getByRole("combobox", { name: "Thermal current channel" });
