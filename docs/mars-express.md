@@ -91,10 +91,13 @@ three angles combined. The panel-normal angle (`sa`) has a separate range
 diagnostic.
 
 Each current reading within the UTC day is matched to the nearest solar-angle
-record within 30 seconds in either direction. A tie uses the earlier record.
-The result keeps both source timestamps and the signed offset in milliseconds,
-calculated as the angle time minus the current time. Unmatched readings are
-identified explicitly.
+record with at least one measured angle, within 30 seconds in either direction.
+A tie uses the earlier record. The result keeps both source timestamps and the
+signed offset in milliseconds, calculated as the angle time minus the current
+time. Unmatched readings are identified explicitly.
+
+The angle row count includes every source angle record in the day. Gap
+detection uses timestamps with measured angles.
 
 These results describe the recorded observations and their internal
 consistency. The command records and pointing intervals provide context for

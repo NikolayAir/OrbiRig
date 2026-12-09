@@ -310,18 +310,20 @@ def _eclipse_summary(
 
 def _coverage(snapshot: Snapshot, current_gaps: list[Span]) -> dict[str, object]:
     current_times = tuple(time for time, _ in snapshot.currents)
-    angle_times = tuple(time for time, _ in snapshot.angles)
+    measured_angle_times = tuple(
+        time for time, angles in snapshot.angles if any(angle is not None for angle in angles)
+    )
     day_times = tuple(time for time in current_times if _in_day(time))
-    matches = align_angles(day_times, angle_times)
+    matches = align_angles(day_times, measured_angle_times)
     offsets = [abs(offset) for _, _, offset in matches if offset is not None]
     return {
         "day_current_rows": len(day_times),
-        "day_angle_rows": sum(_in_day(time) for time in angle_times),
+        "day_angle_rows": sum(_in_day(time) for time, _ in snapshot.angles),
         "matched_current_rows": len(offsets),
         "largest_offset_ms": max(offsets, default=None),
         "alignment": matches,
         "current_gaps_ms": current_gaps,
-        "angle_gaps_ms": measurement_gaps(angle_times),
+        "angle_gaps_ms": measurement_gaps(measured_angle_times),
     }
 
 

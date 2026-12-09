@@ -11,7 +11,12 @@ from orbirig.mars_express.analysis import (
     measurement_gaps,
     phase_statistics,
 )
-from orbirig.mars_express.dataset import WINDOW_START_MS, Events, load_bundled_snapshot
+from orbirig.mars_express.dataset import (
+    WINDOW_START_MS,
+    Events,
+    Snapshot,
+    load_bundled_snapshot,
+)
 
 T = WINDOW_START_MS
 
@@ -120,6 +125,37 @@ def test_nearest_match_is_bounded_and_prefers_earlier_on_a_tie() -> None:
         (T + 30041, None, None),
     ]
     assert align_angles((T,), ()) == [(T, None, None)]
+
+
+def test_alignment_uses_angle_rows_with_measurements() -> None:
+    snapshot = Snapshot(
+        currents=(
+            (T, (1.0, 2.0, 3.0)),
+            (T + 80_000, (1.0, 2.0, 3.0)),
+            (T + 125_000, (1.0, 2.0, 3.0)),
+        ),
+        angles=(
+            (T, (None, None, None, None)),
+            (T + 15_000, (90.0, None, None, None)),
+            (T + 80_000, (None, None, None, None)),
+            (T + 125_000, (None, 0.0, 90.0, 90.0)),
+        ),
+        events=(),
+        commands=(),
+        pointings=(),
+        daily_context=None,
+    )
+    coverage = analyse(snapshot)["coverage"]
+    assert isinstance(coverage, dict)
+    assert coverage["day_angle_rows"] == 4
+    assert coverage["alignment"] == [
+        (T, T + 15_000, 15_000),
+        (T + 80_000, None, None),
+        (T + 125_000, T + 125_000, 0),
+    ]
+    assert coverage["matched_current_rows"] == 2
+    assert coverage["largest_offset_ms"] == 15_000
+    assert coverage["angle_gaps_ms"] == [(T + 15_000, T + 125_000)]
 
 
 def test_phase_statistics_use_observed_values_and_half_open_bounds() -> None:
