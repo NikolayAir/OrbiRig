@@ -128,3 +128,18 @@ The `matches_bundled_snapshot` field reports a separate comparison between the
 recomputed SHA-256 and the packaged checksum. A match identifies the bundled
 observations by content. The [data notice](../src/orbirig/mars_express/data/LICENCE.txt)
 and archive checks describe where those observations came from.
+
+## Use the HTTP endpoints
+
+The optional FastAPI server provides two operations for this evidence.
+
+- `GET /api/telemetry/mars-express/example` returns the bundled investigation
+  as JSON.
+- `POST /api/telemetry/mars-express/inspect` accepts the saved UTF-8 JSON in
+  the request body with `Content-Type: application/json`. It returns the
+  recalculated investigation as canonical JSON.
+
+The inspection request can contain up to 512 KiB. An unsupported content
+type returns HTTP 415, a larger body returns HTTP 413, and invalid evidence
+returns HTTP 422. A valid file with findings of inconsistency still returns
+the investigation.

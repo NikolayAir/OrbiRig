@@ -15,6 +15,7 @@ from orbirig.evidence import (
     deserialize_verified_execution_sequence_evidence,
     serialize_verified_execution_evidence,
 )
+from orbirig.mars_express.web import router as mars_express_router
 from orbirig.models import (
     CommandExecutionObservation,
     InvalidExecutionMetadataError,
@@ -31,6 +32,7 @@ from orbirig.verification import build_verified_execution_record
 
 app = FastAPI()
 app.include_router(simulation_router)
+app.include_router(mars_express_router)
 _STATIC_DIRECTORY = Path(__file__).with_name("static")
 # Limit the request data held in memory before JSON parsing.
 # 4 MiB means 4 * 1024 * 1024 bytes for the complete HTTP body.
