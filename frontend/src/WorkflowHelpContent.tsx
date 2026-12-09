@@ -241,6 +241,10 @@ export function TelemetryHelpContent() {
           In <strong>Telemetry investigation</strong>, choose <strong>Open recorded case</strong> to load the
           Mars Express observations for 15 April 2009 UTC.
         </li>
+        <li>
+          Choose a <strong>Thermal current channel</strong>. Compare the four eclipses in <strong>Full day</strong>
+          {" "}or select an eclipse to see the sample counts and statistics for each interval.
+        </li>
       </ol>
       <p><DocLink href={LINKS.marsExpress}>Mars Express data and analysis guide</DocLink></p>
     </>

@@ -1,11 +1,20 @@
 .mars-intro,
 .mars-note,
-.mars-case-header p {
+.mars-case-header p,
+.mars-phase > small,
+.mars-table small {
   color: var(--muted);
 }
 
 .mars-intro {
   margin: 0 0 0.875rem;
+}
+
+.mars-view-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .mars-open-controls.form-actions {
@@ -44,6 +53,38 @@
   overflow-wrap: anywhere;
 }
 
+.mars-channel {
+  min-width: min(100%, 11rem);
+  max-width: 100%;
+}
+
+.mars-channel select {
+  display: block;
+  width: 100%;
+  margin-top: 0.2rem;
+}
+
+.mars-channel small {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--muted);
+}
+
+.mars-view-controls {
+  margin: 1rem 0;
+}
+
+.mars-investigation button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--surface-pressed);
+  color: var(--heading);
+}
+
+.mars-view-controls small {
+  color: var(--muted);
+  font-weight: 500;
+}
+
 .mars-summary {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -70,9 +111,75 @@
   color: var(--accent-strong);
 }
 
+.mars-phases {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+}
+
+.mars-phase {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  margin: 0;
+  padding: 0.65rem 0.75rem;
+  min-width: 0;
+}
+
+.mars-section h4,
+.mars-phase h4 {
+  margin: 0 0 0.4rem;
+  color: var(--heading);
+}
+
+.mars-section {
+  margin-top: 1.25rem;
+}
+
+.mars-table-scroll {
+  overflow-x: auto;
+}
+
+.mars-table-scroll:focus-visible,
 .mars-provenance summary:focus-visible {
   outline: 2px solid var(--focus-edge);
   outline-offset: 2px;
+}
+
+.mars-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.mars-table th,
+.mars-table td {
+  border-bottom: 1px solid var(--line);
+  padding: 0.5rem 0.45rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.mars-table small {
+  display: block;
+}
+
+.mars-text-button {
+  background: transparent;
+  color: var(--accent-strong);
+  min-height: var(--touch-target);
+  padding: 0.25rem 0.125rem;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  overflow-wrap: anywhere;
+}
+
+.mars-text-button:hover {
+  background: var(--surface-hover);
+}
+
+.mars-phase p {
+  margin: 0.35rem 0;
 }
 
 .mars-files {

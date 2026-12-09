@@ -49,7 +49,7 @@ export function MarsInvestigation({ active }: { active: boolean }) {
       aria-labelledby={titleId} hidden={!active}>
       {active && <>
         <div className="workflow-heading"><h2 id={titleId}>Telemetry investigation</h2></div>
-        <p className="mars-intro">Open the archived observations for four recorded Mars Express eclipses.</p>
+        <p className="mars-intro">Compare measured thermal currents around four recorded Mars Express eclipses.</p>
         <div className="form-actions mars-open-controls">
           <button type="button" className="primary-action" ref={openCase} aria-disabled={busy || undefined}
             onClick={() => { if (!busy) start(); }}>{current ? "Reload recorded case" : "Open recorded case"}</button>

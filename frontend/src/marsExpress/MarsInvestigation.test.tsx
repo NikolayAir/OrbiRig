@@ -70,13 +70,29 @@ function investigation(matchesBundledSnapshot: boolean) {
   };
 }
 
+async function openCase(matchesBundledSnapshot: boolean) {
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>(
+    async () => new Response(JSON.stringify(investigation(matchesBundledSnapshot))),
+  ));
+  render(<MarsInvestigation active />);
+  fireEvent.click(screen.getByRole("button", { name: "Open recorded case" }));
+  await screen.findByRole("heading", { name: "15 April 2009 UTC" });
+}
+
 afterEach(() => {
   cleanup();
-  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
 describe("MarsInvestigation", () => {
+  it("compares the LTDATA eclipse duration with single EVTF penumbrae", async () => {
+    await openCase(true);
+    expect(screen.getByText(
+      "LTDATA lists 40.067 min for one eclipse. The Mars penumbrae in EVTF last 40.067 and 39.9 min.",
+    )).toBeTruthy();
+    expect(screen.queryByText(/differ from the bundled ESA excerpt/)).toBeNull();
+  });
+
   it.each([
     ["a missing eclipse record", [null]],
     ["a marker reference outside the event list", [eclipse(DAY_MS, 2_404_000, 99)]],
@@ -122,5 +138,4 @@ describe("MarsInvestigation", () => {
     expect(screen.getByRole("heading", { name: "15 April 2009 UTC" })).toBeVisible();
     expect(screen.queryByText(/differ from the bundled ESA excerpt/)).not.toBeInTheDocument();
   });
-
 });
