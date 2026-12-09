@@ -8,6 +8,10 @@ entries. The source command identifiers are preserved. The published channel
 hierarchy places NPWD2372 in AEXT and the other two lines in BEXT in
 [Figure 6.1 of Osojnik's dissertation](https://kt.ijs.si/wp-content/uploads/2021/11/phd_aljaz_osojnik.pdf#page=127).
 
+The [Telemetry investigation workflow](web-interface.md#telemetry-investigation)
+shows the recorded day and its eclipse comparisons in the browser. The guide
+below explains how to reproduce the excerpt and recheck saved evidence offline.
+
 ## Observation window
 
 The JSON includes the exact member filenames, selection and attribution. The
