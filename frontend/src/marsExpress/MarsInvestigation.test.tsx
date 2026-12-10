@@ -101,6 +101,33 @@ describe("MarsInvestigation", () => {
     expect(screen.getByText("Differs from the bundled snapshot")).toBeTruthy();
   });
 
+  it("keeps partial coverage and unavailable statistics in the comparison table", async () => {
+    const example = investigation(false);
+    const [first, second] = example.results.eclipses;
+    const unavailable = { count: 0, mean_a: null, median_a: null, min_a: null, max_a: null };
+    await openCase({
+      ...example,
+      results: {
+        ...example.results,
+        eclipses: [{
+          ...first,
+          before: { ...first.before, coverage: "partial" },
+          after: {
+            ...first.after, rows: 0, coverage: "unavailable",
+            channels: { ...first.after.channels, NPWD2372: unavailable },
+          },
+        }, second],
+      },
+    });
+
+    const [, row] = within(screen.getByRole("table")).getAllByRole("row");
+    const [before, , after] = within(row).getAllByRole("cell");
+    expect(before).toHaveTextContent("0.2 A");
+    expect(within(before).getByText("1 samples · partial")).toBeVisible();
+    expect(after).toHaveTextContent("Unavailable");
+    expect(within(after).getByText("0 samples")).toBeVisible();
+  });
+
   it("plots extreme finite currents at the top and bottom with zero between them", async () => {
     const example = investigation(false);
     const [first] = example.snapshot.currents[0];

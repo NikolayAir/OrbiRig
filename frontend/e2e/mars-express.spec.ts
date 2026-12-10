@@ -79,6 +79,55 @@ test("compares the four recorded eclipses and reopens the downloaded investigati
   await expect(channel).toHaveValue("2");
 });
 
+test("keeps comparison values together and scrolls the table within the page", async ({ page, browserName }) => {
+  const { panel } = await openCase(page);
+  const comparison = panel.getByRole("region", { name: "Comparison across Mars eclipses" });
+  const table = comparison.getByRole("table");
+  const hint = "Scroll sideways to see every column.";
+  await expect(table.getByRole("columnheader")).toHaveText([
+    "Penumbra entry, UTC", "Before penumbra", "Full shadow", "After penumbra",
+  ]);
+  await expect(table.getByRole("rowheader")).toHaveText(["00:42:57", "07:36:50", "14:30:42", "21:24:35"]);
+  const firstUmbra = table.getByRole("row").nth(1).getByRole("cell").nth(1);
+  await expect(firstUmbra).toContainText("0.1598 A");
+  await expect(firstUmbra).toContainText("75 samples");
+
+  for (const enlarged of [false, true]) {
+    if (enlarged) {
+      await page.getByRole("combobox", { name: "Color theme" }).selectOption("night");
+      await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+      await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+    }
+    for (const [width, height] of [[393, 852], [320, 800]]) {
+      await test.step(`${width} px at ${enlarged ? "200%" : "100%"}`, async () => {
+        await page.setViewportSize({ width, height });
+        expect(await table.locator("th, td").evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        expect(await comparison.evaluate(element => element.scrollWidth - element.clientWidth)).toBeGreaterThan(0);
+        await expect(panel.getByText(hint, { exact: true })).toBeVisible();
+        await expect(comparison).toHaveAccessibleDescription(hint);
+      });
+    }
+  }
+
+  await panel.getByRole("link", { name: "Axis angles · Consistent" }).focus();
+  await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
+  await expect(comparison).toBeFocused();
+  await expect(comparison).toHaveCSS("outline-style", "solid");
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => comparison.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(() => comparison.evaluate(element => element.scrollLeft)).toBe(0);
+  expect(await page.evaluate(() => window.scrollX)).toBe(0);
+  await table.getByRole("button", { name: "Investigate eclipse 1 at 00:42:57" }).press("Enter");
+  await expect(panel.getByRole("button", { name: /^Eclipse 1/ })).toBeFocused();
+
+  await page.setViewportSize({ width: 1512, height: 805 });
+  await page.getByRole("combobox", { name: "Text size" }).selectOption("medium");
+  await panel.getByRole("button", { name: "Full day" }).press("Enter");
+  await expect(panel.getByText(hint, { exact: true })).toHaveCount(0);
+});
+
 test("forced colours distinguish the selected eclipse from keyboard focus", async ({ page, browserName }) => {
   await page.emulateMedia({ forcedColors: "active" });
   const { panel } = await openCase(page);

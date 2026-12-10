@@ -425,6 +425,10 @@
   overflow-x: auto;
 }
 
+.mars-table-hint {
+  margin-block: 0 0.4rem;
+}
+
 .mars-source-records {
   display: flow-root;
 }
@@ -447,6 +451,12 @@
   border-collapse: collapse;
   width: 100%;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: normal;
+}
+
+.mars-table td,
+.mars-table .mars-text-button {
+  white-space: nowrap;
 }
 
 .mars-table th,

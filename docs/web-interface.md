@@ -62,7 +62,7 @@ Choose **Telemetry investigation**, then **Open recorded case**. The case covers
 
 1. Use **Thermal current channel** to choose from the three streams of electrical current readings. Each reading is in amperes and comes from a spacecraft thermal circuit.
 2. Read **Eclipse records** and **Axis angles** below the view controls. Each status links to its check details. The angle check covers the UTC day. The eclipse check uses all retained events, including records from outside the day.
-3. Use **Full day** to compare mean currents across the four eclipses. Select an eclipse to see its phase boundaries and plots. The plots share a UTC scale and mark the penumbra (partial shadow), umbra (full shadow) and measurement gaps.
+3. Use **Full day** to compare mean currents across the four eclipses. To see columns past the edge, scroll the table sideways or focus it and use Left Arrow and Right Arrow. Select an eclipse to see its phase boundaries and plots. The plots share a UTC scale and mark the penumbra (partial shadow), umbra (full shadow) and measurement gaps.
 4. Select a time in a plot or use **Previous**, **Next** or the arrow keys on **Current sample**. When you select an event or angle, the sample controls step to the nearest current reading earlier or later than that time. **Source records** shows the recorded timestamp and any matched solar-angle reading. A positive offset means the angle was recorded after the current.
 5. Choose a phase boundary or **Show supporting angles** to move focus to the supporting record. Open **Pointing, commands and flight events** to inspect operations in the visible interval.
 
