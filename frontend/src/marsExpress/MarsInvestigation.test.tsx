@@ -205,12 +205,63 @@ describe("MarsInvestigation", () => {
 
     const records = within(screen.getByRole("region", { name: "Source records" }));
     const heading = records.getByRole("heading", { name: "Source records" });
-    Object.defineProperty(heading, "scrollIntoView", { value: vi.fn() });
+    const controls = screen.getByRole("group", { name: "Current sample controls" });
+    const scroll = vi.fn();
+    Object.defineProperty(controls.parentElement!, "scrollIntoView", { value: scroll });
     for (const label of ["MAR_PENUMBRA_START", "MAR_PENUMBRA_END"]) {
       fireEvent.click(screen.getByRole("button", { name: "Show " + label + " at 00:42:00.000 UTC" }));
       expect(records.getByText(label, { exact: true })).toBeVisible();
       expect(heading).toHaveFocus();
     }
+    expect(scroll).toHaveBeenCalledTimes(2);
+  });
+
+  it("focuses the source heading when there are no current samples", async () => {
+    const example = investigation(false);
+    example.snapshot.currents = [];
+    await openCase(example);
+    fireEvent.click(screen.getByRole("button", { name: /^Eclipse 1/ }));
+
+    const records = within(screen.getByRole("region", { name: "Source records" }));
+    const heading = records.getByRole("heading", { name: "Source records" });
+    const scroll = vi.fn();
+    Object.defineProperty(heading, "scrollIntoView", { value: scroll });
+    fireEvent.click(screen.getByRole("button", { name: "Umbra entry 00:42:00 UTC" }));
+
+    expect(screen.queryByRole("group", { name: "Current sample controls" })).not.toBeInTheDocument();
+    expect(heading).toHaveFocus();
+    expect(records.getByRole("time")).toHaveTextContent("2009-04-15 00:42:00.001 UTC");
+    expect(scroll).toHaveBeenCalledOnce();
+  });
+
+  it("steps past a sample at the marker time and stays inside the eclipse view", async () => {
+    const example = investigation(false);
+    const [entry, exit] = example.results.eclipses[0].penumbra_ms;
+    const { before_and_after_ms: margin } = example.configuration;
+    const start = entry - margin;
+    const end = exit + margin;
+    example.snapshot.currents = [start - 1, start, entry + 1, end - 1, end]
+      .map(time => [time, 0.1, 0.2, 0.3]);
+    await openCase(example);
+    fireEvent.click(screen.getByRole("button", { name: /^Eclipse 1/ }));
+
+    const controls = screen.getByRole("group", { name: "Current sample controls" });
+    const previous = within(controls).getByRole("button", { name: "Previous current sample" });
+    const next = within(controls).getByRole("button", { name: "Next current sample" });
+    const marker = screen.getByRole("button", { name: "Umbra entry 00:42:00 UTC" });
+    const scroll = vi.fn();
+    Object.defineProperty(controls.parentElement!, "scrollIntoView", { value: scroll });
+
+    fireEvent.click(marker);
+    expect(within(controls).getByText("3 samples in this view")).toBeVisible();
+    fireEvent.click(previous);
+    expect(within(controls).getByText("1 of 3")).toBeVisible();
+    expect(previous).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(marker);
+    fireEvent.click(next);
+    expect(within(controls).getByText("3 of 3")).toBeVisible();
+    expect(next).toHaveAttribute("aria-disabled", "true");
+    expect(scroll).toHaveBeenCalledTimes(2);
   });
 
   it.each([

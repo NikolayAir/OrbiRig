@@ -425,6 +425,10 @@
   overflow-x: auto;
 }
 
+.mars-source-records {
+  display: flow-root;
+}
+
 .mars-observations h4 {
   scroll-margin-block-start: 0.5rem;
 }

@@ -164,6 +164,7 @@ export function InvestigationResult({ document }: { document: Investigation }) {
   const [picked, setPicked] = useState<SourceSelection | null>(null);
   const checksHeadingId = useId();
   const statisticsHeadingId = useId();
+  const observationsStart = useRef<HTMLDivElement>(null);
   const observationsHeading = useRef<HTMLHeadingElement>(null);
   const revealNextRecord = useRef(false);
   const viewControls = useRef<HTMLDivElement>(null);
@@ -176,9 +177,15 @@ export function InvestigationResult({ document }: { document: Investigation }) {
   useLayoutEffect(() => {
     if (!revealNextRecord.current) return;
     revealNextRecord.current = false;
-    // The full-day view can move the source heading when it replaces an eclipse.
     const heading = observationsHeading.current;
-    if (heading) focusAndScrollToResult(heading, heading, { smooth: false });
+    if (!heading) return;
+    const start = observationsStart.current;
+    const timestamp = start?.querySelector(".mars-cursor-time");
+    // Keep the focused record in view first if the controls and timestamp cannot fit together.
+    const target = start && timestamp
+      && timestamp.getBoundingClientRect().bottom - start.getBoundingClientRect().top <= window.innerHeight
+      ? start : heading;
+    focusAndScrollToResult(target, heading, { smooth: false });
   }, [picked]);
 
   function showEclipse(index: number | null) {
@@ -250,8 +257,10 @@ export function InvestigationResult({ document }: { document: Investigation }) {
       </section>
       <TelemetryPlots investigation={document} domain={domain} channelIndex={channelIndex}
         cursorTime={selection?.time ?? null} onSeek={seek} />
-      <SourceObservations document={document} domain={domain} selection={selection} channelIndex={channelIndex}
-        currents={currents} headingRef={observationsHeading} onSelect={showSource} />
+      <div className="mars-source-records" ref={currents.length > 0 ? observationsStart : undefined}>
+        <SourceObservations document={document} domain={domain} selection={selection} channelIndex={channelIndex}
+          currents={currents} headingRef={observationsHeading} onSelect={showSource} />
+      </div>
       {eclipse && (
         <section className="mars-section" aria-labelledby={statisticsHeadingId}>
           <h4 id={statisticsHeadingId}>Current statistics for {channel}</h4>

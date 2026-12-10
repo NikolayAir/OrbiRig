@@ -21,6 +21,17 @@ async function downloadBytes(download: Download) {
   return Buffer.concat(parts);
 }
 
+async function expectRevealedSource(panel: Locator, timestamp: string) {
+  const source = panel.getByRole("region", { name: "Source records" });
+  const heading = source.getByRole("heading", { name: "Source records", exact: true });
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport({ ratio: 1 });
+  await expect(source.getByText(timestamp, { exact: true })).toBeInViewport({ ratio: 1 });
+  const controls = panel.getByRole("group", { name: "Current sample controls" });
+  await expect(controls.getByRole("button", { name: "Previous current sample" })).toBeInViewport({ ratio: 1 });
+  await expect(controls.getByRole("button", { name: "Next current sample" })).toBeInViewport({ ratio: 1 });
+}
+
 test("compares the four recorded eclipses and reopens the downloaded investigation", async ({ page }) => {
   const { panel, example } = await openCase(page);
   await expect(panel.getByRole("link", { name: "Mars Express Power Challenge dataset" }))
@@ -207,16 +218,33 @@ test("follows eclipse markers and geometry findings to their source records", as
   await expect(panel.getByRole("button", { name: /^Eclipse 1/ })).toHaveAttribute("aria-pressed", "true");
   await panel.getByRole("button", { name: "Show supporting angles" }).press("Enter");
   await expect(panel.getByRole("button", { name: "Full day" })).toHaveAttribute("aria-pressed", "true");
-  await expect(heading).toBeFocused();
+  await expectRevealedSource(panel, "2009-04-15 00:00:11.000 UTC");
   await expect(source.getByText("X 21.5°", { exact: true })).toBeVisible();
-  await expect(source.getByText("2009-04-15 00:00:11.000 UTC", { exact: true })).toBeVisible();
 
   await source.getByText("Pointing, commands and flight events", { exact: true }).press("Enter");
   await source.getByRole("button", { name: "00:06:49.000 UTC · ASSSF06A0", exact: true }).press("Enter");
-  await expect(heading).toBeFocused();
-  await expect(source.getByText("2009-04-15 00:06:49.000 UTC", { exact: true })).toBeVisible();
+  await expectRevealedSource(panel, "2009-04-15 00:06:49.000 UTC");
   await expect(source.getByText("ASSSF06A0", { exact: true })).toBeVisible();
   await expect(source.locator("dd").filter({ hasText: /INERTIAL.*2009-04-14.*2009-04-15/ })).toBeVisible();
+
+  await panel.getByRole("button", { name: /^Eclipse 1/ }).press("Enter");
+  await panel.getByRole("button", { name: "Show the first current reading after the gap" }).press("Enter");
+  await expect(panel.getByRole("button", { name: "Full day" })).toHaveAttribute("aria-pressed", "true");
+  await expectRevealedSource(panel, "2009-04-15 00:04:24.438 UTC");
+});
+
+test("keeps the sample buttons and focused record in view after selecting a marker", async ({ page }) => {
+  const { panel } = await openCase(page);
+  for (const [width, height] of [[1512, 805], [768, 1024], [393, 852]]) {
+    await test.step(`${width} × ${height}`, async () => {
+      await page.setViewportSize({ width, height });
+      const eclipse = panel.getByRole("button", { name: /^Eclipse 1/ });
+      await eclipse.click();
+      await panel.getByRole("button", { name: "Umbra entry 00:43:19 UTC" }).click();
+      await expectRevealedSource(panel, "2009-04-15 00:43:19.000 UTC");
+      await expect(eclipse).toHaveAttribute("aria-pressed", "true");
+    });
+  }
 });
 
 test.describe("touch sample navigation", () => {
@@ -315,12 +343,22 @@ test.describe("touch sample navigation", () => {
     await panel.getByRole("button", { name: /^Eclipse 1/ }).tap();
     const marker = panel.getByRole("button", { name: "Umbra entry 00:43:19 UTC" });
     await marker.tap();
+    await expectRevealedSource(panel, "2009-04-15 00:43:19.000 UTC");
+    const scrollBeforeStep = await page.evaluate(() => window.scrollY);
     await next.tap();
     await expect(source.getByText("2009-04-15 00:43:20.434 UTC", { exact: true })).toBeVisible();
     await expect(source.getByText("0.001821 A", { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY)).toBeCloseTo(scrollBeforeStep, 0);
     await marker.tap();
     await previous.tap();
     await expect(source.getByText("2009-04-15 00:42:48.440 UTC", { exact: true })).toBeVisible();
+
+    for (const [key, time] of [["ArrowRight", "00:43:20.434"], ["ArrowLeft", "00:42:48.440"]]) {
+      await marker.tap();
+      await slider.press(key);
+      await expect(slider).toBeFocused();
+      await expect(source.getByText(`2009-04-15 ${time} UTC`, { exact: true })).toBeVisible();
+    }
 
     const angles = panel.getByRole("img", { name: "Solar panel and spacecraft-axis angles in degrees" });
     await angles.tap();
@@ -383,6 +421,20 @@ test("brings a supporting record into view when widening an eclipse to the full 
   await expect(heading).toHaveCSS("outline-style", "solid");
   await expect(source.getByText("2009-04-15 00:00:11.000 UTC", { exact: true })).toBeInViewport();
   expect(await source.locator("time").evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+
+  await page.setViewportSize({ width: 320, height: 400 });
+  await panel.getByRole("button", { name: /^Eclipse 1/ }).click();
+  await panel.getByRole("button", { name: "Show supporting angles" }).press("Enter");
+  // On a very short viewport, show the selected record before the controls.
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport({ ratio: 1 });
+  await expect(source.getByText("2009-04-15 00:00:11.000 UTC", { exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(panel.getByRole("button", { name: "Full day" })).toHaveAttribute("aria-pressed", "true");
+  const slider = panel.getByRole("slider", { name: "Current sample" });
+  await expect(slider).not.toBeInViewport();
+  await slider.press("ArrowRight");
+  await expect(slider).toBeInViewport({ ratio: 1 });
+  await expect(slider).toHaveAttribute("aria-valuetext", "2009-04-15 00:04:24.438 UTC");
 });
 
 test("cancels delayed requests explicitly and when leaving the investigation", async ({ page }) => {
