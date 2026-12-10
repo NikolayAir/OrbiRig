@@ -222,6 +222,80 @@ test("follows eclipse markers and geometry findings to their source records", as
 test.describe("touch sample navigation", () => {
   test.use({ hasTouch: true, viewport: { width: 768, height: 1024 } });
 
+  test("keeps the sample buttons and slider in place as the position changes", async ({ page }) => {
+    const { panel } = await openCase(page);
+    const controls = panel.getByRole("group", { name: "Current sample controls" });
+    const previous = controls.getByRole("button", { name: "Previous current sample" });
+    const next = controls.getByRole("button", { name: "Next current sample" });
+    const slider = controls.getByRole("slider", { name: "Current sample" });
+    const position = controls.locator("p");
+    const layout = () => controls.evaluate(group => {
+      const { x, y } = group.getBoundingClientRect();
+      return [...group.querySelectorAll("input, button")].map(element => {
+        const bounds = element.getBoundingClientRect();
+        return [bounds.x - x, bounds.y - y, bounds.width, bounds.height];
+      });
+    });
+
+    for (const [width, height] of [[1512, 805], [768, 1024], [320, 800]]) {
+      await test.step(`${width} × ${height}`, async () => {
+        await page.setViewportSize({ width, height });
+        if (width === 320) {
+          await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+          await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+        }
+        await panel.getByRole("button", { name: "Full day" }).tap();
+        await expect(position).toHaveText("1 of 2,693");
+        await expect(previous).toBeDisabled();
+        const initial = await layout();
+        for (const [, , buttonWidth, buttonHeight] of initial.slice(1)) {
+          expect(buttonWidth).toBeGreaterThanOrEqual(44);
+          expect(buttonHeight).toBeGreaterThanOrEqual(44);
+        }
+        const expectSameLayout = async () => {
+          const current = await layout();
+          for (const [index, bounds] of initial.entries()) {
+            for (const [dimension, value] of bounds.entries()) {
+              expect(Math.abs(current[index][dimension] - value)).toBeLessThanOrEqual(1);
+            }
+          }
+        };
+        for (const count of [9, 99, 999]) {
+          await slider.fill(String(count - 1));
+          await expect(position).toHaveText(`${count} of 2,693`);
+          await expectSameLayout();
+          await slider.press("ArrowRight");
+          await expect(position).toHaveText(`${(count + 1).toLocaleString("en-GB")} of 2,693`);
+          await expectSameLayout();
+        }
+        await slider.press("End");
+        await expect(position).toHaveText("2,693 of 2,693");
+        await expect(next).toBeDisabled();
+        await expectSameLayout();
+
+        await panel.getByRole("button", { name: /^Eclipse 1/ }).tap();
+        await panel.getByRole("button", { name: "Umbra entry 00:43:19 UTC" }).tap();
+        await expect(position).toHaveText("113 samples in this view");
+        await expectSameLayout();
+        await next.scrollIntoViewIfNeeded();
+        const { x, y, width: buttonWidth, height: buttonHeight } = (await next.boundingBox())!;
+        // Tap the same screen coordinates twice, without Playwright moving the target into view.
+        for (const count of [20, 21]) {
+          await page.touchscreen.tap(x + buttonWidth / 2, y + buttonHeight / 2);
+          await expect(position).toHaveText(`${count} of 113`);
+          await expectSameLayout();
+        }
+
+        await panel.getByRole("img", { name: "Solar panel and spacecraft-axis angles in degrees" }).tap();
+        await expect(position).toHaveText("113 samples in this view");
+        await expectSameLayout();
+        await slider.press("ArrowLeft");
+        await expect(slider).toHaveAttribute("aria-valuetext", "2009-04-15 01:03:04.439 UTC");
+        await expectSameLayout();
+      });
+    }
+  });
+
   test("steps from a marker or angle to the adjacent current reading", async ({ page }) => {
     const { panel } = await openCase(page);
     const source = panel.getByRole("region", { name: "Source records" });

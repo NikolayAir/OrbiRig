@@ -312,7 +312,14 @@
   color: var(--muted);
 }
 
-.mars-scrubber,
+.mars-scrubber {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: start;
+  gap: 0.375rem 0.75rem;
+  margin: 0.75rem 0;
+}
+
 .mars-scrubber-range,
 .mars-sample-steps {
   display: flex;
@@ -322,12 +329,8 @@
   min-inline-size: 0;
 }
 
-.mars-scrubber {
-  margin: 0.75rem 0;
-}
-
 .mars-scrubber-range {
-  flex: 1 1 24rem;
+  grid-column: 1 / -1;
 }
 
 .mars-scrubber-range label {
@@ -351,9 +354,11 @@
   cursor: default;
 }
 
-.mars-sample-steps p {
+.mars-sample-position {
+  align-self: center;
   margin: 0;
   color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .mars-summary {
@@ -552,6 +557,10 @@
 
   .mars-x-ticks {
     flex-wrap: wrap;
+  }
+
+  .mars-scrubber {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .mars-panel,
