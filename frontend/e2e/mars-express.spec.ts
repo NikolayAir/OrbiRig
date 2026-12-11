@@ -24,16 +24,17 @@ async function downloadBytes(download: Download) {
   return Buffer.concat(parts);
 }
 
-async function clickPlotTime(page: Page, plot: Locator, fraction: number, rowFraction = 0.5) {
+async function selectPlotTime(page: Page, plot: Locator, fraction: number, input: "mouse" | "touch" = "mouse") {
   await plot.scrollIntoViewIfNeeded();
-  const { x, y, width } = await plot.evaluate((element, { fraction, rowFraction }) => {
+  const { x, y, width } = await plot.evaluate((element, fraction) => {
     const svg = element as SVGSVGElement;
     const { width, height } = svg.viewBox.baseVal;
     const matrix = svg.getScreenCTM()!;
-    const point = new DOMPoint(fraction * width, rowFraction * height).matrixTransform(matrix);
+    const point = new DOMPoint(fraction * width, height / 2).matrixTransform(matrix);
     return { x: point.x, y: point.y, width: Math.hypot(matrix.a, matrix.b) * width };
-  }, { fraction, rowFraction });
-  await page.mouse.click(x, y);
+  }, fraction);
+  if (input === "touch") await page.touchscreen.tap(x, y);
+  else await page.mouse.click(x, y);
   return width;
 }
 
@@ -64,31 +65,64 @@ test("keeps a selected time in empty track space and in a recorded current gap",
 
   const daySpan = 86_400_000;
   for (const offset of [17.5 * 3_600_000, (18 * 3600 + 43 * 60 + 30) * 1000]) {
-    const width = await clickPlotTime(page, commands, offset / daySpan);
+    const width = await selectPlotTime(page, commands, offset / daySpan);
     await expect(noCommand).toBeVisible();
     await expectSelectedTime(UTC_DAY_MS + offset, daySpan / width);
   }
 
   const gap = 120_000;
-  const width = await clickPlotTime(page, current, gap / daySpan);
+  const width = await selectPlotTime(page, current, gap / daySpan);
   await expect(source.getByText("This time is in a recorded measurement gap.")).toBeVisible();
   await expect(source.getByText("NPWD2372 measured current")).toHaveCount(0);
   await expectSelectedTime(UTC_DAY_MS + gap, daySpan / width);
   await panel.getByRole("button", { name: "Next current sample" }).press("Enter");
   await expect(timestamp).toHaveAttribute("datetime", "2009-04-15T00:04:24.438Z");
-  await clickPlotTime(page, current, gap / daySpan);
+  await selectPlotTime(page, current, gap / daySpan);
   await panel.getByRole("button", { name: "Previous current sample" }).press("Enter");
   await expect(timestamp).toHaveAttribute("datetime", "2009-04-15T00:00:08.454Z");
 
   await panel.getByRole("button", { name: /^Eclipse 1/ }).click();
   const entry = Date.parse("2009-04-15T00:49:37Z");
-  await clickPlotTime(page, commands, (entry + 2_000 - FIRST_ECLIPSE_START_MS) / FIRST_ECLIPSE_SPAN_MS);
+  await selectPlotTime(page, commands, (entry + 2_000 - FIRST_ECLIPSE_START_MS) / FIRST_ECLIPSE_SPAN_MS);
   await expect(timestamp).toHaveAttribute("datetime", "2009-04-15T00:49:37.000Z");
   await expect(source.getByText("ATTTF310A", { exact: true })).toBeVisible();
   const between = entry + 35_000;
-  const eclipseWidth = await clickPlotTime(page, commands, (between - FIRST_ECLIPSE_START_MS) / FIRST_ECLIPSE_SPAN_MS);
+  const eclipseWidth = await selectPlotTime(page, commands, (between - FIRST_ECLIPSE_START_MS) / FIRST_ECLIPSE_SPAN_MS);
   await expect(noCommand).toBeVisible();
   await expectSelectedTime(between, FIRST_ECLIPSE_SPAN_MS / eclipseWidth);
+});
+
+test.describe("touch operation tracks", () => {
+  test.use({ hasTouch: true });
+
+  test("selects visible operation marks on narrow full-day tracks", async ({ page }) => {
+    const { panel } = await openCase(page);
+    const source = panel.getByRole("region", { name: "Source records" });
+    const timestamp = source.locator(".mars-cursor-time time");
+    const commands = panel.getByRole("img", { name: "Command entries" });
+    const events = panel.getByRole("img", { name: "Flight events" });
+    const daySpan = 86_400_000;
+    await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+    await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+
+    for (const width of [320, 393]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const [plot, time, label] of [
+        [commands, "2009-04-15T18:45:47.000Z", "MAPO.0000006784"],
+        [events, "2009-04-15T16:07:57.000Z", "4000_KM_ASCEND"],
+      ] as const) {
+        await selectPlotTime(page, plot, (Date.parse(time) - UTC_DAY_MS) / daySpan, "touch");
+        await expect(timestamp).toHaveAttribute("datetime", time);
+        await expect(source.locator(".mars-cursor-time").getByText(label, { exact: true })).toBeVisible();
+      }
+
+      const empty = 17.5 * 3_600_000;
+      const plotWidth = await selectPlotTime(page, commands, empty / daySpan, "touch");
+      await expect(source.getByText("No command entry near this time.")).toBeVisible();
+      const selected = Date.parse((await timestamp.getAttribute("datetime"))!);
+      expect(Math.abs(selected - UTC_DAY_MS - empty)).toBeLessThanOrEqual(daySpan / plotWidth + 1);
+    }
+  });
 });
 
 test("compares the four recorded eclipses and reopens the downloaded investigation", async ({ page }) => {
@@ -155,7 +189,7 @@ test("keeps simultaneous pointing intervals and track labels distinct", async ({
   expect(await covers(radio, 4 / 24)).toBe(true);
   const [earthBox, radioBox] = await Promise.all([earth.boundingBox(), radio.boundingBox()]);
   expect(earthBox!.y + earthBox!.height).toBeLessThanOrEqual(radioBox!.y);
-  await clickPlotTime(page, radio, 4 / 24);
+  await selectPlotTime(page, radio, 4 / 24);
   const pointing = source.getByText("Pointing at selected time").locator("xpath=following-sibling::dd[1]");
   await expect(pointing.getByText(/^EARTH ·/)).toContainText("02:50:48.000 UTC to 2009-04-15 07:25:11.000 UTC");
   await expect(pointing.getByText(/^RADIO_SCIENCE ·/)).toContainText("03:52:48.000 UTC to 2009-04-15 07:10:11.000 UTC");
@@ -219,7 +253,7 @@ test("aligns UTC and value ticks without clipping at narrow widths", async ({ pa
   await expect(timeline.getByText("00:32:57–01:33:01 UTC")).toBeVisible();
   const atOne = Date.parse("2009-04-15T01:00:00Z");
   const events = timeline.getByRole("img", { name: "Flight events" });
-  await clickPlotTime(page, events, (atOne - FIRST_ECLIPSE_START_MS) / FIRST_ECLIPSE_SPAN_MS);
+  await selectPlotTime(page, events, (atOne - FIRST_ECLIPSE_START_MS) / FIRST_ECLIPSE_SPAN_MS);
   await expect(panel.getByText("No flight event near this time.")).toBeVisible();
   const lineOffset = await events.evaluate(element => {
     const cursor = element.querySelector<SVGLineElement>(".mars-cursor")!;

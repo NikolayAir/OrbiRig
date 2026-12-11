@@ -6,8 +6,8 @@ import { numberText, utcTime } from "./format";
 import { inView, type SourceSelection } from "./timelineSelection";
 
 const EMPTY_SELECTION = {
-  current: "No current measurement near this time.",
-  angle: "No solar-angle measurement near this time.",
+  current: "No current reading selected.",
+  angle: "No solar-angle reading selected.",
   command: "No command entry near this time.",
   event: "No flight event near this time.",
 };

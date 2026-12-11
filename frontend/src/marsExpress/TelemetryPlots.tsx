@@ -135,8 +135,13 @@ export function TelemetryPlots({ investigation, domain, channelIndex, cursorTime
     const position = new DOMPoint(event.clientX, event.clientY).matrixTransform(transform.inverse()).x;
     const fraction = Math.min(1, Math.max(0, position / WIDTH));
     const time = Math.min(end - 1, start + Math.round(fraction * duration));
-    // A zoomed-out track can fit minutes of source time into a few pixels.
-    const toleranceMs = Math.min(MAX_SNAP_MS, SNAP_RADIUS_PX / widthPx * duration);
+    const millisecondsPerPixel = duration / widthPx;
+    const nearbyMs = Math.min(MAX_SNAP_MS, SNAP_RADIUS_PX * millisecondsPerPixel);
+    // Click coordinates can round to a CSS pixel. On compressed operation
+    // tracks the rendered mark must remain selectable at that precision.
+    const toleranceMs = track === "command" || track === "event"
+      ? Math.max(nearbyMs, millisecondsPerPixel)
+      : nearbyMs;
     onSeek(time, track, toleranceMs);
   }
 
