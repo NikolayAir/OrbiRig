@@ -251,6 +251,32 @@ test("keeps simultaneous pointing intervals and track labels distinct", async ({
   }
 });
 
+test.describe("compressed pointing tracks", () => {
+  test.use({ viewport: { width: 320, height: 900 }, deviceScaleFactor: 2 });
+
+  test("paints a short isolated pointing interval in the full-day view", async ({ page }) => {
+    const { panel } = await openCase(page);
+    const track = panel.getByRole("img", { name: "SLEW pointing intervals" });
+    const shortSlew = track.locator("rect.mars-pointing")
+      .filter({ hasText: "22:07:02.000 UTC to 2009-04-15 22:09:36.000 UTC" });
+    const { dayFraction, widthPx } = await shortSlew.evaluate(element => {
+      const rect = element as SVGRectElement;
+      const width = rect.width.baseVal.value;
+      const matrix = rect.getScreenCTM()!;
+      return { dayFraction: width / rect.ownerSVGElement!.viewBox.baseVal.width,
+        widthPx: width * Math.hypot(matrix.a, matrix.b) };
+    });
+    expect(dayFraction).toBeCloseTo(154 / 86_400, 6);
+    expect(widthPx).toBeLessThan(1);
+
+    const painted = await track.screenshot({ animations: "disabled" });
+    // The fill must contribute pixels even though the rectangle's geometry is subpixel.
+    await shortSlew.evaluate(element => (element as SVGRectElement).style.setProperty("fill", "none"));
+    const withoutFill = await track.screenshot({ animations: "disabled" });
+    expect(painted.equals(withoutFill), "the SLEW fill contributes pixels to the track").toBe(false);
+  });
+});
+
 test("aligns UTC and value ticks without clipping at narrow widths", async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 900 });
   const { panel } = await openCase(page);

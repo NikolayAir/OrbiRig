@@ -196,12 +196,28 @@ export function TelemetryPlots({ investigation, domain, channelIndex, cursorTime
 
   function pointingRow(lane: readonly Pointing[], index: number) {
     const label = lane[0][2];
+    const top = 5;
+    const height = 8;
     return operationRow({
       key: label + ":" + index,
       track: "pointing", label, name: label + " pointing intervals",
-      marks: lane.map(([a, b, type], index) => spanRect([a, b], "mars-pointing", "ftl" + index, {
-        height: 8, y: 5, title: `${type} · ${utcTimestamp(a)} to ${utcTimestamp(b)}`,
-      })),
+      marks: lane.map(([a, b, type], index) => {
+        const bar = spanRect([a, b], "mars-pointing", "ftl" + index, {
+          height, y: top, title: `${type} · ${utcTimestamp(a)} to ${utcTimestamp(b)}`,
+        });
+        const previous = lane[index - 1];
+        if (previous?.[1] !== a) return bar;
+        const boundary = x(a);
+        const leftWidth = boundary - x(Math.max(start, previous[0]));
+        const rightWidth = x(Math.min(end, b)) - boundary;
+        // A shared divider scales with the plot and leaves fill on both sides.
+        const dividerWidth = Math.min(2, leftWidth / 2, rightWidth / 2);
+        return <Fragment key={"ftl" + index}>
+          {bar}
+          <line className="mars-pointing-divider" x1={boundary} x2={boundary}
+            y1={top} y2={top + height} strokeWidth={dividerWidth} />
+        </Fragment>;
+      }),
     });
   }
 

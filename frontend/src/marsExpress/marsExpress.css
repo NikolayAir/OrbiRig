@@ -342,8 +342,10 @@
 
 .mars-pointing {
   fill: var(--accent);
+}
+.mars-pointing-divider {
   stroke: var(--surface);
-  vector-effect: non-scaling-stroke;
+  pointer-events: none;
 }
 .mars-commands { stroke: var(--accent-strong); }
 .mars-events { stroke: var(--muted); }
@@ -666,5 +668,6 @@
   .mars-trace { stroke: CanvasText; }
   .mars-cursor { stroke: LinkText; }
   .mars-commands, .mars-events { stroke: CanvasText; }
-  .mars-pointing { fill: CanvasText; stroke: Canvas; }
+  .mars-pointing { fill: CanvasText; }
+  .mars-pointing-divider { stroke: Canvas; }
 }

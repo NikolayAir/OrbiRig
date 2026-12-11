@@ -200,23 +200,35 @@ describe("MarsInvestigation", () => {
     expect(chart.querySelector(".mars-gap")).toBeInTheDocument();
   });
 
-  it("uses separate pointing tracks for coincident intervals of the same type", async () => {
+  it("uses separate pointing tracks for overlaps and marks only shared boundaries", async () => {
     const example = investigation(false);
     const start = DAY_MS + 45 * MINUTE_MS;
     const pointings: Pointing[] = [
       [start, start + 3000, "SLEW", false],
       [start, start + 1000, "SLEW", true],
       [start + 1000, start + 2000, "SLEW", false],
+      [start + 4000, start + 5000, "SLEW", false],
     ];
     await openCase({ ...example, snapshot: { ...example.snapshot, pointings } });
 
     const lanes = screen.getAllByRole("img", { name: "SLEW pointing intervals" });
     expect(lanes).toHaveLength(2);
-    expect(lanes[0].querySelectorAll(".mars-pointing")).toHaveLength(1);
-    expect(lanes[1].querySelectorAll(".mars-pointing")).toHaveLength(2);
+    expect(lanes[0].querySelectorAll(".mars-pointing")).toHaveLength(2);
+    expect(lanes[0].querySelector(".mars-pointing-divider")).not.toBeInTheDocument();
+    const bars = lanes[1].querySelectorAll(".mars-pointing");
+    expect(bars).toHaveLength(2);
     expect(lanes[1].querySelector(".mars-pointing title")).toHaveTextContent(
       "SLEW · 2009-04-15 00:45:00.000 UTC to 2009-04-15 00:45:01.000 UTC",
     );
+    const dividers = lanes[1].querySelectorAll(".mars-pointing-divider");
+    expect(dividers).toHaveLength(1);
+    const [divider] = dividers;
+    expect(divider).toHaveAttribute("x1", bars[1].getAttribute("x"));
+    expect(divider).toHaveAttribute("x2", bars[1].getAttribute("x"));
+    const width = Number(divider.getAttribute("stroke-width"));
+    const narrower = Math.min(...Array.from(bars, bar => Number(bar.getAttribute("width"))));
+    expect(width).toBeGreaterThan(0);
+    expect(width).toBeLessThanOrEqual(narrower / 2);
   });
 
   it("offers a disclosure for extra tracks in a reopened investigation", async () => {
