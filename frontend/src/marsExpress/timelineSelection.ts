@@ -1,6 +1,6 @@
 import type { Investigation, Span } from "./api";
 
-type MeasurementTrack = "current" | "angle";
+export type MeasurementTrack = "current" | "angle";
 type EventTrack = "command" | "event";
 export type TimelineTrack = MeasurementTrack | EventTrack | "pointing";
 export type SourceSelection =

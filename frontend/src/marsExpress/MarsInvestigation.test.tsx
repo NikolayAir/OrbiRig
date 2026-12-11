@@ -103,7 +103,7 @@ describe("MarsInvestigation", () => {
     const { document } = await openInvestigation(new AbortController().signal);
     render(<SourceObservations document={document} domain={document.snapshot.window_ms}
       selection={{ kind: "time", track, time: DAY_MS + 120_000, inGap: true }}
-      channelIndex={0} currents={[]} headingId="records" headingRef={null} onSelect={vi.fn()} />);
+      channelIndex={0} currents={[]} angles={[]} headingId="records" headingRef={null} onSelect={vi.fn()} />);
 
     const source = screen.getByRole("region", { name: "Source records" });
     expect(within(source).getByText(message, { exact: true })).toBeVisible();
@@ -364,9 +364,10 @@ describe("MarsInvestigation", () => {
     expect(scroll).toHaveBeenCalledTimes(2);
   });
 
-  it("focuses the source heading when there are no current samples", async () => {
+  it("focuses the source heading when there are no measurement samples", async () => {
     const example = investigation(false);
     example.snapshot.currents = [];
+    example.snapshot.angles = [];
     await openCase(example);
     fireEvent.click(screen.getByRole("button", { name: /^Eclipse 1/ }));
 
@@ -380,6 +381,55 @@ describe("MarsInvestigation", () => {
     expect(heading).toHaveFocus();
     expect(records.getByRole("time")).toHaveTextContent("2009-04-15 00:42:00.001 UTC");
     expect(scroll).toHaveBeenCalledOnce();
+  });
+
+  it("can step through solar-angle rows containing no measurements and return to missing current readings", async () => {
+    const example = investigation(false);
+    const [start] = example.snapshot.currents[0];
+    await openCase({
+      ...example,
+      snapshot: {
+        ...example.snapshot,
+        currents: [[start, 0.1, 0.2, 0.3], [start + 32_000, null, 0.2, 0.3]],
+        angles: [[start, 90, 0, 90, 90], [start + 15_000, null, null, null, null]],
+      },
+      results: {
+        ...example.results,
+        coverage: { ...example.results.coverage, alignment: [[start, start, 0], [start + 32_000, null, null]] },
+      },
+    });
+    await openDayTimeline();
+    const records = within(screen.getByRole("region", { name: "Source records" }));
+    expect(records.getByText(/0 s \(same time\)/)).toBeVisible();
+    const series = screen.getByRole("combobox", { name: "Browse samples" });
+
+    fireEvent.change(series, { target: { value: "angle" } });
+    expect(records.getByText("Solar-angle sample", { exact: true })).toBeVisible();
+    expect(screen.getByRole("slider", { name: "Solar-angle sample" })).toHaveAttribute(
+      "aria-valuetext", "2009-04-15 00:42:00.000 UTC",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Next solar-angle sample" }));
+    expect(records.getByText("Panel unavailable", { exact: true })).toBeVisible();
+    expect(records.getByText("X unavailable", { exact: true })).toBeVisible();
+
+    fireEvent.change(series, { target: { value: "current" } });
+    expect(screen.getByRole("slider", { name: "Current sample" })).toHaveAttribute(
+      "aria-valuetext", "Selected time 2009-04-15 00:42:15.000 UTC",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Next current sample" }));
+    expect(records.getByText("Unavailable", { exact: true })).toBeVisible();
+    expect(records.getByText("No solar-angle measurement within 30 s.")).toBeVisible();
+  });
+
+  it("offers solar-angle navigation when the saved observations have no current samples", async () => {
+    const example = investigation(false);
+    example.snapshot.currents = [];
+    await openCase(example);
+    await openDayTimeline();
+    expect(screen.queryByRole("slider", { name: "Current sample" })).not.toBeInTheDocument();
+    expect(screen.getByRole("slider", { name: "Solar-angle sample" })).toHaveAttribute(
+      "aria-valuetext", "2009-04-15 00:42:00.000 UTC",
+    );
   });
 
   it("steps past a sample at the marker time and stays inside the eclipse view", async () => {

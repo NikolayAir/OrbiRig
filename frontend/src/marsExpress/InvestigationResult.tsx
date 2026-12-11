@@ -137,7 +137,9 @@ export function InvestigationResult({ document }: { document: Investigation }) {
   const channel = snapshot.source.channels[channelIndex].id;
   const domain = useMemo(() => viewDomain(eclipse, document), [eclipse, document]);
   const currents = useMemo(() => snapshot.currents.filter(([time]) => inView(time, domain)), [domain, snapshot.currents]);
-  const selection = picked ?? (currents[0] && { kind: "current" as const, time: currents[0][0] });
+  const angles = useMemo(() => snapshot.angles.filter(([time]) => inView(time, domain)), [domain, snapshot.angles]);
+  const selection = picked ?? (currents[0] ? { kind: "current" as const, time: currents[0][0] }
+    : angles[0] && { kind: "angle" as const, time: angles[0][0] });
 
   useLayoutEffect(() => {
     if (!revealNextRecord.current) return;
@@ -192,9 +194,10 @@ export function InvestigationResult({ document }: { document: Investigation }) {
       {eclipse && <h4 className="mars-jump-target" id={plotsHeadingId} tabIndex={-1}>Measurements and operations</h4>}
       <TelemetryPlots investigation={document} domain={domain} channelIndex={channelIndex}
         cursorTime={selection?.time ?? null} onSeek={seek} />
-      <div className="mars-source-records" ref={currents.length > 0 ? observationsStart : undefined}>
+      <div className="mars-source-records" ref={currents.length || angles.length ? observationsStart : undefined}>
         <SourceObservations document={document} domain={domain} selection={selection} channelIndex={channelIndex}
-          currents={currents} headingId={observationsHeadingId} headingRef={observationsHeading} onSelect={showSource} />
+          currents={currents} angles={angles} headingId={observationsHeadingId} headingRef={observationsHeading}
+          onSelect={showSource} />
       </div>
     </>
   );

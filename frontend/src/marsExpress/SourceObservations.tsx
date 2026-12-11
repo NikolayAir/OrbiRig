@@ -1,9 +1,9 @@
 import { type Ref, useState } from "react";
 
 import type { Investigation, RecordedEvent, Sample, Span } from "./api";
-import { CurrentSampleControl } from "./CurrentSampleControl";
 import { numberText, utcTime } from "./format";
-import { inView, type SourceSelection } from "./timelineSelection";
+import { SampleControl } from "./SampleControl";
+import { inView, type MeasurementTrack, type SourceSelection } from "./timelineSelection";
 
 const EMPTY_SELECTION = {
   current: "No current reading selected.",
@@ -17,6 +17,15 @@ const MEASUREMENT_GAP = {
   angle: "This time is in a gap in the solar-angle readings.",
 };
 
+const RECORD_LABELS: Record<SourceSelection["kind"], string> = {
+  time: "Selected time",
+  current: "Current sample",
+  angle: "Solar-angle sample",
+  pointing: "Selected time",
+  command: "Command entry",
+  event: "Flight event",
+};
+
 function RecordedTimestamp({ time }: { time: number }) {
   const iso = new Date(time).toISOString();
   return (
@@ -27,12 +36,16 @@ function RecordedTimestamp({ time }: { time: number }) {
   );
 }
 
-function nearestAngleReading(alignment: Investigation["results"]["coverage"]["alignment"][number] | undefined) {
-  if (!alignment) return "Outside the UTC day used for alignment";
+function matchedAngleReading(
+  alignment: Investigation["results"]["coverage"]["alignment"][number] | undefined,
+  limitMs: number,
+) {
+  if (!alignment) return "This current sample is outside the UTC day used for matching.";
   const [, angleTime, offset] = alignment;
-  if (angleTime === null || offset === null) return "No match in the retained alignment window";
-  const signedOffset = (offset >= 0 ? "+" : "") + numberText(offset / 1000, 3);
-  return <><RecordedTimestamp time={angleTime} />{" (" + signedOffset + " s relative to current)"}</>;
+  if (angleTime === null || offset === null) return "No solar-angle measurement within " + numberText(limitMs / 1000) + " s.";
+  const signedOffset = (offset > 0 ? "+" : "") + numberText(offset / 1000, 3);
+  const relation = offset === 0 ? "same time" : offset > 0 ? "after current sample" : "before current sample";
+  return <><RecordedTimestamp time={angleTime} />{" · "}{signedOffset} s ({relation})</>;
 }
 
 function Readings({ document, selection, channelIndex }: {
@@ -51,7 +64,7 @@ function Readings({ document, selection, channelIndex }: {
       {current && <>
         <dt>{channel} measured current</dt>
         <dd>{current[channelIndex + 1] == null ? "Unavailable" : numberText(current[channelIndex + 1], 8) + " A"}</dd>
-        <dt>Nearest angle sample</dt><dd>{nearestAngleReading(alignment)}</dd>
+        <dt>Matched solar-angle sample</dt><dd>{matchedAngleReading(alignment, document.configuration.nearest_angle_ms)}</dd>
       </>}
       {angle && <>
         <dt>Solar aspect angles</dt>
@@ -121,25 +134,46 @@ function OperationsList({ snapshot, domain, onSelect }: {
   );
 }
 
-export function SourceObservations({ document, domain, selection, channelIndex, currents, headingId, headingRef, onSelect }: {
+export function SourceObservations({ document, domain, selection, channelIndex, currents, angles, headingId, headingRef, onSelect }: {
   document: Investigation;
   domain: Span;
   selection: SourceSelection | undefined;
   channelIndex: number;
   currents: readonly Sample[];
+  angles: readonly Sample[];
   headingId: string;
   headingRef: Ref<HTMLHeadingElement>;
   onSelect: (selection: SourceSelection, reveal?: boolean) => void;
 }) {
+  const [preferredTrack, setPreferredTrack] = useState<MeasurementTrack>("current");
+  const track = !currents.length ? "angle" : !angles.length ? "current" : preferredTrack;
+  const samples = track === "current" ? currents : angles;
+
+  function chooseTrack(next: MeasurementTrack) {
+    setPreferredTrack(next);
+    const rows = next === "current" ? currents : angles;
+    // Keep the cursor at the same time. Only select a sample if one exists there.
+    if (selection && rows.some(([time]) => time === selection.time)) onSelect({ kind: next, time: selection.time });
+  }
+
   return (
     <>
-      {currents.length > 0 && selection && <CurrentSampleControl currents={currents} time={selection.time}
-        currentSelected={selection.kind === "current"} onSelect={time => onSelect({ kind: "current", time })} />}
+      {currents.length > 0 && angles.length > 0 && (
+        <label className="mars-sample-series">Browse samples
+          <select value={track} onChange={event => chooseTrack(event.currentTarget.value === "angle" ? "angle" : "current")}>
+            <option value="current">Current readings</option>
+            <option value="angle">Solar angles</option>
+          </select>
+        </label>
+      )}
+      {samples.length > 0 && selection && <SampleControl samples={samples} track={track} time={selection.time}
+        selected={selection.kind === track} onSelect={time => onSelect({ kind: track, time })} />}
       <section className="mars-observations" aria-labelledby={headingId}>
         <h4 id={headingId} ref={headingRef} tabIndex={-1}>Source records</h4>
-        {!selection && <p className="mars-note">No current samples in this view. The timeline and the operations list can show other records.</p>}
+        {!selection && <p className="mars-note">No measurement samples in this view. The timeline and the operations list can show other records.</p>}
         {selection && <>
           <p className="mars-cursor-time" aria-live="polite" aria-atomic="true">
+            <span className="mars-record-label">{RECORD_LABELS[selection.kind]}</span>
             <RecordedTimestamp time={selection.time} />
             {"label" in selection && <> · <code>{selection.label}</code></>}
             {selection.kind === "time" && <span className="mars-selection-note">

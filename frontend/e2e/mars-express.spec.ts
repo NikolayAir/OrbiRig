@@ -555,7 +555,7 @@ test("follows eclipse markers and geometry findings to their source records", as
   const source = panel.getByRole("region", { name: "Source records" });
   const heading = source.getByRole("heading", { name: "Source records", exact: true });
   await expect(source.getByText("2009-04-15 00:00:08.454 UTC", { exact: true })).toBeVisible();
-  await expect(source.getByText("2009-04-15 00:00:11.000 UTC (+2.546 s relative to current)")).toBeVisible();
+  await expect(source.getByText("2009-04-15 00:00:11.000 UTC · +2.546 s (after current sample)")).toBeVisible();
   await expect(panel.getByText("2,693 of 2,693 current timestamps", { exact: false })).toBeVisible();
   await expect(panel.getByText("1 current gap over 70 s in the day.", { exact: false })).toBeVisible();
 
@@ -589,7 +589,7 @@ test("follows eclipse markers and geometry findings to their source records", as
   await timeline.getByRole("img", { name: "Solar panel and spacecraft-axis angles in degrees" }).click();
   await expect(source.getByText("2009-04-15 01:03:11.000 UTC", { exact: true })).toBeVisible();
   await expect(source.getByText("X 71.7°", { exact: true })).toBeVisible();
-  await expect(source.getByText("Nearest angle sample", { exact: true })).toHaveCount(0);
+  await expect(source.getByText("Matched solar-angle sample", { exact: true })).toHaveCount(0);
 
   await checks.getByRole("link", { name: "Axis angles · Consistent" }).press("Enter");
   const angleCheck = panel.getByRole("heading", { name: "Spacecraft-axis angles" });
@@ -658,6 +658,7 @@ test.describe("touch sample navigation", () => {
         await expect(position).toHaveText("1 of 2,693");
         await expect(previous).toBeDisabled();
         const initial = await layout();
+        expect(initial[1][2]).toBeCloseTo(initial[2][2], 0);
         for (const [, , buttonWidth, buttonHeight] of initial.slice(1)) {
           expect(buttonWidth).toBeGreaterThanOrEqual(44);
           expect(buttonHeight).toBeGreaterThanOrEqual(44);
@@ -754,6 +755,34 @@ test.describe("touch sample navigation", () => {
     await expect(slider).toHaveAttribute("aria-valuetext", "2009-04-15 01:03:04.439 UTC");
     await expect(panel.getByRole("button", { name: /^Eclipse 1/ })).toHaveAttribute("aria-pressed", "true");
   });
+});
+
+test("reaches an independent solar-angle record by keyboard inside a current gap", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  const { panel } = await openCase(page);
+  await openDayTimeline(panel);
+  const source = panel.getByRole("region", { name: "Source records" });
+  const time = source.locator(".mars-cursor-time time");
+  const series = panel.getByRole("combobox", { name: "Browse samples" });
+  await expect(time).toHaveAttribute("datetime", "2009-04-15T00:00:08.454Z");
+  await series.selectOption("angle");
+  await expect(time).toHaveAttribute("datetime", "2009-04-15T00:00:08.454Z");
+
+  const angles = panel.getByRole("slider", { name: "Solar-angle sample" });
+  await expect(angles).toHaveAttribute("aria-valuetext", "Selected time 2009-04-15 00:00:08.454 UTC");
+  for (const minute of ["00", "01", "02"]) {
+    await angles.press("ArrowRight");
+    await expect(time).toHaveAttribute("datetime", `2009-04-15T00:${minute}:11.000Z`);
+  }
+  await expect(angles).toBeFocused();
+  await expect(source.getByText("Solar-angle sample", { exact: true })).toBeVisible();
+  await expect(source.getByText("X 21.5°", { exact: true })).toBeVisible();
+  await expect(source.getByText("NPWD2372 measured current", { exact: true })).toHaveCount(0);
+
+  await series.selectOption("current");
+  await panel.getByRole("button", { name: "Next current sample" }).press("Enter");
+  await expect(time).toHaveAttribute("datetime", "2009-04-15T00:04:24.438Z");
+  await expect(source.getByText("Current sample", { exact: true })).toBeVisible();
 });
 
 test("keeps the timeline legend distinguishable in forced colours", async ({ page }) => {
