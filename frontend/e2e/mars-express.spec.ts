@@ -79,6 +79,24 @@ test("compares the four recorded eclipses and reopens the downloaded investigati
   await expect(channel).toHaveValue("2");
 });
 
+function comparisonValuesSplitAcrossLines(cells: Element[]) {
+  const range = document.createRange();
+  function spansLines() {
+    const lines = [...range.getClientRects()].map(rect => Math.round(rect.top));
+    return new Set(lines).size > 1;
+  }
+
+  return cells.flatMap(cell => {
+    const count = cell.querySelector("small")!;
+    range.setStart(cell, 0);
+    range.setEndBefore(count);
+    const split = spansLines() ? [range.toString()] : [];
+    range.selectNodeContents(count);
+    if (spansLines()) split.push(range.toString());
+    return split;
+  });
+}
+
 test("keeps comparison values together and scrolls the table within the page", async ({ page, browserName }) => {
   const { panel } = await openCase(page);
   const comparison = panel.getByRole("region", { name: "Comparison across Mars eclipses" });
@@ -102,6 +120,7 @@ test("keeps comparison values together and scrolls the table within the page", a
       await test.step(`${width} px at ${enlarged ? "200%" : "100%"}`, async () => {
         await page.setViewportSize({ width, height });
         expect(await table.locator("th, td").evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+        expect(await table.locator("td").evaluateAll(comparisonValuesSplitAcrossLines)).toEqual([]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
         expect(await comparison.evaluate(element => element.scrollWidth - element.clientWidth)).toBeGreaterThan(0);
         await expect(panel.getByText(hint, { exact: true })).toBeVisible();
