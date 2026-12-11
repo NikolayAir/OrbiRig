@@ -103,7 +103,8 @@ describe("MarsInvestigation", () => {
     const { document } = await openInvestigation(new AbortController().signal);
     render(<SourceObservations document={document} domain={document.snapshot.window_ms}
       selection={{ kind: "time", track, time: DAY_MS + 120_000, inGap: true }}
-      channelIndex={0} currents={[]} angles={[]} headingId="records" headingRef={null} onSelect={vi.fn()} />);
+      channelIndex={0} currents={[]} angles={[]} preferredTrack="current" onTrackChange={vi.fn()}
+      headingId="records" headingRef={null} onSelect={vi.fn()} />);
 
     const source = screen.getByRole("region", { name: "Source records" });
     expect(within(source).getByText(message, { exact: true })).toBeVisible();

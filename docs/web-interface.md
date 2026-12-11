@@ -70,7 +70,7 @@ Choose **Telemetry investigation**, then **Open recorded case** for the observat
 
 Select a time in a plot. For readings, commands and flight events, the cursor can snap to a record within six CSS pixels and one minute of the selected time. Command and event marks remain selectable within one CSS pixel even when that pixel represents more than a minute. A measurement gap or a nearby row without a value keeps the selected time. **Source records** identifies the time or the record selected.
 
-Use **Browse samples** to choose current readings or solar angles when both are available. **Previous**, **Next** and the slider's arrow keys step through the source rows in that series. A row can have a missing measurement. Selecting a series keeps the cursor at the same time and selects a row if one exists at that time. The solar-angle controls can reach angle records even in a gap in the current readings.
+Use **Browse samples** to choose current readings or solar angles when both are available. **Previous**, **Next** and the slider's arrow keys step through the source rows in that series. A row can have a missing measurement. Selecting a series keeps the cursor at the same time and selects a row if one exists at that time. The view remembers the series when you change eclipses or close and reopen the full-day timeline. The solar-angle controls can reach angle records even in a gap in the current readings.
 
 A matched angle shows its own timestamp and the signed offset from the current sample. A positive offset means the angle was recorded later. **Source records** also says when there is no match within the alignment window.
 

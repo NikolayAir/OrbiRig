@@ -8,7 +8,7 @@ import { numberText, utcTime } from "./format";
 import { DataCheckSummary, RecordedDataChecks } from "./RecordedDataChecks";
 import { SourceObservations } from "./SourceObservations";
 import { TelemetryPlots } from "./TelemetryPlots";
-import { inView, nearestRow, pickPlotTime, type SourceSelection, type TimelineTrack } from "./timelineSelection";
+import { inView, nearestRow, pickPlotTime, type MeasurementTrack, type SourceSelection, type TimelineTrack } from "./timelineSelection";
 
 function dateLabel(start: number) {
   return new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" }).format(start);
@@ -153,6 +153,7 @@ export function InvestigationResult({ document }: { document: Investigation }) {
   const { snapshot, results: { eclipses } } = document;
   const [eclipseIndex, setEclipseIndex] = useState<number | null>(null);
   const [channelIndex, setChannelIndex] = useState(0);
+  const [preferredTrack, setPreferredTrack] = useState<MeasurementTrack>("current");
   const [picked, setPicked] = useState<SourceSelection | null>(null);
   const [fullDayTimelineOpen, setFullDayTimelineOpen] = useState(eclipses.length === 0);
   const [fullPrecision, setFullPrecision] = useState(false);
@@ -199,8 +200,9 @@ export function InvestigationResult({ document }: { document: Investigation }) {
     const selected = index === null ? undefined : eclipses[index];
     const range = viewDomain(selected, document);
     const interval = selected?.umbra_ms[0] ?? selected?.penumbra_ms;
-    const current = nearestRow(snapshot.currents, interval ? (interval[0] + interval[1]) / 2 : range[0], range);
-    setPicked(current ? { kind: "current", time: current[0] } : null);
+    const samples = preferredTrack === "current" ? snapshot.currents : snapshot.angles;
+    const sample = nearestRow(samples, interval ? (interval[0] + interval[1]) / 2 : range[0], range);
+    setPicked(sample ? { kind: preferredTrack, time: sample[0] } : null);
   }
 
   function showSource(target: SourceSelection, reveal = false) {
@@ -227,8 +229,8 @@ export function InvestigationResult({ document }: { document: Investigation }) {
         cursorTime={selection?.time ?? null} onSeek={seek} />
       <div className="mars-source-records" ref={currents.length || angles.length ? observationsStart : undefined}>
         <SourceObservations document={document} domain={domain} selection={selection} channelIndex={channelIndex}
-          currents={currents} angles={angles} headingId={observationsHeadingId} headingRef={observationsHeading}
-          onSelect={showSource} />
+          currents={currents} angles={angles} preferredTrack={preferredTrack} onTrackChange={setPreferredTrack}
+          headingId={observationsHeadingId} headingRef={observationsHeading} onSelect={showSource} />
       </div>
     </>
   );

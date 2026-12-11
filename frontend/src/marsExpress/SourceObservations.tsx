@@ -134,23 +134,26 @@ function OperationsList({ snapshot, domain, onSelect }: {
   );
 }
 
-export function SourceObservations({ document, domain, selection, channelIndex, currents, angles, headingId, headingRef, onSelect }: {
+export function SourceObservations({
+  document, domain, selection, channelIndex, currents, angles, preferredTrack, onTrackChange, headingId, headingRef, onSelect,
+}: {
   document: Investigation;
   domain: Span;
   selection: SourceSelection | undefined;
   channelIndex: number;
   currents: readonly Sample[];
   angles: readonly Sample[];
+  preferredTrack: MeasurementTrack;
+  onTrackChange: (track: MeasurementTrack) => void;
   headingId: string;
   headingRef: Ref<HTMLHeadingElement>;
   onSelect: (selection: SourceSelection, reveal?: boolean) => void;
 }) {
-  const [preferredTrack, setPreferredTrack] = useState<MeasurementTrack>("current");
   const track = !currents.length ? "angle" : !angles.length ? "current" : preferredTrack;
   const samples = track === "current" ? currents : angles;
 
   function chooseTrack(next: MeasurementTrack) {
-    setPreferredTrack(next);
+    onTrackChange(next);
     const rows = next === "current" ? currents : angles;
     // Keep the cursor at the same time. Only select a sample if one exists there.
     if (selection && rows.some(([time]) => time === selection.time)) onSelect({ kind: next, time: selection.time });

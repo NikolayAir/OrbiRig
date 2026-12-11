@@ -790,10 +790,25 @@ test("reaches an independent solar-angle record by keyboard inside a current gap
   await expect(source.getByText("X 21.5°", { exact: true })).toBeVisible();
   await expect(source.getByText("NPWD2372 measured current", { exact: true })).toHaveCount(0);
 
+  const disclosure = panel.getByText("Full-day timeline", { exact: true });
+  await disclosure.press("Enter");
+  await expect(angles).toHaveCount(0);
+  await disclosure.press("Enter");
+  await expect(series).toHaveValue("angle");
+  await expect(angles).toHaveAttribute("aria-valuetext", "2009-04-15 00:02:11.000 UTC");
+
   await series.selectOption("current");
   await panel.getByRole("button", { name: "Next current sample" }).press("Enter");
   await expect(time).toHaveAttribute("datetime", "2009-04-15T00:04:24.438Z");
   await expect(source.getByText("Current sample", { exact: true })).toBeVisible();
+
+  await series.selectOption("angle");
+  await panel.getByRole("button", { name: /^Eclipse 1/ }).press("Enter");
+  await expect(series).toHaveValue("angle");
+  await expect(angles).toHaveAttribute("aria-valuetext", "2009-04-15 01:03:11.000 UTC");
+  await panel.getByRole("button", { name: "Full day" }).press("Enter");
+  await expect(series).toHaveValue("angle");
+  await expect(angles).toHaveAttribute("aria-valuetext", "2009-04-15 00:00:11.000 UTC");
 });
 
 test("keeps the timeline legend distinguishable in forced colours", async ({ page }) => {
