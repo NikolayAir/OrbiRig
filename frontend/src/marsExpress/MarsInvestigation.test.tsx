@@ -81,6 +81,11 @@ async function openCase(document: unknown = investigation(true)) {
   await screen.findByRole("heading", { name: "15 April 2009 UTC" });
 }
 
+async function openDayTimeline() {
+  fireEvent.click(screen.getByText("Full-day timeline", { exact: true }));
+  await screen.findByRole("group", { name: "Synchronised timeline in UTC" });
+}
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -98,7 +103,7 @@ describe("MarsInvestigation", () => {
     const { document } = await openInvestigation(new AbortController().signal);
     render(<SourceObservations document={document} domain={document.snapshot.window_ms}
       selection={{ kind: "time", track, time: DAY_MS + 120_000, inGap: true }}
-      channelIndex={0} currents={[]} headingRef={null} onSelect={vi.fn()} />);
+      channelIndex={0} currents={[]} headingId="records" headingRef={null} onSelect={vi.fn()} />);
 
     const source = screen.getByRole("region", { name: "Source records" });
     expect(within(source).getByText(message, { exact: true })).toBeVisible();
@@ -133,7 +138,11 @@ describe("MarsInvestigation", () => {
         ...example.results,
         eclipses: [{
           ...first,
-          before: { ...first.before, coverage: "partial" },
+          before: {
+            ...first.before,
+            coverage: "partial",
+            channels: { ...first.before.channels, NPWD2372: { ...first.before.channels.NPWD2372, mean_a: 0.2123456789 } },
+          },
           after: {
             ...first.after, rows: 0, coverage: "unavailable",
             channels: { ...first.after.channels, NPWD2372: unavailable },
@@ -144,10 +153,18 @@ describe("MarsInvestigation", () => {
 
     const [, row] = within(screen.getByRole("table")).getAllByRole("row");
     const [before, , after] = within(row).getAllByRole("cell");
-    expect(before).toHaveTextContent("0.2 A");
-    expect(within(before).getByText("1 samples · partial")).toBeVisible();
+    expect(before).toHaveTextContent("0.2123 A");
+    expect(within(before).getByText("1 sample", { exact: true })).toBeVisible();
+    expect(within(before).getByText("Partial coverage")).toBeVisible();
     expect(after).toHaveTextContent("Unavailable");
     expect(within(after).getByText("0 samples")).toBeVisible();
+    expect(within(after).getByText("No coverage")).toBeVisible();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Show full precision" }));
+    expect(before).toHaveTextContent("0.2123456789 A");
+    fireEvent.click(screen.getByRole("button", { name: /^Investigate eclipse 1/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Full day" }));
+    expect(screen.getByRole("checkbox", { name: "Show full precision" })).toBeChecked();
+    expect(screen.getByText("0.2123456789 A", { exact: true })).toBeVisible();
   });
 
   it("plots extreme finite currents at the top and bottom with zero between them", async () => {
@@ -159,6 +176,7 @@ describe("MarsInvestigation", () => {
       [first + 30_000, -Number.MAX_VALUE, 0.2, 0.3],
     ];
     await openCase(example);
+    await openDayTimeline();
 
     const chart = screen.getByRole("img", { name: "NPWD2372 current chart in amperes" });
     expect(chart.querySelector(".mars-trace")).toHaveAttribute("d", "M23.33 3.00h0 L23.47 55.00 L23.61 107.00");
@@ -174,6 +192,7 @@ describe("MarsInvestigation", () => {
     example.snapshot.currents = [[first, 0.2, 0.2, 0.3], [first + 32_000, 0.379161, 0.2, 0.3]];
     example.snapshot.angles = [[first, 90, 105, 210, 0]];
     await openCase(example);
+    await openDayTimeline();
 
     const current = screen.getByRole("img", { name: "NPWD2372 current chart in amperes" });
     const angles = screen.getByRole("img", { name: "Solar panel and spacecraft-axis angles in degrees" });
@@ -211,6 +230,7 @@ describe("MarsInvestigation", () => {
         coverage: { ...example.results.coverage, current_gaps_ms: [[first + 32_000, first + 128_000]] },
       },
     });
+    await openDayTimeline();
 
     const chart = screen.getByRole("img", { name: "NPWD2372 current chart in amperes" });
     const path = chart.querySelector(".mars-trace")?.getAttribute("d");
@@ -228,6 +248,7 @@ describe("MarsInvestigation", () => {
       [start + 4000, start + 5000, "SLEW", false],
     ];
     await openCase({ ...example, snapshot: { ...example.snapshot, pointings } });
+    await openDayTimeline();
 
     const lanes = screen.getAllByRole("img", { name: "SLEW pointing intervals" });
     expect(lanes).toHaveLength(2);
@@ -255,6 +276,7 @@ describe("MarsInvestigation", () => {
     const pointings: Pointing[] = Array.from({ length: 10 }, (_, index) =>
       [start, start + 1000 * (index + 1), "SLEW", false]);
     await openCase({ ...example, snapshot: { ...example.snapshot, pointings } });
+    await openDayTimeline();
 
     const summary = screen.getByText("Show 2 more pointing tracks", { exact: true });
     const details = summary.closest("details")!;
@@ -284,6 +306,9 @@ describe("MarsInvestigation", () => {
     });
 
     await screen.findByText("Investigation evidence rechecked.");
+    expect(screen.getByText("No complete eclipse interval is available for this window.")).toBeVisible();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Synchronised timeline in UTC" })).toBeVisible();
     fireEvent.click(screen.getByText("Source and licence", { exact: true }));
     expect(screen.getByText(
       "No LTDATA eclipse duration is available for this day. No complete Mars penumbra interval is available in EVTF for this day.",

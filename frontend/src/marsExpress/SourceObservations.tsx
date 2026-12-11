@@ -1,4 +1,4 @@
-import { type Ref, useId, useState } from "react";
+import { type Ref, useState } from "react";
 
 import type { Investigation, RecordedEvent, Sample, Span } from "./api";
 import { CurrentSampleControl } from "./CurrentSampleControl";
@@ -121,16 +121,16 @@ function OperationsList({ snapshot, domain, onSelect }: {
   );
 }
 
-export function SourceObservations({ document, domain, selection, channelIndex, currents, headingRef, onSelect }: {
+export function SourceObservations({ document, domain, selection, channelIndex, currents, headingId, headingRef, onSelect }: {
   document: Investigation;
   domain: Span;
   selection: SourceSelection | undefined;
   channelIndex: number;
   currents: readonly Sample[];
+  headingId: string;
   headingRef: Ref<HTMLHeadingElement>;
   onSelect: (selection: SourceSelection, reveal?: boolean) => void;
 }) {
-  const headingId = useId();
   return (
     <>
       {currents.length > 0 && selection && <CurrentSampleControl currents={currents} time={selection.time}
