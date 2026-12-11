@@ -187,18 +187,107 @@ test("keeps simultaneous pointing intervals and track labels distinct", async ({
       ["Commands", panel.getByRole("img", { name: "Command entries" })],
       ["Events", panel.getByRole("img", { name: "Flight events" })],
     ] as const) {
-      await expect(chart.locator("..").locator(".mars-track-label")).toHaveText(label);
+      const rowLabel = chart.locator("..").locator(".mars-track-label");
+      await expect(rowLabel).toHaveText(label);
+      expect(await rowLabel.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
       const boxes = await chart.evaluate(svg => {
         const label = svg.previousElementSibling!.getBoundingClientRect();
         const plot = svg.getBoundingClientRect();
         return { labelRight: label.right, plotLeft: plot.left, labelMiddle: label.y + label.height / 2,
-          plotMiddle: plot.y + plot.height / 2, width: plot.width };
+          plotMiddle: plot.y + plot.height / 2, labelBottom: label.bottom, plotTop: plot.top, width: plot.width };
       });
-      expect(boxes.labelRight).toBeCloseTo(boxes.plotLeft, 0);
-      expect(boxes.labelMiddle).toBeCloseTo(boxes.plotMiddle, 0);
+      if (boxes.labelBottom <= boxes.plotTop) {
+        expect(boxes.plotTop - boxes.labelBottom).toBeLessThan(12);
+      } else {
+        expect(boxes.labelRight).toBeCloseTo(boxes.plotLeft, 0);
+        expect(boxes.labelMiddle).toBeCloseTo(boxes.plotMiddle, 0);
+      }
+      if (width === 320) expect(boxes.labelBottom).toBeLessThanOrEqual(boxes.plotTop);
       expect(boxes.width).toBeCloseTo(alignedWidth, 0);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+});
+
+test("aligns UTC and value ticks without clipping at narrow widths", async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 900 });
+  const { panel } = await openCase(page);
+  await panel.getByRole("button", { name: /^Eclipse 1/ }).click();
+  const timeline = panel.getByRole("group", { name: "Synchronised timeline in UTC" });
+  const times = timeline.locator(".mars-x-ticks > time");
+  await expect(times).toHaveText(["00:45", "01:00", "01:15", "01:30"]);
+  await expect(timeline.getByText("00:32:57–01:33:01 UTC")).toBeVisible();
+  const atOne = Date.parse("2009-04-15T01:00:00Z");
+  const events = timeline.getByRole("img", { name: "Flight events" });
+  await clickPlotTime(page, events, (atOne - FIRST_ECLIPSE_START_MS) / FIRST_ECLIPSE_SPAN_MS);
+  await expect(panel.getByText("No flight event near this time.")).toBeVisible();
+  const lineOffset = await events.evaluate(element => {
+    const cursor = element.querySelector<SVGLineElement>(".mars-cursor")!;
+    const tick = element.querySelectorAll<SVGLineElement>(".mars-time-grid")[1];
+    return Math.abs(cursor.x1.baseVal.value - tick.x1.baseVal.value) * element.getBoundingClientRect().width / 800;
+  });
+  expect(lineOffset).toBeLessThan(1.1);
+
+  const issues = () => timeline.evaluate((root, { start, span }) => {
+    const axis = root.querySelector(".mars-x-ticks")!.getBoundingClientRect();
+    const labels = [...root.querySelectorAll<HTMLTimeElement>(".mars-x-ticks > time")];
+    const plots = [...root.querySelectorAll<SVGSVGElement>('svg[role="img"]')];
+    const problems: string[] = [];
+    if (!labels.length) problems.push("Missing UTC labels");
+    let previousLabelRight = axis.left;
+    for (const [index, label] of labels.entries()) {
+      const bounds = label.getBoundingClientRect();
+      const centre = bounds.left + bounds.width / 2;
+      if (bounds.left < previousLabelRight - 0.1 || bounds.right > axis.right + 0.1) problems.push("UTC labels overlap");
+      previousLabelRight = bounds.right;
+      const time = Date.parse(label.dateTime);
+      if (new Date(time).toISOString().slice(11, 16) !== label.textContent) problems.push("Incorrect UTC label");
+      for (const plot of plots) {
+        const transform = plot.getScreenCTM()!;
+        const x = (time - start) / span * plot.viewBox.baseVal.width;
+        const expected = new DOMPoint(x, 0).matrixTransform(transform).x;
+        const grid = plot.querySelectorAll<SVGLineElement>(".mars-time-grid")[index];
+        if (Math.abs(centre - expected) > 1 || !grid || Math.abs(grid.x1.baseVal.value - x) > 0.01) {
+          problems.push("UTC tick is offset from the plot");
+        }
+      }
+    }
+
+    for (const chart of root.querySelectorAll(".mars-value-plot")) {
+      const svg = chart.querySelector("svg")!;
+      const rail = chart.querySelector(".mars-y-ticks")!.getBoundingClientRect();
+      const grid = svg.querySelectorAll<SVGLineElement>(".mars-value-grid");
+      const values = [...chart.querySelectorAll(".mars-y-ticks > span")];
+      if (values.length !== 3 || grid.length !== 3) problems.push("Missing value labels");
+      for (const [index, value] of values.entries()) {
+        const bounds = value.getBoundingClientRect();
+        const y = new DOMPoint(0, grid[index].y1.baseVal.value).matrixTransform(svg.getScreenCTM()!).y;
+        if (bounds.left < rail.left - 0.1 || Math.abs(bounds.y + bounds.height / 2 - y) > 1) {
+          problems.push("Value label is clipped or offset");
+        }
+      }
+    }
+    return problems;
+  }, { start: FIRST_ECLIPSE_START_MS, span: FIRST_ECLIPSE_SPAN_MS });
+
+  const theme = page.getByRole("combobox", { name: "Color theme" });
+  const text = page.getByRole("combobox", { name: "Text size" });
+  for (const enlarged of [false, true]) {
+    if (enlarged) {
+      await text.selectOption("large");
+      await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+    } else await text.selectOption("medium");
+    for (const appearance of ["day", "night"]) {
+      await theme.selectOption(appearance);
+      for (const width of [1512, 768, 393, 320]) {
+        await test.step(`${width} px in ${appearance} with ${enlarged ? 200 : 100}% text`, async () => {
+          await page.setViewportSize({ width, height: 900 });
+          if (width === 320 && enlarged) await expect(times).toHaveCount(1);
+          await expect.poll(issues).toEqual([]);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        });
+      }
+    }
   }
 });
 

@@ -62,7 +62,7 @@ Choose **Telemetry investigation**, then **Open recorded case**. The case covers
 
 1. Use **Thermal current channel** to choose from the three streams of electrical current readings. Each reading is in amperes and comes from a spacecraft thermal circuit.
 2. Read **Eclipse records** and **Axis angles** below the view controls. Each status links to its check details. The angle check covers the UTC day. The eclipse check uses all retained events, including records from outside the day.
-3. Use **Full day** to compare mean currents across the four eclipses. To see columns past the edge, scroll the table sideways or focus it and use Left Arrow and Right Arrow. Select an eclipse to see its phase boundaries and plots. The plots share a UTC scale and mark the penumbra (partial shadow), umbra (full shadow) and measurement gaps.
+3. Use **Full day** to compare mean currents across the four eclipses. To see columns past the edge, scroll the table sideways or focus it and use Left Arrow and Right Arrow. Select an eclipse to see its phase boundaries and plots. The UTC grid lines mark the same moments across all plots. The vertical scales show current in amperes and solar aspect angles in degrees. Shading marks the penumbra (partial shadow), umbra (full shadow) and measurement gaps.
 4. Select a time in a plot. For readings, commands and flight events, the cursor can snap to a record within six CSS pixels and one minute of the selected time. A gap or a nearby row without a measurement keeps the selected time, and **Source records** reports what is missing. **Previous**, **Next** and the **Current sample** arrow keys step to the nearest current reading earlier or later than the selected time. A positive offset for a matched solar-angle reading means the angle was recorded after the current.
 5. Choose a phase boundary or **Show supporting angles** to move focus to **Source records**. On a short screen, **Previous** and **Next** stay in view when they fit above the timestamp, even if the slider is above the visible area. Open **Pointing, commands and flight events** to inspect operations in the visible interval.
 
@@ -82,7 +82,7 @@ Choose **Download JSON** to save the observations and calculated results togethe
 4. Choose **Umbra entry 00:43:19 UTC** to see the original event. Choose **Next** to see the current reading recorded at 00:43:20.434 UTC. Open **Pointing, commands and flight events** to inspect the surrounding operations.
 5. Choose **Download JSON**, then reopen the file with **Open JSON** to review the same observations and findings.
 
-![Eclipse 1 with the data check summary above the current, angle and operations plots, and the slider on a separate row above Previous and Next](images/orbirig-mars-express-timeline.png)
+![Eclipse 1 with labelled current and angle scales, separate pointing and event tracks, and the selected current reading](images/orbirig-mars-express-timeline.png)
 
 ## Verify an observation
 

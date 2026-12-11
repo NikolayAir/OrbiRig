@@ -1,7 +1,8 @@
-import { type MouseEvent, type ReactNode, useId, useMemo } from "react";
+import { type MouseEvent, type ReactNode, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { Eclipse, Investigation, Pointing, Sample, Span } from "./api";
-import { numberText, utcTime, utcTimestamp } from "./format";
+import { utcTimestamp } from "./format";
+import { currentAxisBounds, sampleBounds, timeTickLabel, utcTicks, valueAxis } from "./timelineAxes";
 import type { TimelineTrack } from "./timelineSelection";
 
 const WIDTH = 800;
@@ -30,14 +31,9 @@ function pointingLanes(intervals: readonly Pointing[], [start, end]: Span) {
 }
 
 function pathFor(
-  rows: readonly Sample[], column: number, domain: Span, bounds: Span, gaps: ReadonlySet<number>,
+  rows: readonly Sample[], column: number, [start, end]: Span,
+  x: (time: number) => number, y: (value: number) => number, gaps: ReadonlySet<number>,
 ) {
-  const [start, end] = domain;
-  const [min, max] = bounds;
-  // Halving the bounds keeps the span finite even at both numeric extremes.
-  const valueScale = Number.isFinite(max - min) ? 1 : 0.5;
-  const scaledMin = min * valueScale;
-  const span = max * valueScale - scaledMin;
   let previous = false;
   const path = [];
   for (const row of rows) {
@@ -48,10 +44,7 @@ function pathFor(
       previous = false;
       continue;
     }
-    const x = (row[0] - start) / (end - start) * WIDTH;
-    const fraction = (value * valueScale - scaledMin) / span;
-    const y = HEIGHT - 3 - fraction * (HEIGHT - 6);
-    const point = x.toFixed(2) + " " + y.toFixed(2);
+    const point = x(row[0]).toFixed(2) + " " + y(value).toFixed(2);
     // A round cap shows a lone measurement even when neither neighbour is observed.
     path.push(previous && !gaps.has(row[0]) ? "L" + point : "M" + point + "h0");
     previous = true;
@@ -71,41 +64,59 @@ export function TelemetryPlots({ investigation, domain, channelIndex, cursorTime
   const { snapshot, results } = investigation;
   const { coverage, eclipses } = results;
   const [start, end] = domain;
+  const duration = end - start;
   const channel = snapshot.source.channels[channelIndex].id;
-  const scale = (time: number) => (time - start) / (end - start) * WIDTH;
+  const x = useMemo(() => (time: number) => (time - start) / duration * WIDTH, [start, duration]);
   const pointingId = useId();
   const pointings = useMemo(() => pointingLanes(snapshot.pointings, domain), [snapshot.pointings, domain]);
+  const timeAxis = useRef<HTMLDivElement>(null);
+  const [labelFraction, setLabelFraction] = useState(0.18);
+  const ticks = utcTicks(domain, labelFraction);
+
+  useLayoutEffect(() => {
+    const axis = timeAxis.current;
+    if (!axis) return;
+    function measure() {
+      if (!axis || axis.clientWidth === 0) return;
+      const fontSize = parseFloat(getComputedStyle(axis).fontSize);
+      // Allow extra space for seconds in short views.
+      const labelEm = duration < 1000 ? 7 : duration < 600_000 ? 5 : 3.4;
+      setLabelFraction(Math.min(1, fontSize * labelEm / axis.clientWidth));
+    }
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(axis);
+    return () => observer.disconnect();
+  }, [duration]);
 
   const currentPlot = useMemo(() => {
-    let min = 0;
-    let max = 0.1;
-    for (const row of snapshot.currents) {
-      const value = row[channelIndex + 1];
-      if (value != null) {
-        min = Math.min(min, value);
-        max = Math.max(max, value);
-      }
-    }
-    const bounds: Span = [min, max];
+    const bounds = currentAxisBounds(sampleBounds(snapshot.currents, [0, 0.1], channelIndex + 1));
+    const axis = valueAxis(bounds, HEIGHT);
     return {
-      bounds,
-      path: pathFor(snapshot.currents, channelIndex + 1, domain, bounds,
+      axis,
+      path: pathFor(snapshot.currents, channelIndex + 1, domain, x, axis.y,
         new Set(coverage.current_gaps_ms.map(gap => gap[1]))),
     };
-  }, [channelIndex, coverage.current_gaps_ms, domain, snapshot.currents]);
+  }, [channelIndex, coverage.current_gaps_ms, domain, snapshot.currents, x]);
 
-  const anglePaths = useMemo(() => {
+  const anglePlot = useMemo(() => {
+    const [min, max] = sampleBounds(snapshot.angles, [0, 180], 1, ANGLES.length);
+    const axis = valueAxis([Math.floor(min), Math.ceil(max)], HEIGHT);
     const gaps = new Set(coverage.angle_gaps_ms.map(gap => gap[1]));
-    return ANGLES.map((_, index) => pathFor(snapshot.angles, index + 1, domain, [0, 180], gaps));
-  }, [coverage.angle_gaps_ms, domain, snapshot.angles]);
+    return {
+      axis,
+      paths: ANGLES.map((_, index) => pathFor(snapshot.angles, index + 1, domain, x, axis.y, gaps)),
+    };
+  }, [coverage.angle_gaps_ms, domain, snapshot.angles, x]);
 
   function spanRect(span: Span, className: string, key: string, { height = HEIGHT, y = 0, title }: {
     height?: number; y?: number; title?: string;
   } = {}) {
     const left = Math.max(start, span[0]);
     const right = Math.min(end, span[1]);
-    return left < right ? <rect key={key} className={className} x={scale(left)} y={y}
-      width={scale(right) - scale(left)} height={height}>{title && <title>{title}</title>}</rect> : null;
+    return left < right ? <rect key={key} className={className} x={x(left)} y={y}
+      width={x(right) - x(left)} height={height}>{title && <title>{title}</title>}</rect> : null;
   }
 
   function eclipseBands(eclipse: Eclipse, height = HEIGHT) {
@@ -121,22 +132,40 @@ export function TelemetryPlots({ investigation, domain, channelIndex, cursorTime
     const widthPx = Math.hypot(transform.a, transform.b) * WIDTH;
     if (widthPx === 0) return;
     // Work in the shared SVG coordinates after CSS scales each plot.
-    const { x } = new DOMPoint(event.clientX, event.clientY).matrixTransform(transform.inverse());
-    const fraction = Math.min(1, Math.max(0, x / WIDTH));
-    const time = Math.min(end - 1, start + Math.round(fraction * (end - start)));
+    const position = new DOMPoint(event.clientX, event.clientY).matrixTransform(transform.inverse()).x;
+    const fraction = Math.min(1, Math.max(0, position / WIDTH));
+    const time = Math.min(end - 1, start + Math.round(fraction * duration));
     // A zoomed-out track can fit minutes of source time into a few pixels.
-    const toleranceMs = Math.min(MAX_SNAP_MS, SNAP_RADIUS_PX / widthPx * (end - start));
+    const toleranceMs = Math.min(MAX_SNAP_MS, SNAP_RADIUS_PX / widthPx * duration);
     onSeek(time, track, toleranceMs);
   }
 
   function cursor(height = HEIGHT) {
     if (cursorTime === null || cursorTime < start || cursorTime >= end) return null;
-    return <line className="mars-cursor" x1={scale(cursorTime)} x2={scale(cursorTime)} y1="0" y2={height} />;
+    return <line className="mars-cursor" x1={x(cursorTime)} x2={x(cursorTime)} y1="0" y2={height} />;
   }
 
   function eventMarks(events: Investigation["snapshot"]["events"]) {
     return events.filter(([time]) => start <= time && time < end)
-      .map(([time]) => "M" + scale(time).toFixed(2) + " 3v12").join("");
+      .map(([time]) => "M" + x(time).toFixed(2) + " 3v12").join("");
+  }
+
+  function timeGrid(height: number) {
+    return ticks.map(time => <line key={time} className="mars-grid mars-time-grid"
+      x1={x(time)} x2={x(time)} y1="0" y2={height} />);
+  }
+
+  function valueGrid(axis: ReturnType<typeof valueAxis>) {
+    return axis.ticks.map(tick => <line key={tick.value} className="mars-grid mars-value-grid"
+      x1="0" x2={WIDTH} y1={tick.y} y2={tick.y} />);
+  }
+
+  function valueLabels(axis: ReturnType<typeof valueAxis>) {
+    return (
+      <div className="mars-y-ticks">
+        {axis.ticks.map(tick => <span key={tick.value} style={{ top: `${100 * tick.y / HEIGHT}%` }}>{tick.label}</span>)}
+      </div>
+    );
   }
 
   function operationRow({ track, label, name, marks, key = track }: {
@@ -148,6 +177,7 @@ export function TelemetryPlots({ investigation, domain, channelIndex, cursorTime
         <svg viewBox={`0 0 ${WIDTH} ${OPERATION_HEIGHT}`} preserveAspectRatio="none"
           role="img" aria-label={name} onClick={event => seek(event, track)}>
           {eclipses.flatMap(eclipse => eclipseBands(eclipse, OPERATION_HEIGHT))}
+          {timeGrid(OPERATION_HEIGHT)}
           {marks}
           {cursor(OPERATION_HEIGHT)}
         </svg>
@@ -166,11 +196,8 @@ export function TelemetryPlots({ investigation, domain, channelIndex, cursorTime
     });
   }
 
-  function times() {
-    return [start, (start + end) / 2, end].map(time => (
-      <span key={time}>{time === snapshot.window_ms[1] && start === snapshot.window_ms[0] ? "24:00" : utcTime(time, "minute")}</span>
-    ));
-  }
+  const fullDay = start === snapshot.window_ms[0] && end === snapshot.window_ms[1];
+  const timeRange = fullDay ? "00:00–24:00" : timeTickLabel(start) + "–" + timeTickLabel(end);
 
   return (
     <div className="mars-plots" role="group" aria-label="Synchronised timeline in UTC">
@@ -187,27 +214,37 @@ export function TelemetryPlots({ investigation, domain, channelIndex, cursorTime
       </div>
       <figure className="mars-panel">
         <figcaption><strong>{channel} current</strong>
-          <small>{numberText(currentPlot.bounds[0], 3)} to {numberText(currentPlot.bounds[1], 3)} A</small>
+          <small>{currentPlot.axis.exponent ? <>× 10<sup>{currentPlot.axis.exponent}</sup> A</> : "Amperes (A)"}</small>
         </figcaption>
-        <svg viewBox={"0 0 " + WIDTH + " " + HEIGHT} preserveAspectRatio="none"
-          role="img" aria-label={channel + " current chart in amperes"} onClick={event => seek(event, "current")}>
-          {eclipses.flatMap(eclipse => eclipseBands(eclipse))}
-          {coverage.current_gaps_ms.map(gap => spanRect(gap, "mars-gap", "c" + gap[0]))}
-          <path className="mars-grid" d="M0 27.5h800M0 55h800M0 82.5h800" />
-          <path className="mars-trace" d={currentPlot.path} />
-          {cursor()}
-        </svg>
+        <div className="mars-value-plot">
+          {valueLabels(currentPlot.axis)}
+          <svg viewBox={"0 0 " + WIDTH + " " + HEIGHT} preserveAspectRatio="none"
+            role="img" aria-label={channel + " current chart in amperes"} onClick={event => seek(event, "current")}>
+            {eclipses.flatMap(eclipse => eclipseBands(eclipse))}
+            {coverage.current_gaps_ms.map(gap => spanRect(gap, "mars-gap", "c" + gap[0]))}
+            {timeGrid(HEIGHT)}
+            {valueGrid(currentPlot.axis)}
+            <path className="mars-trace" d={currentPlot.path} />
+            {cursor()}
+          </svg>
+        </div>
       </figure>
       <figure className="mars-panel">
-        <figcaption><strong>Solar aspect angles</strong><small>0 to 180°</small></figcaption>
-        <svg viewBox={"0 0 " + WIDTH + " " + HEIGHT} preserveAspectRatio="none"
-          role="img" aria-label="Solar panel and spacecraft-axis angles in degrees" onClick={event => seek(event, "angle")}>
-          {eclipses.flatMap(eclipse => eclipseBands(eclipse))}
-          {coverage.angle_gaps_ms.map(gap => spanRect(gap, "mars-gap", "a" + gap[0]))}
-          <path className="mars-grid" d="M0 27.5h800M0 55h800M0 82.5h800" />
-          {anglePaths.map((path, index) => <path key={ANGLES[index]} className={"mars-trace mars-angle-" + index} d={path} />)}
-          {cursor()}
-        </svg>
+        <figcaption><strong>Solar aspect angles</strong>
+          <small>{anglePlot.axis.exponent ? <>× 10<sup>{anglePlot.axis.exponent}</sup> °</> : "Degrees (°)"}</small>
+        </figcaption>
+        <div className="mars-value-plot">
+          {valueLabels(anglePlot.axis)}
+          <svg viewBox={"0 0 " + WIDTH + " " + HEIGHT} preserveAspectRatio="none"
+            role="img" aria-label="Solar panel and spacecraft-axis angles in degrees" onClick={event => seek(event, "angle")}>
+            {eclipses.flatMap(eclipse => eclipseBands(eclipse))}
+            {coverage.angle_gaps_ms.map(gap => spanRect(gap, "mars-gap", "a" + gap[0]))}
+            {timeGrid(HEIGHT)}
+            {valueGrid(anglePlot.axis)}
+            {anglePlot.paths.map((path, index) => <path key={ANGLES[index]} className={"mars-trace mars-angle-" + index} d={path} />)}
+            {cursor()}
+          </svg>
+        </div>
         <div className="mars-legend" aria-label="Angle legend">
           {ANGLES.map((angle, index) => (
             <span key={angle}>
@@ -220,7 +257,7 @@ export function TelemetryPlots({ investigation, domain, channelIndex, cursorTime
         </div>
       </figure>
       <figure className="mars-panel mars-operations-plot">
-        <figcaption><strong>Operations and events</strong><small>Shared time axis · UTC</small></figcaption>
+        <figcaption><strong>Operations and events</strong><small>{timeRange} UTC</small></figcaption>
         <div role="group" aria-labelledby={pointingId}>
           <h5 className="mars-pointing-heading" id={pointingId}>Pointing</h5>
           {pointings.length === 0 && <p className="mars-note">No pointing intervals in this view.</p>}
@@ -240,7 +277,10 @@ export function TelemetryPlots({ investigation, domain, channelIndex, cursorTime
           track: "event", label: "Events", name: "Flight events",
           marks: <path className="mars-events" d={eventMarks(snapshot.events)} />,
         })}
-        <div className="mars-x-ticks">{times()}</div>
+        <div className="mars-x-ticks" ref={timeAxis}>
+          {ticks.map(time => <time key={time} dateTime={new Date(time).toISOString()}
+            style={{ left: `${100 * x(time) / WIDTH}%` }}>{timeTickLabel(time)}</time>)}
+        </div>
       </figure>
     </div>
   );

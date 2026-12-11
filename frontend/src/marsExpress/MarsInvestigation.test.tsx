@@ -144,6 +144,34 @@ describe("MarsInvestigation", () => {
 
     const chart = screen.getByRole("img", { name: "NPWD2372 current chart in amperes" });
     expect(chart.querySelector(".mars-trace")).toHaveAttribute("d", "M23.33 3.00h0 L23.47 55.00 L23.61 107.00");
+    const figure = chart.closest("figure")!;
+    expect(figure.querySelector("sup")).toHaveTextContent("308");
+    expect([...figure.querySelectorAll(".mars-y-ticks > span")].map(label => label.textContent))
+      .toEqual(["1.798", "0", "-1.798"]);
+  });
+
+  it("positions measurements against labelled value ticks, including recorded angles above 180 degrees", async () => {
+    const example = investigation(false);
+    const [first] = example.snapshot.currents[0];
+    example.snapshot.currents = [[first, 0.2, 0.2, 0.3], [first + 32_000, 0.379161, 0.2, 0.3]];
+    example.snapshot.angles = [[first, 90, 105, 210, 0]];
+    await openCase(example);
+
+    const current = screen.getByRole("img", { name: "NPWD2372 current chart in amperes" });
+    const angles = screen.getByRole("img", { name: "Solar panel and spacecraft-axis angles in degrees" });
+    for (const [chart, labels, units] of [
+      [current, ["0.4", "0.2", "0"], "Amperes (A)"],
+      [angles, ["210", "105", "0"], "Degrees (°)"],
+    ] as const) {
+      expect(chart.closest("figure")!.querySelector("figcaption")).toHaveTextContent(units);
+      expect([...chart.parentElement!.querySelectorAll(".mars-y-ticks > span")].map(label => label.textContent))
+        .toEqual(labels);
+      expect([...chart.querySelectorAll(".mars-value-grid")].map(line => line.getAttribute("y1")))
+        .toEqual(["3", "55", "107"]);
+    }
+    expect(current.querySelector(".mars-trace")?.getAttribute("d")).toMatch(/^M23\.33 55\.00h0/);
+    expect(angles.querySelector(".mars-angle-1")).toHaveAttribute("d", "M23.33 55.00h0");
+    expect(angles.querySelector(".mars-angle-2")).toHaveAttribute("d", "M23.33 3.00h0");
   });
 
   it("breaks the current trace at a reported gap and a null reading", async () => {
