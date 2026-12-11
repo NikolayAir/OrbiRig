@@ -314,9 +314,10 @@ jobs:
 
       - name: Run ${{ matrix.name }} browser tests
         working-directory: frontend
+        # WebKit needs more than 20 minutes for the full suite on some Ubuntu runners.
         run: >-
           uv run --no-sync npm run test:e2e -- --project=${{ matrix.browser }}
-          --global-timeout=1200000
+          --global-timeout=${{ matrix.browser == 'webkit' && 1500000 || 1200000 }}
 
       - name: Upload browser reports, traces, screenshots and videos
         if: ${{ failure() }}
