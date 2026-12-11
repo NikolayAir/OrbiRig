@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { Sample } from "./api";
+import type { Pointing, Sample } from "./api";
 import { MarsInvestigation } from "./MarsInvestigation";
 
 const DAY_MS = 1_239_753_600_000;
@@ -170,6 +170,38 @@ describe("MarsInvestigation", () => {
     const path = chart.querySelector(".mars-trace")?.getAttribute("d");
     expect(path?.match(/[ML]/g)).toEqual(["M", "L", "M", "L", "M"]);
     expect(chart.querySelector(".mars-gap")).toBeInTheDocument();
+  });
+
+  it("uses separate pointing tracks for coincident intervals of the same type", async () => {
+    const example = investigation(false);
+    const start = DAY_MS + 45 * MINUTE_MS;
+    const pointings: Pointing[] = [
+      [start, start + 3000, "SLEW", false],
+      [start, start + 1000, "SLEW", true],
+      [start + 1000, start + 2000, "SLEW", false],
+    ];
+    await openCase({ ...example, snapshot: { ...example.snapshot, pointings } });
+
+    const lanes = screen.getAllByRole("img", { name: "SLEW pointing intervals" });
+    expect(lanes).toHaveLength(2);
+    expect(lanes[0].querySelectorAll(".mars-pointing")).toHaveLength(1);
+    expect(lanes[1].querySelectorAll(".mars-pointing")).toHaveLength(2);
+    expect(lanes[1].querySelector(".mars-pointing title")).toHaveTextContent(
+      "SLEW · 2009-04-15 00:45:00.000 UTC to 2009-04-15 00:45:01.000 UTC",
+    );
+  });
+
+  it("offers a disclosure for extra tracks in a reopened investigation", async () => {
+    const example = investigation(false);
+    const start = DAY_MS + 45 * MINUTE_MS;
+    const pointings: Pointing[] = Array.from({ length: 10 }, (_, index) =>
+      [start, start + 1000 * (index + 1), "SLEW", false]);
+    await openCase({ ...example, snapshot: { ...example.snapshot, pointings } });
+
+    const summary = screen.getByText("Show 2 more pointing tracks", { exact: true });
+    const details = summary.closest("details")!;
+    expect(details).not.toHaveAttribute("open");
+    expect(details.querySelectorAll(".mars-pointing")).toHaveLength(2);
   });
 
   it("reports an incomplete penumbra interval when reopening an investigation", async () => {

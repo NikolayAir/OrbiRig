@@ -252,6 +252,7 @@ export function TelemetryHelpContent() {
           {" "}or the <strong>Current sample</strong> slider's arrow keys to step through adjacent current readings.
           Choose a phase boundary or <strong>Show supporting angles</strong> to reach the original record.
           {" "}On a short screen, the step buttons stay in view when they fit above the timestamp.
+          {" "}Select a time on a pointing track to see all intervals that cover it.
         </li>
         <li>
           Choose <strong>Download JSON</strong> to save the investigation with its observations and results.

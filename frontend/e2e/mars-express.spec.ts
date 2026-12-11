@@ -42,7 +42,7 @@ async function expectRevealedSource(panel: Locator, timestamp: string) {
   const heading = source.getByRole("heading", { name: "Source records", exact: true });
   await expect(heading).toBeFocused();
   await expect(heading).toBeInViewport({ ratio: 1 });
-  await expect(source.getByText(timestamp, { exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(source.locator(".mars-cursor-time").getByText(timestamp, { exact: true })).toBeInViewport({ ratio: 1 });
   const controls = panel.getByRole("group", { name: "Current sample controls" });
   await expect(controls.getByRole("button", { name: "Previous current sample" })).toBeInViewport({ ratio: 1 });
   await expect(controls.getByRole("button", { name: "Next current sample" })).toBeInViewport({ ratio: 1 });
@@ -53,7 +53,7 @@ test("keeps a selected time in empty track space and in a recorded current gap",
   const { panel } = await openCase(page);
   const source = panel.getByRole("region", { name: "Source records" });
   const timestamp = source.locator(".mars-cursor-time time");
-  const commands = panel.getByRole("img", { name: "Pointing intervals, command entries and flight events" });
+  const commands = panel.getByRole("img", { name: "Command entries" });
   const current = panel.getByRole("img", { name: "NPWD2372 current chart in amperes" });
   const noCommand = source.getByText("No command entry near this time.");
   async function expectSelectedTime(time: number, millisecondsPerPixel: number) {
@@ -136,6 +136,70 @@ test("compares the four recorded eclipses and reopens the downloaded investigati
   expect((await (await inspected).body()).equals(evidence)).toBe(true);
   await expect(shadow.getByText("0.1855 A", { exact: true })).toBeVisible();
   await expect(channel).toHaveValue("2");
+});
+
+test("keeps simultaneous pointing intervals and track labels distinct", async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 900 });
+  const { panel } = await openCase(page);
+  const source = panel.getByRole("region", { name: "Source records" });
+  const earth = panel.getByRole("img", { name: "EARTH pointing intervals" });
+  const radio = panel.getByRole("img", { name: "RADIO_SCIENCE pointing intervals" });
+  async function covers(plot: Locator, fraction: number) {
+    return plot.evaluate((element, fraction) => {
+      const x = fraction * (element as SVGSVGElement).viewBox.baseVal.width;
+      return [...element.querySelectorAll<SVGRectElement>(".mars-pointing")]
+        .some(rect => rect.x.baseVal.value <= x && x < rect.x.baseVal.value + rect.width.baseVal.value);
+    }, fraction);
+  }
+  expect(await covers(earth, 4 / 24)).toBe(true);
+  expect(await covers(radio, 4 / 24)).toBe(true);
+  const [earthBox, radioBox] = await Promise.all([earth.boundingBox(), radio.boundingBox()]);
+  expect(earthBox!.y + earthBox!.height).toBeLessThanOrEqual(radioBox!.y);
+  await clickPlotTime(page, radio, 4 / 24);
+  const pointing = source.getByText("Pointing at selected time").locator("xpath=following-sibling::dd[1]");
+  await expect(pointing.getByText(/^EARTH ·/)).toContainText("02:50:48.000 UTC to 2009-04-15 07:25:11.000 UTC");
+  await expect(pointing.getByText(/^RADIO_SCIENCE ·/)).toContainText("03:52:48.000 UTC to 2009-04-15 07:10:11.000 UTC");
+  await expect(pointing.getByRole("listitem")).toHaveCount(2);
+
+  await panel.getByRole("button", { name: /^Eclipse 1/ }).click();
+  const slew = panel.getByRole("img", { name: "SLEW pointing intervals" });
+  const nadir = panel.getByRole("img", { name: "NADIR pointing intervals" });
+  const boundary = (Date.parse("2009-04-15T00:44:28Z") - FIRST_ECLIPSE_START_MS) / FIRST_ECLIPSE_SPAN_MS;
+  expect(await covers(slew, boundary - 0.0001)).toBe(true);
+  expect(await covers(nadir, boundary - 0.0001)).toBe(false);
+  expect(await covers(slew, boundary + 0.0001)).toBe(false);
+  expect(await covers(nadir, boundary + 0.0001)).toBe(true);
+  await source.getByText("Pointing, commands and flight events", { exact: true }).press("Enter");
+  await source.getByRole("button", { name: /^NADIR · 2009-04-15 00:44:28\.000 UTC/ }).press("Enter");
+  await expectRevealedSource(panel, "2009-04-15 00:44:28.000 UTC");
+  await expect(pointing.getByText(/^NADIR ·/)).toBeVisible();
+  await expect(pointing.getByText(/^SLEW ·/)).toHaveCount(0);
+
+  await page.getByRole("combobox", { name: "Color theme" }).selectOption("night");
+  await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+  await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+  const current = panel.getByRole("img", { name: "NPWD2372 current chart in amperes" });
+  for (const width of [768, 393, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const alignedWidth = (await current.boundingBox())!.width;
+    for (const [label, chart] of [
+      ["SLEW", slew], ["NADIR", nadir],
+      ["Commands", panel.getByRole("img", { name: "Command entries" })],
+      ["Events", panel.getByRole("img", { name: "Flight events" })],
+    ] as const) {
+      await expect(chart.locator("..").locator(".mars-track-label")).toHaveText(label);
+      const boxes = await chart.evaluate(svg => {
+        const label = svg.previousElementSibling!.getBoundingClientRect();
+        const plot = svg.getBoundingClientRect();
+        return { labelRight: label.right, plotLeft: plot.left, labelMiddle: label.y + label.height / 2,
+          plotMiddle: plot.y + plot.height / 2, width: plot.width };
+      });
+      expect(boxes.labelRight).toBeCloseTo(boxes.plotLeft, 0);
+      expect(boxes.labelMiddle).toBeCloseTo(boxes.plotMiddle, 0);
+      expect(boxes.width).toBeCloseTo(alignedWidth, 0);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
 });
 
 function comparisonValuesSplitAcrossLines(cells: Element[]) {
@@ -298,7 +362,7 @@ test("follows eclipse markers and geometry findings to their source records", as
   const { panel } = await openCase(page);
   const timeline = panel.getByRole("group", { name: "Synchronised timeline in UTC" });
   const plots = timeline.getByRole("img");
-  await expect(plots).toHaveCount(3);
+  await expect(plots).toHaveCount(11);
   const source = panel.getByRole("region", { name: "Source records" });
   const heading = source.getByRole("heading", { name: "Source records", exact: true });
   await expect(source.getByText("2009-04-15 00:00:08.454 UTC", { exact: true })).toBeVisible();

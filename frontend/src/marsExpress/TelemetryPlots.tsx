@@ -1,17 +1,34 @@
-import { type MouseEvent, useMemo } from "react";
+import { type MouseEvent, type ReactNode, useId, useMemo } from "react";
 
-import type { Eclipse, Investigation, Sample, Span } from "./api";
-import { numberText, utcTime } from "./format";
+import type { Eclipse, Investigation, Pointing, Sample, Span } from "./api";
+import { numberText, utcTime, utcTimestamp } from "./format";
 import type { TimelineTrack } from "./timelineSelection";
 
 const WIDTH = 800;
 const HEIGHT = 110;
-const OPERATIONS_HEIGHT = 42;
+const OPERATION_HEIGHT = 18;
+const VISIBLE_POINTING_LANES = 8;
 const SNAP_RADIUS_PX = 6;
 const MAX_SNAP_MS = 60_000;
 const BANDS = [["mars-penumbra", "Penumbra"], ["mars-umbra", "Umbra"], ["mars-gap", "Data gap"]] as const;
 const ANGLES = ["Panel normal", "Body X", "Body Y", "Body Z"];
-const OPERATIONS = ["pointing", "command", "event"] as const;
+type OperationTrack = "pointing" | "command" | "event";
+
+function pointingLanes(intervals: readonly Pointing[], [start, end]: Span) {
+  const byType = new Map<string, Pointing[][]>();
+  for (const interval of intervals) {
+    const [begin, finish, label] = interval;
+    if (begin >= end || finish <= start) continue;
+    const lanes = byType.get(label) ?? [];
+    // End times are exclusive. Adjacent intervals can share a lane.
+    const available = lanes.find(lane => lane[lane.length - 1][1] <= begin);
+    if (available) available.push(interval);
+    else lanes.push([interval]);
+    byType.set(label, lanes);
+  }
+  return [...byType.values()].flat();
+}
+
 function pathFor(
   rows: readonly Sample[], column: number, domain: Span, bounds: Span, gaps: ReadonlySet<number>,
 ) {
@@ -56,6 +73,8 @@ export function TelemetryPlots({ investigation, domain, channelIndex, cursorTime
   const [start, end] = domain;
   const channel = snapshot.source.channels[channelIndex].id;
   const scale = (time: number) => (time - start) / (end - start) * WIDTH;
+  const pointingId = useId();
+  const pointings = useMemo(() => pointingLanes(snapshot.pointings, domain), [snapshot.pointings, domain]);
 
   const currentPlot = useMemo(() => {
     let min = 0;
@@ -80,33 +99,34 @@ export function TelemetryPlots({ investigation, domain, channelIndex, cursorTime
     return ANGLES.map((_, index) => pathFor(snapshot.angles, index + 1, domain, [0, 180], gaps));
   }, [coverage.angle_gaps_ms, domain, snapshot.angles]);
 
-  function spanRect(span: Span, className: string, key: string, height = HEIGHT, y = 0) {
+  function spanRect(span: Span, className: string, key: string, { height = HEIGHT, y = 0, title }: {
+    height?: number; y?: number; title?: string;
+  } = {}) {
     const left = Math.max(start, span[0]);
     const right = Math.min(end, span[1]);
     return left < right ? <rect key={key} className={className} x={scale(left)} y={y}
-      width={scale(right) - scale(left)} height={height} /> : null;
+      width={scale(right) - scale(left)} height={height}>{title && <title>{title}</title>}</rect> : null;
   }
 
   function eclipseBands(eclipse: Eclipse, height = HEIGHT) {
     return [
-      spanRect(eclipse.penumbra_ms, "mars-penumbra", "p" + eclipse.penumbra_ms[0], height),
-      ...eclipse.umbra_ms.map(span => spanRect(span, "mars-umbra", "u" + span[0], height)),
+      spanRect(eclipse.penumbra_ms, "mars-penumbra", "p" + eclipse.penumbra_ms[0], { height }),
+      ...eclipse.umbra_ms.map(span => spanRect(span, "mars-umbra", "u" + span[0], { height })),
     ];
   }
 
-  function seek(event: MouseEvent<SVGSVGElement>, track?: TimelineTrack) {
+  function seek(event: MouseEvent<SVGSVGElement>, track: TimelineTrack) {
     const transform = event.currentTarget.getScreenCTM();
     if (!transform) return;
     const widthPx = Math.hypot(transform.a, transform.b) * WIDTH;
     if (widthPx === 0) return;
     // Work in the shared SVG coordinates after CSS scales each plot.
-    const { x, y } = new DOMPoint(event.clientX, event.clientY).matrixTransform(transform.inverse());
+    const { x } = new DOMPoint(event.clientX, event.clientY).matrixTransform(transform.inverse());
     const fraction = Math.min(1, Math.max(0, x / WIDTH));
     const time = Math.min(end - 1, start + Math.round(fraction * (end - start)));
     // A zoomed-out track can fit minutes of source time into a few pixels.
     const toleranceMs = Math.min(MAX_SNAP_MS, SNAP_RADIUS_PX / widthPx * (end - start));
-    const lane = Math.floor(y / OPERATIONS_HEIGHT * OPERATIONS.length);
-    onSeek(time, track ?? OPERATIONS[Math.max(0, Math.min(OPERATIONS.length - 1, lane))], toleranceMs);
+    onSeek(time, track, toleranceMs);
   }
 
   function cursor(height = HEIGHT) {
@@ -114,9 +134,36 @@ export function TelemetryPlots({ investigation, domain, channelIndex, cursorTime
     return <line className="mars-cursor" x1={scale(cursorTime)} x2={scale(cursorTime)} y1="0" y2={height} />;
   }
 
-  function eventMarks(events: Investigation["snapshot"]["events"], y: number) {
+  function eventMarks(events: Investigation["snapshot"]["events"]) {
     return events.filter(([time]) => start <= time && time < end)
-      .map(([time]) => "M" + scale(time).toFixed(2) + " " + y + "v8").join("");
+      .map(([time]) => "M" + scale(time).toFixed(2) + " 3v12").join("");
+  }
+
+  function operationRow({ track, label, name, marks, key = track }: {
+    track: OperationTrack; label: string; name: string; marks: ReactNode; key?: string;
+  }) {
+    return (
+      <div className="mars-operation-row" key={key}>
+        <span className="mars-track-label" aria-hidden="true">{label}</span>
+        <svg viewBox={`0 0 ${WIDTH} ${OPERATION_HEIGHT}`} preserveAspectRatio="none"
+          role="img" aria-label={name} onClick={event => seek(event, track)}>
+          {eclipses.flatMap(eclipse => eclipseBands(eclipse, OPERATION_HEIGHT))}
+          {marks}
+          {cursor(OPERATION_HEIGHT)}
+        </svg>
+      </div>
+    );
+  }
+
+  function pointingRow(lane: readonly Pointing[], index: number) {
+    const label = lane[0][2];
+    return operationRow({
+      key: label + ":" + index,
+      track: "pointing", label, name: label + " pointing intervals",
+      marks: lane.map(([a, b, type], index) => spanRect([a, b], "mars-pointing", "ftl" + index, {
+        height: 8, y: 5, title: `${type} · ${utcTimestamp(a)} to ${utcTimestamp(b)}`,
+      })),
+    });
   }
 
   function times() {
@@ -174,22 +221,26 @@ export function TelemetryPlots({ investigation, domain, channelIndex, cursorTime
       </figure>
       <figure className="mars-panel mars-operations-plot">
         <figcaption><strong>Operations and events</strong><small>Shared time axis · UTC</small></figcaption>
-        <div className="mars-operations-tracks">
-          <div className="mars-track-labels" aria-hidden="true"><span>Pointing</span><span>Commands</span><span>Events</span></div>
-          <div>
-            <svg viewBox={"0 0 " + WIDTH + " " + OPERATIONS_HEIGHT} preserveAspectRatio="none" role="img"
-              aria-label="Pointing intervals, command entries and flight events" onClick={event => seek(event)}>
-              {eclipses.flatMap(eclipse => eclipseBands(eclipse, OPERATIONS_HEIGHT))}
-              {snapshot.pointings.map(([a, b, label], index) => (
-                spanRect([a, b], "mars-pointing mars-pointing-" + (label === "EARTH" ? "earth" : "other"), "ftl" + index, 7, 4)
-              ))}
-              <path className="mars-commands" d={eventMarks(snapshot.commands, 17)} />
-              <path className="mars-events" d={eventMarks(snapshot.events, 30)} />
-              {cursor(OPERATIONS_HEIGHT)}
-            </svg>
-            <div className="mars-x-ticks">{times()}</div>
-          </div>
+        <div role="group" aria-labelledby={pointingId}>
+          <h5 className="mars-pointing-heading" id={pointingId}>Pointing</h5>
+          {pointings.length === 0 && <p className="mars-note">No pointing intervals in this view.</p>}
+          {pointings.slice(0, VISIBLE_POINTING_LANES).map(pointingRow)}
+          {pointings.length > VISIBLE_POINTING_LANES && (
+            <details className="mars-extra-pointing">
+              <summary>Show {pointings.length - VISIBLE_POINTING_LANES} more pointing tracks</summary>
+              {pointings.slice(VISIBLE_POINTING_LANES).map(pointingRow)}
+            </details>
+          )}
         </div>
+        {operationRow({
+          track: "command", label: "Commands", name: "Command entries",
+          marks: <path className="mars-commands" d={eventMarks(snapshot.commands)} />,
+        })}
+        {operationRow({
+          track: "event", label: "Events", name: "Flight events",
+          marks: <path className="mars-events" d={eventMarks(snapshot.events)} />,
+        })}
+        <div className="mars-x-ticks">{times()}</div>
       </figure>
     </div>
   );
