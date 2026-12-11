@@ -21,6 +21,17 @@ async function downloadBytes(download: Download) {
   return Buffer.concat(parts);
 }
 
+async function expectRevealedSource(panel: Locator, timestamp: string) {
+  const source = panel.getByRole("region", { name: "Source records" });
+  const heading = source.getByRole("heading", { name: "Source records", exact: true });
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport({ ratio: 1 });
+  await expect(source.getByText(timestamp, { exact: true })).toBeInViewport({ ratio: 1 });
+  const controls = panel.getByRole("group", { name: "Current sample controls" });
+  await expect(controls.getByRole("button", { name: "Previous current sample" })).toBeInViewport({ ratio: 1 });
+  await expect(controls.getByRole("button", { name: "Next current sample" })).toBeInViewport({ ratio: 1 });
+}
+
 test("compares the four recorded eclipses and reopens the downloaded investigation", async ({ page }) => {
   const { panel, example } = await openCase(page);
   await expect(panel.getByRole("link", { name: "Mars Express Power Challenge dataset" }))
@@ -28,6 +39,8 @@ test("compares the four recorded eclipses and reopens the downloaded investigati
   await expect(panel.getByRole("link", { name: /CC BY 4.0/ })).toHaveAttribute("href", "https://creativecommons.org/licenses/by/4.0/");
   const comparison = panel.getByRole("region", { name: "Comparison across Mars eclipses" });
   await expect(comparison.getByRole("row")).toHaveCount(5);
+  const timeline = panel.getByRole("group", { name: "Synchronised timeline in UTC" });
+  expect((await comparison.boundingBox())!.y).toBeLessThan((await timeline.boundingBox())!.y);
   await panel.getByRole("button", { name: /^Eclipse 1/ }).click();
   const shadow = panel.getByRole("region", { name: "Full shadow" });
   await expect(shadow.getByText("75 samples", { exact: true })).toBeVisible();
@@ -64,6 +77,74 @@ test("compares the four recorded eclipses and reopens the downloaded investigati
   expect((await (await inspected).body()).equals(evidence)).toBe(true);
   await expect(shadow.getByText("0.1855 A", { exact: true })).toBeVisible();
   await expect(channel).toHaveValue("2");
+});
+
+function comparisonValuesSplitAcrossLines(cells: Element[]) {
+  const range = document.createRange();
+  function spansLines() {
+    const lines = [...range.getClientRects()].map(rect => Math.round(rect.top));
+    return new Set(lines).size > 1;
+  }
+
+  return cells.flatMap(cell => {
+    const count = cell.querySelector("small")!;
+    range.setStart(cell, 0);
+    range.setEndBefore(count);
+    const split = spansLines() ? [range.toString()] : [];
+    range.selectNodeContents(count);
+    if (spansLines()) split.push(range.toString());
+    return split;
+  });
+}
+
+test("keeps comparison values together and scrolls the table within the page", async ({ page, browserName }) => {
+  const { panel } = await openCase(page);
+  const comparison = panel.getByRole("region", { name: "Comparison across Mars eclipses" });
+  const table = comparison.getByRole("table");
+  const hint = "Scroll sideways to see every column.";
+  await expect(table.getByRole("columnheader")).toHaveText([
+    "Penumbra entry, UTC", "Before penumbra", "Full shadow", "After penumbra",
+  ]);
+  await expect(table.getByRole("rowheader")).toHaveText(["00:42:57", "07:36:50", "14:30:42", "21:24:35"]);
+  const firstUmbra = table.getByRole("row").nth(1).getByRole("cell").nth(1);
+  await expect(firstUmbra).toContainText("0.1598 A");
+  await expect(firstUmbra).toContainText("75 samples");
+
+  for (const enlarged of [false, true]) {
+    if (enlarged) {
+      await page.getByRole("combobox", { name: "Color theme" }).selectOption("night");
+      await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+      await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+    }
+    for (const [width, height] of [[393, 852], [320, 800]]) {
+      await test.step(`${width} px at ${enlarged ? "200%" : "100%"}`, async () => {
+        await page.setViewportSize({ width, height });
+        expect(await table.locator("th, td").evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+        expect(await table.locator("td").evaluateAll(comparisonValuesSplitAcrossLines)).toEqual([]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        expect(await comparison.evaluate(element => element.scrollWidth - element.clientWidth)).toBeGreaterThan(0);
+        await expect(panel.getByText(hint, { exact: true })).toBeVisible();
+        await expect(comparison).toHaveAccessibleDescription(hint);
+      });
+    }
+  }
+
+  await panel.getByRole("link", { name: "Axis angles · Consistent" }).focus();
+  await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
+  await expect(comparison).toBeFocused();
+  await expect(comparison).toHaveCSS("outline-style", "solid");
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => comparison.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(() => comparison.evaluate(element => element.scrollLeft)).toBe(0);
+  expect(await page.evaluate(() => window.scrollX)).toBe(0);
+  await table.getByRole("button", { name: "Investigate eclipse 1 at 00:42:57" }).press("Enter");
+  await expect(panel.getByRole("button", { name: /^Eclipse 1/ })).toBeFocused();
+
+  await page.setViewportSize({ width: 1512, height: 805 });
+  await page.getByRole("combobox", { name: "Text size" }).selectOption("medium");
+  await panel.getByRole("button", { name: "Full day" }).press("Enter");
+  await expect(panel.getByText(hint, { exact: true })).toHaveCount(0);
 });
 
 test("forced colours distinguish the selected eclipse from keyboard focus", async ({ page, browserName }) => {
@@ -177,27 +258,188 @@ test("follows eclipse markers and geometry findings to their source records", as
 
   await panel.getByRole("button", { name: "Investigate eclipse 1 at 00:42:57" }).press("Enter");
   await expect(panel.getByRole("button", { name: /^Eclipse 1/ })).toBeFocused();
+  const checks = panel.getByRole("navigation", { name: "Recorded data check summary" });
+  const eclipseCheck = panel.getByRole("heading", { name: "Eclipse event sequence" });
+  const eclipseSummary = checks.getByRole("link", { name: "Eclipse records · Consistent" });
+  await eclipseSummary.focus();
+  await expect(eclipseSummary).toHaveCSS("outline-style", "solid");
+  await eclipseSummary.press("Enter");
+  await expect(eclipseCheck).toBeFocused();
+  await expect(eclipseCheck).toBeInViewport();
+
   await panel.getByRole("button", { name: "Umbra entry 00:43:19 UTC" }).press("Enter");
   await expect(heading).toBeFocused();
   await expect(heading).toHaveCSS("outline-style", "solid");
   await expect(source.getByText("2009-04-15 00:43:19.000 UTC", { exact: true })).toBeVisible();
   await expect(source.getByText("MAR_UMBRA_START", { exact: true })).toBeVisible();
 
+  // The midpoint of the first eclipse view is 01:02:59 UTC.
+  await timeline.getByRole("img", { name: "Solar panel and spacecraft-axis angles in degrees" }).click();
+  await expect(source.getByText("2009-04-15 01:03:11.000 UTC", { exact: true })).toBeVisible();
+  await expect(source.getByText("X 71.7°", { exact: true })).toBeVisible();
+  await expect(source.getByText("Nearest angle sample", { exact: true })).toHaveCount(0);
+
+  await checks.getByRole("link", { name: "Axis angles · Consistent" }).press("Enter");
+  const angleCheck = panel.getByRole("heading", { name: "Spacecraft-axis angles" });
+  await expect(angleCheck).toBeFocused();
+  await expect(angleCheck).toBeInViewport();
+  await expect(panel.getByRole("button", { name: /^Eclipse 1/ })).toHaveAttribute("aria-pressed", "true");
   await panel.getByRole("button", { name: "Show supporting angles" }).press("Enter");
   await expect(panel.getByRole("button", { name: "Full day" })).toHaveAttribute("aria-pressed", "true");
-  await expect(heading).toBeFocused();
+  await expectRevealedSource(panel, "2009-04-15 00:00:11.000 UTC");
   await expect(source.getByText("X 21.5°", { exact: true })).toBeVisible();
-  await expect(source.getByText("2009-04-15 00:00:11.000 UTC", { exact: true })).toBeVisible();
 
-  await timeline.getByRole("img", { name: "Solar panel and spacecraft-axis angles in degrees" }).click();
-  await expect(source.getByText("Solar aspect angles", { exact: true })).toBeVisible();
-  await expect(source.getByText("Nearest angle sample", { exact: true })).toHaveCount(0);
   await source.getByText("Pointing, commands and flight events", { exact: true }).press("Enter");
   await source.getByRole("button", { name: "00:06:49.000 UTC · ASSSF06A0", exact: true }).press("Enter");
-  await expect(heading).toBeFocused();
-  await expect(source.getByText("2009-04-15 00:06:49.000 UTC", { exact: true })).toBeVisible();
+  await expectRevealedSource(panel, "2009-04-15 00:06:49.000 UTC");
   await expect(source.getByText("ASSSF06A0", { exact: true })).toBeVisible();
   await expect(source.locator("dd").filter({ hasText: /INERTIAL.*2009-04-14.*2009-04-15/ })).toBeVisible();
+
+  await panel.getByRole("button", { name: /^Eclipse 1/ }).press("Enter");
+  await panel.getByRole("button", { name: "Show the first current reading after the gap" }).press("Enter");
+  await expect(panel.getByRole("button", { name: "Full day" })).toHaveAttribute("aria-pressed", "true");
+  await expectRevealedSource(panel, "2009-04-15 00:04:24.438 UTC");
+});
+
+test("keeps the sample buttons and focused record in view after selecting a marker", async ({ page }) => {
+  const { panel } = await openCase(page);
+  for (const [width, height] of [[1512, 805], [768, 1024], [393, 852]]) {
+    await test.step(`${width} × ${height}`, async () => {
+      await page.setViewportSize({ width, height });
+      const eclipse = panel.getByRole("button", { name: /^Eclipse 1/ });
+      await eclipse.click();
+      await panel.getByRole("button", { name: "Umbra entry 00:43:19 UTC" }).click();
+      await expectRevealedSource(panel, "2009-04-15 00:43:19.000 UTC");
+      await expect(panel.getByRole("slider", { name: "Current sample" })).toBeInViewport({ ratio: 1 });
+      await expect(eclipse).toHaveAttribute("aria-pressed", "true");
+    });
+  }
+});
+
+test.describe("touch sample navigation", () => {
+  test.use({ hasTouch: true, viewport: { width: 768, height: 1024 } });
+
+  test("keeps the sample buttons and slider in place as the position changes", async ({ page }) => {
+    const { panel } = await openCase(page);
+    const controls = panel.getByRole("group", { name: "Current sample controls" });
+    const previous = controls.getByRole("button", { name: "Previous current sample" });
+    const next = controls.getByRole("button", { name: "Next current sample" });
+    const slider = controls.getByRole("slider", { name: "Current sample" });
+    const position = controls.locator("p");
+    const layout = () => controls.evaluate(group => {
+      const { x, y } = group.getBoundingClientRect();
+      return [...group.querySelectorAll("input, button")].map(element => {
+        const bounds = element.getBoundingClientRect();
+        return [bounds.x - x, bounds.y - y, bounds.width, bounds.height];
+      });
+    });
+
+    for (const [width, height] of [[1512, 805], [768, 1024], [320, 800]]) {
+      await test.step(`${width} × ${height}`, async () => {
+        await page.setViewportSize({ width, height });
+        if (width === 320) {
+          await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+          await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+        }
+        await panel.getByRole("button", { name: "Full day" }).tap();
+        await expect(position).toHaveText("1 of 2,693");
+        await expect(previous).toBeDisabled();
+        const initial = await layout();
+        for (const [, , buttonWidth, buttonHeight] of initial.slice(1)) {
+          expect(buttonWidth).toBeGreaterThanOrEqual(44);
+          expect(buttonHeight).toBeGreaterThanOrEqual(44);
+        }
+        const expectSameLayout = async () => {
+          const current = await layout();
+          for (const [index, bounds] of initial.entries()) {
+            for (const [dimension, value] of bounds.entries()) {
+              expect(Math.abs(current[index][dimension] - value)).toBeLessThanOrEqual(1);
+            }
+          }
+        };
+        for (const count of [9, 99, 999]) {
+          await slider.fill(String(count - 1));
+          await expect(position).toHaveText(`${count} of 2,693`);
+          await expectSameLayout();
+          await slider.press("ArrowRight");
+          await expect(position).toHaveText(`${(count + 1).toLocaleString("en-GB")} of 2,693`);
+          await expectSameLayout();
+        }
+        await slider.press("End");
+        await expect(position).toHaveText("2,693 of 2,693");
+        await expect(next).toBeDisabled();
+        await expectSameLayout();
+
+        await panel.getByRole("button", { name: /^Eclipse 1/ }).tap();
+        await panel.getByRole("button", { name: "Umbra entry 00:43:19 UTC" }).tap();
+        await expect(position).toHaveText("113 samples in this view");
+        await expectSameLayout();
+        await next.scrollIntoViewIfNeeded();
+        const { x, y, width: buttonWidth, height: buttonHeight } = (await next.boundingBox())!;
+        // Tap the same screen coordinates twice, without Playwright moving the target into view.
+        for (const count of [20, 21]) {
+          await page.touchscreen.tap(x + buttonWidth / 2, y + buttonHeight / 2);
+          await expect(position).toHaveText(`${count} of 113`);
+          await expectSameLayout();
+        }
+
+        await panel.getByRole("img", { name: "Solar panel and spacecraft-axis angles in degrees" }).tap();
+        await expect(position).toHaveText("113 samples in this view");
+        await expectSameLayout();
+        await slider.press("ArrowLeft");
+        await expect(slider).toHaveAttribute("aria-valuetext", "2009-04-15 01:03:04.439 UTC");
+        await expectSameLayout();
+      });
+    }
+  });
+
+  test("steps from a marker or angle to the adjacent current reading", async ({ page }) => {
+    const { panel } = await openCase(page);
+    const source = panel.getByRole("region", { name: "Source records" });
+    const controls = panel.getByRole("group", { name: "Current sample controls" });
+    const previous = controls.getByRole("button", { name: "Previous current sample" });
+    const next = controls.getByRole("button", { name: "Next current sample" });
+    const slider = controls.getByRole("slider", { name: "Current sample" });
+    await expect(controls.getByText("1 of 2,693", { exact: true })).toBeVisible();
+    await expect(previous).toBeDisabled();
+    await next.tap();
+    await expect(source.getByText("2009-04-15 00:04:24.438 UTC", { exact: true })).toBeVisible();
+    await expect(controls.getByText("2 of 2,693", { exact: true })).toBeVisible();
+    await slider.press("End");
+    await expect(source.getByText("2009-04-15 23:59:36.432 UTC", { exact: true })).toBeVisible();
+    await expect(next).toBeDisabled();
+
+    await panel.getByRole("button", { name: /^Eclipse 1/ }).tap();
+    const marker = panel.getByRole("button", { name: "Umbra entry 00:43:19 UTC" });
+    await marker.tap();
+    await expectRevealedSource(panel, "2009-04-15 00:43:19.000 UTC");
+    const scrollBeforeStep = await page.evaluate(() => window.scrollY);
+    await next.tap();
+    await expect(source.getByText("2009-04-15 00:43:20.434 UTC", { exact: true })).toBeVisible();
+    await expect(source.getByText("0.001821 A", { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY)).toBeCloseTo(scrollBeforeStep, 0);
+    await marker.tap();
+    await previous.tap();
+    await expect(source.getByText("2009-04-15 00:42:48.440 UTC", { exact: true })).toBeVisible();
+
+    for (const [key, time] of [["ArrowRight", "00:43:20.434"], ["ArrowLeft", "00:42:48.440"]]) {
+      await marker.tap();
+      await slider.press(key);
+      await expect(slider).toBeFocused();
+      await expect(source.getByText(`2009-04-15 ${time} UTC`, { exact: true })).toBeVisible();
+    }
+
+    const angles = panel.getByRole("img", { name: "Solar panel and spacecraft-axis angles in degrees" });
+    await angles.tap();
+    await expect(source.getByText("2009-04-15 01:03:11.000 UTC", { exact: true })).toBeVisible();
+    await next.tap();
+    await expect(source.getByText("2009-04-15 01:03:36.444 UTC", { exact: true })).toBeVisible();
+    await angles.tap();
+    await slider.press("ArrowLeft");
+    await expect(source.getByText("2009-04-15 01:03:04.439 UTC", { exact: true })).toBeVisible();
+    await expect(slider).toHaveAttribute("aria-valuetext", "2009-04-15 01:03:04.439 UTC");
+    await expect(panel.getByRole("button", { name: /^Eclipse 1/ })).toHaveAttribute("aria-pressed", "true");
+  });
 });
 
 test("keeps the timeline legend distinguishable in forced colours", async ({ page }) => {
@@ -233,7 +475,7 @@ test("keeps the timeline legend distinguishable in forced colours", async ({ pag
 });
 
 test("brings a supporting record into view when widening an eclipse to the full day", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 800 });
+  await page.setViewportSize({ width: 320, height: 900 });
   const { panel } = await openCase(page);
   await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
   await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
@@ -243,11 +485,26 @@ test("brings a supporting record into view when widening an eclipse to the full 
   await expect(panel.getByRole("button", { name: "Full day" })).toHaveAttribute("aria-pressed", "true");
   const source = panel.getByRole("region", { name: "Source records" });
   const heading = source.getByRole("heading", { name: "Source records", exact: true });
+  const slider = panel.getByRole("slider", { name: "Current sample" });
+  await expectRevealedSource(panel, "2009-04-15 00:00:11.000 UTC");
+  await expect(heading).toHaveCSS("outline-style", "solid");
+  await expect(slider).not.toBeInViewport();
+  expect(await source.locator("time").evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+
+  await page.setViewportSize({ width: 320, height: 400 });
+  await panel.getByRole("button", { name: /^Eclipse 1/ }).click();
+  await panel.getByRole("button", { name: "Show supporting angles" }).press("Enter");
+  // On a very short viewport, show the selected record before the controls.
   await expect(heading).toBeFocused();
   await expect(heading).toBeInViewport({ ratio: 1 });
-  await expect(heading).toHaveCSS("outline-style", "solid");
-  await expect(source.getByText("2009-04-15 00:00:11.000 UTC", { exact: true })).toBeInViewport();
-  expect(await source.locator("time").evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+  await expect(source.getByText("2009-04-15 00:00:11.000 UTC", { exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(panel.getByRole("button", { name: "Full day" })).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByRole("button", { name: "Previous current sample" })).not.toBeInViewport();
+  await expect(panel.getByRole("button", { name: "Next current sample" })).not.toBeInViewport();
+  await expect(slider).not.toBeInViewport();
+  await slider.press("ArrowRight");
+  await expect(slider).toBeInViewport({ ratio: 1 });
+  await expect(slider).toHaveAttribute("aria-valuetext", "2009-04-15 00:04:24.438 UTC");
 });
 
 test("cancels delayed requests explicitly and when leaving the investigation", async ({ page }) => {
@@ -294,7 +551,7 @@ test("keeps the investigation usable with enlarged text and keyboard input", asy
   await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
   const eclipse = panel.getByRole("button", { name: /^Eclipse 3/ });
   const slider = panel.getByRole("slider", { name: "Current sample" });
-  const actionButtons = panel.locator(".mars-open-controls").getByRole("button");
+  const actionButtons = panel.locator(".mars-open-controls, .mars-sample-steps").getByRole("button");
 
   for (const colour of ["day", "night"]) {
     await theme.selectOption(colour);
@@ -327,12 +584,20 @@ test("keeps the investigation usable with enlarged text and keyboard input", asy
   await page.keyboard.press("Enter");
   await expect(eclipse).toHaveAttribute("aria-pressed", "true");
   await expect(eclipse).toHaveCSS("outline-style", "solid");
-  const previous = await slider.getAttribute("aria-valuetext");
+  await expect(slider).toHaveAttribute("aria-valuetext", "2009-04-15 14:50:48.448 UTC");
   await slider.press("ArrowRight");
   await expect(slider).toBeFocused();
   await expect(slider).toHaveCSS("outline-style", "solid");
-  await expect(slider).not.toHaveAttribute("aria-valuetext", previous ?? "");
+  await expect(slider).toHaveAttribute("aria-valuetext", "2009-04-15 14:51:20.433 UTC");
+  await expect(panel.getByRole("region", { name: "Source records" })
+    .getByText("2009-04-15 14:51:20.433 UTC", { exact: true })).toBeVisible();
   await expect(panel.getByRole("heading", { name: "Selected eclipse · NPWD2372" })).toBeVisible();
+  const timeline = panel.getByRole("group", { name: "Synchronised timeline in UTC" });
+  const records = panel.getByRole("region", { name: "Source records" });
+  const statistics = panel.getByRole("region", { name: "Current statistics for NPWD2372" });
+  expect((await timeline.boundingBox())!.y).toBeLessThan((await records.boundingBox())!.y);
+  expect((await records.boundingBox())!.y).toBeLessThan((await statistics.boundingBox())!.y);
+  expect(await statistics.locator(".mars-summary dd").evaluateAll(wordsSplitAcrossLines)).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 
   await panel.getByRole("button", { name: "Reload recorded case" }).focus();
@@ -349,6 +614,6 @@ test("keeps the investigation usable with enlarged text and keyboard input", asy
   await expect(eclipse).toHaveAttribute("aria-pressed", "true");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(768);
   await page.setViewportSize({ width: 320, height: 800 });
-  await expect(slider).not.toHaveAttribute("aria-valuetext", previous ?? "");
+  await expect(slider).toHaveAttribute("aria-valuetext", "2009-04-15 14:51:20.433 UTC");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });

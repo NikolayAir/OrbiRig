@@ -125,6 +125,7 @@ export function TelemetryPlots({ investigation, domain, channelIndex, cursorTime
 
   return (
     <div className="mars-plots" role="group" aria-label="Synchronised timeline in UTC">
+      <p className="mars-note mars-plot-hint">Select a time in a plot to inspect source records.</p>
       <div className="mars-legend">
         {BANDS.map(([className, label]) => (
           <span key={className}>

@@ -126,6 +126,28 @@
   margin: 1rem 0;
 }
 
+.mars-check-summary {
+  border-block-start: 1px solid var(--line);
+}
+
+.mars-check-summary nav {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1rem;
+}
+
+.mars-check-summary a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--touch-target);
+  color: var(--accent-strong);
+  text-underline-offset: 0.15em;
+}
+
+.mars-check-summary p {
+  margin: 0;
+}
+
 .mars-investigation button[aria-pressed="true"] {
   border-color: var(--accent);
   background: var(--surface-pressed);
@@ -146,6 +168,10 @@
 .mars-plots {
   display: grid;
   gap: 0.75rem;
+}
+
+.mars-plot-hint {
+  margin: 0;
 }
 
 .mars-legend {
@@ -287,17 +313,52 @@
 }
 
 .mars-scrubber {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: start;
+  gap: 0.375rem 0.75rem;
+  margin: 0.75rem 0;
+}
+
+.mars-scrubber-range,
+.mars-sample-steps {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 0.875rem;
   align-items: center;
-  margin: 0.75rem 0;
+  gap: 0.375rem 0.75rem;
+  min-inline-size: 0;
+}
+
+.mars-scrubber-range {
+  grid-column: 1 / -1;
+}
+
+.mars-scrubber-range label {
   font-weight: 650;
 }
 
-.mars-scrubber input {
+.mars-scrubber-range input {
   flex: 1 1 12rem;
   min-width: 0;
+}
+
+.mars-sample-steps button {
+  min-inline-size: var(--touch-target);
+  padding-inline: min(0.65em, 3vw);
+}
+
+.mars-sample-steps button[aria-disabled="true"] {
+  background: var(--disabled-surface);
+  border-color: var(--control-line);
+  color: var(--disabled-ink);
+  cursor: default;
+}
+
+.mars-sample-position {
+  align-self: center;
+  margin: 0;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .mars-summary {
@@ -364,12 +425,27 @@
   overflow-x: auto;
 }
 
+.mars-table-hint {
+  margin-block: 0 0.4rem;
+}
+
+.mars-source-records {
+  display: flow-root;
+}
+
+.mars-source-records,
+.mars-sample-steps {
+  scroll-margin-block-start: 0.25rem;
+}
+
 .mars-observations h4 {
   scroll-margin-block-start: 0.5rem;
 }
 
 .mars-table-scroll:focus-visible,
+.mars-check-summary a:focus-visible,
 .mars-observations h4:focus,
+.mars-checks h5:focus,
 .mars-observations summary:focus-visible,
 .mars-provenance summary:focus-visible {
   outline: 2px solid var(--focus-edge);
@@ -380,6 +456,12 @@
   border-collapse: collapse;
   width: 100%;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: normal;
+}
+
+.mars-table td,
+.mars-table .mars-text-button {
+  white-space: nowrap;
 }
 
 .mars-table th,
@@ -496,6 +578,10 @@
     flex-wrap: wrap;
   }
 
+  .mars-scrubber {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .mars-panel,
   .mars-phase {
     padding-inline: min(0.75rem, 3vw);
@@ -526,7 +612,14 @@
   }
 }
 
+@container (max-width: 16rem) {
+  .mars-phase .mars-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (forced-colors: active) {
+  .mars-sample-steps button[aria-disabled="true"] { color: GrayText; }
   .mars-penumbra { fill: Canvas; stroke: GrayText; }
   .mars-umbra { fill: Highlight; fill-opacity: 0.25; stroke: Highlight; }
   .mars-gap { fill: Canvas; stroke: CanvasText; stroke-dasharray: 4 3; }

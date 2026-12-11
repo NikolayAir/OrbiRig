@@ -1,10 +1,10 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { DocLink } from "../DocLink";
 import { focusAndScrollToResult } from "../feedbackScroll";
 import type { Eclipse, Investigation, Phase, Span } from "./api";
 import { numberText, utcTime } from "./format";
-import { RecordedDataChecks } from "./RecordedDataChecks";
+import { DataCheckSummary, RecordedDataChecks } from "./RecordedDataChecks";
 import { inView, SourceObservations, type SourceSelection } from "./SourceObservations";
 import { TelemetryPlots, type TimelineTrack } from "./TelemetryPlots";
 
@@ -16,13 +16,46 @@ function dateLabel(start: number) {
   return new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" }).format(start);
 }
 
+function scrollComparison(event: KeyboardEvent<HTMLDivElement>) {
+  const { currentTarget, target, key } = event;
+  if (target !== currentTarget || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (key !== "ArrowLeft" && key !== "ArrowRight") return;
+  if (currentTarget.scrollWidth <= currentTarget.clientWidth) return;
+
+  // Some browsers leave a focused scroll region in place on an arrow press.
+  event.preventDefault();
+  const direction = key === "ArrowLeft" ? -1 : 1;
+  currentTarget.scrollLeft += direction * currentTarget.clientWidth / 3;
+}
+
 function Comparison({ eclipses, channel, select }: {
   eclipses: readonly Eclipse[]; channel: string; select: (index: number) => void;
 }) {
-  if (!eclipses.length) return <p className="mars-note">No complete eclipse interval is available for this window.</p>;
+  const hintId = useId();
+  const scrollRegion = useRef<HTMLDivElement>(null);
+  const [hasOverflow, setHasOverflow] = useState(false);
+  const hasEclipses = eclipses.length > 0;
+
+  useLayoutEffect(() => {
+    const region = scrollRegion.current;
+    const table = region?.firstElementChild;
+    if (!region || !table) return;
+    const updateHint = () => setHasOverflow(region.scrollWidth > region.clientWidth);
+    updateHint();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(updateHint);
+    observer.observe(region);
+    observer.observe(table);
+    return () => observer.disconnect();
+  }, [hasEclipses]);
+
+  if (!hasEclipses) return <p className="mars-note">No complete eclipse interval is available for this window.</p>;
   return (
     <>
-      <div className="mars-table-scroll" tabIndex={0} role="region" aria-label="Comparison across Mars eclipses">
+      {hasOverflow && <p id={hintId} className="mars-note mars-table-hint">Scroll sideways to see every column.</p>}
+      <div ref={scrollRegion} className="mars-table-scroll" tabIndex={0} role="region"
+        aria-label="Comparison across Mars eclipses" aria-describedby={hasOverflow ? hintId : undefined}
+        onKeyDown={scrollComparison}>
         <table className="mars-table">
           <thead><tr><th scope="col">Penumbra entry, UTC</th>
             {PHASES.map(([phase, label]) => <th key={phase} scope="col">{label}</th>)}</tr></thead>
@@ -40,7 +73,8 @@ function Comparison({ eclipses, channel, select }: {
           ))}</tbody>
         </table>
       </div>
-      <p className="mars-note">Means use the recorded samples. The before and after windows are ten minutes each.</p>
+      <p className="mars-note">Means use the recorded samples. The before and after windows are ten minutes each.
+        {" "}Coverage includes all three current channels.</p>
     </>
   );
 }
@@ -54,7 +88,7 @@ function PhaseDetails({ eclipse, channel }: { eclipse: Eclipse; channel: string 
         const stats = channels[channel];
         return (
           <section key={phase} className="mars-phase" aria-labelledby={headingPrefix + phase}>
-            <h4 id={headingPrefix + phase}>{title}</h4>
+            <h5 id={headingPrefix + phase}>{title}</h5>
             {windows.length > 0 && (
               <ul className="mars-phase-windows" role="list">
                 {windows.map(([start, end]) => (
@@ -161,6 +195,9 @@ export function InvestigationResult({ document }: { document: Investigation }) {
   const [eclipseIndex, setEclipseIndex] = useState<number | null>(null);
   const [channelIndex, setChannelIndex] = useState(0);
   const [picked, setPicked] = useState<SourceSelection | null>(null);
+  const checksHeadingId = useId();
+  const statisticsHeadingId = useId();
+  const observationsStart = useRef<HTMLDivElement>(null);
   const observationsHeading = useRef<HTMLHeadingElement>(null);
   const revealNextRecord = useRef(false);
   const viewControls = useRef<HTMLDivElement>(null);
@@ -173,9 +210,23 @@ export function InvestigationResult({ document }: { document: Investigation }) {
   useLayoutEffect(() => {
     if (!revealNextRecord.current) return;
     revealNextRecord.current = false;
-    // The full-day view can move the source heading when it replaces an eclipse.
     const heading = observationsHeading.current;
-    if (heading) focusAndScrollToResult(heading, heading, { smooth: false });
+    if (!heading) return;
+    const start = observationsStart.current;
+    const recordBottom = start?.querySelector(".mars-cursor-time")?.getBoundingClientRect().bottom;
+    let target: HTMLElement = heading;
+    if (start && recordBottom !== undefined) {
+      // Prioritise the step buttons when the full controls and record exceed the available height.
+      const steps = start.querySelector<HTMLElement>(".mars-sample-steps");
+      target = [start, steps].find(candidate => {
+        if (!candidate) return false;
+        const margin = parseFloat(getComputedStyle(candidate).scrollMarginBlockStart) || 0;
+        const height = recordBottom - candidate.getBoundingClientRect().top + margin;
+        // Leave a pixel for browsers that round the scroll position.
+        return Math.ceil(height) < window.innerHeight;
+      }) ?? heading;
+    }
+    focusAndScrollToResult(target, heading, { smooth: false });
   }, [picked]);
 
   function showEclipse(index: number | null) {
@@ -223,10 +274,10 @@ export function InvestigationResult({ document }: { document: Investigation }) {
           </button>
         ))}
       </div>
+      <DataCheckSummary results={document.results} headingId={checksHeadingId} />
       <section className="mars-section">
         <h4>{eclipse ? "Selected eclipse" : "Compare eclipses"} · {channel}</h4>
-        {eclipse ? <>
-          <PhaseDetails eclipse={eclipse} channel={channel} />
+        {eclipse ? (
           <div className="mars-marker-links" role="group" aria-label="Recorded eclipse markers">
             {[...eclipse.penumbra_markers, ...eclipse.umbra_markers.flat()].sort((a, b) => a - b).map(index => {
               const [time, label] = snapshot.events[index];
@@ -237,17 +288,29 @@ export function InvestigationResult({ document }: { document: Investigation }) {
               </button>;
             })}
           </div>
-        </> : <Comparison eclipses={eclipses} channel={channel} select={index => {
-          showEclipse(index);
-          // The comparison table goes away when a single eclipse is selected.
-          viewControls.current?.querySelectorAll("button")[index + 1]?.focus();
-        }} />}
+        ) : (
+          <Comparison eclipses={eclipses} channel={channel} select={index => {
+            showEclipse(index);
+            // The comparison table goes away when a single eclipse is selected.
+            viewControls.current?.querySelectorAll("button")[index + 1]?.focus();
+          }} />
+        )}
       </section>
       <TelemetryPlots investigation={document} domain={domain} channelIndex={channelIndex}
         cursorTime={selection?.time ?? null} onSeek={seek} />
-      <SourceObservations document={document} domain={domain} selection={selection} channelIndex={channelIndex}
-        currents={currents} headingRef={observationsHeading} onSelect={showSource} />
-      <RecordedDataChecks document={document} onShowSource={showSource} onInspectEvent={inspectEvent} />
+      <div className="mars-source-records" ref={currents.length > 0 ? observationsStart : undefined}>
+        <SourceObservations document={document} domain={domain} selection={selection} channelIndex={channelIndex}
+          currents={currents} headingRef={observationsHeading} onSelect={showSource} />
+      </div>
+      {eclipse && (
+        <section className="mars-section" aria-labelledby={statisticsHeadingId}>
+          <h4 id={statisticsHeadingId}>Current statistics for {channel}</h4>
+          <p className="mars-note">Coverage includes all three current channels.</p>
+          <PhaseDetails eclipse={eclipse} channel={channel} />
+        </section>
+      )}
+      <RecordedDataChecks document={document} headingId={checksHeadingId} onShowSource={showSource}
+        onInspectEvent={inspectEvent} />
       <SourceDetails document={document} />
     </div>
   );

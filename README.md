@@ -1,6 +1,6 @@
 # OrbiRig
 
-OrbiRig is a verification tool for simplified spacecraft scenarios. You can check a recorded command result or run the bundled eclipse simulator. Each check shows what OrbiRig expected and what it found in the recorded data.
+OrbiRig is a verification tool for simplified spacecraft scenarios. You can check a recorded command result or run the bundled eclipse simulator. Each check shows what OrbiRig expected and what it found in the recorded data. You can also compare current readings around recorded Mars Express eclipses and follow data checks to their source records.
 
 For a command check, choose a **scenario** that defines the expected behaviour. Provide an **observation** containing the command and what the program reported.
 
