@@ -174,6 +174,12 @@
   margin: 0;
 }
 
+.mars-selection-note {
+  display: block;
+  margin-block-start: 0.25em;
+  color: var(--muted);
+}
+
 .mars-legend {
   gap: 0.25rem 0.875rem;
   color: var(--muted);

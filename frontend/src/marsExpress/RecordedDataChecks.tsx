@@ -1,6 +1,6 @@
 import type { Consistency, Investigation } from "./api";
 import { numberText, utcTime } from "./format";
-import type { SourceSelection } from "./SourceObservations";
+import type { SourceSelection } from "./timelineSelection";
 
 const CHECK_LABELS: Record<Consistency, string> = {
   consistent: "Consistent",

@@ -3,6 +3,9 @@ import { wordsSplitAcrossLines } from "./text-layout-support";
 
 const EXAMPLE = "/api/telemetry/mars-express/example";
 const INSPECT = "/api/telemetry/mars-express/inspect";
+const UTC_DAY_MS = Date.parse("2009-04-15T00:00:00Z");
+const FIRST_ECLIPSE_START_MS = Date.parse("2009-04-15T00:32:57Z");
+const FIRST_ECLIPSE_SPAN_MS = 3_604_000;
 
 async function openCase(page: Page) {
   await page.goto("/");
@@ -21,6 +24,19 @@ async function downloadBytes(download: Download) {
   return Buffer.concat(parts);
 }
 
+async function clickPlotTime(page: Page, plot: Locator, fraction: number, rowFraction = 0.5) {
+  await plot.scrollIntoViewIfNeeded();
+  const { x, y, width } = await plot.evaluate((element, { fraction, rowFraction }) => {
+    const svg = element as SVGSVGElement;
+    const { width, height } = svg.viewBox.baseVal;
+    const matrix = svg.getScreenCTM()!;
+    const point = new DOMPoint(fraction * width, rowFraction * height).matrixTransform(matrix);
+    return { x: point.x, y: point.y, width: Math.hypot(matrix.a, matrix.b) * width };
+  }, { fraction, rowFraction });
+  await page.mouse.click(x, y);
+  return width;
+}
+
 async function expectRevealedSource(panel: Locator, timestamp: string) {
   const source = panel.getByRole("region", { name: "Source records" });
   const heading = source.getByRole("heading", { name: "Source records", exact: true });
@@ -31,6 +47,49 @@ async function expectRevealedSource(panel: Locator, timestamp: string) {
   await expect(controls.getByRole("button", { name: "Previous current sample" })).toBeInViewport({ ratio: 1 });
   await expect(controls.getByRole("button", { name: "Next current sample" })).toBeInViewport({ ratio: 1 });
 }
+
+test("keeps a selected time in empty track space and in a recorded current gap", async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 900 });
+  const { panel } = await openCase(page);
+  const source = panel.getByRole("region", { name: "Source records" });
+  const timestamp = source.locator(".mars-cursor-time time");
+  const commands = panel.getByRole("img", { name: "Pointing intervals, command entries and flight events" });
+  const current = panel.getByRole("img", { name: "NPWD2372 current chart in amperes" });
+  const noCommand = source.getByText("No command entry near this time.");
+  async function expectSelectedTime(time: number, millisecondsPerPixel: number) {
+    const raw = await timestamp.getAttribute("datetime");
+    // Pointer coordinates can round to a CSS pixel. A snapped record has its own exact time.
+    expect(Math.abs(Date.parse(raw!) - time)).toBeLessThanOrEqual(millisecondsPerPixel + 1);
+  }
+
+  const daySpan = 86_400_000;
+  for (const offset of [17.5 * 3_600_000, (18 * 3600 + 43 * 60 + 30) * 1000]) {
+    const width = await clickPlotTime(page, commands, offset / daySpan);
+    await expect(noCommand).toBeVisible();
+    await expectSelectedTime(UTC_DAY_MS + offset, daySpan / width);
+  }
+
+  const gap = 120_000;
+  const width = await clickPlotTime(page, current, gap / daySpan);
+  await expect(source.getByText("This time is in a recorded measurement gap.")).toBeVisible();
+  await expect(source.getByText("NPWD2372 measured current")).toHaveCount(0);
+  await expectSelectedTime(UTC_DAY_MS + gap, daySpan / width);
+  await panel.getByRole("button", { name: "Next current sample" }).press("Enter");
+  await expect(timestamp).toHaveAttribute("datetime", "2009-04-15T00:04:24.438Z");
+  await clickPlotTime(page, current, gap / daySpan);
+  await panel.getByRole("button", { name: "Previous current sample" }).press("Enter");
+  await expect(timestamp).toHaveAttribute("datetime", "2009-04-15T00:00:08.454Z");
+
+  await panel.getByRole("button", { name: /^Eclipse 1/ }).click();
+  const entry = Date.parse("2009-04-15T00:49:37Z");
+  await clickPlotTime(page, commands, (entry + 2_000 - FIRST_ECLIPSE_START_MS) / FIRST_ECLIPSE_SPAN_MS);
+  await expect(timestamp).toHaveAttribute("datetime", "2009-04-15T00:49:37.000Z");
+  await expect(source.getByText("ATTTF310A", { exact: true })).toBeVisible();
+  const between = entry + 35_000;
+  const eclipseWidth = await clickPlotTime(page, commands, (between - FIRST_ECLIPSE_START_MS) / FIRST_ECLIPSE_SPAN_MS);
+  await expect(noCommand).toBeVisible();
+  await expectSelectedTime(between, FIRST_ECLIPSE_SPAN_MS / eclipseWidth);
+});
 
 test("compares the four recorded eclipses and reopens the downloaded investigation", async ({ page }) => {
   const { panel, example } = await openCase(page);

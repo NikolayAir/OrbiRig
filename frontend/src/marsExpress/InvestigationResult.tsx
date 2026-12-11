@@ -5,8 +5,9 @@ import { focusAndScrollToResult } from "../feedbackScroll";
 import type { Eclipse, Investigation, Phase, Span } from "./api";
 import { numberText, utcTime } from "./format";
 import { DataCheckSummary, RecordedDataChecks } from "./RecordedDataChecks";
-import { inView, SourceObservations, type SourceSelection } from "./SourceObservations";
-import { TelemetryPlots, type TimelineTrack } from "./TelemetryPlots";
+import { SourceObservations } from "./SourceObservations";
+import { TelemetryPlots } from "./TelemetryPlots";
+import { inView, nearestRow, pickPlotTime, type SourceSelection, type TimelineTrack } from "./timelineSelection";
 
 const PHASES: readonly [Phase, string][] = [
   ["before", "Before penumbra"], ["umbra", "Full shadow"], ["after", "After penumbra"],
@@ -183,15 +184,6 @@ function viewDomain(eclipse: Eclipse | undefined, document: Investigation): Span
   return [eclipse.penumbra_ms[0] - margin, eclipse.penumbra_ms[1] + margin];
 }
 
-function nearestRow<Row extends readonly [number, ...unknown[]]>(rows: readonly Row[], time: number, domain: Span) {
-  let nearest: Row | undefined;
-  for (const row of rows) {
-    if (!inView(row[0], domain)) continue;
-    if (!nearest || Math.abs(row[0] - time) < Math.abs(nearest[0] - time)) nearest = row;
-  }
-  return nearest;
-}
-
 export function InvestigationResult({ document }: { document: Investigation }) {
   const { snapshot, results: { eclipses } } = document;
   const [eclipseIndex, setEclipseIndex] = useState<number | null>(null);
@@ -251,16 +243,8 @@ export function InvestigationResult({ document }: { document: Investigation }) {
     showSource({ kind: "event", time, label }, true);
   }
 
-  function seek(time: number, track: TimelineTrack) {
-    if (track === "pointing") {
-      showSource({ kind: track, time });
-    } else if (track === "current" || track === "angle") {
-      const sample = nearestRow(track === "current" ? currents : snapshot.angles, time, domain);
-      showSource(sample ? { kind: track, time: sample[0] } : { kind: "time", time });
-    } else {
-      const entry = nearestRow(track === "command" ? snapshot.commands : snapshot.events, time, domain);
-      showSource(entry ? { kind: track, time: entry[0], label: entry[1] } : { kind: "time", time });
-    }
+  function seek(time: number, track: TimelineTrack, toleranceMs: number) {
+    showSource(pickPlotTime(snapshot, document.results.coverage, { time, track, domain, toleranceMs, channelIndex }));
   }
 
   return (

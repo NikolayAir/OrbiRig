@@ -2,14 +2,16 @@ import { type MouseEvent, useMemo } from "react";
 
 import type { Eclipse, Investigation, Sample, Span } from "./api";
 import { numberText, utcTime } from "./format";
+import type { TimelineTrack } from "./timelineSelection";
 
 const WIDTH = 800;
 const HEIGHT = 110;
 const OPERATIONS_HEIGHT = 42;
+const SNAP_RADIUS_PX = 6;
+const MAX_SNAP_MS = 60_000;
 const BANDS = [["mars-penumbra", "Penumbra"], ["mars-umbra", "Umbra"], ["mars-gap", "Data gap"]] as const;
 const ANGLES = ["Panel normal", "Body X", "Body Y", "Body Z"];
 const OPERATIONS = ["pointing", "command", "event"] as const;
-export type TimelineTrack = "current" | "angle" | (typeof OPERATIONS)[number];
 function pathFor(
   rows: readonly Sample[], column: number, domain: Span, bounds: Span, gaps: ReadonlySet<number>,
 ) {
@@ -45,7 +47,7 @@ interface Props {
   domain: Span;
   channelIndex: number;
   cursorTime: number | null;
-  onSeek: (time: number, track: TimelineTrack) => void;
+  onSeek: (time: number, track: TimelineTrack, toleranceMs: number) => void;
 }
 
 export function TelemetryPlots({ investigation, domain, channelIndex, cursorTime, onSeek }: Props) {
@@ -95,16 +97,16 @@ export function TelemetryPlots({ investigation, domain, channelIndex, cursorTime
   function seek(event: MouseEvent<SVGSVGElement>, track?: TimelineTrack) {
     const transform = event.currentTarget.getScreenCTM();
     if (!transform) return;
+    const widthPx = Math.hypot(transform.a, transform.b) * WIDTH;
+    if (widthPx === 0) return;
     // Work in the shared SVG coordinates after CSS scales each plot.
     const { x, y } = new DOMPoint(event.clientX, event.clientY).matrixTransform(transform.inverse());
     const fraction = Math.min(1, Math.max(0, x / WIDTH));
     const time = Math.min(end - 1, start + Math.round(fraction * (end - start)));
-    if (track) {
-      onSeek(time, track);
-    } else {
-      const lane = Math.floor(y / OPERATIONS_HEIGHT * OPERATIONS.length);
-      onSeek(time, OPERATIONS[Math.max(0, Math.min(OPERATIONS.length - 1, lane))]);
-    }
+    // A zoomed-out track can fit minutes of source time into a few pixels.
+    const toleranceMs = Math.min(MAX_SNAP_MS, SNAP_RADIUS_PX / widthPx * (end - start));
+    const lane = Math.floor(y / OPERATIONS_HEIGHT * OPERATIONS.length);
+    onSeek(time, track ?? OPERATIONS[Math.max(0, Math.min(OPERATIONS.length - 1, lane))], toleranceMs);
   }
 
   function cursor(height = HEIGHT) {
