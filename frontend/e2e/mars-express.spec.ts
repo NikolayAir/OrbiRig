@@ -811,6 +811,24 @@ test("reaches an independent solar-angle record by keyboard inside a current gap
   await expect(angles).toHaveAttribute("aria-valuetext", "2009-04-15 00:00:11.000 UTC");
 });
 
+test("opens an angle sample at the selected command time without moving the cursor", async ({ page }) => {
+  const { panel } = await openCase(page);
+  await panel.getByRole("button", { name: /^Eclipse 1/ }).press("Enter");
+  await panel.getByRole("combobox", { name: "Browse samples" }).selectOption("angle");
+  const source = panel.getByRole("region", { name: "Source records" });
+  await source.getByText("Pointing, commands and flight events", { exact: true }).press("Enter");
+  await source.getByRole("button", { name: "00:42:11.000 UTC · AAAAF20E1", exact: true }).press("Enter");
+  const slider = panel.getByRole("slider", { name: "Solar-angle sample" });
+  await expect(slider).toHaveAttribute("aria-valuetext", "Selected time 2009-04-15 00:42:11.000 UTC");
+
+  await source.getByRole("button", { name: "Inspect solar-angle sample at this time" }).press("Enter");
+  await expect(source.locator(".mars-cursor-time time")).toHaveAttribute("datetime", "2009-04-15T00:42:11.000Z");
+  await expect(source.getByText("X 64.35°", { exact: true })).toBeVisible();
+  await expect(source.getByRole("heading", { name: "Source records" })).toBeFocused();
+  await expect(slider).toHaveAttribute("aria-valuetext", "2009-04-15 00:42:11.000 UTC");
+  await expect(panel.getByRole("button", { name: /^Eclipse 1/ })).toHaveAttribute("aria-pressed", "true");
+});
+
 test("keeps the timeline legend distinguishable in forced colours", async ({ page }) => {
   await page.emulateMedia({ forcedColors: "active" });
   const { panel } = await openCase(page);

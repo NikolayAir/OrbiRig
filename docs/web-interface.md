@@ -72,6 +72,8 @@ Select a time in a plot. For readings, commands and flight events, the cursor ca
 
 Use **Browse samples** to choose current readings or solar angles when both are available. **Previous**, **Next** and the slider's arrow keys step through the source rows in that series. A row can have a missing measurement. Selecting a series keeps the cursor at the same time and selects a row if one exists at that time. The view remembers the series when you change eclipses or close and reopen the full-day timeline. The solar-angle controls can reach angle records even in a gap in the current readings.
 
+When an event or another record shares a timestamp with a sample in the series you are browsing, **Source records** offers an action to inspect that sample at the selected time. The step buttons still move to the previous or next timestamp.
+
 A matched angle shows its own timestamp and the signed offset from the current sample. A positive offset means the angle was recorded later. **Source records** also says when there is no match within the alignment window.
 
 Choose a phase boundary or **Show supporting angles** to move focus to **Source records**. A finding outside the selected eclipse opens the full-day timeline at its source record. On a short screen, **Previous** and **Next** stay in view when they fit above the timestamp. Open **Pointing, commands and flight events** to inspect operations in the visible interval.

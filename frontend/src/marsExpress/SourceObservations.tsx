@@ -151,6 +151,8 @@ export function SourceObservations({
 }) {
   const track = !currents.length ? "angle" : !angles.length ? "current" : preferredTrack;
   const samples = track === "current" ? currents : angles;
+  const sampleAtSelectedTime = selection && selection.kind !== track
+    && samples.some(([time]) => time === selection.time);
 
   function chooseTrack(next: MeasurementTrack) {
     onTrackChange(next);
@@ -184,6 +186,11 @@ export function SourceObservations({
             </span>}
           </p>
           {!inView(selection.time, domain) && <p className="mars-note">This source record is outside the visible time range.</p>}
+          {sampleAtSelectedTime && (
+            <button type="button" className="mars-text-button" onClick={() => onSelect({ kind: track, time: selection.time }, true)}>
+              Inspect {track === "current" ? "current" : "solar-angle"} sample at this time
+            </button>
+          )}
           <Readings document={document} selection={selection} channelIndex={channelIndex} />
         </>}
         <OperationsList snapshot={document.snapshot} domain={domain}

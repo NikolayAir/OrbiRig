@@ -438,6 +438,40 @@ describe("MarsInvestigation", () => {
     );
   });
 
+  it("can inspect the only angle sample when it shares the selected event time", async () => {
+    const example = investigation(false);
+    const [time] = example.snapshot.angles[0];
+    await openCase({
+      ...example,
+      snapshot: { ...example.snapshot, currents: [], events: [[time, "MAR_PENUMBRA_START"]] },
+      results: {
+        ...example.results,
+        eclipses: [],
+        eclipse_check: {
+          status: "insufficient", paired_phases: 0,
+          issues: [{ status: "insufficient", code: "ending_boundary_missing", marker_indices: [0] }],
+        },
+        daily_eclipse_context: { ltdata_minutes: null, evtf_mars_penumbra_ms_in_day: 0 },
+      },
+    });
+    const controls = screen.getByRole("group", { name: "Solar-angle sample controls" });
+    const scroll = vi.fn();
+    Object.defineProperty(controls.parentElement!, "scrollIntoView", { value: scroll });
+    fireEvent.click(screen.getByRole("button", { name: "Show MAR_PENUMBRA_START at 00:42:00.000 UTC" }));
+    const slider = screen.getByRole("slider", { name: "Solar-angle sample" });
+    expect(slider).toHaveAttribute("aria-valuetext", "Selected time 2009-04-15 00:42:00.000 UTC");
+    for (const step of ["Previous", "Next"]) {
+      expect(screen.getByRole("button", { name: step + " solar-angle sample" })).toHaveAttribute("aria-disabled", "true");
+    }
+
+    const records = within(screen.getByRole("region", { name: "Source records" }));
+    fireEvent.click(records.getByRole("button", { name: "Inspect solar-angle sample at this time" }));
+    expect(records.getByText("Panel 90°")).toBeVisible();
+    expect(records.getByRole("heading", { name: "Source records" })).toHaveFocus();
+    expect(slider).toHaveAttribute("aria-valuetext", "2009-04-15 00:42:00.000 UTC");
+    expect(scroll).toHaveBeenCalledTimes(2);
+  });
+
   it("steps past a sample at the marker time and stays inside the eclipse view", async () => {
     const example = investigation(false);
     const [entry, exit] = example.results.eclipses[0].penumbra_ms;
