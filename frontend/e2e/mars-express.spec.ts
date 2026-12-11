@@ -291,6 +291,7 @@ test("keeps the sample buttons and focused record in view after selecting a mark
       await eclipse.click();
       await panel.getByRole("button", { name: "Umbra entry 00:43:19 UTC" }).click();
       await expectRevealedSource(panel, "2009-04-15 00:43:19.000 UTC");
+      await expect(panel.getByRole("slider", { name: "Current sample" })).toBeInViewport({ ratio: 1 });
       await expect(eclipse).toHaveAttribute("aria-pressed", "true");
     });
   }
@@ -455,7 +456,7 @@ test("keeps the timeline legend distinguishable in forced colours", async ({ pag
 });
 
 test("brings a supporting record into view when widening an eclipse to the full day", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 800 });
+  await page.setViewportSize({ width: 320, height: 900 });
   const { panel } = await openCase(page);
   await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
   await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
@@ -465,10 +466,10 @@ test("brings a supporting record into view when widening an eclipse to the full 
   await expect(panel.getByRole("button", { name: "Full day" })).toHaveAttribute("aria-pressed", "true");
   const source = panel.getByRole("region", { name: "Source records" });
   const heading = source.getByRole("heading", { name: "Source records", exact: true });
-  await expect(heading).toBeFocused();
-  await expect(heading).toBeInViewport({ ratio: 1 });
+  const slider = panel.getByRole("slider", { name: "Current sample" });
+  await expectRevealedSource(panel, "2009-04-15 00:00:11.000 UTC");
   await expect(heading).toHaveCSS("outline-style", "solid");
-  await expect(source.getByText("2009-04-15 00:00:11.000 UTC", { exact: true })).toBeInViewport();
+  await expect(slider).not.toBeInViewport();
   expect(await source.locator("time").evaluateAll(wordsSplitAcrossLines)).toEqual([]);
 
   await page.setViewportSize({ width: 320, height: 400 });
@@ -479,7 +480,8 @@ test("brings a supporting record into view when widening an eclipse to the full 
   await expect(heading).toBeInViewport({ ratio: 1 });
   await expect(source.getByText("2009-04-15 00:00:11.000 UTC", { exact: true })).toBeInViewport({ ratio: 1 });
   await expect(panel.getByRole("button", { name: "Full day" })).toHaveAttribute("aria-pressed", "true");
-  const slider = panel.getByRole("slider", { name: "Current sample" });
+  await expect(panel.getByRole("button", { name: "Previous current sample" })).not.toBeInViewport();
+  await expect(panel.getByRole("button", { name: "Next current sample" })).not.toBeInViewport();
   await expect(slider).not.toBeInViewport();
   await slider.press("ArrowRight");
   await expect(slider).toBeInViewport({ ratio: 1 });

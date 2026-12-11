@@ -213,11 +213,19 @@ export function InvestigationResult({ document }: { document: Investigation }) {
     const heading = observationsHeading.current;
     if (!heading) return;
     const start = observationsStart.current;
-    const timestamp = start?.querySelector(".mars-cursor-time");
-    // Keep the focused record in view first if the controls and timestamp cannot fit together.
-    const target = start && timestamp
-      && timestamp.getBoundingClientRect().bottom - start.getBoundingClientRect().top <= window.innerHeight
-      ? start : heading;
+    const recordBottom = start?.querySelector(".mars-cursor-time")?.getBoundingClientRect().bottom;
+    let target: HTMLElement = heading;
+    if (start && recordBottom !== undefined) {
+      // Prioritise the step buttons when the full controls and record exceed the available height.
+      const steps = start.querySelector<HTMLElement>(".mars-sample-steps");
+      target = [start, steps].find(candidate => {
+        if (!candidate) return false;
+        const margin = parseFloat(getComputedStyle(candidate).scrollMarginBlockStart) || 0;
+        const height = recordBottom - candidate.getBoundingClientRect().top + margin;
+        // Leave a pixel for browsers that round the scroll position.
+        return Math.ceil(height) < window.innerHeight;
+      }) ?? heading;
+    }
     focusAndScrollToResult(target, heading, { smooth: false });
   }, [picked]);
 

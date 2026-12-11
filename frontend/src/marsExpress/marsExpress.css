@@ -433,6 +433,11 @@
   display: flow-root;
 }
 
+.mars-source-records,
+.mars-sample-steps {
+  scroll-margin-block-start: 0.25rem;
+}
+
 .mars-observations h4 {
   scroll-margin-block-start: 0.5rem;
 }
