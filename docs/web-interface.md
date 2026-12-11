@@ -80,7 +80,7 @@ Choose **Download JSON** to save the observations and calculated results togethe
 4. Choose **Umbra entry 00:43:19 UTC** to see the original event. Choose **Next** to see the current reading recorded at 00:43:20.434 UTC. Open **Pointing, commands and flight events** to inspect the surrounding operations.
 5. Choose **Download JSON**, then reopen the file with **Open JSON** to review the same observations and findings.
 
-![Eclipse 1 with the data check summary above the current, angle and operations plots, and the sample controls below](images/orbirig-mars-express-timeline.png)
+![Eclipse 1 with the data check summary above the current, angle and operations plots, and the slider on a separate row above Previous and Next](images/orbirig-mars-express-timeline.png)
 
 ## Verify an observation
 

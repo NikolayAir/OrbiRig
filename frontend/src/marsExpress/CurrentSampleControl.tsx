@@ -38,9 +38,13 @@ export function CurrentSampleControl({ currents, time, currentSelected, onSelect
       </div>
       <div className="mars-sample-steps">
         <button type="button" className="secondary-action" aria-label="Previous current sample"
-          aria-disabled={previous < 0} onClick={() => select(previous)}>Previous</button>
+          aria-disabled={previous < 0} onClick={() => select(previous)}>
+          <span aria-hidden="true">←</span> Previous
+        </button>
         <button type="button" className="secondary-action" aria-label="Next current sample"
-          aria-disabled={next >= currents.length} onClick={() => select(next)}>Next</button>
+          aria-disabled={next >= currents.length} onClick={() => select(next)}>
+          Next <span aria-hidden="true">→</span>
+        </button>
       </div>
       <p className="mars-sample-position">{isSelectedSample ? numberText(position + 1) + " of " + numberText(currents.length)
         : numberText(currents.length) + " samples in this view"}</p>

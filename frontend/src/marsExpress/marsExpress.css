@@ -344,7 +344,7 @@
 
 .mars-sample-steps button {
   min-inline-size: var(--touch-target);
-  padding-inline: 0.65em;
+  padding-inline: min(0.65em, 3vw);
 }
 
 .mars-sample-steps button[aria-disabled="true"] {
