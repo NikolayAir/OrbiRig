@@ -62,9 +62,11 @@ Choose **Telemetry investigation**, then **Open recorded case**. The case covers
 
 1. Use **Thermal current channel** to choose from the three streams of electrical current readings. Each reading is in amperes and comes from a spacecraft thermal circuit.
 2. Read **Eclipse records** and **Axis angles** below the view controls. Each status links to its check details. The angle check covers the UTC day. The eclipse check uses all retained events, including records from outside the day.
-3. Use **Full day** to compare mean currents across the four eclipses. To see columns past the edge, scroll the table sideways or focus it and use Left Arrow and Right Arrow. Select an eclipse to see its phase boundaries and plots. The plots share a UTC scale and mark the penumbra (partial shadow), umbra (full shadow) and measurement gaps.
-4. Select a time in a plot or use **Previous**, **Next** or the arrow keys on **Current sample**. When you select an event or angle, the sample controls step to the nearest current reading earlier or later than that time. **Source records** shows the recorded timestamp and any matched solar-angle reading. A positive offset means the angle was recorded after the current.
+3. Use **Full day** to compare mean currents across the four eclipses. To see columns past the edge, scroll the table sideways or focus it and use Left Arrow and Right Arrow. Select an eclipse to see its phase boundaries and plots. The UTC grid lines mark the same moments across all plots. The vertical scales show current in amperes and solar aspect angles in degrees. Shading marks the penumbra (partial shadow), umbra (full shadow) and measurement gaps.
+4. Select a time in a plot. For readings, commands and flight events, the cursor can snap to a record within six CSS pixels and one minute of the selected time. Command and event marks remain selectable within one CSS pixel even when that pixel represents more than a minute. A gap or a nearby row without a measurement keeps the selected time. **Source records** shows the gap or says that no reading was selected. **Previous**, **Next** and the **Current sample** arrow keys step through adjacent current samples. A sample may have no reading for the selected channel. A positive offset for a matched solar-angle reading means the angle was recorded after the current.
 5. Choose a phase boundary or **Show supporting angles** to move focus to **Source records**. On a short screen, **Previous** and **Next** stay in view when they fit above the timestamp, even if the slider is above the visible area. Open **Pointing, commands and flight events** to inspect operations in the visible interval.
+
+The operations plot gives overlapping pointing intervals separate tracks labelled by the recorded type. Bars show intervals and short marks show command entries or flight events. Select a time on a pointing track to see all covering intervals under **Source records**. When eight tracks are visible, the disclosure below them reveals any further tracks. The operations records describe the archived context for the measurements.
 
 Below **Source records**, the selected eclipse lists the sample count, mean, median, minimum and maximum for the ten minutes before penumbra entry, full shadow and the ten minutes after penumbra exit. If the eclipse has several full-shadow intervals, the view lists each interval and summarises their readings together. Partial coverage marks gaps, missing readings or time windows that extend beyond the excerpt. Coverage describes all three channels, so a missing value in another channel can make coverage partial even when the selected channel has values for every recorded timestamp. Statistics are unavailable for a channel with no readings.
 
@@ -80,7 +82,7 @@ Choose **Download JSON** to save the observations and calculated results togethe
 4. Choose **Umbra entry 00:43:19 UTC** to see the original event. Choose **Next** to see the current reading recorded at 00:43:20.434 UTC. Open **Pointing, commands and flight events** to inspect the surrounding operations.
 5. Choose **Download JSON**, then reopen the file with **Open JSON** to review the same observations and findings.
 
-![Eclipse 1 with the data check summary above the current, angle and operations plots, and the slider on a separate row above Previous and Next](images/orbirig-mars-express-timeline.png)
+![Eclipse 1 with labelled current and angle scales, separate pointing and event tracks, and the selected current reading](images/orbirig-mars-express-timeline.png)
 
 ## Verify an observation
 

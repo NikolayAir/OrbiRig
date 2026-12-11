@@ -5,8 +5,9 @@ import { focusAndScrollToResult } from "../feedbackScroll";
 import type { Eclipse, Investigation, Phase, Span } from "./api";
 import { numberText, utcTime } from "./format";
 import { DataCheckSummary, RecordedDataChecks } from "./RecordedDataChecks";
-import { inView, SourceObservations, type SourceSelection } from "./SourceObservations";
-import { TelemetryPlots, type TimelineTrack } from "./TelemetryPlots";
+import { SourceObservations } from "./SourceObservations";
+import { TelemetryPlots } from "./TelemetryPlots";
+import { inView, nearestRow, pickPlotTime, type SourceSelection, type TimelineTrack } from "./timelineSelection";
 
 const PHASES: readonly [Phase, string][] = [
   ["before", "Before penumbra"], ["umbra", "Full shadow"], ["after", "After penumbra"],
@@ -110,23 +111,25 @@ function PhaseDetails({ eclipse, channel }: { eclipse: Eclipse; channel: string 
   );
 }
 
-const DURATION_LIST = new Intl.ListFormat("en-GB", { type: "conjunction" });
+function durationText(minutes: number) {
+  const milliseconds = Math.round(minutes * 60_000);
+  if (!Number.isSafeInteger(milliseconds) || minutes < 0) return minutes + " min";
+  return Math.floor(milliseconds / 60_000) + " min " + numberText(milliseconds % 60_000 / 1000, 3) + " s";
+}
 
-// LTDATA gives one eclipse duration per day, so compare it with single EVTF
-// penumbrae rather than with their daily total.
-function eclipseDurationNote(ltdataMinutes: number | null, eclipses: readonly Eclipse[]) {
-  const ltdata = ltdataMinutes === null ? "No LTDATA eclipse duration is available for this day."
-    : "LTDATA lists " + numberText(ltdataMinutes, 3) + " min for one eclipse.";
-  const durations = eclipses.map(({ penumbra_ms: [start, end] }) => numberText((end - start) / 60_000, 3));
-  return ltdata + (durations.length
-    ? " The Mars penumbrae in EVTF last " + DURATION_LIST.format(durations) + " min."
-    : " No complete Mars penumbra interval is available in EVTF for this day.");
+function eclipseDurationNote(daily: Investigation["results"]["daily_eclipse_context"]) {
+  const { ltdata_minutes: minutes, evtf_mars_penumbra_ms_in_day: penumbra } = daily;
+  const ltdata = minutes === null ? "No LTDATA eclipse duration is available for this day."
+    : "LTDATA reports a daily eclipse duration of " + durationText(minutes) + ".";
+  const evtf = penumbra === 0 ? "No complete Mars penumbra interval is available in EVTF for this day."
+    : "Complete Mars penumbra intervals in EVTF total " + durationText(penumbra / 60_000) + " within the UTC day.";
+  return ltdata + " " + evtf;
 }
 
 function SourceDetails({ document }: { document: Investigation }) {
   const { snapshot, snapshot_sha256: checksum, matches_bundled_snapshot: matches } = document;
   const { source } = snapshot;
-  const { daily_eclipse_context: daily, eclipses } = document.results;
+  const { daily_eclipse_context: daily } = document.results;
   return (
     <details className="mars-provenance">
       <summary>Source and licence</summary>
@@ -139,7 +142,7 @@ function SourceDetails({ document }: { document: Investigation }) {
         <dt>Archive SHA-256</dt><dd><code>{source.archive.sha256}</code></dd>
       </dl>
       <ul className="mars-files">{Object.values(source.members).map(file => <li key={file}><code>{file}</code></li>)}</ul>
-      <p className="mars-note">{eclipseDurationNote(daily.ltdata_minutes, eclipses)}</p>
+      <p className="mars-note">{eclipseDurationNote(daily)}</p>
     </details>
   );
 }
@@ -179,15 +182,6 @@ function viewDomain(eclipse: Eclipse | undefined, document: Investigation): Span
   if (!eclipse) return document.snapshot.window_ms;
   const margin = document.configuration.before_and_after_ms;
   return [eclipse.penumbra_ms[0] - margin, eclipse.penumbra_ms[1] + margin];
-}
-
-function nearestRow<Row extends readonly [number, ...unknown[]]>(rows: readonly Row[], time: number, domain: Span) {
-  let nearest: Row | undefined;
-  for (const row of rows) {
-    if (!inView(row[0], domain)) continue;
-    if (!nearest || Math.abs(row[0] - time) < Math.abs(nearest[0] - time)) nearest = row;
-  }
-  return nearest;
 }
 
 export function InvestigationResult({ document }: { document: Investigation }) {
@@ -249,16 +243,8 @@ export function InvestigationResult({ document }: { document: Investigation }) {
     showSource({ kind: "event", time, label }, true);
   }
 
-  function seek(time: number, track: TimelineTrack) {
-    if (track === "pointing") {
-      showSource({ kind: track, time });
-    } else if (track === "current" || track === "angle") {
-      const sample = nearestRow(track === "current" ? currents : snapshot.angles, time, domain);
-      showSource(sample ? { kind: track, time: sample[0] } : { kind: "time", time });
-    } else {
-      const entry = nearestRow(track === "command" ? snapshot.commands : snapshot.events, time, domain);
-      showSource(entry ? { kind: track, time: entry[0], label: entry[1] } : { kind: "time", time });
-    }
+  function seek(time: number, track: TimelineTrack, toleranceMs: number) {
+    showSource(pickPlotTime(snapshot, document.results.coverage, { time, track, domain, toleranceMs, channelIndex }));
   }
 
   return (

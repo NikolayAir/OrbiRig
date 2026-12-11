@@ -1,8 +1,9 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { Sample } from "./api";
+import { openInvestigation, type Pointing, type Sample } from "./api";
 import { MarsInvestigation } from "./MarsInvestigation";
+import { SourceObservations } from "./SourceObservations";
 
 const DAY_MS = 1_239_753_600_000;
 const MINUTE_MS = 60_000;
@@ -87,10 +88,31 @@ afterEach(() => {
 });
 
 describe("MarsInvestigation", () => {
-  it("compares the LTDATA eclipse duration with single EVTF penumbrae", async () => {
-    await openCase();
+  it.each([
+    ["current", "This time is in a gap in the current readings."],
+    ["angle", "This time is in a gap in the solar-angle readings."],
+  ] as const)("names the %s series when the selected time is in a gap", async (track, message) => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>(
+      async () => new Response(JSON.stringify(investigation(true))),
+    ));
+    const { document } = await openInvestigation(new AbortController().signal);
+    render(<SourceObservations document={document} domain={document.snapshot.window_ms}
+      selection={{ kind: "time", track, time: DAY_MS + 120_000, inGap: true }}
+      channelIndex={0} currents={[]} headingRef={null} onSelect={vi.fn()} />);
+
+    const source = screen.getByRole("region", { name: "Source records" });
+    expect(within(source).getByText(message, { exact: true })).toBeVisible();
+    expect(within(source).getByText("00:02:00", { exact: false })).toBeVisible();
+  });
+
+  it("reports the two daily durations using the EVTF total clipped by Python", async () => {
+    const example = investigation(true);
+    // Two minutes of the first penumbra fall before the UTC day.
+    example.results.eclipses[0].penumbra_ms = [DAY_MS - 120_000, DAY_MS + 2_284_000];
+    example.results.daily_eclipse_context.evtf_mars_penumbra_ms_in_day = 4_678_000;
+    await openCase(example);
     expect(screen.getByText(
-      "LTDATA lists 40.067 min for one eclipse. The Mars penumbrae in EVTF last 40.067 and 39.9 min.",
+      "LTDATA reports a daily eclipse duration of 40 min 4 s. Complete Mars penumbra intervals in EVTF total 77 min 58 s within the UTC day.",
     )).toBeTruthy();
     expect(screen.queryByText(/differ from the bundled ESA excerpt/)).toBeNull();
   });
@@ -140,6 +162,34 @@ describe("MarsInvestigation", () => {
 
     const chart = screen.getByRole("img", { name: "NPWD2372 current chart in amperes" });
     expect(chart.querySelector(".mars-trace")).toHaveAttribute("d", "M23.33 3.00h0 L23.47 55.00 L23.61 107.00");
+    const figure = chart.closest("figure")!;
+    expect(figure.querySelector("sup")).toHaveTextContent("308");
+    expect([...figure.querySelectorAll(".mars-y-ticks > span")].map(label => label.textContent))
+      .toEqual(["1.798", "0", "-1.798"]);
+  });
+
+  it("positions measurements against labelled value ticks, including recorded angles above 180 degrees", async () => {
+    const example = investigation(false);
+    const [first] = example.snapshot.currents[0];
+    example.snapshot.currents = [[first, 0.2, 0.2, 0.3], [first + 32_000, 0.379161, 0.2, 0.3]];
+    example.snapshot.angles = [[first, 90, 105, 210, 0]];
+    await openCase(example);
+
+    const current = screen.getByRole("img", { name: "NPWD2372 current chart in amperes" });
+    const angles = screen.getByRole("img", { name: "Solar panel and spacecraft-axis angles in degrees" });
+    for (const [chart, labels, units] of [
+      [current, ["0.4", "0.2", "0"], "Amperes (A)"],
+      [angles, ["210", "105", "0"], "Degrees (°)"],
+    ] as const) {
+      expect(chart.closest("figure")!.querySelector("figcaption")).toHaveTextContent(units);
+      expect([...chart.parentElement!.querySelectorAll(".mars-y-ticks > span")].map(label => label.textContent))
+        .toEqual(labels);
+      expect([...chart.querySelectorAll(".mars-value-grid")].map(line => line.getAttribute("y1")))
+        .toEqual(["3", "55", "107"]);
+    }
+    expect(current.querySelector(".mars-trace")?.getAttribute("d")).toMatch(/^M23\.33 55\.00h0/);
+    expect(angles.querySelector(".mars-angle-1")).toHaveAttribute("d", "M23.33 55.00h0");
+    expect(angles.querySelector(".mars-angle-2")).toHaveAttribute("d", "M23.33 3.00h0");
   });
 
   it("breaks the current trace at a reported gap and a null reading", async () => {
@@ -168,6 +218,50 @@ describe("MarsInvestigation", () => {
     expect(chart.querySelector(".mars-gap")).toBeInTheDocument();
   });
 
+  it("uses separate pointing tracks for overlaps and marks only shared boundaries", async () => {
+    const example = investigation(false);
+    const start = DAY_MS + 45 * MINUTE_MS;
+    const pointings: Pointing[] = [
+      [start, start + 3000, "SLEW", false],
+      [start, start + 1000, "SLEW", true],
+      [start + 1000, start + 2000, "SLEW", false],
+      [start + 4000, start + 5000, "SLEW", false],
+    ];
+    await openCase({ ...example, snapshot: { ...example.snapshot, pointings } });
+
+    const lanes = screen.getAllByRole("img", { name: "SLEW pointing intervals" });
+    expect(lanes).toHaveLength(2);
+    expect(lanes[0].querySelectorAll(".mars-pointing")).toHaveLength(2);
+    expect(lanes[0].querySelector(".mars-pointing-divider")).not.toBeInTheDocument();
+    const bars = lanes[1].querySelectorAll(".mars-pointing");
+    expect(bars).toHaveLength(2);
+    expect(lanes[1].querySelector(".mars-pointing title")).toHaveTextContent(
+      "SLEW · 2009-04-15 00:45:00.000 UTC to 2009-04-15 00:45:01.000 UTC",
+    );
+    const dividers = lanes[1].querySelectorAll(".mars-pointing-divider");
+    expect(dividers).toHaveLength(1);
+    const [divider] = dividers;
+    expect(divider).toHaveAttribute("x1", bars[1].getAttribute("x"));
+    expect(divider).toHaveAttribute("x2", bars[1].getAttribute("x"));
+    const width = Number(divider.getAttribute("stroke-width"));
+    const narrower = Math.min(...Array.from(bars, bar => Number(bar.getAttribute("width"))));
+    expect(width).toBeGreaterThan(0);
+    expect(width).toBeLessThanOrEqual(narrower / 2);
+  });
+
+  it("offers a disclosure for extra tracks in a reopened investigation", async () => {
+    const example = investigation(false);
+    const start = DAY_MS + 45 * MINUTE_MS;
+    const pointings: Pointing[] = Array.from({ length: 10 }, (_, index) =>
+      [start, start + 1000 * (index + 1), "SLEW", false]);
+    await openCase({ ...example, snapshot: { ...example.snapshot, pointings } });
+
+    const summary = screen.getByText("Show 2 more pointing tracks", { exact: true });
+    const details = summary.closest("details")!;
+    expect(details).not.toHaveAttribute("open");
+    expect(details.querySelectorAll(".mars-pointing")).toHaveLength(2);
+  });
+
   it("reports an incomplete penumbra interval when reopening an investigation", async () => {
     const example = investigation(false);
     const incomplete = {
@@ -180,7 +274,7 @@ describe("MarsInvestigation", () => {
           status: "insufficient", paired_phases: 0,
           issues: [{ status: "insufficient", code: "ending_boundary_missing", marker_indices: [0] }],
         },
-        daily_eclipse_context: { ...example.results.daily_eclipse_context, evtf_mars_penumbra_ms_in_day: 0 },
+        daily_eclipse_context: { ltdata_minutes: null, evtf_mars_penumbra_ms_in_day: 0 },
       },
     };
     vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(JSON.stringify(incomplete))));
@@ -191,7 +285,9 @@ describe("MarsInvestigation", () => {
 
     await screen.findByText("Investigation evidence rechecked.");
     fireEvent.click(screen.getByText("Source and licence", { exact: true }));
-    expect(screen.getByText(/No complete Mars penumbra interval is available in EVTF for this day\./)).toBeVisible();
+    expect(screen.getByText(
+      "No LTDATA eclipse duration is available for this day. No complete Mars penumbra interval is available in EVTF for this day.",
+    )).toBeVisible();
   });
 
   it("lists each full-shadow interval separately", async () => {

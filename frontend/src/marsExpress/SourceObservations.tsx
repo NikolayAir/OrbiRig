@@ -3,14 +3,19 @@ import { type Ref, useId, useState } from "react";
 import type { Investigation, RecordedEvent, Sample, Span } from "./api";
 import { CurrentSampleControl } from "./CurrentSampleControl";
 import { numberText, utcTime } from "./format";
+import { inView, type SourceSelection } from "./timelineSelection";
 
-export type SourceSelection =
-  | { kind: "current" | "angle" | "pointing" | "time"; time: number }
-  | { kind: "command" | "event"; time: number; label: string };
+const EMPTY_SELECTION = {
+  current: "No current reading selected.",
+  angle: "No solar-angle reading selected.",
+  command: "No command entry near this time.",
+  event: "No flight event near this time.",
+};
 
-export function inView(time: number, [start, end]: Span) {
-  return start <= time && time < end;
-}
+const MEASUREMENT_GAP = {
+  current: "This time is in a gap in the current readings.",
+  angle: "This time is in a gap in the solar-angle readings.",
+};
 
 function RecordedTimestamp({ time }: { time: number }) {
   const iso = new Date(time).toISOString();
@@ -137,6 +142,9 @@ export function SourceObservations({ document, domain, selection, channelIndex, 
           <p className="mars-cursor-time" aria-live="polite" aria-atomic="true">
             <RecordedTimestamp time={selection.time} />
             {"label" in selection && <> · <code>{selection.label}</code></>}
+            {selection.kind === "time" && <span className="mars-selection-note">
+              {selection.inGap ? MEASUREMENT_GAP[selection.track] : EMPTY_SELECTION[selection.track]}
+            </span>}
           </p>
           {!inView(selection.time, domain) && <p className="mars-note">This source record is outside the visible time range.</p>}
           <Readings document={document} selection={selection} channelIndex={channelIndex} />

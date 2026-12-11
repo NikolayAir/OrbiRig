@@ -5,7 +5,7 @@
   --mars-angle-x: var(--accent);
   --mars-angle-y: var(--positive, var(--heading));
   --mars-angle-z: var(--negative, var(--heading));
-  --mars-rail-label-width: 5rem;
+  --mars-rail-label-width: min(7rem, 36%);
 }
 
 .mars-intro,
@@ -174,6 +174,12 @@
   margin: 0;
 }
 
+.mars-selection-note {
+  display: block;
+  margin-block-start: 0.25em;
+  color: var(--muted);
+}
+
 .mars-legend {
   gap: 0.25rem 0.875rem;
   color: var(--muted);
@@ -219,9 +225,10 @@
   overflow-wrap: normal;
 }
 
-.mars-panel > svg,
-.mars-operations-tracks svg {
+.mars-value-plot > svg,
+.mars-operation-row > svg {
   display: block;
+  box-sizing: border-box;
   width: 100%;
   height: 6rem;
   background: var(--surface);
@@ -229,7 +236,6 @@
   cursor: crosshair;
 }
 
-.mars-panel > svg,
 .mars-panel > .mars-legend {
   width: calc(100% - var(--mars-rail-label-width));
   margin-inline-start: var(--mars-rail-label-width);
@@ -237,6 +243,32 @@
 
 .mars-panel > .mars-legend {
   margin-top: 0.3rem;
+}
+
+.mars-value-plot {
+  display: grid;
+  grid-template-columns: var(--mars-rail-label-width) minmax(0, 1fr);
+}
+
+.mars-y-ticks,
+.mars-x-ticks {
+  position: relative;
+  font-size: 0.77rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.mars-y-ticks {
+  /* Match the drawable area within the SVG border. */
+  margin-block: 1px;
+}
+
+.mars-y-ticks > span {
+  position: absolute;
+  inset-inline-end: 0.35em;
+  max-inline-size: calc(100% - 0.35em);
+  transform: translateY(-50%);
+  overflow-wrap: anywhere;
 }
 
 .mars-penumbra {
@@ -281,35 +313,54 @@
 .mars-angle-2 { --series-colour: var(--mars-angle-y); stroke-dasharray: 8 3; }
 .mars-angle-3 { --series-colour: var(--mars-angle-z); stroke-dasharray: 4 2; }
 
-.mars-operations-tracks {
+.mars-operation-row {
   display: grid;
   grid-template-columns: var(--mars-rail-label-width) minmax(0, 1fr);
+  align-items: center;
+  margin-block-end: 0.125rem;
 }
 
-.mars-operations-tracks svg {
-  height: 3.125rem;
+.mars-operation-row > svg {
+  height: 1.5rem;
 }
 
-.mars-track-labels {
-  display: grid;
-  grid-template-rows: repeat(3, 1fr);
-  height: 3.125rem;
+.mars-track-label {
+  padding-inline-end: 0.25em;
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
 }
 
-.mars-pointing-earth { fill: var(--accent); }
-.mars-pointing-other { fill: var(--muted); }
+.mars-pointing-heading {
+  margin: 0.25em 0;
+  font-size: 0.85rem;
+}
+
+.mars-extra-pointing {
+  margin-block: 0.25rem;
+}
+
+.mars-pointing {
+  fill: var(--accent);
+}
+.mars-pointing-divider {
+  stroke: var(--surface);
+  pointer-events: none;
+}
 .mars-commands { stroke: var(--accent-strong); }
 .mars-events { stroke: var(--muted); }
 
 .mars-x-ticks {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.375rem;
+  width: calc(100% - var(--mars-rail-label-width) - 2px);
+  margin-inline-start: calc(var(--mars-rail-label-width) + 1px);
   margin-top: 0.15rem;
-  font-size: 0.77rem;
-  color: var(--muted);
+  min-block-size: 1.4em;
+}
+
+.mars-x-ticks > time {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
 }
 
 .mars-scrubber {
@@ -555,29 +606,6 @@
 }
 
 @container (max-width: 31rem) {
-  /* All plots share the same horizontal area when rail labels move above it. */
-  .mars-panel > svg,
-  .mars-panel > .mars-legend {
-    width: 100%;
-    margin-inline-start: 0;
-  }
-
-  .mars-operations-tracks {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .mars-track-labels {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.125rem 0.625rem;
-    height: auto;
-    margin-bottom: 0.375rem;
-  }
-
-  .mars-x-ticks {
-    flex-wrap: wrap;
-  }
-
   .mars-scrubber {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -613,6 +641,19 @@
 }
 
 @container (max-width: 16rem) {
+  .mars-operation-row {
+    gap: 0.125rem 0;
+    margin-block-end: 0.375rem;
+  }
+
+  .mars-operation-row > .mars-track-label {
+    grid-column: 1 / -1;
+  }
+
+  .mars-operation-row > svg {
+    grid-column: 2;
+  }
+
   .mars-phase .mars-summary {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -623,8 +664,10 @@
   .mars-penumbra { fill: Canvas; stroke: GrayText; }
   .mars-umbra { fill: Highlight; fill-opacity: 0.25; stroke: Highlight; }
   .mars-gap { fill: Canvas; stroke: CanvasText; stroke-dasharray: 4 3; }
+  .mars-grid { stroke: GrayText; }
   .mars-trace { stroke: CanvasText; }
   .mars-cursor { stroke: LinkText; }
   .mars-commands, .mars-events { stroke: CanvasText; }
   .mars-pointing { fill: CanvasText; }
+  .mars-pointing-divider { stroke: Canvas; }
 }

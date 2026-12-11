@@ -3,6 +3,9 @@ import { wordsSplitAcrossLines } from "./text-layout-support";
 
 const EXAMPLE = "/api/telemetry/mars-express/example";
 const INSPECT = "/api/telemetry/mars-express/inspect";
+const UTC_DAY_MS = Date.parse("2009-04-15T00:00:00Z");
+const FIRST_ECLIPSE_START_MS = Date.parse("2009-04-15T00:32:57Z");
+const FIRST_ECLIPSE_SPAN_MS = 3_604_000;
 
 async function openCase(page: Page) {
   await page.goto("/");
@@ -21,16 +24,106 @@ async function downloadBytes(download: Download) {
   return Buffer.concat(parts);
 }
 
+async function selectPlotTime(page: Page, plot: Locator, fraction: number, input: "mouse" | "touch" = "mouse") {
+  await plot.scrollIntoViewIfNeeded();
+  const { x, y, width } = await plot.evaluate((element, fraction) => {
+    const svg = element as SVGSVGElement;
+    const { width, height } = svg.viewBox.baseVal;
+    const matrix = svg.getScreenCTM()!;
+    const point = new DOMPoint(fraction * width, height / 2).matrixTransform(matrix);
+    return { x: point.x, y: point.y, width: Math.hypot(matrix.a, matrix.b) * width };
+  }, fraction);
+  if (input === "touch") await page.touchscreen.tap(x, y);
+  else await page.mouse.click(x, y);
+  return width;
+}
+
 async function expectRevealedSource(panel: Locator, timestamp: string) {
   const source = panel.getByRole("region", { name: "Source records" });
   const heading = source.getByRole("heading", { name: "Source records", exact: true });
   await expect(heading).toBeFocused();
   await expect(heading).toBeInViewport({ ratio: 1 });
-  await expect(source.getByText(timestamp, { exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(source.locator(".mars-cursor-time").getByText(timestamp, { exact: true })).toBeInViewport({ ratio: 1 });
   const controls = panel.getByRole("group", { name: "Current sample controls" });
   await expect(controls.getByRole("button", { name: "Previous current sample" })).toBeInViewport({ ratio: 1 });
   await expect(controls.getByRole("button", { name: "Next current sample" })).toBeInViewport({ ratio: 1 });
 }
+
+test("keeps a selected time in empty track space and in a recorded current gap", async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 900 });
+  const { panel } = await openCase(page);
+  const source = panel.getByRole("region", { name: "Source records" });
+  const timestamp = source.locator(".mars-cursor-time time");
+  const commands = panel.getByRole("img", { name: "Command entries" });
+  const current = panel.getByRole("img", { name: "NPWD2372 current chart in amperes" });
+  const noCommand = source.getByText("No command entry near this time.");
+  async function expectSelectedTime(time: number, millisecondsPerPixel: number) {
+    const raw = await timestamp.getAttribute("datetime");
+    // Pointer coordinates can round to a CSS pixel. A snapped record has its own exact time.
+    expect(Math.abs(Date.parse(raw!) - time)).toBeLessThanOrEqual(millisecondsPerPixel + 1);
+  }
+
+  const daySpan = 86_400_000;
+  for (const offset of [17.5 * 3_600_000, (18 * 3600 + 43 * 60 + 30) * 1000]) {
+    const width = await selectPlotTime(page, commands, offset / daySpan);
+    await expect(noCommand).toBeVisible();
+    await expectSelectedTime(UTC_DAY_MS + offset, daySpan / width);
+  }
+
+  const gap = 120_000;
+  const width = await selectPlotTime(page, current, gap / daySpan);
+  await expect(source.getByText("This time is in a gap in the current readings.")).toBeVisible();
+  await expect(source.getByText("NPWD2372 measured current")).toHaveCount(0);
+  await expectSelectedTime(UTC_DAY_MS + gap, daySpan / width);
+  await panel.getByRole("button", { name: "Next current sample" }).press("Enter");
+  await expect(timestamp).toHaveAttribute("datetime", "2009-04-15T00:04:24.438Z");
+  await selectPlotTime(page, current, gap / daySpan);
+  await panel.getByRole("button", { name: "Previous current sample" }).press("Enter");
+  await expect(timestamp).toHaveAttribute("datetime", "2009-04-15T00:00:08.454Z");
+
+  await panel.getByRole("button", { name: /^Eclipse 1/ }).click();
+  const entry = Date.parse("2009-04-15T00:49:37Z");
+  await selectPlotTime(page, commands, (entry + 2_000 - FIRST_ECLIPSE_START_MS) / FIRST_ECLIPSE_SPAN_MS);
+  await expect(timestamp).toHaveAttribute("datetime", "2009-04-15T00:49:37.000Z");
+  await expect(source.getByText("ATTTF310A", { exact: true })).toBeVisible();
+  const between = entry + 35_000;
+  const eclipseWidth = await selectPlotTime(page, commands, (between - FIRST_ECLIPSE_START_MS) / FIRST_ECLIPSE_SPAN_MS);
+  await expect(noCommand).toBeVisible();
+  await expectSelectedTime(between, FIRST_ECLIPSE_SPAN_MS / eclipseWidth);
+});
+
+test.describe("touch operation tracks", () => {
+  test.use({ hasTouch: true });
+
+  test("selects visible operation marks on narrow full-day tracks", async ({ page }) => {
+    const { panel } = await openCase(page);
+    const source = panel.getByRole("region", { name: "Source records" });
+    const timestamp = source.locator(".mars-cursor-time time");
+    const commands = panel.getByRole("img", { name: "Command entries" });
+    const events = panel.getByRole("img", { name: "Flight events" });
+    const daySpan = 86_400_000;
+    await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+    await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+
+    for (const width of [320, 393]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const [plot, time, label] of [
+        [commands, "2009-04-15T18:45:47.000Z", "MAPO.0000006784"],
+        [events, "2009-04-15T16:07:57.000Z", "4000_KM_ASCEND"],
+      ] as const) {
+        await selectPlotTime(page, plot, (Date.parse(time) - UTC_DAY_MS) / daySpan, "touch");
+        await expect(timestamp).toHaveAttribute("datetime", time);
+        await expect(source.locator(".mars-cursor-time").getByText(label, { exact: true })).toBeVisible();
+      }
+
+      const empty = 17.5 * 3_600_000;
+      const plotWidth = await selectPlotTime(page, commands, empty / daySpan, "touch");
+      await expect(source.getByText("No command entry near this time.")).toBeVisible();
+      const selected = Date.parse((await timestamp.getAttribute("datetime"))!);
+      expect(Math.abs(selected - UTC_DAY_MS - empty)).toBeLessThanOrEqual(daySpan / plotWidth + 1);
+    }
+  });
+});
 
 test("compares the four recorded eclipses and reopens the downloaded investigation", async ({ page }) => {
   const { panel, example } = await openCase(page);
@@ -77,6 +170,193 @@ test("compares the four recorded eclipses and reopens the downloaded investigati
   expect((await (await inspected).body()).equals(evidence)).toBe(true);
   await expect(shadow.getByText("0.1855 A", { exact: true })).toBeVisible();
   await expect(channel).toHaveValue("2");
+});
+
+test("keeps simultaneous pointing intervals and track labels distinct", async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 900 });
+  const { panel } = await openCase(page);
+  const source = panel.getByRole("region", { name: "Source records" });
+  const earth = panel.getByRole("img", { name: "EARTH pointing intervals" });
+  const radio = panel.getByRole("img", { name: "RADIO_SCIENCE pointing intervals" });
+  async function covers(plot: Locator, fraction: number) {
+    return plot.evaluate((element, fraction) => {
+      const x = fraction * (element as SVGSVGElement).viewBox.baseVal.width;
+      return [...element.querySelectorAll<SVGRectElement>(".mars-pointing")]
+        .some(rect => rect.x.baseVal.value <= x && x < rect.x.baseVal.value + rect.width.baseVal.value);
+    }, fraction);
+  }
+  expect(await covers(earth, 4 / 24)).toBe(true);
+  expect(await covers(radio, 4 / 24)).toBe(true);
+  const [earthBox, radioBox] = await Promise.all([earth.boundingBox(), radio.boundingBox()]);
+  expect(earthBox!.y + earthBox!.height).toBeLessThanOrEqual(radioBox!.y);
+  await selectPlotTime(page, radio, 4 / 24);
+  const pointing = source.getByText("Pointing at selected time").locator("xpath=following-sibling::dd[1]");
+  await expect(pointing.getByText(/^EARTH ·/)).toContainText("02:50:48.000 UTC to 2009-04-15 07:25:11.000 UTC");
+  await expect(pointing.getByText(/^RADIO_SCIENCE ·/)).toContainText("03:52:48.000 UTC to 2009-04-15 07:10:11.000 UTC");
+  await expect(pointing.getByRole("listitem")).toHaveCount(2);
+
+  await panel.getByRole("button", { name: /^Eclipse 1/ }).click();
+  const slew = panel.getByRole("img", { name: "SLEW pointing intervals" });
+  const nadir = panel.getByRole("img", { name: "NADIR pointing intervals" });
+  const boundary = (Date.parse("2009-04-15T00:44:28Z") - FIRST_ECLIPSE_START_MS) / FIRST_ECLIPSE_SPAN_MS;
+  expect(await covers(slew, boundary - 0.0001)).toBe(true);
+  expect(await covers(nadir, boundary - 0.0001)).toBe(false);
+  expect(await covers(slew, boundary + 0.0001)).toBe(false);
+  expect(await covers(nadir, boundary + 0.0001)).toBe(true);
+  await source.getByText("Pointing, commands and flight events", { exact: true }).press("Enter");
+  await source.getByRole("button", { name: /^NADIR · 2009-04-15 00:44:28\.000 UTC/ }).press("Enter");
+  await expectRevealedSource(panel, "2009-04-15 00:44:28.000 UTC");
+  await expect(pointing.getByText(/^NADIR ·/)).toBeVisible();
+  await expect(pointing.getByText(/^SLEW ·/)).toHaveCount(0);
+
+  await page.getByRole("combobox", { name: "Color theme" }).selectOption("night");
+  await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+  await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+  const current = panel.getByRole("img", { name: "NPWD2372 current chart in amperes" });
+  for (const width of [768, 393, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const alignedWidth = (await current.boundingBox())!.width;
+    for (const [label, chart] of [
+      ["SLEW", slew], ["NADIR", nadir],
+      ["Commands", panel.getByRole("img", { name: "Command entries" })],
+      ["Events", panel.getByRole("img", { name: "Flight events" })],
+    ] as const) {
+      const rowLabel = chart.locator("..").locator(".mars-track-label");
+      await expect(rowLabel).toHaveText(label);
+      expect(await rowLabel.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+      const boxes = await chart.evaluate(svg => {
+        const label = svg.previousElementSibling!.getBoundingClientRect();
+        const plot = svg.getBoundingClientRect();
+        return { labelRight: label.right, plotLeft: plot.left, labelMiddle: label.y + label.height / 2,
+          plotMiddle: plot.y + plot.height / 2, labelBottom: label.bottom, plotTop: plot.top, width: plot.width };
+      });
+      if (boxes.labelBottom <= boxes.plotTop) {
+        expect(boxes.plotTop - boxes.labelBottom).toBeLessThan(12);
+      } else {
+        expect(boxes.labelRight).toBeCloseTo(boxes.plotLeft, 0);
+        expect(boxes.labelMiddle).toBeCloseTo(boxes.plotMiddle, 0);
+      }
+      if (width === 320) expect(boxes.labelBottom).toBeLessThanOrEqual(boxes.plotTop);
+      expect(boxes.width).toBeCloseTo(alignedWidth, 0);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+
+  await panel.getByRole("button", { name: "Full day" }).click();
+  for (const label of ["RADIO_SCIENCE", "ACROSS_TRACK"]) {
+    const plot = panel.getByRole("img", { name: label + " pointing intervals" });
+    const rowLabel = plot.locator("..").locator(".mars-track-label");
+    await expect(rowLabel).toHaveText(label);
+    expect(await rowLabel.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+  }
+});
+
+test.describe("compressed pointing tracks", () => {
+  test.use({ viewport: { width: 320, height: 900 }, deviceScaleFactor: 2 });
+
+  test("paints a short isolated pointing interval in the full-day view", async ({ page }) => {
+    const { panel } = await openCase(page);
+    const track = panel.getByRole("img", { name: "SLEW pointing intervals" });
+    const shortSlew = track.locator("rect.mars-pointing")
+      .filter({ hasText: "22:07:02.000 UTC to 2009-04-15 22:09:36.000 UTC" });
+    const { dayFraction, widthPx } = await shortSlew.evaluate(element => {
+      const rect = element as SVGRectElement;
+      const width = rect.width.baseVal.value;
+      const matrix = rect.getScreenCTM()!;
+      return { dayFraction: width / rect.ownerSVGElement!.viewBox.baseVal.width,
+        widthPx: width * Math.hypot(matrix.a, matrix.b) };
+    });
+    expect(dayFraction).toBeCloseTo(154 / 86_400, 6);
+    expect(widthPx).toBeLessThan(1);
+
+    const painted = await track.screenshot({ animations: "disabled" });
+    // The fill must contribute pixels even though the rectangle's geometry is subpixel.
+    await shortSlew.evaluate(element => (element as SVGRectElement).style.setProperty("fill", "none"));
+    const withoutFill = await track.screenshot({ animations: "disabled" });
+    expect(painted.equals(withoutFill), "the SLEW fill contributes pixels to the track").toBe(false);
+  });
+});
+
+test("aligns UTC and value ticks without clipping at narrow widths", async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 900 });
+  const { panel } = await openCase(page);
+  await panel.getByRole("button", { name: /^Eclipse 1/ }).click();
+  const timeline = panel.getByRole("group", { name: "Synchronised timeline in UTC" });
+  const times = timeline.locator(".mars-x-ticks > time");
+  await expect(times).toHaveText(["00:45", "01:00", "01:15", "01:30"]);
+  await expect(timeline.getByText("00:32:57–01:33:01 UTC")).toBeVisible();
+  const atOne = Date.parse("2009-04-15T01:00:00Z");
+  const events = timeline.getByRole("img", { name: "Flight events" });
+  await selectPlotTime(page, events, (atOne - FIRST_ECLIPSE_START_MS) / FIRST_ECLIPSE_SPAN_MS);
+  await expect(panel.getByText("No flight event near this time.")).toBeVisible();
+  const lineOffset = await events.evaluate(element => {
+    const cursor = element.querySelector<SVGLineElement>(".mars-cursor")!;
+    const tick = element.querySelectorAll<SVGLineElement>(".mars-time-grid")[1];
+    return Math.abs(cursor.x1.baseVal.value - tick.x1.baseVal.value) * element.getBoundingClientRect().width / 800;
+  });
+  expect(lineOffset).toBeLessThan(1.1);
+
+  const issues = () => timeline.evaluate((root, { start, span }) => {
+    const axis = root.querySelector(".mars-x-ticks")!.getBoundingClientRect();
+    const labels = [...root.querySelectorAll<HTMLTimeElement>(".mars-x-ticks > time")];
+    const plots = [...root.querySelectorAll<SVGSVGElement>('svg[role="img"]')];
+    const problems: string[] = [];
+    if (!labels.length) problems.push("Missing UTC labels");
+    let previousLabelRight = axis.left;
+    for (const [index, label] of labels.entries()) {
+      const bounds = label.getBoundingClientRect();
+      const centre = bounds.left + bounds.width / 2;
+      if (bounds.left < previousLabelRight - 0.1 || bounds.right > axis.right + 0.1) problems.push("UTC labels overlap");
+      previousLabelRight = bounds.right;
+      const time = Date.parse(label.dateTime);
+      if (new Date(time).toISOString().slice(11, 16) !== label.textContent) problems.push("Incorrect UTC label");
+      for (const plot of plots) {
+        const transform = plot.getScreenCTM()!;
+        const x = (time - start) / span * plot.viewBox.baseVal.width;
+        const expected = new DOMPoint(x, 0).matrixTransform(transform).x;
+        const grid = plot.querySelectorAll<SVGLineElement>(".mars-time-grid")[index];
+        if (Math.abs(centre - expected) > 1 || !grid || Math.abs(grid.x1.baseVal.value - x) > 0.01) {
+          problems.push("UTC tick is offset from the plot");
+        }
+      }
+    }
+
+    for (const chart of root.querySelectorAll(".mars-value-plot")) {
+      const svg = chart.querySelector("svg")!;
+      const rail = chart.querySelector(".mars-y-ticks")!.getBoundingClientRect();
+      const grid = svg.querySelectorAll<SVGLineElement>(".mars-value-grid");
+      const values = [...chart.querySelectorAll(".mars-y-ticks > span")];
+      if (values.length !== 3 || grid.length !== 3) problems.push("Missing value labels");
+      for (const [index, value] of values.entries()) {
+        const bounds = value.getBoundingClientRect();
+        const y = new DOMPoint(0, grid[index].y1.baseVal.value).matrixTransform(svg.getScreenCTM()!).y;
+        if (bounds.left < rail.left - 0.1 || Math.abs(bounds.y + bounds.height / 2 - y) > 1) {
+          problems.push("Value label is clipped or offset");
+        }
+      }
+    }
+    return problems;
+  }, { start: FIRST_ECLIPSE_START_MS, span: FIRST_ECLIPSE_SPAN_MS });
+
+  const theme = page.getByRole("combobox", { name: "Color theme" });
+  const text = page.getByRole("combobox", { name: "Text size" });
+  for (const enlarged of [false, true]) {
+    if (enlarged) {
+      await text.selectOption("large");
+      await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+    } else await text.selectOption("medium");
+    for (const appearance of ["day", "night"]) {
+      await theme.selectOption(appearance);
+      for (const width of [1512, 768, 393, 320]) {
+        await test.step(`${width} px in ${appearance} with ${enlarged ? 200 : 100}% text`, async () => {
+          await page.setViewportSize({ width, height: 900 });
+          if (width === 320 && enlarged) await expect(times).toHaveCount(1);
+          await expect.poll(issues).toEqual([]);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        });
+      }
+    }
+  }
 });
 
 function comparisonValuesSplitAcrossLines(cells: Element[]) {
@@ -239,7 +519,7 @@ test("follows eclipse markers and geometry findings to their source records", as
   const { panel } = await openCase(page);
   const timeline = panel.getByRole("group", { name: "Synchronised timeline in UTC" });
   const plots = timeline.getByRole("img");
-  await expect(plots).toHaveCount(3);
+  await expect(plots).toHaveCount(11);
   const source = panel.getByRole("region", { name: "Source records" });
   const heading = source.getByRole("heading", { name: "Source records", exact: true });
   await expect(source.getByText("2009-04-15 00:00:08.454 UTC", { exact: true })).toBeVisible();

@@ -246,10 +246,14 @@ export function TelemetryHelpContent() {
           {" "}or select one eclipse to see its phase boundaries, plots and current statistics.
         </li>
         <li>
-          Select a time in a plot to inspect source records in UTC. Use <strong>Previous</strong>, <strong>Next</strong>
-          {" "}or the <strong>Current sample</strong> slider's arrow keys to step through adjacent current readings.
-          Choose a phase boundary or <strong>Show supporting angles</strong> to reach the original record.
+          Select a time in a plot to inspect source records in UTC. Choose a command or event mark to see its
+          recorded timestamp. In a measurement gap or an empty part of the plot, the cursor keeps the time you chose.
+          {" "}Use <strong>Previous</strong>, <strong>Next</strong>
+          {" "}or the <strong>Current sample</strong> slider's arrow keys to step through adjacent current samples.
+          A sample may have no reading for the selected channel. Choose a phase boundary
+          or <strong>Show supporting angles</strong> to reach the original record.
           {" "}On a short screen, the step buttons stay in view when they fit above the timestamp.
+          {" "}Select a time on a pointing track to see all intervals that cover it.
         </li>
         <li>
           Choose <strong>Download JSON</strong> to save the investigation with its observations and results.
