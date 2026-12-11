@@ -241,6 +241,14 @@ test("keeps simultaneous pointing intervals and track labels distinct", async ({
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   }
+
+  await panel.getByRole("button", { name: "Full day" }).click();
+  for (const label of ["RADIO_SCIENCE", "ACROSS_TRACK"]) {
+    const plot = panel.getByRole("img", { name: label + " pointing intervals" });
+    const rowLabel = plot.locator("..").locator(".mars-track-label");
+    await expect(rowLabel).toHaveText(label);
+    expect(await rowLabel.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+  }
 });
 
 test("aligns UTC and value ticks without clipping at narrow widths", async ({ page }) => {

@@ -1,4 +1,4 @@
-import { type MouseEvent, type ReactNode, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, type MouseEvent, type ReactNode, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { Eclipse, Investigation, Pointing, Sample, Span } from "./api";
 import { utcTimestamp } from "./format";
@@ -176,9 +176,13 @@ export function TelemetryPlots({ investigation, domain, channelIndex, cursorTime
   function operationRow({ track, label, name, marks, key = track }: {
     track: OperationTrack; label: string; name: string; marks: ReactNode; key?: string;
   }) {
+    const [firstPart, ...nameParts] = label.split("_");
     return (
       <div className="mars-operation-row" key={key}>
-        <span className="mars-track-label" aria-hidden="true">{label}</span>
+        <span className="mars-track-label" aria-hidden="true">
+          {firstPart}
+          {nameParts.map((part, index) => <Fragment key={index}>_<wbr />{part}</Fragment>)}
+        </span>
         <svg viewBox={`0 0 ${WIDTH} ${OPERATION_HEIGHT}`} preserveAspectRatio="none"
           role="img" aria-label={name} onClick={event => seek(event, track)}>
           {eclipses.flatMap(eclipse => eclipseBands(eclipse, OPERATION_HEIGHT))}
