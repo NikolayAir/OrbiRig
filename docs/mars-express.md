@@ -65,10 +65,13 @@ body in source order. A full-shadow interval must fit inside the partial
 shadow of the same body. An incomplete pair leaves insufficient context.
 Repeated starts and contradictory boundaries are reported as inconsistencies.
 
-On this date, LTDATA records 40 minutes 4 seconds, which matches the first
-penumbra in EVTF. Together the four penumbrae cover 159 minutes 16 seconds.
-The analysis reports the two values separately and uses the EVTF boundaries
-to place the current readings.
+ESA describes the LTDATA eclipse duration as a daily total in the
+[dataset field guide](https://kelvins.esa.int/mars-express-power-challenge/data/#context-data).
+On 15 April 2009, LTDATA records 40 minutes 4 seconds. The four complete Mars
+penumbrae in EVTF total 159 minutes 16 seconds within the UTC day. The first
+EVTF interval has the same duration as the LTDATA value. The reason for the
+difference between the daily values is unknown. The analysis reports them
+separately and uses the EVTF boundaries to place the current readings.
 
 ### Compare current readings
 

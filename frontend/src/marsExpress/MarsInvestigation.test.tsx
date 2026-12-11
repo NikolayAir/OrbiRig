@@ -87,10 +87,14 @@ afterEach(() => {
 });
 
 describe("MarsInvestigation", () => {
-  it("compares the LTDATA eclipse duration with single EVTF penumbrae", async () => {
-    await openCase();
+  it("reports the two daily durations using the EVTF total clipped by Python", async () => {
+    const example = investigation(true);
+    // Two minutes of the first penumbra fall before the UTC day.
+    example.results.eclipses[0].penumbra_ms = [DAY_MS - 120_000, DAY_MS + 2_284_000];
+    example.results.daily_eclipse_context.evtf_mars_penumbra_ms_in_day = 4_678_000;
+    await openCase(example);
     expect(screen.getByText(
-      "LTDATA lists 40.067 min for one eclipse. The Mars penumbrae in EVTF last 40.067 and 39.9 min.",
+      "LTDATA reports a daily eclipse duration of 40 min 4 s. Complete Mars penumbra intervals in EVTF total 77 min 58 s within the UTC day.",
     )).toBeTruthy();
     expect(screen.queryByText(/differ from the bundled ESA excerpt/)).toBeNull();
   });
@@ -180,7 +184,7 @@ describe("MarsInvestigation", () => {
           status: "insufficient", paired_phases: 0,
           issues: [{ status: "insufficient", code: "ending_boundary_missing", marker_indices: [0] }],
         },
-        daily_eclipse_context: { ...example.results.daily_eclipse_context, evtf_mars_penumbra_ms_in_day: 0 },
+        daily_eclipse_context: { ltdata_minutes: null, evtf_mars_penumbra_ms_in_day: 0 },
       },
     };
     vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(JSON.stringify(incomplete))));
@@ -191,7 +195,9 @@ describe("MarsInvestigation", () => {
 
     await screen.findByText("Investigation evidence rechecked.");
     fireEvent.click(screen.getByText("Source and licence", { exact: true }));
-    expect(screen.getByText(/No complete Mars penumbra interval is available in EVTF for this day\./)).toBeVisible();
+    expect(screen.getByText(
+      "No LTDATA eclipse duration is available for this day. No complete Mars penumbra interval is available in EVTF for this day.",
+    )).toBeVisible();
   });
 
   it("lists each full-shadow interval separately", async () => {
