@@ -6,7 +6,8 @@ export type TimelineTrack = MeasurementTrack | EventTrack | "pointing";
 export type SourceSelection =
   | { kind: MeasurementTrack | "pointing"; time: number }
   | { kind: EventTrack; time: number; label: string }
-  | { kind: "time"; time: number; track: MeasurementTrack | EventTrack; inGap?: boolean };
+  | { kind: "time"; time: number; track: MeasurementTrack; inGap: true }
+  | { kind: "time"; time: number; track: MeasurementTrack | EventTrack; inGap?: false };
 
 export function inView(time: number, [start, end]: Span) {
   return start <= time && time < end;
@@ -41,7 +42,7 @@ export function pickPlotTime(
 
   const gaps = track === "current" ? coverage.current_gaps_ms : coverage.angle_gaps_ms;
   // The two samples bounding a reported gap are outside its open interior.
-  if (gaps.some(([start, end]) => start < time && time < end)) return { ...selectedTime, inGap: true };
+  if (gaps.some(([start, end]) => start < time && time < end)) return { kind: "time", track, time, inGap: true };
   const row = nearestRow(track === "current" ? snapshot.currents : snapshot.angles, time, domain, toleranceMs);
   // A row with a missing value still owns its time. Skipping it here could
   // select a reading on the other side of the break in the plotted trace.

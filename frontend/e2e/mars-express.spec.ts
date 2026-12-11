@@ -72,7 +72,7 @@ test("keeps a selected time in empty track space and in a recorded current gap",
 
   const gap = 120_000;
   const width = await selectPlotTime(page, current, gap / daySpan);
-  await expect(source.getByText("This time is in a recorded measurement gap.")).toBeVisible();
+  await expect(source.getByText("This time is in a gap in the current readings.")).toBeVisible();
   await expect(source.getByText("NPWD2372 measured current")).toHaveCount(0);
   await expectSelectedTime(UTC_DAY_MS + gap, daySpan / width);
   await panel.getByRole("button", { name: "Next current sample" }).press("Enter");

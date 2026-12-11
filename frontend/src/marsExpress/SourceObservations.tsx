@@ -12,6 +12,11 @@ const EMPTY_SELECTION = {
   event: "No flight event near this time.",
 };
 
+const MEASUREMENT_GAP = {
+  current: "This time is in a gap in the current readings.",
+  angle: "This time is in a gap in the solar-angle readings.",
+};
+
 function RecordedTimestamp({ time }: { time: number }) {
   const iso = new Date(time).toISOString();
   return (
@@ -138,7 +143,7 @@ export function SourceObservations({ document, domain, selection, channelIndex, 
             <RecordedTimestamp time={selection.time} />
             {"label" in selection && <> · <code>{selection.label}</code></>}
             {selection.kind === "time" && <span className="mars-selection-note">
-              {selection.inGap ? "This time is in a recorded measurement gap." : EMPTY_SELECTION[selection.track]}
+              {selection.inGap ? MEASUREMENT_GAP[selection.track] : EMPTY_SELECTION[selection.track]}
             </span>}
           </p>
           {!inView(selection.time, domain) && <p className="mars-note">This source record is outside the visible time range.</p>}

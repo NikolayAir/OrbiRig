@@ -1,8 +1,9 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { Pointing, Sample } from "./api";
+import { openInvestigation, type Pointing, type Sample } from "./api";
 import { MarsInvestigation } from "./MarsInvestigation";
+import { SourceObservations } from "./SourceObservations";
 
 const DAY_MS = 1_239_753_600_000;
 const MINUTE_MS = 60_000;
@@ -87,6 +88,23 @@ afterEach(() => {
 });
 
 describe("MarsInvestigation", () => {
+  it.each([
+    ["current", "This time is in a gap in the current readings."],
+    ["angle", "This time is in a gap in the solar-angle readings."],
+  ] as const)("names the %s series when the selected time is in a gap", async (track, message) => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>(
+      async () => new Response(JSON.stringify(investigation(true))),
+    ));
+    const { document } = await openInvestigation(new AbortController().signal);
+    render(<SourceObservations document={document} domain={document.snapshot.window_ms}
+      selection={{ kind: "time", track, time: DAY_MS + 120_000, inGap: true }}
+      channelIndex={0} currents={[]} headingRef={null} onSelect={vi.fn()} />);
+
+    const source = screen.getByRole("region", { name: "Source records" });
+    expect(within(source).getByText(message, { exact: true })).toBeVisible();
+    expect(within(source).getByText("00:02:00", { exact: false })).toBeVisible();
+  });
+
   it("reports the two daily durations using the EVTF total clipped by Python", async () => {
     const example = investigation(true);
     // Two minutes of the first penumbra fall before the UTC day.
