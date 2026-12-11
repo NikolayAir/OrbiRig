@@ -31,7 +31,9 @@ function PhaseDetails({ eclipse, channel }: { eclipse: Eclipse; channel: string 
                 ))}
               </ul>
             )}
-            <p><strong>{stats.count} samples</strong>{coverage === "partial" && " · partial coverage"}</p>
+            <p><strong>{numberText(stats.count)} {stats.count === 1 ? "sample" : "samples"}</strong>
+              {coverage === "partial" && " · partial coverage"}
+              {coverage === "unavailable" && " · no coverage"}</p>
             {stats.count > 0 ? <dl className="mars-summary">
               <dt>Mean</dt><dd>{numberText(stats.mean_a)} A</dd>
               <dt>Median</dt><dd>{numberText(stats.median_a)} A</dd>
@@ -51,13 +53,39 @@ function durationText(minutes: number) {
   return Math.floor(milliseconds / 60_000) + " min " + numberText(milliseconds % 60_000 / 1000, 3) + " s";
 }
 
-function eclipseDurationNote(daily: Investigation["results"]["daily_eclipse_context"]) {
+function DailyEclipseDurations({ daily }: { daily: Investigation["results"]["daily_eclipse_context"] }) {
   const { ltdata_minutes: minutes, evtf_mars_penumbra_ms_in_day: penumbra } = daily;
-  const ltdata = minutes === null ? "No LTDATA eclipse duration is available for this day."
-    : "LTDATA reports a daily eclipse duration of " + durationText(minutes) + ".";
-  const evtf = penumbra === 0 ? "No complete Mars penumbra interval is available in EVTF for this day."
-    : "Complete Mars penumbra intervals in EVTF total " + durationText(penumbra / 60_000) + " within the UTC day.";
-  return ltdata + " " + evtf;
+  const differs = minutes !== null && penumbra > 0 && Math.round(minutes * 60_000) !== penumbra;
+  return (
+    <>
+      <dl className="mars-duration-values">
+        <div><dt>LTDATA daily eclipse duration</dt><dd>{minutes === null ? "Unavailable" : durationText(minutes)}</dd></div>
+        <div><dt>EVTF Mars penumbra total</dt><dd>{penumbra === 0 ? "No complete interval in this day"
+          : durationText(penumbra / 60_000)}</dd></div>
+      </dl>
+      <p className="mars-note">LTDATA gives the archive's daily figure. The EVTF total sums the portions of complete Mars
+        {" "}penumbra intervals within the UTC day.
+        {differs && " The reason the two values differ is unknown."}</p>
+    </>
+  );
+}
+
+function ObservationGuide() {
+  return (
+    <details className="mars-observation-guide">
+      <summary>What the observations show</summary>
+      <dl className="mars-summary">
+        <dt>Thermal current</dt><dd>The electrical current in a spacecraft thermal power line, measured in amperes (A).</dd>
+        <dt>Eclipse phases</dt><dd>In penumbra, Mars partly blocks sunlight. In umbra, Mars blocks it completely.</dd>
+        <dt>Solar aspect angles</dt><dd>Angles, in degrees, between the direction to the Sun and the solar panel normal
+          {" "}(perpendicular to the panel) or each spacecraft axis (X, Y and Z).</dd>
+        <dt>Recorded operations</dt><dd>Pointing intervals, command entries and flight events give context for the readings.
+          {" "}Determining why a current changed requires more evidence.</dd>
+      </dl>
+      <p className="mars-note">Recorded data checks describe the internal consistency of eclipse events and spacecraft-axis
+        {" "}angles. OrbiRig's verification workflows use requirements for simplified spacecraft scenarios.</p>
+    </details>
+  );
 }
 
 function SourceDetails({ document }: { document: Investigation }) {
@@ -67,6 +95,7 @@ function SourceDetails({ document }: { document: Investigation }) {
   return (
     <details className="mars-provenance">
       <summary>Source and licence</summary>
+      <DailyEclipseDurations daily={daily} />
       <p>{source.attribution}. {source.changes}</p>
       <dl className="mars-summary">
         <dt>Snapshot SHA-256</dt><dd><code>{checksum}</code></dd>
@@ -76,7 +105,6 @@ function SourceDetails({ document }: { document: Investigation }) {
         <dt>Archive SHA-256</dt><dd><code>{source.archive.sha256}</code></dd>
       </dl>
       <ul className="mars-files">{Object.values(source.members).map(file => <li key={file}><code>{file}</code></li>)}</ul>
-      <p className="mars-note">{eclipseDurationNote(daily)}</p>
     </details>
   );
 }
@@ -85,6 +113,7 @@ function CaseHeader({ document, channelIndex, onChannelChange }: {
   document: Investigation; channelIndex: number; onChannelChange: (index: number) => void;
 }) {
   const { snapshot } = document;
+  const eclipseCount = document.results.eclipses.length;
   const channelId = useId();
   return (
     <>
@@ -93,6 +122,8 @@ function CaseHeader({ document, channelIndex, onChannelChange }: {
           <h3>{dateLabel(snapshot.window_ms[0])} UTC</h3>
           <p><DocLink href={"https://doi.org/" + snapshot.source.doi}>{snapshot.source.dataset}</DocLink>
             {" · Version " + snapshot.source.version} · <DocLink href={snapshot.source.licence}>CC BY 4.0</DocLink></p>
+          {eclipseCount > 0 && <p className="mars-eclipse-count">
+            {numberText(eclipseCount)} complete Mars {eclipseCount === 1 ? "eclipse" : "eclipses"}</p>}
         </div>
         <div className="mars-channel">
           <label htmlFor={channelId}>Thermal current channel</label>
@@ -218,6 +249,7 @@ export function InvestigationResult({ document }: { document: Investigation }) {
         </div>}
       </div>
       <DataCheckSummary results={document.results} headingId={checksHeadingId} />
+      <ObservationGuide />
       <section className="mars-section">
         <h4>{eclipse ? "Selected eclipse" : "Compare eclipses"} · {channel}</h4>
         {eclipse ? (

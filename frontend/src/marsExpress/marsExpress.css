@@ -104,6 +104,12 @@
   overflow-wrap: anywhere;
 }
 
+.mars-case-header .mars-eclipse-count {
+  margin-block-start: 0.25rem;
+  font-weight: 650;
+  color: var(--heading);
+}
+
 .mars-channel {
   min-width: min(100%, 11rem);
   max-width: 100%;
@@ -220,6 +226,36 @@
 
 .mars-full-day-timeline > .mars-source-records {
   margin-block-end: 0.75rem;
+}
+
+.mars-observation-guide > summary,
+.mars-provenance > summary,
+.mars-observations > details > summary {
+  box-sizing: border-box;
+  min-block-size: var(--touch-target);
+  align-content: center;
+}
+
+.mars-observation-guide > summary {
+  color: var(--accent-strong);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.mars-duration-values {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.5rem 1rem;
+  margin-block: 0.5rem 0;
+}
+
+.mars-duration-values dt {
+  color: var(--muted);
+}
+
+.mars-duration-values dd {
+  margin: 0;
+  font-weight: 650;
 }
 
 .mars-plots {
@@ -590,6 +626,7 @@
 .mars-check-summary a:focus-visible,
 .mars-eclipse-links a:focus-visible,
 .mars-full-day-timeline summary:focus-visible,
+.mars-observation-guide summary:focus-visible,
 .mars-jump-target:focus,
 .mars-observations h4:focus,
 .mars-checks h5:focus,
@@ -763,6 +800,7 @@
   }
 
   .mars-observations .mars-summary,
+  .mars-observation-guide .mars-summary,
   .mars-provenance .mars-summary {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -73,7 +73,7 @@ export function MarsInvestigation({ active }: { active: boolean }) {
       aria-labelledby={titleId} hidden={!active}>
       {active && <>
         <div className="workflow-heading"><h2 id={titleId}>Telemetry investigation</h2></div>
-        <p className="mars-intro">Compare measured thermal currents, solar angles and operations during four recorded Mars Express eclipses.</p>
+        <p className="mars-intro">Compare archived Mars Express current readings around eclipses and inspect the records behind the data checks.</p>
         <div className="form-actions mars-open-controls">
           <button type="button" className="primary-action" ref={openCase} aria-disabled={busy || reading || undefined}
             onClick={() => {

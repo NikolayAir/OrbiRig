@@ -116,9 +116,12 @@ describe("MarsInvestigation", () => {
     example.results.eclipses[0].penumbra_ms = [DAY_MS - 120_000, DAY_MS + 2_284_000];
     example.results.daily_eclipse_context.evtf_mars_penumbra_ms_in_day = 4_678_000;
     await openCase(example);
-    expect(screen.getByText(
-      "LTDATA reports a daily eclipse duration of 40 min 4 s. Complete Mars penumbra intervals in EVTF total 77 min 58 s within the UTC day.",
-    )).toBeTruthy();
+    const provenance = screen.getByText("Source and licence", { exact: true });
+    fireEvent.click(provenance);
+    const details = within(provenance.closest("details")!);
+    expect(details.getByText("LTDATA daily eclipse duration").nextElementSibling).toHaveTextContent("40 min 4 s");
+    expect(details.getByText("EVTF Mars penumbra total").nextElementSibling).toHaveTextContent("77 min 58 s");
+    expect(details.getByText(/The reason the two values differ is unknown/)).toBeVisible();
     expect(screen.queryByText(/differ from the bundled ESA excerpt/)).toBeNull();
   });
 
@@ -309,10 +312,12 @@ describe("MarsInvestigation", () => {
     expect(screen.getByText("No complete eclipse interval is available for this window.")).toBeVisible();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Synchronised timeline in UTC" })).toBeVisible();
-    fireEvent.click(screen.getByText("Source and licence", { exact: true }));
-    expect(screen.getByText(
-      "No LTDATA eclipse duration is available for this day. No complete Mars penumbra interval is available in EVTF for this day.",
-    )).toBeVisible();
+    const provenance = screen.getByText("Source and licence", { exact: true });
+    fireEvent.click(provenance);
+    const details = within(provenance.closest("details")!);
+    expect(details.getByText("LTDATA daily eclipse duration").nextElementSibling).toHaveTextContent("Unavailable");
+    expect(details.getByText("EVTF Mars penumbra total").nextElementSibling).toHaveTextContent("No complete interval in this day");
+    expect(details.queryByText(/reason the two values differ/)).not.toBeInTheDocument();
   });
 
   it("lists each full-shadow interval separately", async () => {

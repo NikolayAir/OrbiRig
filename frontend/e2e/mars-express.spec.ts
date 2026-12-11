@@ -138,6 +138,17 @@ test("compares the four recorded eclipses and reopens the downloaded investigati
   await expect(panel.getByRole("link", { name: "Mars Express Power Challenge dataset" }))
     .toHaveAttribute("href", "https://doi.org/10.5281/zenodo.6327379");
   await expect(panel.getByRole("link", { name: /CC BY 4.0/ })).toHaveAttribute("href", "https://creativecommons.org/licenses/by/4.0/");
+  await expect(panel.getByText("4 complete Mars eclipses", { exact: true })).toBeVisible();
+  const context = panel.getByText("What the observations show", { exact: true });
+  await context.press("Enter");
+  await expect(panel.getByText(/Mars partly blocks sunlight/)).toBeVisible();
+  await expect(panel.getByText(/angles.*requirements for simplified spacecraft scenarios/i)).toBeVisible();
+  await context.press("Enter");
+  await panel.getByText("Source and licence", { exact: true }).press("Enter");
+  const durations = panel.locator(".mars-duration-values");
+  await expect(durations.locator("dt")).toHaveText(["LTDATA daily eclipse duration", "EVTF Mars penumbra total"]);
+  await expect(durations.locator("dd")).toHaveText(["40 min 4 s", "159 min 16 s"]);
+  await panel.getByText("Source and licence", { exact: true }).press("Enter");
   const comparison = panel.getByRole("region", { name: "Comparison across Mars eclipses" });
   await expect(comparison.getByRole("row")).toHaveCount(5);
   const timeline = panel.getByRole("group", { name: "Synchronised timeline in UTC" });
@@ -440,7 +451,7 @@ test("keeps comparison values together and scrolls the table within the page", a
     }
   }
 
-  await panel.getByRole("link", { name: "Axis angles · Consistent" }).focus();
+  await panel.getByText("What the observations show", { exact: true }).focus();
   await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
   await expect(comparison).toBeFocused();
   await expect(comparison).toHaveCSS("outline-style", "solid");
