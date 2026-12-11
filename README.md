@@ -68,7 +68,7 @@ For the available profiles and how to read their results, see the [Simulation La
 
 ### Investigate recorded Mars Express eclipses
 
-In **Telemetry investigation**, choose **Open recorded case** for the Mars Express observations from 15 April 2009 UTC. Choose a thermal current channel and compare the four eclipses in **Full day**. Select one eclipse to see the readings and statistics before, during and after it.
+In **Telemetry investigation**, choose **Open recorded case** for the Mars Express observations from 15 April 2009 UTC. Choose a thermal current channel and compare the mean readings across the four eclipses. Open the **Full-day timeline** to explore the day, or select an eclipse to inspect its phase boundaries, measurements and statistics.
 
 The [Telemetry investigation guide](docs/web-interface.md#telemetry-investigation) explains how to follow a check to its original records and reopen downloaded investigations.
 
