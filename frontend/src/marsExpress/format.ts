@@ -1,6 +1,16 @@
-export function utcTime(time: number, precision: "minute" | "second" | "millisecond" = "second") {
+import type { Span } from "./api";
+
+type TimePrecision = "minute" | "second" | "millisecond";
+const SHORT_UTC_DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+
+export function utcTime(time: number, precision: TimePrecision = "second") {
   const end = precision === "minute" ? 16 : precision === "second" ? 19 : 23;
   return new Date(time).toISOString().slice(11, end);
+}
+
+export function utcTimeForDay(time: number, [start, end]: Span, precision: TimePrecision = "second") {
+  const clock = utcTime(time, precision);
+  return start <= time && time < end ? clock : SHORT_UTC_DATE.format(time) + " " + clock;
 }
 
 export function utcTimestamp(time: number) {

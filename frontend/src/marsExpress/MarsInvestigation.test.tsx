@@ -132,6 +132,46 @@ describe("MarsInvestigation", () => {
     expect(screen.getByText("Differs from the bundled snapshot")).toBeTruthy();
   });
 
+  it("dates a penumbra that crosses midnight and distinguishes missing full-shadow markers", async () => {
+    const example = investigation(false);
+    const start = DAY_MS - 200_000;
+    const end = DAY_MS + 10 * MINUTE_MS;
+    const unavailable = { count: 0, mean_a: null, median_a: null, min_a: null, max_a: null };
+    const noCoverage = { rows: 0, coverage: "unavailable", channels: Object.fromEntries(CHANNELS.map(id => [id, unavailable])) };
+    await openCase({
+      ...example,
+      snapshot: {
+        ...example.snapshot,
+        currents: [], angles: [],
+        events: [[start, "MAR_PENUMBRA_START"], [DAY_MS + MINUTE_MS, "MAR_UMBRA_START"], [end, "MAR_PENUMBRA_END"]],
+      },
+      results: {
+        ...example.results,
+        eclipses: [{
+          ...eclipse(start, end - start, 0), penumbra_markers: [0, 2], umbra_ms: [], umbra_markers: [],
+          before: { ...noCoverage, windows_ms: [[start - 10 * MINUTE_MS, start]] },
+          umbra: { ...noCoverage, windows_ms: [] },
+          after: { ...noCoverage, windows_ms: [[end, end + 10 * MINUTE_MS]] },
+        }],
+        eclipse_check: {
+          status: "insufficient", paired_phases: 1,
+          issues: [{ status: "insufficient", code: "ending_boundary_missing", marker_indices: [1] }],
+        },
+        daily_eclipse_context: { ltdata_minutes: null, evtf_mars_penumbra_ms_in_day: end - DAY_MS },
+      },
+    });
+
+    expect(screen.getByText("1 complete Mars penumbra interval")).toBeVisible();
+    const firstEclipse = within(screen.getByRole("table")).getAllByRole("row")[1];
+    expect(within(firstEclipse).getByRole("cell", { name: /No paired interval/ })).toHaveTextContent("0 samples");
+    fireEvent.click(within(firstEclipse).getByRole("button", { name: "Investigate eclipse 1 at 14 Apr 23:56:40.000 UTC" }));
+    expect(screen.getByRole("button", { name: "Penumbra entry 14 Apr 23:56:40 UTC" })).toBeVisible();
+    expect(screen.getByText("14 Apr 23:46:40–00:20:00 UTC")).toBeVisible();
+    expect(screen.getByText("14 Apr 23:46:40–14 Apr 23:56:40 UTC")).toBeVisible();
+    expect(within(screen.getByRole("region", { name: "Full shadow" }))
+      .getByText("No paired full-shadow interval is available.")).toBeVisible();
+  });
+
   it("keeps partial coverage and unavailable statistics in the comparison table", async () => {
     const example = investigation(false);
     const [first, second] = example.results.eclipses;
@@ -310,7 +350,7 @@ describe("MarsInvestigation", () => {
     });
 
     await screen.findByText("Investigation evidence rechecked.");
-    expect(screen.getByText("No complete eclipse interval is available for this window.")).toBeVisible();
+    expect(screen.getByText("No complete Mars penumbra interval is available for this window.")).toBeVisible();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Synchronised timeline in UTC" })).toBeVisible();
     const provenance = screen.getByText("Source and licence", { exact: true });

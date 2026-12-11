@@ -1,11 +1,13 @@
 import { type KeyboardEvent, useId, useLayoutEffect, useRef, useState } from "react";
 
-import type { Eclipse, Phase } from "./api";
-import { numberText, utcTime } from "./format";
+import type { Eclipse, Phase, Span } from "./api";
+import { numberText, utcTimeForDay } from "./format";
 
 export const ECLIPSE_PHASES: readonly [Phase, string][] = [
   ["before", "Before penumbra"], ["umbra", "Full shadow"], ["after", "After penumbra"],
 ];
+
+const COVERAGE_LABELS = { observed: null, partial: "Partial coverage", unavailable: "No coverage" };
 
 function scrollComparison(event: KeyboardEvent<HTMLDivElement>) {
   const { currentTarget, target, key } = event;
@@ -19,8 +21,9 @@ function scrollComparison(event: KeyboardEvent<HTMLDivElement>) {
   currentTarget.scrollLeft += direction * currentTarget.clientWidth / 3;
 }
 
-export function EclipseComparison({ eclipses, channel, marginMs, fullPrecision, onPrecisionChange, onSelect }: {
+export function EclipseComparison({ eclipses, day, channel, marginMs, fullPrecision, onPrecisionChange, onSelect }: {
   eclipses: readonly Eclipse[];
+  day: Span;
   channel: string;
   marginMs: number;
   fullPrecision: boolean;
@@ -45,7 +48,7 @@ export function EclipseComparison({ eclipses, channel, marginMs, fullPrecision, 
     return () => observer.disconnect();
   }, []);
 
-  if (!eclipses.length) return <p className="mars-note">No complete eclipse interval is available for this window.</p>;
+  if (!eclipses.length) return <p className="mars-note">No complete Mars penumbra interval is available for this window.</p>;
   return (
     <>
       <p className="mars-note mars-comparison-description" id={descriptionId}>Mean current in amperes (A).
@@ -59,7 +62,7 @@ export function EclipseComparison({ eclipses, channel, marginMs, fullPrecision, 
           <thead><tr><th scope="col">Eclipse <small>Penumbra entry, UTC</small></th>
             {ECLIPSE_PHASES.map(([phase, label]) => <th key={phase} scope="col" data-phase={phase}>{label}</th>)}</tr></thead>
           <tbody>{eclipses.map((eclipse, index) => {
-            const entry = utcTime(eclipse.penumbra_ms[0], "millisecond");
+            const entry = utcTimeForDay(eclipse.penumbra_ms[0], day, "millisecond");
             return (
               <tr key={eclipse.penumbra_ms[0]}>
                 <th scope="row"><button type="button" className="mars-text-button" onClick={() => onSelect(index)}
@@ -67,16 +70,15 @@ export function EclipseComparison({ eclipses, channel, marginMs, fullPrecision, 
                   Eclipse {index + 1}<small>{entry.endsWith(".000") ? entry.slice(0, -4) : entry}</small>
                 </button></th>
                 {ECLIPSE_PHASES.map(([phase]) => {
-                  const { channels, coverage } = eclipse[phase];
+                  const { channels, coverage, windows_ms: windows } = eclipse[phase];
                   const stats = channels[channel];
                   const mean = stats.mean_a;
+                  const coverageLabel = windows.length ? COVERAGE_LABELS[coverage] : "No paired interval";
                   return (
                     <td key={phase} data-phase={phase}>
                       <strong>{mean === null ? "Unavailable" : (fullPrecision ? String(mean) : numberText(mean)) + " A"}</strong>
                       <small>{numberText(stats.count)} {stats.count === 1 ? "sample" : "samples"}</small>
-                      {coverage !== "observed" && <small className="mars-coverage-label">
-                        {coverage === "partial" ? "Partial coverage" : "No coverage"}
-                      </small>}
+                      {coverageLabel && <small className="mars-coverage-label">{coverageLabel}</small>}
                     </td>
                   );
                 })}

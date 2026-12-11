@@ -1,5 +1,5 @@
 import type { Consistency, Investigation } from "./api";
-import { numberText, utcTime } from "./format";
+import { numberText, utcTimeForDay } from "./format";
 import type { SourceSelection } from "./timelineSelection";
 
 const CHECK_LABELS: Record<Consistency, string> = {
@@ -70,7 +70,7 @@ export function RecordedDataChecks({ document, headingId, onShowSource, onInspec
                 const [time, label] = snapshot.events[marker];
                 return (
                   <button type="button" className="mars-text-button" key={marker} onClick={() => onInspectEvent(marker)}>
-                    Show <code>{label}</code> at {utcTime(time, "millisecond")} UTC
+                    Show <code>{label}</code> at {utcTimeForDay(time, snapshot.window_ms, "millisecond")} UTC
                   </button>
                 );
               })}</div>

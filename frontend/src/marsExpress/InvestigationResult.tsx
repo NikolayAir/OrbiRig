@@ -4,7 +4,7 @@ import { DocLink } from "../DocLink";
 import { focusAndScrollToResult } from "../feedbackScroll";
 import type { Eclipse, Investigation, Span } from "./api";
 import { ECLIPSE_PHASES, EclipseComparison } from "./EclipseComparison";
-import { numberText, utcTime } from "./format";
+import { numberText, utcTimeForDay } from "./format";
 import { DataCheckSummary, RecordedDataChecks } from "./RecordedDataChecks";
 import { SourceObservations } from "./SourceObservations";
 import { TelemetryPlots } from "./TelemetryPlots";
@@ -14,7 +14,7 @@ function dateLabel(start: number) {
   return new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" }).format(start);
 }
 
-function PhaseDetails({ eclipse, channel }: { eclipse: Eclipse; channel: string }) {
+function PhaseDetails({ eclipse, day, channel }: { eclipse: Eclipse; day: Span; channel: string }) {
   const headingPrefix = useId();
   return (
     <div className="mars-phases">
@@ -27,19 +27,20 @@ function PhaseDetails({ eclipse, channel }: { eclipse: Eclipse; channel: string 
             {windows.length > 0 && (
               <ul className="mars-phase-windows" role="list">
                 {windows.map(([start, end]) => (
-                  <li key={start}><small>{utcTime(start)}–{utcTime(end)} UTC</small></li>
+                  <li key={start}><small>{utcTimeForDay(start, day)}–{utcTimeForDay(end, day)} UTC</small></li>
                 ))}
               </ul>
             )}
             <p><strong>{numberText(stats.count)} {stats.count === 1 ? "sample" : "samples"}</strong>
               {coverage === "partial" && " · partial coverage"}
-              {coverage === "unavailable" && " · no coverage"}</p>
+              {windows.length > 0 && coverage === "unavailable" && " · no coverage"}</p>
             {stats.count > 0 ? <dl className="mars-summary">
               <dt>Mean</dt><dd>{numberText(stats.mean_a)} A</dd>
               <dt>Median</dt><dd>{numberText(stats.median_a)} A</dd>
               <dt>Minimum</dt><dd>{numberText(stats.min_a)} A</dd>
               <dt>Maximum</dt><dd>{numberText(stats.max_a)} A</dd>
-            </dl> : <p className="mars-note">Statistics unavailable</p>}
+            </dl> : <p className="mars-note">{windows.length
+              ? "Statistics unavailable" : "No paired full-shadow interval is available."}</p>}
           </section>
         );
       })}
@@ -123,7 +124,7 @@ function CaseHeader({ document, channelIndex, onChannelChange }: {
           <p><DocLink href={"https://doi.org/" + snapshot.source.doi}>{snapshot.source.dataset}</DocLink>
             {" · Version " + snapshot.source.version} · <DocLink href={snapshot.source.licence}>CC BY 4.0</DocLink></p>
           {eclipseCount > 0 && <p className="mars-eclipse-count">
-            {numberText(eclipseCount)} complete Mars {eclipseCount === 1 ? "eclipse" : "eclipses"}</p>}
+            {numberText(eclipseCount)} complete Mars penumbra {eclipseCount === 1 ? "interval" : "intervals"}</p>}
         </div>
         <div className="mars-channel">
           <label htmlFor={channelId}>Thermal current channel</label>
@@ -245,7 +246,7 @@ export function InvestigationResult({ document }: { document: Investigation }) {
           {eclipses.map((item, index) => (
             <button type="button" className="secondary-action" key={item.penumbra_ms[0]}
               aria-pressed={index === eclipseIndex} onClick={() => showEclipse(index)}>
-              <span>Eclipse {index + 1}</span> <small>{utcTime(item.penumbra_ms[0], "minute")} UTC</small>
+              <span>Eclipse {index + 1}</span> <small>{utcTimeForDay(item.penumbra_ms[0], snapshot.window_ms, "minute")} UTC</small>
             </button>
           ))}
         </div>}
@@ -262,7 +263,7 @@ export function InvestigationResult({ document }: { document: Investigation }) {
                 return <button type="button" key={index} className="mars-text-button" onClick={() => inspectEvent(index)}>
                   {label.includes("PENUMBRA") ? "Penumbra" : "Umbra"}
                   {label.endsWith("START") ? " entry " : " exit "}
-                  {utcTime(time)} UTC
+                  {utcTimeForDay(time, snapshot.window_ms)} UTC
                 </button>;
               })}
             </div>
@@ -273,7 +274,7 @@ export function InvestigationResult({ document }: { document: Investigation }) {
             </nav>
           </>
         ) : (
-          <EclipseComparison eclipses={eclipses} channel={channel} marginMs={document.configuration.before_and_after_ms}
+          <EclipseComparison eclipses={eclipses} day={snapshot.window_ms} channel={channel} marginMs={document.configuration.before_and_after_ms}
             fullPrecision={fullPrecision} onPrecisionChange={setFullPrecision}
             onSelect={index => {
               showEclipse(index);
@@ -293,7 +294,7 @@ export function InvestigationResult({ document }: { document: Investigation }) {
         <section className="mars-section" aria-labelledby={statisticsHeadingId}>
           <h4 className="mars-jump-target" id={statisticsHeadingId} tabIndex={-1}>Current statistics for {channel}</h4>
           <p className="mars-note">Coverage includes all three current channels.</p>
-          <PhaseDetails eclipse={eclipse} channel={channel} />
+          <PhaseDetails eclipse={eclipse} day={snapshot.window_ms} channel={channel} />
         </section>
       )}
       <RecordedDataChecks document={document} headingId={checksHeadingId} onShowSource={showSource}

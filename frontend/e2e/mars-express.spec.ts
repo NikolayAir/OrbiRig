@@ -138,7 +138,7 @@ test("compares the four recorded eclipses and reopens the downloaded investigati
   await expect(panel.getByRole("link", { name: "Mars Express Power Challenge dataset" }))
     .toHaveAttribute("href", "https://doi.org/10.5281/zenodo.6327379");
   await expect(panel.getByRole("link", { name: /CC BY 4.0/ })).toHaveAttribute("href", "https://creativecommons.org/licenses/by/4.0/");
-  await expect(panel.getByText("4 complete Mars eclipses", { exact: true })).toBeVisible();
+  await expect(panel.getByText("4 complete Mars penumbra intervals", { exact: true })).toBeVisible();
   const context = panel.getByText("What the observations show", { exact: true });
   await context.press("Enter");
   await expect(panel.getByText(/Mars partly blocks sunlight/)).toBeVisible();

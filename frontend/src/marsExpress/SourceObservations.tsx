@@ -1,7 +1,7 @@
 import { type Ref, useState } from "react";
 
 import type { Investigation, RecordedEvent, Sample, Span } from "./api";
-import { numberText, utcTime } from "./format";
+import { numberText, utcTimeForDay } from "./format";
 import { SampleControl } from "./SampleControl";
 import { inView, type MeasurementTrack, type SourceSelection } from "./timelineSelection";
 
@@ -85,8 +85,8 @@ function Readings({ document, selection, channelIndex }: {
   );
 }
 
-function EventEntries({ heading, kind, rows, onSelect }: {
-  heading: string; kind: "command" | "event"; rows: readonly RecordedEvent[];
+function EventEntries({ heading, kind, rows, day, onSelect }: {
+  heading: string; kind: "command" | "event"; rows: readonly RecordedEvent[]; day: Span;
   onSelect: (selection: SourceSelection) => void;
 }) {
   return (
@@ -95,7 +95,7 @@ function EventEntries({ heading, kind, rows, onSelect }: {
       {rows.length ? <ul>{rows.map(([time, label], index) => (
         <li key={index}>
           <button type="button" className="mars-text-button" onClick={() => onSelect({ kind, time, label })}>
-            {utcTime(time, "millisecond")} UTC · {label}
+            {utcTimeForDay(time, day, "millisecond")} UTC · {label}
           </button>
         </li>
       ))}</ul> : <p>No entries in this view.</p>}
@@ -125,9 +125,11 @@ function OperationsList({ snapshot, domain, onSelect }: {
               </li>
           ))}</ul> : <p>No intervals in this view.</p>}
         </section>
-        <EventEntries heading="Command entries" kind="command" rows={snapshot.commands.filter(([time]) => inView(time, domain))}
+        <EventEntries heading="Command entries" kind="command" day={snapshot.window_ms}
+          rows={snapshot.commands.filter(([time]) => inView(time, domain))}
           onSelect={onSelect} />
-        <EventEntries heading="Flight events" kind="event" rows={snapshot.events.filter(([time]) => inView(time, domain))}
+        <EventEntries heading="Flight events" kind="event" day={snapshot.window_ms}
+          rows={snapshot.events.filter(([time]) => inView(time, domain))}
           onSelect={onSelect} />
       </div>}
     </details>
