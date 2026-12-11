@@ -902,6 +902,23 @@ test("cancels delayed requests explicitly and when leaving the investigation", a
 test("keeps the investigation usable with enlarged text and keyboard input", async ({ page, browserName }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   const { panel } = await openCase(page);
+  const jsonActions = panel.getByRole("group", { name: "Investigation JSON" });
+  const openFile = jsonActions.getByRole("button", { name: "Open JSON", exact: true });
+  const download = jsonActions.getByRole("button", { name: "Download JSON", exact: true });
+  for (const width of [1512, 768, 393, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [openBox, downloadBox] = await Promise.all([openFile.boundingBox(), download.boundingBox()]);
+    expect(openBox!.y).toBeCloseTo(downloadBox!.y, 0);
+    expect(openBox!.x + openBox!.width).toBeLessThanOrEqual(downloadBox!.x);
+    expect(downloadBox!.x + downloadBox!.width).toBeLessThanOrEqual(width);
+    if (width === 393) {
+      for (const button of [openFile, download]) {
+        const [icon, label] = await Promise.all([button.locator("svg").boundingBox(), button.locator("span").boundingBox()]);
+        expect(icon!.x + icon!.width).toBeLessThanOrEqual(label!.x);
+        expect(icon!.y + icon!.height / 2).toBeCloseTo(label!.y + label!.height / 2, 0);
+      }
+    }
+  }
   const theme = page.getByRole("combobox", { name: "Color theme" });
   const text = page.getByRole("combobox", { name: "Text size" });
   await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
@@ -958,11 +975,9 @@ test("keeps the investigation usable with enlarged text and keyboard input", asy
 
   await panel.getByRole("button", { name: "Reload recorded case" }).focus();
   await page.keyboard.press(tab);
-  const openFile = panel.getByRole("button", { name: "Open JSON", exact: true });
   await expect(openFile).toBeFocused();
   await expect(openFile).toHaveCSS("outline-style", "solid");
   await page.keyboard.press(tab);
-  const download = panel.getByRole("button", { name: "Download JSON", exact: true });
   await expect(download).toBeFocused();
   await expect(download).toHaveCSS("outline-style", "solid");
 

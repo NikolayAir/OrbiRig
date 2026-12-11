@@ -79,10 +79,12 @@ export function MarsInvestigation({ active }: { active: boolean }) {
             onClick={() => {
               if (!busy && picker.clearFeedback()) start();
             }}>{current && !current.fromFile ? "Reload recorded case" : "Open recorded case"}</button>
-          <EvidenceFilePicker picker={picker} fieldLabel="Investigation evidence" disabled={busy} keepFocusWhileDisabled
-            openLabel="Open JSON" fileLabel="Investigation file" openedMessage="" />
-          {current && <button type="button" className="secondary-action" onClick={download}>
-            <OutlineIcon name="download" /> <span>Download JSON</span></button>}
+          <div className="mars-json-actions" role="group" aria-label="Investigation JSON">
+            <EvidenceFilePicker picker={picker} fieldLabel="Investigation evidence" disabled={busy} keepFocusWhileDisabled
+              openLabel="Open JSON" fileLabel="Investigation file" openedMessage="" />
+            {current && <button type="button" className="secondary-action" onClick={download}>
+              <OutlineIcon name="download" /> <span>Download JSON</span></button>}
+          </div>
           {busy && <button type="button" className="secondary-action" ref={cancelButton} onClick={() => {
             if (cancel({ kind: "cancelled", current })) restoreButtonFocus(openCase.current);
           }}>Cancel request</button>}
