@@ -70,11 +70,13 @@ Choose **Telemetry investigation**, then **Open recorded case** for the observat
 
 Select a time in a plot. For readings, commands and flight events, the cursor can snap to a record within six CSS pixels and one minute of the selected time. Command and event marks remain selectable within one CSS pixel even when that pixel represents more than a minute. A measurement gap or a nearby row without a value keeps the selected time. **Source records** identifies the time or the record selected. In **Recorded data checks**, **Show the first current sample after the gap** opens the source row at the end of the gap. A missing measurement in the selected channel appears as **Unavailable**.
 
+On a wide screen, **Source records** sits beside the plots. On smaller screens the record follows the sample controls below the plots. **Back to comparison** returns to the table when the investigation has complete eclipses.
+
 Use **Browse samples** to choose current readings or solar angles when both are available. **Previous**, **Next** and the slider's arrow keys step through the source rows in that series. A row can have a missing measurement. Selecting a series keeps the cursor at the same time and selects a row if one exists at that time. If the selected sample belongs to the other series, a note below its timestamp explains what the next step will browse. The view remembers the series when you change eclipses or return to the day timeline. The solar-angle controls can reach angle records even in a gap in the current readings.
 
 When an event or another record shares a timestamp with a sample in the series you are browsing, **Source records** offers an action to inspect that sample at the selected time. The step buttons still move to the previous or next timestamp.
 
-A matched angle shows its own timestamp and the signed offset from the current sample. A positive offset means the angle was recorded later. **Source records** also says when there is no match within the alignment window.
+The record identifies a paired eclipse interval at the selected time and marks full shadow within it. A matched angle shows its own timestamp and the signed offset from the current sample. A positive offset means the angle was recorded later. **Source records** also says when there is no match within the alignment window.
 
 Choose a phase boundary or **Show supporting angles** to move focus to **Source records**. A finding outside the selected eclipse opens **Day timeline** at its source record. On a short screen, **Previous** and **Next** stay in view when they fit above the timestamp. Open **Pointing, commands and flight events** to inspect operations in the visible interval.
 

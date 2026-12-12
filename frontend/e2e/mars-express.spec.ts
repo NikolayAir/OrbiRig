@@ -83,7 +83,7 @@ test("keeps a selected time in empty track space and in a recorded current gap",
   await expect(source.getByText("NPWD2372 measured current")).toHaveCount(0);
   await expectSelectedTime(UTC_DAY_MS + gap, daySpan / width);
   const gapTime = await timestamp.getAttribute("datetime");
-  await panel.getByRole("button", { name: "Comparison" }).press("Enter");
+  await panel.getByRole("button", { name: "Comparison", exact: true }).press("Enter");
   await openDayTimeline(panel);
   await expect(timestamp).toHaveAttribute("datetime", gapTime!);
   await expect(source.getByText("This time is in a gap in the current readings.")).toBeVisible();
@@ -158,7 +158,7 @@ test("compares the four recorded eclipses and reopens the downloaded investigati
   await expect(comparison.getByRole("row")).toHaveCount(5);
   const timeline = panel.getByRole("group", { name: "Synchronised timeline in UTC" });
   const day = panel.getByRole("button", { name: "Day timeline" });
-  const compare = panel.getByRole("button", { name: "Comparison" });
+  const compare = panel.getByRole("button", { name: "Comparison", exact: true });
   await expect(timeline).toHaveCount(0);
   await expect(compare).toHaveAttribute("aria-pressed", "true");
   await day.press("Enter");
@@ -227,11 +227,20 @@ test("returns from the fourth eclipse to the comparison and the same instant in 
   await expect(time).toHaveAttribute("datetime", "2009-04-15T21:44:40.437Z");
   await expect(source.getByText("0.001821 A", { exact: true })).toBeVisible();
   await expect(source.getByText("Panel 16°", { exact: true })).toBeVisible();
+  await expect(source.getByText("Eclipse 4 · Full shadow", { exact: true })).toBeVisible();
+  const plot = panel.getByRole("img", { name: "NPWD2372 current chart in amperes" });
+  const chartBounds = await plot.boundingBox();
+  const recordBounds = await time.boundingBox();
+  expect(recordBounds!.x).toBeGreaterThan(chartBounds!.x + chartBounds!.width);
+  await expect(plot).toBeInViewport({ ratio: 1 });
+  await expect(source.getByText("0.001821 A", { exact: true })).toBeInViewport({ ratio: 1 });
   await expect(source.getByText("2009-04-15 21:44:11.000 UTC · -29.437 s (before current sample)")).toBeVisible();
 
   const channel = panel.getByRole("combobox", { name: "Thermal current channel" });
   await channel.selectOption("1");
-  await panel.getByRole("button", { name: "Comparison" }).press("Enter");
+  await panel.getByRole("button", { name: "Back to comparison" }).press("Enter");
+  await expect(panel.getByRole("button", { name: "Comparison", exact: true })).toBeFocused();
+  await expect(row.getByRole("button", { name: /^Investigate eclipse 4/ })).toBeInViewport();
   await expect(panel.getByRole("heading", { name: "Compare eclipses · NPWD2721" })).toBeVisible();
   await expect(source).toHaveCount(0);
   await panel.getByRole("button", { name: "Day timeline" }).press("Enter");
@@ -422,6 +431,11 @@ test("aligns UTC and value ticks without clipping at narrow widths", async ({ pa
         await test.step(`${width} px in ${appearance} with ${enlarged ? 200 : 100}% text`, async () => {
           await page.setViewportSize({ width, height: 900 });
           if (width === 320 && enlarged) await expect(times).toHaveCount(1);
+          if (!enlarged && width <= 393) {
+            const chart = timeline.getByRole("img", { name: "NPWD2372 current chart in amperes" });
+            const available = (await timeline.boundingBox())!.width;
+            expect((await chart.boundingBox())!.width).toBeGreaterThan(available * 0.78);
+          }
           await expect.poll(issues).toEqual([]);
           expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
         });
@@ -519,7 +533,7 @@ test("compares all three means on one scale and scrolls only when extra digits n
 
   await page.setViewportSize({ width: 1512, height: 805 });
   await page.getByRole("combobox", { name: "Text size" }).selectOption("medium");
-  await panel.getByRole("button", { name: "Comparison" }).press("Enter");
+  await panel.getByRole("button", { name: "Comparison", exact: true }).press("Enter");
   await expect(panel.getByText(hint, { exact: true })).toHaveCount(0);
 });
 
@@ -634,7 +648,7 @@ test("follows eclipse markers and geometry findings to their source records", as
     expect(right).toBeCloseTo(bounds[0].right, 1);
   }
 
-  await panel.getByRole("button", { name: "Comparison" }).press("Enter");
+  await panel.getByRole("button", { name: "Comparison", exact: true }).press("Enter");
   await panel.getByRole("button", { name: "Investigate eclipse 1 at 00:42:57.000 UTC", exact: true }).press("Enter");
   await expect(panel.getByRole("button", { name: /^Eclipse 1/ })).toBeFocused();
   const checks = panel.getByRole("navigation", { name: "Recorded data check summary" });
@@ -867,7 +881,7 @@ test("explains the browsing series and reaches solar-angle records inside a curr
   await expect(source.getByText("X 21.5°", { exact: true })).toBeVisible();
   await expect(source.getByText("NPWD2372 measured current", { exact: true })).toHaveCount(0);
 
-  await panel.getByRole("button", { name: "Comparison" }).press("Enter");
+  await panel.getByRole("button", { name: "Comparison", exact: true }).press("Enter");
   await expect(angles).toHaveCount(0);
   await panel.getByRole("button", { name: "Day timeline" }).press("Enter");
   await expect(series).toHaveValue("angle");
@@ -1045,7 +1059,7 @@ test("keeps the investigation usable with enlarged text and keyboard input", asy
   const eclipse = panel.getByRole("button", { name: /^Eclipse 3/ });
   const slider = panel.getByRole("slider", { name: "Current sample" });
   const actionButtons = panel.locator(".mars-open-controls, .mars-view-controls").getByRole("button");
-  const comparison = panel.getByRole("button", { name: "Comparison" });
+  const comparison = panel.getByRole("button", { name: "Comparison", exact: true });
   const timeline = panel.getByRole("group", { name: "Synchronised timeline in UTC" });
   await expect(comparison).toBeVisible();
   await expect(timeline).toHaveCount(0);

@@ -1,5 +1,6 @@
 import { type Ref, useId, useState } from "react";
 
+import { OutlineIcon } from "../OutlineIcon";
 import type { Investigation, RecordedEvent, Sample, Span } from "./api";
 import { numberText, utcTimeForDay } from "./format";
 import { SampleControl } from "./SampleControl";
@@ -50,7 +51,7 @@ function matchedAngleReading(
   if (angleTime === null || offset === null) return "No solar-angle measurement within " + numberText(limitMs / 1000) + " s.";
   const signedOffset = (offset > 0 ? "+" : "") + numberText(offset / 1000, 3);
   const relation = offset === 0 ? "same time" : offset > 0 ? "after current sample" : "before current sample";
-  return <><RecordedTimestamp time={angleTime} />{" · "}{signedOffset} s ({relation})</>;
+  return <><RecordedTimestamp time={angleTime} />{" · "}{signedOffset}&nbsp;s ({relation})</>;
 }
 
 function Readings({ document, selection, channelIndex }: {
@@ -63,12 +64,14 @@ function Readings({ document, selection, channelIndex }: {
   const alignment = current && coverage.alignment.find(([at]) => at === time);
   const angleTime = selection.kind === "angle" ? time : alignment?.[1];
   const angle = angleTime == null ? undefined : snapshot.angles.find(([at]) => at === angleTime);
+  const eclipse = document.results.eclipses.findIndex(item => inView(time, item.penumbra_ms));
+  const inShadow = eclipse >= 0 && document.results.eclipses[eclipse].umbra_ms.some(span => inView(time, span));
   const pointing = snapshot.pointings.filter(([start, end]) => start <= time && time < end);
   return (
     <dl className="mars-summary">
       {current && <>
         <dt>{channel} measured current</dt>
-        <dd>{current[channelIndex + 1] == null ? "Unavailable" : numberText(current[channelIndex + 1], 8) + " A"}</dd>
+        <dd className="mars-current-value">{current[channelIndex + 1] == null ? "Unavailable" : numberText(current[channelIndex + 1], 8) + " A"}</dd>
         <dt>Matched solar-angle sample</dt><dd>{matchedAngleReading(alignment, document.configuration.nearest_angle_ms)}</dd>
       </>}
       {angle && <>
@@ -77,6 +80,10 @@ function Readings({ document, selection, channelIndex }: {
           <span className="mars-angle-value" key={axis}>{axis} {angle[index + 1] == null
             ? "unavailable" : numberText(angle[index + 1], 4) + "°"}</span>
         ))}</dd>
+      </>}
+      {eclipse >= 0 && <>
+        <dt>Recorded eclipse interval</dt>
+        <dd>Eclipse {eclipse + 1} · {inShadow ? "Full shadow" : "Penumbra interval"}</dd>
       </>}
       <dt>Pointing at selected time</dt>
       <dd>{pointing.length ? <ul>
@@ -187,7 +194,9 @@ export function SourceObservations({
         selected={selection.kind === track} descriptionId={descriptionId}
         onSelect={time => onSelect({ kind: track, time })} />}
       <section className="mars-observations" aria-labelledby={headingId}>
-        <h4 id={headingId} ref={headingRef} tabIndex={-1}>Source records</h4>
+        <h4 id={headingId} ref={headingRef} tabIndex={-1} className="mars-icon-heading">
+          <OutlineIcon name="crosshair" /> Source records
+        </h4>
         {!selection && <p className="mars-note">No measurement samples in this view. The timeline and the operations list can show other records.</p>}
         {selection && <>
           <p className="mars-cursor-time" aria-live="polite" aria-atomic="true">

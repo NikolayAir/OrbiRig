@@ -167,6 +167,7 @@ export function InvestigationResult({ document }: { document: Investigation }) {
   const observationsStart = useRef<HTMLDivElement>(null);
   const observationsHeading = useRef<HTMLHeadingElement>(null);
   const revealNextRecord = useRef(false);
+  const comparisonButton = useRef<HTMLButtonElement>(null);
   const selectedEclipseButton = useRef<HTMLButtonElement>(null);
   const fromComparison = useRef(false);
   const eclipse = typeof view === "number" ? eclipses[view] : undefined;
@@ -182,7 +183,8 @@ export function InvestigationResult({ document }: { document: Investigation }) {
     // Opening a row replaces the table, including the button that held focus.
     if (fromComparison.current) {
       fromComparison.current = false;
-      selectedEclipseButton.current?.focus();
+      const button = selectedEclipseButton.current;
+      if (button) focusAndScrollToResult(button, button, { smooth: false });
     }
   }, [view]);
 
@@ -221,6 +223,12 @@ export function InvestigationResult({ document }: { document: Investigation }) {
     setPicked(sample ? { kind: preferredTrack, time: sample[0] } : null);
   }
 
+  function backToComparison() {
+    setView("comparison");
+    const button = comparisonButton.current;
+    if (button) focusAndScrollToResult(button, button, { smooth: false });
+  }
+
   function showSource(target: SourceSelection, reveal = false) {
     revealNextRecord.current = reveal;
     if (view === "comparison" || !inView(target.time, domain)) setView("day");
@@ -241,7 +249,7 @@ export function InvestigationResult({ document }: { document: Investigation }) {
       <CaseHeader document={document} channelIndex={channelIndex} onChannelChange={setChannelIndex} />
       {eclipses.length > 0 ? <div className="mars-view-controls" role="group" aria-label="Investigation view">
         <div className="mars-day-choices">
-          <button type="button" className="secondary-action" aria-pressed={view === "comparison"}
+          <button ref={comparisonButton} type="button" className="secondary-action" aria-pressed={view === "comparison"}
             onClick={() => setView("comparison")}><OutlineIcon name="table" /> Comparison</button>
           <button type="button" className="secondary-action" aria-pressed={view === "day"}
             onClick={() => setView("day")}><OutlineIcon name="clock" /> Day timeline</button>
@@ -287,12 +295,19 @@ export function InvestigationResult({ document }: { document: Investigation }) {
             </>
           )}
           {eclipse && <h4 className="mars-jump-target" id={plotsHeadingId} tabIndex={-1}>Measurements and operations</h4>}
-          <TelemetryPlots investigation={document} domain={domain} channelIndex={channelIndex}
-            currentBounds={currentBounds} cursorTime={selection?.time ?? null} onSeek={seek} />
-          <div className="mars-source-records" ref={currents.length || angles.length ? observationsStart : undefined}>
-            <SourceObservations document={document} domain={domain} selection={selection} channelIndex={channelIndex}
-              currents={currents} angles={angles} preferredTrack={preferredTrack} onTrackChange={setPreferredTrack}
-              headingId={observationsHeadingId} headingRef={observationsHeading} onSelect={showSource} />
+          <div className="mars-exploration">
+            <TelemetryPlots investigation={document} domain={domain} channelIndex={channelIndex}
+              currentBounds={currentBounds} cursorTime={selection?.time ?? null} onSeek={seek} />
+            <div className="mars-source-records" ref={currents.length || angles.length ? observationsStart : undefined}>
+              <SourceObservations document={document} domain={domain} selection={selection} channelIndex={channelIndex}
+                currents={currents} angles={angles} preferredTrack={preferredTrack} onTrackChange={setPreferredTrack}
+                headingId={observationsHeadingId} headingRef={observationsHeading} onSelect={showSource} />
+              {eclipses.length > 0 && (
+                <button type="button" className="mars-text-button" onClick={backToComparison}>
+                  <span aria-hidden="true">←</span> Back to comparison
+                </button>
+              )}
+            </div>
           </div>
         </section>
       )}

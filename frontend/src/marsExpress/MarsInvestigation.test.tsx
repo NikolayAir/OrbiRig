@@ -487,6 +487,15 @@ describe("MarsInvestigation", () => {
     expect(shadow.getByText("1 sample", { exact: true })).toBeVisible();
     const before = within(screen.getByRole("region", { name: "Before penumbra" }));
     expect(before.getByRole("listitem")).toHaveTextContent("00:48:00.123–00:58:00.123 UTC");
+
+    const record = within(screen.getByRole("region", { name: "Source records" }));
+    expect(record.getByText("Eclipse 1 · Full shadow")).toBeVisible();
+    fireEvent.click(markers.getByRole("button", { name: /Umbra entry/ }));
+    expect(record.getByText("Eclipse 1 · Full shadow")).toBeVisible();
+    fireEvent.click(markers.getByRole("button", { name: /Umbra exit/ }));
+    expect(record.getByText("Eclipse 1 · Penumbra interval")).toBeVisible();
+    fireEvent.click(markers.getByRole("button", { name: /Penumbra exit/ }));
+    expect(record.queryByText("Recorded eclipse interval")).toBeNull();
   });
 
   it("distinguishes conflicting eclipse markers recorded at the same time", async () => {
