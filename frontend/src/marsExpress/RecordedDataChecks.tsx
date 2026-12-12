@@ -25,12 +25,12 @@ export function DataCheckSummary({ results, headingId }: {
     <div className="mars-check-summary">
       <nav aria-label="Recorded data check summary">
         <a href={"#" + headingId + "-eclipse"}>
-          <span>Eclipse records · <strong className="mars-status" data-status={results.eclipse_check.status}>
+          <span>Eclipse records <strong className="mars-status" data-status={results.eclipse_check.status}>
             {CHECK_LABELS[results.eclipse_check.status]}
           </strong></span>
         </a>
         <a href={"#" + headingId + "-angles"}>
-          <span>Axis angles · <strong className="mars-status" data-status={results.geometry.status}>
+          <span>Axis angles <strong className="mars-status" data-status={results.geometry.status}>
             {CHECK_LABELS[results.geometry.status]}
           </strong></span>
         </a>

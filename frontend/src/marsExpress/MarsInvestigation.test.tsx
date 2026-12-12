@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { openInvestigation, type Pointing, type Sample } from "./api";
 import { MarsInvestigation } from "./MarsInvestigation";
@@ -82,9 +82,13 @@ async function openCase(document: unknown = investigation(true)) {
 }
 
 async function openDayTimeline() {
-  fireEvent.click(screen.getByText("Full-day timeline", { exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Day timeline" }));
   await screen.findByRole("group", { name: "Synchronised timeline in UTC" });
 }
+
+beforeEach(() => {
+  Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, value: vi.fn() });
+});
 
 afterEach(() => {
   cleanup();
@@ -261,7 +265,7 @@ describe("MarsInvestigation", () => {
     expect(digits).toHaveAccessibleDescription(accuracyNote);
     expect(before).toHaveTextContent("0.2123456789 A");
     fireEvent.click(screen.getByRole("button", { name: /^Investigate eclipse 1/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Full day" }));
+    fireEvent.click(screen.getByRole("button", { name: "Comparison" }));
     expect(screen.getByRole("checkbox", { name: "Show more digits" })).toBeChecked();
     expect(screen.getByText("0.2123456789 A", { exact: true })).toBeVisible();
   });
@@ -426,7 +430,7 @@ describe("MarsInvestigation", () => {
     first.umbra_ms = windows;
     first.umbra.windows_ms = windows;
     await openCase(example);
-    fireEvent.click(screen.getByRole("button", { name: /^Eclipse 1/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Investigate eclipse 1/ }));
 
     const shadow = within(screen.getByRole("region", { name: "Full shadow" }));
     expect(shadow.getAllByRole("listitem").map(item => item.textContent)).toEqual([
@@ -452,7 +456,8 @@ describe("MarsInvestigation", () => {
       umbra: phase(shadowStart, shadowEnd),
     }];
     await openCase(example);
-    fireEvent.click(screen.getByRole("button", { name: "Eclipse 1 00:58 UTC" }));
+    fireEvent.click(screen.getByRole("button", { name: "Investigate eclipse 1 at 00:58:00.123 UTC" }));
+    expect(screen.getByRole("button", { name: "Eclipse 1 00:58 UTC" })).toHaveFocus();
 
     const markers = within(screen.getByRole("group", { name: "Recorded eclipse markers" }));
     expect(markers.getAllByRole("button").map(button => button.textContent)).toEqual([
@@ -502,7 +507,7 @@ describe("MarsInvestigation", () => {
     example.snapshot.currents = [];
     example.snapshot.angles = [];
     await openCase(example);
-    fireEvent.click(screen.getByRole("button", { name: /^Eclipse 1/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Investigate eclipse 1/ }));
 
     const records = within(screen.getByRole("region", { name: "Source records" }));
     const heading = records.getByRole("heading", { name: "Source records" });
@@ -608,7 +613,7 @@ describe("MarsInvestigation", () => {
     example.snapshot.currents = [start - 1, start, entry + 1, end - 1, end]
       .map(time => [time, 0.1, 0.2, 0.3]);
     await openCase(example);
-    fireEvent.click(screen.getByRole("button", { name: /^Eclipse 1/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Investigate eclipse 1/ }));
 
     const controls = screen.getByRole("group", { name: "Current sample controls" });
     const previous = within(controls).getByRole("button", { name: "Previous current sample" });
@@ -742,10 +747,10 @@ describe("MarsInvestigation", () => {
     const checks = within(screen.getByRole("region", { name: "Recorded data checks" }));
     expect(checks.getByText("Insufficient context")).toBeVisible();
     expect(checks.getByText("Inconsistent", { exact: true })).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: /^Eclipse 1/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Investigate eclipse 1/ }));
     const summary = within(screen.getByRole("navigation", { name: "Recorded data check summary" }));
-    expect(summary.getByRole("link", { name: "Eclipse records · Insufficient context" })).toBeVisible();
-    expect(summary.getByRole("link", { name: "Axis angles · Inconsistent" })).toBeVisible();
+    expect(summary.getByRole("link", { name: "Eclipse records Insufficient context" })).toBeVisible();
+    expect(summary.getByRole("link", { name: "Axis angles Inconsistent" })).toBeVisible();
     expect(screen.getByText("Angle checks cover the UTC day. Eclipse checks use all retained event records."))
       .toBeVisible();
     expect(screen.getByText(/partial coverage/)).toBeVisible();

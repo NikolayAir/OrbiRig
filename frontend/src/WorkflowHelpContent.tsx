@@ -242,12 +242,12 @@ export function TelemetryHelpContent() {
           Mars Express observations for 15 April 2009 UTC.
         </li>
         <li>
-          Choose a <strong>Thermal current channel</strong>. In <strong>Full day</strong>, compare means and sample
+          Choose a <strong>Thermal current channel</strong>. In <strong>Comparison</strong>, read the means and sample
           counts for that channel before penumbra, in full shadow and after penumbra. Coverage describes each
           window across all three channels. Use <strong>Show more digits</strong> to see the calculated means
-          supplied by Python. Open the{" "}
-          <strong>Full-day timeline</strong> to inspect readings across the day, or select an eclipse to see its
-          phase boundaries, plots and statistics.
+          supplied by Python. Choose <strong>Day timeline</strong> to inspect readings across the day or open a row
+          to see the eclipse boundaries, plots and statistics. Returning to <strong>Comparison</strong> keeps
+          the selected channel and cursor time.
         </li>
         <li>
           Select a time in a plot to inspect source records in UTC. Choose a command or event mark to see its

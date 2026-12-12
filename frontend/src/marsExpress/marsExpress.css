@@ -35,6 +35,18 @@
   border: 0;
   margin: 0;
   padding: 0;
+  scroll-margin-block-start: 1rem;
+}
+
+.mars-open-controls h2 {
+  margin: 0 auto 0 0;
+  align-self: center;
+  font-size: 1.35rem;
+  color: var(--heading);
+}
+
+.mars-open-controls .mars-text-button {
+  font-size: 0.9375rem;
 }
 
 .mars-json-actions {
@@ -100,22 +112,23 @@
 }
 
 .mars-case {
-  margin-top: 1.25rem;
+  margin-top: 0.75rem;
   border-top: 1px solid var(--line);
-  padding-top: 1rem;
+  padding-top: 0.75rem;
 }
 
 .mars-case-header {
   display: flex;
-  align-items: end;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.75rem;
 }
 
 .mars-case-header h3 {
-  font-size: 1.4rem;
-  margin: 0 0 0.25rem;
+  font-size: 1.2rem;
+  margin: 0;
+  color: var(--heading);
 }
 
 .mars-case-header p {
@@ -124,43 +137,61 @@
 }
 
 .mars-case-header .mars-eclipse-count {
-  margin-block-start: 0.25rem;
-  font-weight: 650;
-  color: var(--heading);
+  font-size: 0.9rem;
 }
 
 .mars-channel {
-  min-width: min(100%, 11rem);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.625rem;
   max-width: 100%;
 }
 
 .mars-channel select {
-  display: block;
-  width: 100%;
-  margin-top: 0.2rem;
+  width: auto;
+  max-width: 100%;
 }
 
 .mars-channel small {
-  display: block;
-  margin-top: 0.25rem;
   color: var(--muted);
 }
 
 .mars-view-controls {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  align-items: start;
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
   gap: 0.5rem 0.75rem;
-  margin: 1rem 0;
+  margin: 0.75rem 0;
 }
 
 .mars-view-controls button {
   padding: 0.45rem 0.5rem;
 }
 
+.mars-day-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.mars-day-choices button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  flex: 1 1 auto;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.mars-day-choices svg {
+  flex: none;
+}
+
 .mars-eclipse-choices {
+  flex: 1 1 31.5rem;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
   gap: 0.375rem;
 }
 
@@ -171,7 +202,15 @@
 }
 
 .mars-check-summary {
-  border-block-start: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  background: var(--soft);
+  border-radius: 0.5rem;
+  padding-inline: 0.75rem;
+  font-size: 0.875rem;
 }
 
 .mars-check-summary nav {
@@ -188,14 +227,19 @@
   text-underline-offset: 0.15em;
 }
 
+.mars-check-summary .mars-status {
+  margin-inline-start: 0.15rem;
+}
+
 .mars-check-summary p {
-  margin: 0;
+  margin: 0.375rem 0;
 }
 
 .mars-investigation button[aria-pressed="true"] {
   border-color: var(--accent);
   background: var(--surface-pressed);
   color: var(--heading);
+  box-shadow: inset 0 -3px var(--accent);
 }
 
 @media (forced-colors: active) {
@@ -227,24 +271,6 @@
   margin: 0 0 0.4rem;
   color: var(--heading);
   scroll-margin-block-start: 0.5rem;
-}
-
-.mars-full-day-timeline {
-  margin-block: 0.75rem;
-  border-block: 1px solid var(--line);
-}
-
-.mars-full-day-timeline > summary {
-  box-sizing: border-box;
-  min-block-size: var(--touch-target);
-  padding: 0.625rem 0.25rem;
-  color: var(--accent-strong);
-  font-weight: 650;
-  cursor: pointer;
-}
-
-.mars-full-day-timeline > .mars-source-records {
-  margin-block-end: 0.75rem;
 }
 
 .mars-observation-guide > summary,
@@ -643,9 +669,8 @@
 }
 
 .mars-table-scroll:focus-visible,
-.mars-check-summary a:focus-visible,
+.mars-check-summary a:focus,
 .mars-eclipse-links a:focus-visible,
-.mars-full-day-timeline summary:focus-visible,
 .mars-observation-guide summary:focus-visible,
 .mars-jump-target:focus,
 .mars-observations h4:focus,
@@ -796,12 +821,42 @@
 }
 
 @container (max-width: 31rem) {
-  .mars-view-controls {
-    grid-template-columns: minmax(0, 1fr);
+  .mars-day-choices {
+    width: 100%;
   }
 
-  .mars-full-day {
-    justify-self: start;
+  .mars-day-choices button {
+    padding-inline: 0.25rem;
+    font-size: 0.9rem;
+  }
+
+  .mars-check-summary {
+    padding-inline: 0.5rem;
+  }
+
+  .mars-check-summary nav {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.25rem), 1fr));
+    gap: 0 0.375rem;
+    padding-block-start: 0.25rem;
+  }
+
+  .mars-check-summary .mars-status {
+    display: block;
+    margin: 0;
+  }
+
+  .mars-check-summary p {
+    font-size: 0.8125rem;
+  }
+
+  .mars-open-controls h2 {
+    font-size: 1.0625rem;
+  }
+
+  .mars-open-controls .mars-text-button {
+    font-size: 0.875rem;
   }
 
   .mars-scrubber {
@@ -886,6 +941,10 @@
 }
 
 @container (max-width: 17rem) {
+  .mars-open-controls.form-actions {
+    column-gap: 0.25rem;
+  }
+
   .mars-json-actions .secondary-action {
     flex-direction: column;
   }

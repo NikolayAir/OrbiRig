@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { DocLink } from "../DocLink";
 import { focusAndScrollToResult } from "../feedbackScroll";
+import { OutlineIcon } from "../OutlineIcon";
 import type { Eclipse, Investigation, Span } from "./api";
 import { ECLIPSE_PHASES, EclipseComparison } from "./EclipseComparison";
 import { numberText, utcTimeForDay } from "./format";
@@ -97,6 +98,8 @@ function SourceDetails({ document }: { document: Investigation }) {
   return (
     <details className="mars-provenance">
       <summary>Source and licence</summary>
+      <p><DocLink href={"https://doi.org/" + source.doi}>{source.dataset}</DocLink>
+        {" · Version " + source.version} · <DocLink href={source.licence}>CC BY 4.0</DocLink></p>
       <DailyEclipseDurations daily={daily} />
       <p>{source.attribution}. {source.changes}</p>
       <dl className="mars-summary">
@@ -122,8 +125,6 @@ function CaseHeader({ document, channelIndex, onChannelChange }: {
       <div className="mars-case-header">
         <div>
           <h3>{dateLabel(snapshot.window_ms[0])} UTC</h3>
-          <p><DocLink href={"https://doi.org/" + snapshot.source.doi}>{snapshot.source.dataset}</DocLink>
-            {" · Version " + snapshot.source.version} · <DocLink href={snapshot.source.licence}>CC BY 4.0</DocLink></p>
           {eclipseCount > 0 && <p className="mars-eclipse-count">
             {numberText(eclipseCount)} complete Mars penumbra {eclipseCount === 1 ? "interval" : "intervals"}</p>}
         </div>
@@ -153,11 +154,10 @@ function viewDomain(eclipse: Eclipse | undefined, document: Investigation): Span
 
 export function InvestigationResult({ document }: { document: Investigation }) {
   const { snapshot, results: { eclipses } } = document;
-  const [eclipseIndex, setEclipseIndex] = useState<number | null>(null);
+  const [view, setView] = useState<"comparison" | "day" | number>(eclipses.length ? "comparison" : "day");
   const [channelIndex, setChannelIndex] = useState(0);
   const [preferredTrack, setPreferredTrack] = useState<MeasurementTrack>("current");
   const [picked, setPicked] = useState<SourceSelection | null>(null);
-  const [fullDayTimelineOpen, setFullDayTimelineOpen] = useState(eclipses.length === 0);
   const [showMoreDigits, setShowMoreDigits] = useState(false);
   const checksHeadingId = useId();
   const plotsHeadingId = useId();
@@ -166,14 +166,23 @@ export function InvestigationResult({ document }: { document: Investigation }) {
   const observationsStart = useRef<HTMLDivElement>(null);
   const observationsHeading = useRef<HTMLHeadingElement>(null);
   const revealNextRecord = useRef(false);
-  const viewControls = useRef<HTMLDivElement>(null);
-  const eclipse = eclipseIndex === null ? undefined : eclipses[eclipseIndex];
+  const selectedEclipseButton = useRef<HTMLButtonElement>(null);
+  const fromComparison = useRef(false);
+  const eclipse = typeof view === "number" ? eclipses[view] : undefined;
   const channel = snapshot.source.channels[channelIndex].id;
   const domain = useMemo(() => viewDomain(eclipse, document), [eclipse, document]);
   const currents = useMemo(() => snapshot.currents.filter(([time]) => inView(time, domain)), [domain, snapshot.currents]);
   const angles = useMemo(() => snapshot.angles.filter(([time]) => inView(time, domain)), [domain, snapshot.angles]);
   const selection = picked ?? (currents[0] ? { kind: "current" as const, time: currents[0][0] }
     : angles[0] && { kind: "angle" as const, time: angles[0][0] });
+
+  useLayoutEffect(() => {
+    // Opening a row replaces the table, including the button that held focus.
+    if (fromComparison.current) {
+      fromComparison.current = false;
+      selectedEclipseButton.current?.focus();
+    }
+  }, [view]);
 
   useLayoutEffect(() => {
     if (!revealNextRecord.current) return;
@@ -197,21 +206,22 @@ export function InvestigationResult({ document }: { document: Investigation }) {
     focusAndScrollToResult(target, heading, { smooth: false });
   }, [picked]);
 
-  function showEclipse(index: number | null) {
-    setEclipseIndex(index);
-    const selected = index === null ? undefined : eclipses[index];
+  function showEclipse(index: number) {
+    if (view === index) return;
+    fromComparison.current = view === "comparison";
+    setView(index);
+    const selected = eclipses[index];
     const range = viewDomain(selected, document);
-    const interval = selected?.umbra_ms[0] ?? selected?.penumbra_ms;
+    if (picked && inView(picked.time, range)) return;
+    const interval = selected.umbra_ms[0] ?? selected.penumbra_ms;
     const samples = preferredTrack === "current" ? snapshot.currents : snapshot.angles;
-    const sample = nearestRow(samples, interval ? (interval[0] + interval[1]) / 2 : range[0], range);
+    const sample = nearestRow(samples, (interval[0] + interval[1]) / 2, range);
     setPicked(sample ? { kind: preferredTrack, time: sample[0] } : null);
   }
 
   function showSource(target: SourceSelection, reveal = false) {
     revealNextRecord.current = reveal;
-    const outsideView = !inView(target.time, domain);
-    if (outsideView) setEclipseIndex(null);
-    if (!eclipse || outsideView) setFullDayTimelineOpen(true);
+    if (view === "comparison" || !inView(target.time, domain)) setView("day");
     setPicked(target);
   }
 
@@ -224,72 +234,65 @@ export function InvestigationResult({ document }: { document: Investigation }) {
     showSource(pickPlotTime(snapshot, document.results.coverage, { time, track, domain, toleranceMs, channelIndex }));
   }
 
-  const exploration = (
-    <>
-      {eclipse && <h4 className="mars-jump-target" id={plotsHeadingId} tabIndex={-1}>Measurements and operations</h4>}
-      <TelemetryPlots investigation={document} domain={domain} channelIndex={channelIndex}
-        cursorTime={selection?.time ?? null} onSeek={seek} />
-      <div className="mars-source-records" ref={currents.length || angles.length ? observationsStart : undefined}>
-        <SourceObservations document={document} domain={domain} selection={selection} channelIndex={channelIndex}
-          currents={currents} angles={angles} preferredTrack={preferredTrack} onTrackChange={setPreferredTrack}
-          headingId={observationsHeadingId} headingRef={observationsHeading} onSelect={showSource} />
-      </div>
-    </>
-  );
-
   return (
     <div className="mars-case">
       <CaseHeader document={document} channelIndex={channelIndex} onChannelChange={setChannelIndex} />
-      <div className="mars-view-controls" ref={viewControls} role="group" aria-label="Investigation view">
-        <button type="button" className="secondary-action mars-full-day" aria-pressed={eclipseIndex === null}
-          onClick={() => showEclipse(null)}>Full day</button>
-        {eclipses.length > 0 && <div className="mars-eclipse-choices">
+      {eclipses.length > 0 ? <div className="mars-view-controls" role="group" aria-label="Investigation view">
+        <div className="mars-day-choices">
+          <button type="button" className="secondary-action" aria-pressed={view === "comparison"}
+            onClick={() => setView("comparison")}><OutlineIcon name="table" /> Comparison</button>
+          <button type="button" className="secondary-action" aria-pressed={view === "day"}
+            onClick={() => setView("day")}><OutlineIcon name="clock" /> Day timeline</button>
+        </div>
+        {view !== "comparison" && <div className="mars-eclipse-choices">
           {eclipses.map((item, index) => (
             <button type="button" className="secondary-action" key={item.penumbra_ms[0]}
-              aria-pressed={index === eclipseIndex} onClick={() => showEclipse(index)}>
+              ref={index === view ? selectedEclipseButton : undefined}
+              aria-pressed={index === view} onClick={() => showEclipse(index)}>
               <span>Eclipse {index + 1}</span> <small>{utcTimeForDay(item.penumbra_ms[0], snapshot.window_ms, "minute")} UTC</small>
             </button>
           ))}
         </div>}
-      </div>
+      </div> : <p className="mars-note">No complete Mars penumbra interval is available for this window.</p>}
       <DataCheckSummary results={document.results} headingId={checksHeadingId} />
       <ObservationGuide />
-      <section className="mars-section">
-        <h4>{eclipseIndex === null ? "Compare eclipses" : `Eclipse ${eclipseIndex + 1}`} · {channel}</h4>
-        {eclipse ? (
-          <>
-            <div className="mars-marker-links" role="group" aria-label="Recorded eclipse markers">
-              {[...eclipse.penumbra_markers, ...eclipse.umbra_markers.flat()].sort((a, b) => a - b).map(index => {
-                const [time, label] = snapshot.events[index];
-                return <button type="button" key={index} className="mars-text-button" onClick={() => inspectEvent(index)}>
-                  {label.includes("PENUMBRA") ? "Penumbra" : "Umbra"}
-                  {label.endsWith("START") ? " entry " : " exit "}
-                  {utcTimeForDay(time, snapshot.window_ms)} UTC
-                </button>;
-              })}
-            </div>
-            <nav className="mars-eclipse-links" aria-label="Explore the selected eclipse">
-              <a href={"#" + plotsHeadingId}>Plots</a>
-              <a href={"#" + observationsHeadingId}>Source records</a>
-              <a href={"#" + statisticsHeadingId}>Current statistics</a>
-            </nav>
-          </>
-        ) : (
+      {view === "comparison" ? (
+        <section className="mars-section">
+          <h4>Compare eclipses · {channel}</h4>
           <EclipseComparison eclipses={eclipses} day={snapshot.window_ms} channel={channel} marginMs={document.configuration.before_and_after_ms}
-            showMoreDigits={showMoreDigits} onDigitsChange={setShowMoreDigits}
-            onSelect={index => {
-              showEclipse(index);
-              // The comparison table goes away when a single eclipse is selected.
-              viewControls.current?.querySelectorAll("button")[index + 1]?.focus();
-            }} />
-        )}
-      </section>
-      {eclipse ? exploration : (
-        <details className="mars-full-day-timeline" open={fullDayTimelineOpen}
-          onToggle={event => setFullDayTimelineOpen(event.currentTarget.open)}>
-          <summary>Full-day timeline</summary>
-          {fullDayTimelineOpen && exploration}
-        </details>
+            showMoreDigits={showMoreDigits} onDigitsChange={setShowMoreDigits} onSelect={showEclipse} />
+        </section>
+      ) : (
+        <section className="mars-section">
+          <h4>{view === "day" ? "Day timeline" : `Eclipse ${view + 1}`} · {channel}</h4>
+          {eclipse && (
+            <>
+              <div className="mars-marker-links" role="group" aria-label="Recorded eclipse markers">
+                {[...eclipse.penumbra_markers, ...eclipse.umbra_markers.flat()].sort((a, b) => a - b).map(index => {
+                  const [time, label] = snapshot.events[index];
+                  return <button type="button" key={index} className="mars-text-button" onClick={() => inspectEvent(index)}>
+                    {label.includes("PENUMBRA") ? "Penumbra" : "Umbra"}
+                    {label.endsWith("START") ? " entry " : " exit "}
+                    {utcTimeForDay(time, snapshot.window_ms)} UTC
+                  </button>;
+                })}
+              </div>
+              <nav className="mars-eclipse-links" aria-label="Explore the selected eclipse">
+                <a href={"#" + plotsHeadingId}>Plots</a>
+                <a href={"#" + observationsHeadingId}>Source records</a>
+                <a href={"#" + statisticsHeadingId}>Current statistics</a>
+              </nav>
+            </>
+          )}
+          {eclipse && <h4 className="mars-jump-target" id={plotsHeadingId} tabIndex={-1}>Measurements and operations</h4>}
+          <TelemetryPlots investigation={document} domain={domain} channelIndex={channelIndex}
+            cursorTime={selection?.time ?? null} onSeek={seek} />
+          <div className="mars-source-records" ref={currents.length || angles.length ? observationsStart : undefined}>
+            <SourceObservations document={document} domain={domain} selection={selection} channelIndex={channelIndex}
+              currents={currents} angles={angles} preferredTrack={preferredTrack} onTrackChange={setPreferredTrack}
+              headingId={observationsHeadingId} headingRef={observationsHeading} onSelect={showSource} />
+          </div>
+        </section>
       )}
       {eclipse && (
         <section className="mars-section" aria-labelledby={statisticsHeadingId}>

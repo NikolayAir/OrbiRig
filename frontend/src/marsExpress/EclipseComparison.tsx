@@ -49,7 +49,6 @@ export function EclipseComparison({ eclipses, day, channel, marginMs, showMoreDi
     return () => observer.disconnect();
   }, []);
 
-  if (!eclipses.length) return <p className="mars-note">No complete Mars penumbra interval is available for this window.</p>;
   return (
     <>
       <p className="mars-note mars-comparison-description" id={descriptionId}>
