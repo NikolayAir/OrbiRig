@@ -803,6 +803,11 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .mars-sample-steps {
+    /* Each column needs room for the longer Previous label at the current text size. */
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5em), 1fr));
+  }
+
   .mars-panel,
   .mars-phase {
     padding-inline: min(0.75rem, 3vw);

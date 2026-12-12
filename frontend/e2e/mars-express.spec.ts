@@ -984,6 +984,10 @@ test("keeps the investigation usable with enlarged text and keyboard input", asy
   const eclipse = panel.getByRole("button", { name: /^Eclipse 3/ });
   const slider = panel.getByRole("slider", { name: "Current sample" });
   const actionButtons = panel.locator(".mars-open-controls, .mars-view-controls").getByRole("button");
+  const disclosure = panel.getByText("Full-day timeline", { exact: true });
+  const timeline = panel.getByRole("group", { name: "Synchronised timeline in UTC" });
+  await expect(disclosure).toBeVisible();
+  await expect(timeline).toHaveCount(0);
 
   for (const colour of ["day", "night"]) {
     await theme.selectOption(colour);
@@ -992,9 +996,7 @@ test("keeps the investigation usable with enlarged text and keyboard input", asy
       await text.selectOption(size);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
       await expect(panel.getByRole("combobox", { name: "Thermal current channel" })).toBeVisible();
-      expect(await panel.locator(
-        ".mars-open-controls button, .mars-panel figcaption strong, .mars-legend > span",
-      ).evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+      expect(await panel.locator(".mars-open-controls button").evaluateAll(wordsSplitAcrossLines)).toEqual([]);
       for (const action of await actionButtons.all()) {
         expect(await action.evaluate(button => {
           const { width, height } = button.getBoundingClientRect();
@@ -1007,8 +1009,35 @@ test("keeps the investigation usable with enlarged text and keyboard input", asy
         expect(box.x + box.width).toBeLessThanOrEqual(320);
       }
     }
+
+    await test.step(`${colour} timeline at 320 px with 200% text`, async () => {
+      await text.selectOption("medium");
+      await openDayTimeline(panel);
+      const captions = timeline.locator(".mars-panel figcaption strong");
+      const legend = timeline.locator(".mars-legend > span");
+      const steps = panel.getByRole("group", { name: "Current sample controls" }).getByRole("button");
+      await expect(captions).toHaveText(["NPWD2372 current", "Solar aspect angles", "Operations and events"]);
+      await expect(legend).toHaveText(["Penumbra", "Umbra", "Data gap", "Panel normal", "Body X", "Body Y", "Body Z"]);
+      await expect(steps).toHaveCount(2);
+      await expect(steps.nth(0)).toHaveAccessibleName("Previous current sample");
+      await expect(steps.nth(1)).toHaveAccessibleName("Next current sample");
+
+      const labels = captions.or(legend).or(steps);
+      expect(await labels.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+      for (const label of await labels.all()) {
+        await expect(label).toBeVisible();
+        const box = (await label.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(320);
+        expect(await label.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+      await disclosure.press("Enter");
+      await expect(timeline).toHaveCount(0);
+    });
   }
 
+  await text.selectOption("large");
   await panel.getByRole("button", { name: "Full day" }).focus();
   const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
   for (let advance = 0; advance < 3; advance += 1) await page.keyboard.press(tab);
@@ -1024,7 +1053,6 @@ test("keeps the investigation usable with enlarged text and keyboard input", asy
   await expect(panel.getByRole("region", { name: "Source records" })
     .getByText("2009-04-15 14:51:20.433 UTC", { exact: true })).toBeVisible();
   await expect(panel.getByRole("heading", { name: "Selected eclipse · NPWD2372" })).toBeVisible();
-  const timeline = panel.getByRole("group", { name: "Synchronised timeline in UTC" });
   const records = panel.getByRole("region", { name: "Source records" });
   const statistics = panel.getByRole("region", { name: "Current statistics for NPWD2372" });
   expect((await timeline.boundingBox())!.y).toBeLessThan((await records.boundingBox())!.y);
