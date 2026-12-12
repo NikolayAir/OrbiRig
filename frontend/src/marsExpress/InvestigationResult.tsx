@@ -255,7 +255,7 @@ export function InvestigationResult({ document }: { document: Investigation }) {
       <DataCheckSummary results={document.results} headingId={checksHeadingId} />
       <ObservationGuide />
       <section className="mars-section">
-        <h4>{eclipse ? "Selected eclipse" : "Compare eclipses"} · {channel}</h4>
+        <h4>{eclipseIndex === null ? "Compare eclipses" : `Eclipse ${eclipseIndex + 1}`} · {channel}</h4>
         {eclipse ? (
           <>
             <div className="mars-marker-links" role="group" aria-label="Recorded eclipse markers">

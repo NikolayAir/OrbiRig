@@ -160,6 +160,7 @@ test("compares the four recorded eclipses and reopens the downloaded investigati
   await disclosure.press("Enter");
   await expect(timeline).toHaveCount(0);
   await panel.getByRole("button", { name: /^Eclipse 1/ }).click();
+  await expect(panel.getByRole("heading", { name: "Eclipse 1 · NPWD2372" })).toBeVisible();
   const sections = panel.getByRole("navigation", { name: "Explore the selected eclipse" });
   for (const [link, heading] of [["Plots", "Measurements and operations"],
     ["Source records", "Source records"], ["Current statistics", "Current statistics for NPWD2372"]]) {
@@ -176,7 +177,7 @@ test("compares the four recorded eclipses and reopens the downloaded investigati
   const channel = panel.getByRole("combobox", { name: "Thermal current channel" });
   await expect(channel.getByRole("option")).toHaveText(["NPWD2372", "NPWD2721", "NPWD2771"]);
   await channel.selectOption("2");
-  await expect(panel.getByRole("heading", { name: "Selected eclipse · NPWD2771" })).toBeVisible();
+  await expect(panel.getByRole("heading", { name: "Eclipse 1 · NPWD2771" })).toBeVisible();
   await expect(shadow.getByText("0.1855 A", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Show Inspect evidence" }).click();
   await page.getByRole("button", { name: "Show Telemetry investigation" }).click();
@@ -1060,7 +1061,7 @@ test("keeps the investigation usable with enlarged text and keyboard input", asy
   await expect(slider).toHaveAttribute("aria-valuetext", "2009-04-15 14:51:20.433 UTC");
   await expect(panel.getByRole("region", { name: "Source records" })
     .getByText("2009-04-15 14:51:20.433 UTC", { exact: true })).toBeVisible();
-  await expect(panel.getByRole("heading", { name: "Selected eclipse · NPWD2372" })).toBeVisible();
+  await expect(panel.getByRole("heading", { name: "Eclipse 3 · NPWD2372" })).toBeVisible();
   const records = panel.getByRole("region", { name: "Source records" });
   const statistics = panel.getByRole("region", { name: "Current statistics for NPWD2372" });
   expect((await timeline.boundingBox())!.y).toBeLessThan((await records.boundingBox())!.y);
