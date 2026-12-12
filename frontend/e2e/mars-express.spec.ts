@@ -1119,3 +1119,53 @@ test("keeps the JSON actions readable when their labels need more space", async 
   const [wrappedOpen, wrappedDownload] = await Promise.all([openFile.boundingBox(), download.boundingBox()]);
   expect(wrappedOpen!.y + wrappedOpen!.height).toBeLessThan(wrappedDownload!.y);
 });
+
+test("keeps the first JSON file's reading label inside its button", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Show Telemetry investigation" }).click();
+  await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+  await page.addStyleTag({ content: `
+    :root { font-size: calc(200% * var(--text-scale)); }
+    .mars-json-actions button span { letter-spacing: 0.12em; }
+  ` });
+  const panel = page.getByRole("region", { name: "Telemetry investigation", exact: true });
+  const actions = panel.getByRole("group", { name: "Investigation JSON" });
+  await expect(actions.getByRole("button")).toHaveCount(1);
+  const open = actions.getByRole("button", { name: "Open JSON", exact: true });
+  const response = await page.request.get(EXAMPLE);
+  await expect(response).toBeOK();
+  const evidence = await response.body();
+
+  // Hold the first file read until the temporary label has been measured.
+  const releaseRead = await page.evaluateHandle(() => {
+    const read = FileReader.prototype.readAsArrayBuffer;
+    let resume: () => void = () => { throw new Error("The file read has not started"); };
+    FileReader.prototype.readAsArrayBuffer = function (this: FileReader, blob) {
+      FileReader.prototype.readAsArrayBuffer = read;
+      resume = () => read.call(this, blob);
+    };
+    return () => resume();
+  });
+  const choosing = page.waitForEvent("filechooser");
+  await open.press("Enter");
+  await (await choosing).setFiles({ name: "saved.json", mimeType: "application/json", buffer: evidence });
+
+  const reading = actions.getByRole("button", { name: "Opening file…" });
+  await expect(reading).toBeDisabled();
+  await expect(reading).toBeFocused();
+  const box = (await reading.boundingBox())!;
+  expect(box.width).toBeGreaterThanOrEqual(44);
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(await reading.evaluate(button => button.scrollWidth - button.clientWidth)).toBe(0);
+  expect(await reading.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+  const [icon, label] = await Promise.all([reading.locator("svg").boundingBox(), reading.locator("span").boundingBox()]);
+  expect(icon!.y + icon!.height).toBeLessThanOrEqual(label!.y);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+
+  await releaseRead.evaluate(resume => resume());
+  await releaseRead.dispose();
+  await expect(panel.getByRole("status")).toHaveText("Investigation evidence rechecked.");
+  await expect(open).toBeEnabled();
+  await expect(open).toBeFocused();
+});

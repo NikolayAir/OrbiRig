@@ -886,7 +886,7 @@
 }
 
 @container (max-width: 17rem) {
-  .mars-json-actions:has(> button) .secondary-action {
+  .mars-json-actions .secondary-action {
     flex-direction: column;
   }
 }
