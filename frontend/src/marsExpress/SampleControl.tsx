@@ -4,11 +4,12 @@ import type { Sample } from "./api";
 import { numberText, utcTimestamp } from "./format";
 import type { MeasurementTrack } from "./timelineSelection";
 
-export function SampleControl({ samples, track, time, selected, onSelect }: {
+export function SampleControl({ samples, track, time, selected, descriptionId, onSelect }: {
   samples: readonly Sample[];
   track: MeasurementTrack;
   time: number;
   selected: boolean;
+  descriptionId?: string;
   onSelect: (time: number) => void;
 }) {
   const sliderId = useId();
@@ -31,6 +32,7 @@ export function SampleControl({ samples, track, time, selected, onSelect }: {
       <div className="mars-scrubber-range">
         <label htmlFor={sliderId}>{label}</label>
         <input id={sliderId} type="range" min={0} max={samples.length - (atSample ? 1 : 0)} value={position}
+          aria-describedby={descriptionId}
           aria-valuetext={isSelectedSample ? utcTimestamp(time) : "Selected time " + utcTimestamp(time)}
           onChange={event => {
             const index = event.currentTarget.valueAsNumber;

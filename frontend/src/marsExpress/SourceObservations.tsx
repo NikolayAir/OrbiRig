@@ -1,4 +1,4 @@
-import { type Ref, useState } from "react";
+import { type Ref, useId, useState } from "react";
 
 import type { Investigation, RecordedEvent, Sample, Span } from "./api";
 import { numberText, utcTimeForDay } from "./format";
@@ -24,6 +24,11 @@ const RECORD_LABELS: Record<SourceSelection["kind"], string> = {
   pointing: "Selected time",
   command: "Command entry",
   event: "Flight event",
+};
+
+const BROWSING_CONTEXT = {
+  current: "Solar-angle sample selected. Previous and Next browse current samples.",
+  angle: "Current sample selected. Previous and Next browse solar-angle samples.",
 };
 
 function RecordedTimestamp({ time }: { time: number }) {
@@ -151,8 +156,12 @@ export function SourceObservations({
   headingRef: Ref<HTMLHeadingElement>;
   onSelect: (selection: SourceSelection, reveal?: boolean) => void;
 }) {
+  const contextId = useId();
   const track = !currents.length ? "angle" : !angles.length ? "current" : preferredTrack;
   const samples = track === "current" ? currents : angles;
+  const selectedKind = selection?.kind;
+  const differentSample = (selectedKind === "current" || selectedKind === "angle") && selectedKind !== track;
+  const descriptionId = samples.length > 0 && differentSample ? contextId : undefined;
   const sampleAtSelectedTime = selection && selection.kind !== track
     && samples.some(([time]) => time === selection.time);
 
@@ -167,14 +176,17 @@ export function SourceObservations({
     <>
       {currents.length > 0 && angles.length > 0 && (
         <label className="mars-sample-series">Browse samples
-          <select value={track} onChange={event => chooseTrack(event.currentTarget.value === "angle" ? "angle" : "current")}>
+          <select value={track} aria-describedby={descriptionId}
+            onChange={event => chooseTrack(event.currentTarget.value === "angle" ? "angle" : "current")}>
             <option value="current">Current readings</option>
             <option value="angle">Solar angles</option>
           </select>
         </label>
       )}
       {samples.length > 0 && selection && <SampleControl samples={samples} track={track} time={selection.time}
-        selected={selection.kind === track} onSelect={time => onSelect({ kind: track, time })} />}
+        selected={selection.kind === track} descriptionId={descriptionId}
+        onSelect={time => onSelect({ kind: track, time })} />}
+      {descriptionId && <p className="mars-note" id={descriptionId}>{BROWSING_CONTEXT[track]}</p>}
       <section className="mars-observations" aria-labelledby={headingId}>
         <h4 id={headingId} ref={headingRef} tabIndex={-1}>Source records</h4>
         {!selection && <p className="mars-note">No measurement samples in this view. The timeline and the operations list can show other records.</p>}

@@ -768,18 +768,37 @@ test.describe("touch sample navigation", () => {
   });
 });
 
-test("reaches an independent solar-angle record by keyboard inside a current gap", async ({ page }) => {
+test("explains the browsing series and reaches solar-angle records inside a current gap", async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 852 });
   const { panel } = await openCase(page);
   await openDayTimeline(panel);
   const source = panel.getByRole("region", { name: "Source records" });
   const time = source.locator(".mars-cursor-time time");
   const series = panel.getByRole("combobox", { name: "Browse samples" });
+  const browsingContext = "Current sample selected. Previous and Next browse solar-angle samples.";
+  const hint = panel.getByText(browsingContext, { exact: true });
+  const angles = panel.getByRole("slider", { name: "Solar-angle sample" });
+  const nextAngle = panel.getByRole("button", { name: "Next solar-angle sample" });
   await expect(time).toHaveAttribute("datetime", "2009-04-15T00:00:08.454Z");
+  await expect(hint).toHaveCount(0);
   await series.selectOption("angle");
   await expect(time).toHaveAttribute("datetime", "2009-04-15T00:00:08.454Z");
+  await expect(source.locator(".mars-record-label")).toHaveText("Current sample");
+  await expect(hint).toBeVisible();
+  await expect(series).toHaveAccessibleDescription(browsingContext);
+  await expect(angles).toHaveAccessibleDescription(browsingContext);
+  await expect(angles).toHaveAttribute("aria-valuetext", "Selected time 2009-04-15 00:00:08.454 UTC");
+  await nextAngle.focus();
+  await nextAngle.press("Enter");
+  await expect(nextAngle).toBeFocused();
+  await expect(time).toHaveAttribute("datetime", "2009-04-15T00:00:11.000Z");
+  await expect(hint).toHaveCount(0);
 
-  const angles = panel.getByRole("slider", { name: "Solar-angle sample" });
+  await series.selectOption("current");
+  await expect(panel.getByText("Solar-angle sample selected. Previous and Next browse current samples.")).toBeVisible();
+  await panel.getByRole("button", { name: "Previous current sample" }).press("Enter");
+  await expect(time).toHaveAttribute("datetime", "2009-04-15T00:00:08.454Z");
+  await series.selectOption("angle");
   await expect(angles).toHaveAttribute("aria-valuetext", "Selected time 2009-04-15 00:00:08.454 UTC");
   for (const minute of ["00", "01", "02"]) {
     await angles.press("ArrowRight");
