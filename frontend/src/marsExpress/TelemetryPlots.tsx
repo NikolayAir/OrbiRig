@@ -223,7 +223,7 @@ export function TelemetryPlots({ investigation, domain, channelIndex, cursorTime
 
   const fullDay = start === snapshot.window_ms[0] && end === snapshot.window_ms[1];
   const timeRange = fullDay ? "00:00–24:00"
-    : domain.map(time => utcTimeForDay(time, snapshot.window_ms, time % 1000 ? "millisecond" : "second")).join("–");
+    : domain.map(time => utcTimeForDay(time, snapshot.window_ms)).join("–");
 
   return (
     <div className="mars-plots" role="group" aria-label="Synchronised timeline in UTC">

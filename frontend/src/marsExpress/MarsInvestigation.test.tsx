@@ -399,6 +399,38 @@ describe("MarsInvestigation", () => {
     ]);
   });
 
+  it("keeps milliseconds in eclipse markers and statistics intervals", async () => {
+    const example = investigation(false);
+    const second = DAY_MS + 60 * MINUTE_MS;
+    const penumbraStart = second - 2 * MINUTE_MS + 123;
+    const penumbraEnd = second + 2 * MINUTE_MS;
+    const shadowStart = second + 200;
+    const shadowEnd = second + 800;
+    example.snapshot.events = [
+      [penumbraStart, "MAR_PENUMBRA_START"], [shadowStart, "MAR_UMBRA_START"],
+      [shadowEnd, "MAR_UMBRA_END"], [penumbraEnd, "MAR_PENUMBRA_END"],
+    ];
+    example.snapshot.currents = [[second + 500, 0.2, 0.2, 0.2]];
+    example.results.eclipses = [{
+      ...eclipse(penumbraStart, penumbraEnd - penumbraStart, 0),
+      umbra_ms: [[shadowStart, shadowEnd]],
+      umbra: phase(shadowStart, shadowEnd),
+    }];
+    await openCase(example);
+    fireEvent.click(screen.getByRole("button", { name: "Eclipse 1 00:58 UTC" }));
+
+    const markers = within(screen.getByRole("group", { name: "Recorded eclipse markers" }));
+    expect(markers.getAllByRole("button").map(button => button.textContent)).toEqual([
+      "Penumbra entry 00:58:00.123 UTC", "Umbra entry 01:00:00.200 UTC",
+      "Umbra exit 01:00:00.800 UTC", "Penumbra exit 01:02:00 UTC",
+    ]);
+    const shadow = within(screen.getByRole("region", { name: "Full shadow" }));
+    expect(shadow.getByRole("listitem")).toHaveTextContent("01:00:00.200–01:00:00.800 UTC");
+    expect(shadow.getByText("1 sample", { exact: true })).toBeVisible();
+    const before = within(screen.getByRole("region", { name: "Before penumbra" }));
+    expect(before.getByRole("listitem")).toHaveTextContent("00:48:00.123–00:58:00.123 UTC");
+  });
+
   it("distinguishes conflicting eclipse markers recorded at the same time", async () => {
     const example = investigation(false);
     const [time] = example.snapshot.events[0];
@@ -441,7 +473,7 @@ describe("MarsInvestigation", () => {
     const heading = records.getByRole("heading", { name: "Source records" });
     const scroll = vi.fn();
     Object.defineProperty(heading, "scrollIntoView", { value: scroll });
-    fireEvent.click(screen.getByRole("button", { name: "Umbra entry 00:42:00 UTC" }));
+    fireEvent.click(screen.getByRole("button", { name: "Umbra entry 00:42:00.001 UTC" }));
 
     expect(screen.queryByRole("group", { name: "Current sample controls" })).not.toBeInTheDocument();
     expect(heading).toHaveFocus();
@@ -546,7 +578,7 @@ describe("MarsInvestigation", () => {
     const controls = screen.getByRole("group", { name: "Current sample controls" });
     const previous = within(controls).getByRole("button", { name: "Previous current sample" });
     const next = within(controls).getByRole("button", { name: "Next current sample" });
-    const marker = screen.getByRole("button", { name: "Umbra entry 00:42:00 UTC" });
+    const marker = screen.getByRole("button", { name: "Umbra entry 00:42:00.001 UTC" });
     const scroll = vi.fn();
     Object.defineProperty(controls.parentElement!, "scrollIntoView", { value: scroll });
 

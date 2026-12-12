@@ -8,7 +8,11 @@ export function utcTime(time: number, precision: TimePrecision = "second") {
   return new Date(time).toISOString().slice(11, end);
 }
 
-export function utcTimeForDay(time: number, [start, end]: Span, precision: TimePrecision = "second") {
+export function utcTimeForDay(
+  time: number,
+  [start, end]: Span,
+  precision: TimePrecision = time % 1000 === 0 ? "second" : "millisecond",
+) {
   const clock = utcTime(time, precision);
   return start <= time && time < end ? clock : SHORT_UTC_DATE.format(time) + " " + clock;
 }
