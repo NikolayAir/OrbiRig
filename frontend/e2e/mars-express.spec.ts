@@ -623,7 +623,7 @@ test("follows eclipse markers and geometry findings to their source records", as
   await expect(source.locator("dd").filter({ hasText: /INERTIAL.*2009-04-14.*2009-04-15/ })).toBeVisible();
 
   await panel.getByRole("button", { name: /^Eclipse 1/ }).press("Enter");
-  await panel.getByRole("button", { name: "Show the first current reading after the gap" }).press("Enter");
+  await panel.getByRole("button", { name: "Show the first current sample after the gap" }).press("Enter");
   await expect(panel.getByRole("button", { name: "Full day" })).toHaveAttribute("aria-pressed", "true");
   await expectRevealedSource(panel, "2009-04-15 00:04:24.438 UTC");
 });

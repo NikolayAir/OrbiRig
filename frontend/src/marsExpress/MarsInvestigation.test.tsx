@@ -111,6 +111,41 @@ describe("MarsInvestigation", () => {
     expect(within(source).getByText("00:02:00", { exact: false })).toBeVisible();
   });
 
+  it("opens the first current sample after a gap with an unavailable reading", async () => {
+    const example = investigation(false);
+    const gapStart = DAY_MS + MINUTE_MS;
+    const gapEnd = DAY_MS + 3 * MINUTE_MS;
+    const following = gapEnd + 30_000;
+    await openCase({
+      ...example,
+      snapshot: {
+        ...example.snapshot,
+        currents: [[gapStart, 0.1, 0.2, 0.3], [gapEnd, null, 0.2, 0.3], [following, 0.4, 0.2, 0.3]],
+      },
+      results: {
+        ...example.results,
+        coverage: {
+          ...example.results.coverage,
+          day_current_rows: 3, matched_current_rows: 0, largest_offset_ms: null,
+          alignment: [gapStart, gapEnd, following].map(time => [time, null, null]),
+          current_gaps_ms: [[gapStart, gapEnd]],
+        },
+      },
+    });
+
+    await openDayTimeline();
+    const controls = screen.getByRole("group", { name: "Current sample controls" });
+    Object.defineProperty(controls.parentElement!, "scrollIntoView", { value: vi.fn() });
+    fireEvent.click(screen.getByRole("button", { name: "Show the first current sample after the gap" }));
+    const source = within(screen.getByRole("region", { name: "Source records" }));
+    expect(source.getByRole("heading")).toHaveFocus();
+    expect(source.getByRole("time")).toHaveAttribute("datetime", "2009-04-15T00:03:00.000Z");
+    expect(source.getByText("Unavailable", { exact: true })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Next current sample" }));
+    expect(source.getByRole("time")).toHaveAttribute("datetime", "2009-04-15T00:03:30.000Z");
+    expect(source.getByText("0.4 A", { exact: true })).toBeVisible();
+  });
+
   it("reports the two daily durations using the EVTF total clipped by Python", async () => {
     const example = investigation(true);
     // Two minutes of the first penumbra fall before the UTC day.

@@ -98,7 +98,7 @@ export function RecordedDataChecks({ document, headingId, onShowSource, onInspec
         {configuration.display_gap_after_ms / 1000} s in the day.</p>
       {firstGap && <button type="button" className="mars-text-button"
         onClick={() => onShowSource({ kind: "current", time: firstGap[1] }, true)}>
-        Show the first current reading after the gap
+        Show the first current sample after the gap
       </button>}
     </section>
   );

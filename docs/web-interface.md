@@ -68,7 +68,7 @@ Choose **Telemetry investigation**, then **Open recorded case** for the observat
 
 ### Inspect source records
 
-Select a time in a plot. For readings, commands and flight events, the cursor can snap to a record within six CSS pixels and one minute of the selected time. Command and event marks remain selectable within one CSS pixel even when that pixel represents more than a minute. A measurement gap or a nearby row without a value keeps the selected time. **Source records** identifies the time or the record selected.
+Select a time in a plot. For readings, commands and flight events, the cursor can snap to a record within six CSS pixels and one minute of the selected time. Command and event marks remain selectable within one CSS pixel even when that pixel represents more than a minute. A measurement gap or a nearby row without a value keeps the selected time. **Source records** identifies the time or the record selected. In **Recorded data checks**, **Show the first current sample after the gap** opens the source row at the end of the gap. A missing measurement in the selected channel appears as **Unavailable**.
 
 Use **Browse samples** to choose current readings or solar angles when both are available. **Previous**, **Next** and the slider's arrow keys step through the source rows in that series. A row can have a missing measurement. Selecting a series keeps the cursor at the same time and selects a row if one exists at that time. If the selected sample belongs to the other series, a note below its timestamp explains what the next step will browse. The view remembers the series when you change eclipses or close and reopen the full-day timeline. The solar-angle controls can reach angle records even in a gap in the current readings.
 
