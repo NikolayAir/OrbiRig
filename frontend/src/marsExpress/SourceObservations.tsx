@@ -186,7 +186,6 @@ export function SourceObservations({
       {samples.length > 0 && selection && <SampleControl samples={samples} track={track} time={selection.time}
         selected={selection.kind === track} descriptionId={descriptionId}
         onSelect={time => onSelect({ kind: track, time })} />}
-      {descriptionId && <p className="mars-note" id={descriptionId}>{BROWSING_CONTEXT[track]}</p>}
       <section className="mars-observations" aria-labelledby={headingId}>
         <h4 id={headingId} ref={headingRef} tabIndex={-1}>Source records</h4>
         {!selection && <p className="mars-note">No measurement samples in this view. The timeline and the operations list can show other records.</p>}
@@ -199,6 +198,7 @@ export function SourceObservations({
               {selection.inGap ? MEASUREMENT_GAP[selection.track] : EMPTY_SELECTION[selection.track]}
             </span>}
           </p>
+          {descriptionId && <p className="mars-note" id={descriptionId}>{BROWSING_CONTEXT[track]}</p>}
           {!inView(selection.time, domain) && <p className="mars-note">This source record is outside the visible time range.</p>}
           {sampleAtSelectedTime && (
             <button type="button" className="mars-text-button" onClick={() => onSelect({ kind: track, time: selection.time }, true)}>

@@ -894,6 +894,9 @@ test("brings a supporting record into view when widening an eclipse to the full 
   const source = panel.getByRole("region", { name: "Source records" });
   const heading = source.getByRole("heading", { name: "Source records", exact: true });
   const slider = panel.getByRole("slider", { name: "Current sample" });
+  await expect(slider).toHaveAccessibleDescription(
+    "Solar-angle sample selected. Previous and Next browse current samples.",
+  );
   await expectRevealedSource(panel, "2009-04-15 00:00:11.000 UTC");
   await expect(heading).toHaveCSS("outline-style", "solid");
   await expect(slider).not.toBeInViewport();
