@@ -1,7 +1,7 @@
 import { Fragment, type MouseEvent, type ReactNode, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { Eclipse, Investigation, Pointing, Sample, Span } from "./api";
-import { utcTimestamp } from "./format";
+import { utcTimeForDay, utcTimestamp } from "./format";
 import { currentAxisBounds, sampleBounds, timeTickLabel, utcTicks, valueAxis } from "./timelineAxes";
 import type { TimelineTrack } from "./timelineSelection";
 
@@ -222,7 +222,8 @@ export function TelemetryPlots({ investigation, domain, channelIndex, cursorTime
   }
 
   const fullDay = start === snapshot.window_ms[0] && end === snapshot.window_ms[1];
-  const timeRange = fullDay ? "00:00–24:00" : timeTickLabel(start) + "–" + timeTickLabel(end);
+  const timeRange = fullDay ? "00:00–24:00"
+    : domain.map(time => utcTimeForDay(time, snapshot.window_ms)).join("–");
 
   return (
     <div className="mars-plots" role="group" aria-label="Synchronised timeline in UTC">

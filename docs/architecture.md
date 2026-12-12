@@ -156,7 +156,9 @@ and passes saved JSON bytes to the same reader used offline. See the
 error responses.
 
 The [browser workflow](web-interface.md#telemetry-investigation) shows the
-analysis returned by Python and uses source timestamps to align the plots.
-It retains the original response text for downloads and submits saved JSON
-text to the inspection endpoint. When users leave the workflow, it cancels
-pending work and keeps the last completed investigation available.
+comparison and checks returned by Python. It uses source timestamps to align
+the plots and step through either recorded measurement series. The saved angle
+match and its time offset come from the Python analysis. The browser retains the
+original response text for downloads and submits saved JSON text to the
+inspection endpoint. When users leave the workflow, it cancels pending work
+and keeps the last completed investigation available.

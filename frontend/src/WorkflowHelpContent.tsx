@@ -242,17 +242,21 @@ export function TelemetryHelpContent() {
           Mars Express observations for 15 April 2009 UTC.
         </li>
         <li>
-          Choose a <strong>Thermal current channel</strong>. Compare the four eclipses in <strong>Full day</strong>
-          {" "}or select one eclipse to see its phase boundaries, plots and current statistics.
+          Choose a <strong>Thermal current channel</strong>. In <strong>Full day</strong>, compare means and sample
+          counts for that channel before penumbra, in full shadow and after penumbra. Coverage describes each
+          window across all three channels. Use <strong>Show more digits</strong> to see the calculated means
+          supplied by Python. Open the{" "}
+          <strong>Full-day timeline</strong> to inspect readings across the day, or select an eclipse to see its
+          phase boundaries, plots and statistics.
         </li>
         <li>
           Select a time in a plot to inspect source records in UTC. Choose a command or event mark to see its
           recorded timestamp. In a measurement gap or an empty part of the plot, the cursor keeps the time you chose.
-          {" "}Use <strong>Previous</strong>, <strong>Next</strong>
-          {" "}or the <strong>Current sample</strong> slider's arrow keys to step through adjacent current samples.
-          A sample may have no reading for the selected channel. Choose a phase boundary
-          or <strong>Show supporting angles</strong> to reach the original record.
-          {" "}On a short screen, the step buttons stay in view when they fit above the timestamp.
+          {" "}Use <strong>Browse samples</strong> to choose current readings or solar angles.{" "}
+          <strong>Previous</strong>, <strong>Next</strong> and the slider’s arrow keys step through that series.
+          A sample may contain a missing reading. A matched angle shows its own timestamp and its offset
+          from the current sample. Choose a phase boundary or <strong>Show supporting angles</strong> to reach
+          the original record.
           {" "}Select a time on a pointing track to see all intervals that cover it.
         </li>
         <li>
@@ -261,11 +265,14 @@ export function TelemetryHelpContent() {
         </li>
       </ol>
       <p>
-        Coverage describes all three current channels. <strong>Recorded data checks</strong> shows whether the
-        retained eclipse markers and the spacecraft-axis angles for the UTC day are consistent.
+        <strong>What the observations show</strong> explains the readings, eclipse phases and recorded operations.
+        {" "}The interval from penumbra entry to penumbra exit includes any time in full shadow.{" "}
+        <strong>Recorded data checks</strong> shows whether the retained eclipse markers and the spacecraft-axis
+        angles for the UTC day are internally consistent.
         {" "}<strong>Insufficient context</strong> means missing records or values leave a check unresolved.
         {" "}<strong>Snapshot identity</strong> in <strong>Source and licence</strong> reports whether the
-        observations match the bundled excerpt.
+        observations match the bundled excerpt. The same section gives the archive’s LTDATA daily eclipse duration
+        and the total duration calculated from complete EVTF Mars penumbra intervals within the UTC day.
       </p>
       <p><DocLink href={LINKS.marsExpress}>Mars Express data and analysis guide</DocLink></p>
     </>

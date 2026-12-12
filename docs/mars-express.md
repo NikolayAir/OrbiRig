@@ -8,9 +8,10 @@ entries. The source command identifiers are preserved. The published channel
 hierarchy places NPWD2372 in AEXT and the other two lines in BEXT in
 [Figure 6.1 of Osojnik's dissertation](https://kt.ijs.si/wp-content/uploads/2021/11/phd_aljaz_osojnik.pdf#page=127).
 
-The [Telemetry investigation workflow](web-interface.md#telemetry-investigation)
-shows the recorded day and its eclipse comparisons in the browser. The guide
-below explains how to reproduce the excerpt and recheck saved evidence offline.
+The browser shows the eclipse comparison in **Full day**. It also lets you step
+through current rows and solar-angle rows independently on the shared UTC scale.
+See the [Telemetry investigation workflow](web-interface.md#telemetry-investigation).
+The sections below explain how to reproduce the excerpt and recheck saved evidence offline.
 
 ## Observation window
 
@@ -61,9 +62,11 @@ generated JSON and checksum match the bundled files byte for byte.
 `analyse(snapshot)` in `orbirig.mars_express.analysis` compares current
 readings around the four Mars eclipses. It pairs the EVTF start and end
 records for the partial shadow (penumbra) and full shadow (umbra) of each
-body in source order. A full-shadow interval must fit inside the partial
-shadow of the same body. An incomplete pair leaves insufficient context.
-Repeated starts and contradictory boundaries are reported as inconsistencies.
+body in source order. A full-shadow interval must fit between the paired
+penumbra boundaries of the same body. The time from penumbra entry to exit
+includes any full shadow within those boundaries. An incomplete pair leaves
+insufficient context. Repeated starts and contradictory boundaries are
+reported as inconsistencies.
 
 ESA describes the LTDATA eclipse duration as a daily total in the
 [dataset field guide](https://kelvins.esa.int/mars-express-power-challenge/data/#context-data).
