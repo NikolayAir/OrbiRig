@@ -2,7 +2,7 @@ import { Fragment, type MouseEvent, type ReactNode, useId, useLayoutEffect, useM
 
 import type { Eclipse, Investigation, Pointing, Sample, Span } from "./api";
 import { utcTimeForDay, utcTimestamp } from "./format";
-import { currentAxisBounds, sampleBounds, timeTickLabel, utcTicks, valueAxis } from "./timelineAxes";
+import { sampleBounds, timeTickLabel, utcTicks, valueAxis } from "./timelineAxes";
 import type { TimelineTrack } from "./timelineSelection";
 
 const WIDTH = 800;
@@ -56,11 +56,12 @@ interface Props {
   investigation: Investigation;
   domain: Span;
   channelIndex: number;
+  currentBounds: Span;
   cursorTime: number | null;
   onSeek: (time: number, track: TimelineTrack, toleranceMs: number) => void;
 }
 
-export function TelemetryPlots({ investigation, domain, channelIndex, cursorTime, onSeek }: Props) {
+export function TelemetryPlots({ investigation, domain, channelIndex, currentBounds, cursorTime, onSeek }: Props) {
   const { snapshot, results } = investigation;
   const { coverage, eclipses } = results;
   const [start, end] = domain;
@@ -91,14 +92,13 @@ export function TelemetryPlots({ investigation, domain, channelIndex, cursorTime
   }, [duration]);
 
   const currentPlot = useMemo(() => {
-    const bounds = currentAxisBounds(sampleBounds(snapshot.currents, [0, 0.1], channelIndex + 1));
-    const axis = valueAxis(bounds, HEIGHT);
+    const axis = valueAxis(currentBounds, HEIGHT);
     return {
       axis,
       path: pathFor(snapshot.currents, channelIndex + 1, domain, x, axis.y,
         new Set(coverage.current_gaps_ms.map(gap => gap[1]))),
     };
-  }, [channelIndex, coverage.current_gaps_ms, domain, snapshot.currents, x]);
+  }, [channelIndex, coverage.current_gaps_ms, currentBounds, domain, snapshot.currents, x]);
 
   const anglePlot = useMemo(() => {
     const [min, max] = sampleBounds(snapshot.angles, [0, 180], 1, ANGLES.length);

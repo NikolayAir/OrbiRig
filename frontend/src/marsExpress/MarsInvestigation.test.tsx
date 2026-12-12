@@ -254,6 +254,8 @@ describe("MarsInvestigation", () => {
     expect(within(before).getByText("1 sample", { exact: true })).toBeVisible();
     expect(within(before).getByText("Partial coverage")).toBeVisible();
     expect(within(umbra).getByText("0 A", { exact: true })).toBeVisible();
+    expect(umbra.querySelector(".mars-mean-scale > span")).toHaveStyle({ width: "0%" });
+    expect(after.querySelector(".mars-mean-scale")).toBeNull();
     expect(within(umbra).getByText("1 sample", { exact: true })).toBeVisible();
     expect(after).toHaveTextContent("Unavailable");
     expect(within(after).getByText("0 samples")).toBeVisible();
@@ -268,6 +270,22 @@ describe("MarsInvestigation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Comparison" }));
     expect(screen.getByRole("checkbox", { name: "Show more digits" })).toBeChecked();
     expect(screen.getByText("0.2123456789 A", { exact: true })).toBeVisible();
+  });
+
+  it("shows negative and positive means on opposite sides of zero even at the finite limits", async () => {
+    const example = investigation(false);
+    const [first] = example.snapshot.currents[0];
+    const limit = Number.MAX_VALUE;
+    example.snapshot.currents = [[first, -limit, 0, 0], [first + 1000, limit, 0, 0]];
+    const { before, umbra } = example.results.eclipses[0];
+    before.channels.NPWD2372.mean_a = -limit;
+    umbra.channels.NPWD2372.mean_a = limit;
+    await openCase(example);
+
+    const cells = screen.getAllByRole("cell");
+    expect(cells[0].querySelector(".mars-mean-scale > span")).toHaveStyle({ left: "0%", width: "50%" });
+    expect(cells[1].querySelector(".mars-mean-scale > span")).toHaveStyle({ left: "50%", width: "50%" });
+    expect(cells[0].querySelector(".mars-mean-zero")).toHaveStyle({ left: "50%" });
   });
 
   it("plots extreme finite currents at the top and bottom with zero between them", async () => {

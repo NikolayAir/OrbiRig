@@ -2,10 +2,15 @@ import { type KeyboardEvent, useId, useLayoutEffect, useRef, useState } from "re
 
 import type { Eclipse, Phase, Span } from "./api";
 import { numberText, utcTimeForDay } from "./format";
+import { valueFraction } from "./timelineAxes";
 
 export const ECLIPSE_PHASES: readonly [Phase, string][] = [
   ["before", "Before penumbra"], ["umbra", "Full shadow"], ["after", "After penumbra"],
 ];
+
+function currentText(value: number) {
+  return Math.abs(value) >= 10_000 ? value.toExponential(3) : numberText(value);
+}
 
 const COVERAGE_LABELS = { observed: null, partial: "Partial coverage", unavailable: "No coverage" };
 
@@ -21,15 +26,20 @@ function scrollComparison(event: KeyboardEvent<HTMLDivElement>) {
   currentTarget.scrollLeft += direction * currentTarget.clientWidth / 3;
 }
 
-export function EclipseComparison({ eclipses, day, channel, marginMs, showMoreDigits, onDigitsChange, onSelect }: {
+export function EclipseComparison({ eclipses, day, channel, marginMs, currentBounds, showMoreDigits, onDigitsChange, onSelect }: {
   eclipses: readonly Eclipse[];
   day: Span;
   channel: string;
   marginMs: number;
+  currentBounds: Span;
   showMoreDigits: boolean;
   onDigitsChange: (enabled: boolean) => void;
   onSelect: (index: number) => void;
 }) {
+  const duration = numberText(marginMs / 60_000) + " min";
+  const labels = { before: ["Before", duration], umbra: ["Full shadow", "Umbra"], after: ["After", duration] };
+  const fraction = valueFraction(currentBounds);
+  const zero = fraction(0);
   const descriptionId = useId();
   const hintId = useId();
   const digitsNoteId = useId();
@@ -51,33 +61,49 @@ export function EclipseComparison({ eclipses, day, channel, marginMs, showMoreDi
 
   return (
     <>
-      <p className="mars-note mars-comparison-description" id={descriptionId}>
-        Mean currents (A) and sample counts use the selected current channel.
-        {" "}Coverage describes each window across all three channels.
-        {" "}The before and after windows are {numberText(marginMs / 60_000)} minutes each.</p>
-      {hasOverflow && <p id={hintId} className="mars-note mars-table-hint">Scroll sideways to see every column.</p>}
+      <p className="mars-note mars-comparison-description">
+        Mean current (A) before penumbra entry, in full shadow and after penumbra exit.
+      </p>
+      {hasOverflow && <p id={hintId} className="mars-note mars-table-hint">Scroll sideways to read all values.</p>}
       <div ref={scrollRegion} className="mars-table-scroll" tabIndex={0} role="region"
         aria-label="Comparison across Mars eclipses"
         aria-describedby={descriptionId + (hasOverflow ? " " + hintId : "")} onKeyDown={scrollComparison}>
-        <table className="mars-table">
-          <thead><tr><th scope="col">Eclipse <small>Penumbra entry, UTC</small></th>
-            {ECLIPSE_PHASES.map(([phase, label]) => <th key={phase} scope="col" data-phase={phase}>{label}</th>)}</tr></thead>
-          <tbody>{eclipses.map((eclipse, index) => {
+        {/* Explicit table roles preserve the header associations when narrow rows stack. */}
+        <table className="mars-table" role="table">
+          <thead role="rowgroup"><tr role="row">
+            <th role="columnheader" scope="col">Eclipse <small>Entry, UTC</small></th>
+            {ECLIPSE_PHASES.map(([phase]) => (
+              <th role="columnheader" scope="col" data-phase={phase} key={phase}>
+                {labels[phase][0]} <small>{labels[phase][1]}</small>
+              </th>
+            ))}
+          </tr></thead>
+          <tbody role="rowgroup">{eclipses.map((eclipse, index) => {
             const entry = utcTimeForDay(eclipse.penumbra_ms[0], day, "millisecond");
             return (
-              <tr key={eclipse.penumbra_ms[0]}>
-                <th scope="row"><button type="button" className="mars-text-button" onClick={() => onSelect(index)}
+              <tr key={eclipse.penumbra_ms[0]} role="row">
+                <th role="rowheader" scope="row"><button type="button" className="mars-text-button" onClick={() => onSelect(index)}
                   aria-label={"Investigate eclipse " + (index + 1) + " at " + entry + " UTC"}>
-                  Eclipse {index + 1}<small>{entry.endsWith(".000") ? entry.slice(0, -4) : entry}</small>
+                  Eclipse {index + 1}
+                  <small>{entry.endsWith(".000") ? entry.slice(0, -4) : entry}<span className="mars-row-label"> UTC</span></small>
                 </button></th>
                 {ECLIPSE_PHASES.map(([phase]) => {
+                  const [label, detail] = labels[phase];
                   const { channels, coverage, windows_ms: windows } = eclipse[phase];
                   const stats = channels[channel];
                   const mean = stats.mean_a;
+                  const position = mean === null ? null : fraction(mean);
                   const coverageLabel = windows.length ? COVERAGE_LABELS[coverage] : "No paired interval";
                   return (
-                    <td key={phase} data-phase={phase}>
-                      <strong>{mean === null ? "Unavailable" : (showMoreDigits ? String(mean) : numberText(mean)) + " A"}</strong>
+                    <td key={phase} role="cell" data-phase={phase}>
+                      <span className="mars-row-label" aria-hidden="true">
+                        {label} <span>{detail}</span>
+                      </span>
+                      <strong>{mean === null ? "Unavailable" : (showMoreDigits ? String(mean) : currentText(mean)) + " A"}</strong>
+                      {position !== null && <span className="mars-mean-scale" aria-hidden="true">
+                        <span style={{ left: Math.min(zero, position) * 100 + "%", width: Math.abs(position - zero) * 100 + "%" }} />
+                        {zero > 0 && <span className="mars-mean-zero" style={{ left: zero * 100 + "%" }} />}
+                      </span>}
                       <small>{numberText(stats.count)} {stats.count === 1 ? "sample" : "samples"}</small>
                       {coverageLabel && <small className="mars-coverage-label">{coverageLabel}</small>}
                     </td>
@@ -88,6 +114,11 @@ export function EclipseComparison({ eclipses, day, channel, marginMs, showMoreDi
           })}</tbody>
         </table>
       </div>
+      <p className="mars-note mars-comparison-key" id={descriptionId}>
+        Bars share the current plot’s scale ({currentText(currentBounds[0])} to {currentText(currentBounds[1])} A).
+        {" "}Mean currents and sample counts use the selected current channel.
+        {" "}Coverage describes each window across all three channels.
+      </p>
       <label className="mars-digits-control">
         <input type="checkbox" checked={showMoreDigits} aria-describedby={showMoreDigits ? digitsNoteId : undefined}
           onChange={event => onDigitsChange(event.currentTarget.checked)} />

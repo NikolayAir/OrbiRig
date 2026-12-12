@@ -643,6 +643,7 @@
 }
 
 .mars-table-scroll {
+  container-type: inline-size;
   overflow-x: auto;
 }
 
@@ -652,6 +653,12 @@
 
 .mars-comparison-description {
   margin: 0.4rem 0 0.65rem;
+}
+
+.mars-comparison-key {
+  font-size: 0.875rem;
+  margin: 0.6rem 0 0;
+  overflow-wrap: anywhere;
 }
 
 .mars-source-records {
@@ -695,15 +702,48 @@
 }
 
 .mars-table [data-phase="umbra"] {
-  background: var(--soft);
+  background: var(--selected-soft);
 }
 
 .mars-table th,
 .mars-table td {
+  width: 25%;
   border-bottom: 1px solid var(--line);
-  padding: 0.5rem 0.45rem;
+  padding: 0.5rem min(1.25cqi, 0.75rem);
   text-align: left;
   vertical-align: top;
+}
+
+.mars-table thead th {
+  color: var(--heading);
+  vertical-align: bottom;
+}
+
+.mars-row-label {
+  display: none;
+}
+
+.mars-mean-scale {
+  /* The scale must stay the same length even if a long value widens one column. */
+  display: block;
+  position: relative;
+  width: min(20cqi, 15rem);
+  height: 0.3125rem;
+  margin: 0.25rem 0;
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+  border-radius: 0.25rem;
+}
+
+.mars-mean-scale span {
+  position: absolute;
+  height: 100%;
+  background: var(--accent);
+  border-radius: inherit;
+}
+
+.mars-mean-scale .mars-mean-zero {
+  width: 1px;
+  background: var(--heading);
 }
 
 .mars-table small {
@@ -712,11 +752,105 @@
 }
 
 .mars-table .mars-text-button {
+  font-size: inherit;
+  padding-block: 0;
   text-align: start;
 }
 
 .mars-table .mars-coverage-label {
   margin-block-start: 0.2em;
+}
+
+@container (max-width: 25rem) {
+  .mars-table {
+    font-size: 0.875rem;
+  }
+
+  .mars-table th,
+  .mars-table td {
+    padding-inline: 0.625cqi;
+  }
+
+  .mars-table small {
+    font-size: 0.8125rem;
+  }
+}
+
+@container (max-width: 19.5rem) {
+  .mars-table,
+  .mars-table tbody,
+  .mars-table tbody tr {
+    display: grid;
+  }
+
+  .mars-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+
+  .mars-table {
+    /* Keep overflowing numbers inside the table observed by the scroll hint. */
+    min-width: min-content;
+  }
+
+  .mars-table tbody tr {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .mars-table th,
+  .mars-table td {
+    width: auto;
+  }
+
+  .mars-table tbody th {
+    grid-column: 1 / -1;
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .mars-table .mars-text-button {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.5em;
+    align-items: center;
+  }
+
+  .mars-table .mars-row-label {
+    display: inline;
+  }
+
+  .mars-table td .mars-row-label {
+    display: block;
+    line-height: 1.35;
+    font-size: 0.8125rem;
+    margin-bottom: 0.25rem;
+  }
+
+  .mars-row-label span {
+    display: block;
+    color: var(--muted);
+  }
+
+  .mars-mean-scale {
+    width: 29cqi;
+  }
+}
+
+@container (max-width: 15.5rem) {
+  .mars-table tbody tr {
+    grid-template-columns: 1fr;
+  }
+
+  .mars-row-label span {
+    display: inline;
+  }
+
+  .mars-mean-scale {
+    width: 92cqi;
+  }
 }
 
 .mars-digits-control {
@@ -951,6 +1085,9 @@
 }
 
 @media (forced-colors: active) {
+  .mars-mean-scale { outline: 1px solid GrayText; }
+  .mars-mean-scale span { forced-color-adjust: none; background: CanvasText; }
+  .mars-mean-scale .mars-mean-zero { background: Highlight; }
   .mars-sample-steps button[aria-disabled="true"] { color: GrayText; }
   .mars-penumbra { fill: Canvas; stroke: GrayText; }
   .mars-umbra { fill: Highlight; fill-opacity: 0.25; stroke: Highlight; }

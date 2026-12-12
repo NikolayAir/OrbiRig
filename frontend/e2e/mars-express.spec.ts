@@ -439,8 +439,7 @@ function comparisonValuesSplitAcrossLines(cells: Element[]) {
 
   return cells.flatMap(cell => {
     const count = cell.querySelector("small")!;
-    range.setStart(cell, 0);
-    range.setEndBefore(count);
+    range.selectNodeContents(cell.querySelector("strong")!);
     const split = spansLines() ? [range.toString()] : [];
     range.selectNodeContents(count);
     if (spansLines()) split.push(range.toString());
@@ -448,13 +447,13 @@ function comparisonValuesSplitAcrossLines(cells: Element[]) {
   });
 }
 
-test("keeps comparison values together and scrolls the table within the page", async ({ page, browserName }) => {
+test("compares all three means on one scale and scrolls only when extra digits need space", async ({ page, browserName }) => {
   const { panel } = await openCase(page);
   const comparison = panel.getByRole("region", { name: "Comparison across Mars eclipses" });
   const table = comparison.getByRole("table");
-  const hint = "Scroll sideways to see every column.";
+  const hint = "Scroll sideways to read all values.";
   await expect(table.getByRole("columnheader")).toHaveText([
-    /Eclipse\s*Penumbra entry, UTC/, "Before penumbra", "Full shadow", "After penumbra",
+    "Eclipse Entry, UTC", "Before 10 min", "Full shadow Umbra", "After 10 min",
   ]);
   await expect(table.getByRole("rowheader")).toHaveText([
     /Eclipse 1\s*00:42:57/, /Eclipse 2\s*07:36:50/, /Eclipse 3\s*14:30:42/, /Eclipse 4\s*21:24:35/,
@@ -462,6 +461,7 @@ test("keeps comparison values together and scrolls the table within the page", a
   const firstUmbra = table.getByRole("row").nth(1).getByRole("cell").nth(1);
   await expect(firstUmbra).toContainText("0.1598 A");
   await expect(firstUmbra).toContainText("75 samples");
+  await expect(panel.getByText(/scale \(0 to 0\.4 A\)/)).toBeVisible();
   const digits = panel.getByRole("checkbox", { name: "Show more digits" });
   const accuracyNote = "Extra digits show the calculated mean. Measurement accuracy depends on the source readings.";
   await expect(panel.getByText(accuracyNote)).toHaveCount(0);
@@ -477,22 +477,32 @@ test("keeps comparison values together and scrolls the table within the page", a
       await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
       await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
     }
-    for (const [width, height] of [[393, 852], [320, 800]]) {
+    for (const [width, height] of [[393, 852], [350, 800], [320, 800]]) {
       await test.step(`${width} px at ${enlarged ? "200%" : "100%"}`, async () => {
         await page.setViewportSize({ width, height });
         expect(await table.locator("th, td").evaluateAll(wordsSplitAcrossLines)).toEqual([]);
         expect(await table.locator("td").evaluateAll(comparisonValuesSplitAcrossLines)).toEqual([]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-        const overflow = await comparison.evaluate(element => element.scrollWidth > element.clientWidth);
-        if (enlarged) expect(overflow).toBe(true);
-        if (overflow) {
-          await expect(panel.getByText(hint, { exact: true })).toBeVisible();
-          await expect(comparison).toHaveAccessibleDescription(/Scroll sideways to see every column/);
+        await expect.poll(() => comparison.evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0);
+        await expect(panel.getByText(hint, { exact: true })).toHaveCount(0);
+        const bars = await table.locator(".mars-mean-scale").evaluateAll(elements => elements.map(scale => ({
+          track: scale.getBoundingClientRect().width, fill: scale.firstElementChild!.getBoundingClientRect().width,
+        })));
+        expect(bars).toHaveLength(12);
+        expect(bars[0].track).toBeGreaterThan(0);
+        const means = [0.0802, 0.1598, 0.1384, 0.0794, 0.1773, 0.1663, 0.1196, 0.2024, 0.1969, 0.1591, 0.0934, 0.0801];
+        for (const [index, bar] of bars.entries()) {
+          expect(bar.track).toBeCloseTo(bars[0].track, 1);
+          expect(bar.fill / bar.track).toBeCloseTo(means[index] / 0.4, 2);
         }
       });
     }
   }
 
+  await digits.check();
+  await expect(panel.getByText(hint, { exact: true })).toBeVisible();
+  await expect(comparison).toHaveAccessibleDescription(/Scroll sideways to read all values/);
+  expect(await table.locator("td").evaluateAll(comparisonValuesSplitAcrossLines)).toEqual([]);
   await panel.getByText("What the observations show", { exact: true }).focus();
   await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
   await expect(comparison).toBeFocused();
@@ -502,6 +512,8 @@ test("keeps comparison values together and scrolls the table within the page", a
   await page.keyboard.press("ArrowLeft");
   await expect.poll(() => comparison.evaluate(element => element.scrollLeft)).toBe(0);
   expect(await page.evaluate(() => window.scrollX)).toBe(0);
+  await digits.uncheck();
+  await expect(panel.getByText(hint, { exact: true })).toHaveCount(0);
   await table.getByRole("button", { name: "Investigate eclipse 1 at 00:42:57.000 UTC", exact: true }).press("Enter");
   await expect(panel.getByRole("button", { name: /^Eclipse 1/ })).toBeFocused();
 

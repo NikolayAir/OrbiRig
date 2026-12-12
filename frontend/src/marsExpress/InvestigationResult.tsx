@@ -9,6 +9,7 @@ import { numberText, utcTimeForDay } from "./format";
 import { DataCheckSummary, RecordedDataChecks } from "./RecordedDataChecks";
 import { SourceObservations } from "./SourceObservations";
 import { TelemetryPlots } from "./TelemetryPlots";
+import { currentAxisBounds } from "./timelineAxes";
 import { inView, nearestRow, pickPlotTime, type MeasurementTrack, type SourceSelection, type TimelineTrack } from "./timelineSelection";
 
 function dateLabel(start: number) {
@@ -170,6 +171,7 @@ export function InvestigationResult({ document }: { document: Investigation }) {
   const fromComparison = useRef(false);
   const eclipse = typeof view === "number" ? eclipses[view] : undefined;
   const channel = snapshot.source.channels[channelIndex].id;
+  const currentBounds = useMemo(() => currentAxisBounds(snapshot.currents, channelIndex), [snapshot.currents, channelIndex]);
   const domain = useMemo(() => viewDomain(eclipse, document), [eclipse, document]);
   const currents = useMemo(() => snapshot.currents.filter(([time]) => inView(time, domain)), [domain, snapshot.currents]);
   const angles = useMemo(() => snapshot.angles.filter(([time]) => inView(time, domain)), [domain, snapshot.angles]);
@@ -260,7 +262,7 @@ export function InvestigationResult({ document }: { document: Investigation }) {
         <section className="mars-section">
           <h4>Compare eclipses · {channel}</h4>
           <EclipseComparison eclipses={eclipses} day={snapshot.window_ms} channel={channel} marginMs={document.configuration.before_and_after_ms}
-            showMoreDigits={showMoreDigits} onDigitsChange={setShowMoreDigits} onSelect={showEclipse} />
+            currentBounds={currentBounds} showMoreDigits={showMoreDigits} onDigitsChange={setShowMoreDigits} onSelect={showEclipse} />
         </section>
       ) : (
         <section className="mars-section">
@@ -286,7 +288,7 @@ export function InvestigationResult({ document }: { document: Investigation }) {
           )}
           {eclipse && <h4 className="mars-jump-target" id={plotsHeadingId} tabIndex={-1}>Measurements and operations</h4>}
           <TelemetryPlots investigation={document} domain={domain} channelIndex={channelIndex}
-            cursorTime={selection?.time ?? null} onSeek={seek} />
+            currentBounds={currentBounds} cursorTime={selection?.time ?? null} onSeek={seek} />
           <div className="mars-source-records" ref={currents.length || angles.length ? observationsStart : undefined}>
             <SourceObservations document={document} domain={domain} selection={selection} channelIndex={channelIndex}
               currents={currents} angles={angles} preferredTrack={preferredTrack} onTrackChange={setPreferredTrack}
