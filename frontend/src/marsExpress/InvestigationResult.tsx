@@ -99,8 +99,11 @@ function SourceDetails({ document }: { document: Investigation }) {
   return (
     <details className="mars-provenance">
       <summary>Source and licence</summary>
-      <p><DocLink href={"https://doi.org/" + source.doi}>{source.dataset}</DocLink>
-        {" · Version " + source.version} · <DocLink href={source.licence}>CC BY 4.0</DocLink></p>
+      <p className="mars-source-links">
+        <DocLink href={"https://doi.org/" + source.doi}>{source.dataset}</DocLink>
+        <span>Version {source.version}</span>
+        <DocLink href={source.licence}>CC BY 4.0</DocLink>
+      </p>
       <DailyEclipseDurations daily={daily} />
       <p>{source.attribution}. {source.changes}</p>
       <dl className="mars-summary">

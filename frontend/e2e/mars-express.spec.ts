@@ -321,6 +321,31 @@ test("compares the four recorded eclipses and reopens the downloaded investigati
   await expect(channel).toHaveValue("2");
 });
 
+test("keeps eclipse navigation and source links large enough to tap on narrow screens", async ({ page }) => {
+  const { panel } = await openCase(page);
+  await panel.getByRole("button", { name: /^Investigate eclipse 4/ }).click();
+  await panel.getByText("Source and licence", { exact: true }).press("Enter");
+  const navigation = panel.getByRole("navigation", { name: "Explore the selected eclipse" });
+  const source = panel.locator(".mars-provenance");
+  const links = navigation.getByRole("link").or(source.getByRole("link"));
+  await expect(links).toHaveCount(5);
+  for (const width of [320, 393]) {
+    await page.setViewportSize({ width, height: 680 });
+    for (const link of await links.all()) {
+      await expect(link).toBeVisible();
+      // Measure CSS pixels directly. Converting page coordinates can turn 44 px into 43.999996 px.
+      const box = await link.evaluate(element => {
+        const { width, height, left, right } = element.getBoundingClientRect();
+        return { width, height, left, right, label: element.textContent ?? "" };
+      });
+      expect(box.width, box.label).toBeGreaterThanOrEqual(44);
+      expect(box.height, box.label).toBeGreaterThanOrEqual(44);
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.right).toBeLessThanOrEqual(width);
+    }
+  }
+});
+
 test("returns from the fourth eclipse to the comparison and the same instant in the day", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const { panel } = await openCase(page);

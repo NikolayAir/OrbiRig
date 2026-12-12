@@ -259,15 +259,19 @@
   font-weight: 500;
 }
 
-.mars-eclipse-links {
+.mars-eclipse-links,
+.mars-source-links {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 0 0.875rem;
 }
 
-.mars-eclipse-links a {
+.mars-eclipse-links a,
+.mars-source-links a {
   display: inline-flex;
   align-items: center;
+  min-inline-size: var(--touch-target);
   min-block-size: var(--touch-target);
   color: var(--accent-strong);
   text-underline-offset: 0.15em;
@@ -280,6 +284,7 @@
 }
 
 .mars-observation-guide > summary,
+.mars-extra-pointing > summary,
 .mars-provenance > summary,
 .mars-observations > details > summary {
   box-sizing: border-box;
@@ -648,11 +653,16 @@
   margin-top: 0.75rem;
 }
 
+.mars-extra-pointing > summary,
 .mars-provenance summary,
 .mars-observations summary {
   cursor: pointer;
   font-weight: 650;
   color: var(--accent-strong);
+}
+
+.mars-source-links {
+  margin-block: 0.375rem;
 }
 
 .mars-phases,
@@ -752,6 +762,8 @@
 .mars-table-scroll:focus-visible,
 .mars-check-summary a:focus,
 .mars-eclipse-links a:focus-visible,
+.mars-source-links a:focus-visible,
+.mars-extra-pointing summary:focus-visible,
 .mars-observation-guide summary:focus-visible,
 .mars-jump-target:focus,
 .mars-observations h4:focus,
