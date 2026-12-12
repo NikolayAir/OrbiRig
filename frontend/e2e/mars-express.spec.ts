@@ -958,6 +958,16 @@ test("cancels delayed requests explicitly and when leaving the investigation", a
   }
 });
 
+async function expectIconBesideLabel(button: Locator) {
+  const icon = button.locator("svg");
+  const label = button.locator("span");
+  await expect(icon).toBeVisible();
+  await expect(label).toBeVisible();
+  const [iconBox, labelBox] = await Promise.all([icon.boundingBox(), label.boundingBox()]);
+  expect(iconBox!.x + iconBox!.width).toBeLessThanOrEqual(labelBox!.x);
+  expect(iconBox!.y + iconBox!.height / 2).toBeCloseTo(labelBox!.y + labelBox!.height / 2, 0);
+}
+
 test("keeps the investigation usable with enlarged text and keyboard input", async ({ page, browserName }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   const { panel } = await openCase(page);
@@ -972,9 +982,7 @@ test("keeps the investigation usable with enlarged text and keyboard input", asy
     expect(downloadBox!.x + downloadBox!.width).toBeLessThanOrEqual(width);
     if (width === 393) {
       for (const button of [openFile, download]) {
-        const [icon, label] = await Promise.all([button.locator("svg").boundingBox(), button.locator("span").boundingBox()]);
-        expect(icon!.x + icon!.width).toBeLessThanOrEqual(label!.x);
-        expect(icon!.y + icon!.height / 2).toBeCloseTo(label!.y + label!.height / 2, 0);
+        await expectIconBesideLabel(button);
       }
     }
   }
@@ -1074,4 +1082,40 @@ test("keeps the investigation usable with enlarged text and keyboard input", asy
   await page.setViewportSize({ width: 320, height: 800 });
   await expect(slider).toHaveAttribute("aria-valuetext", "2009-04-15 14:51:20.433 UTC");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
+test("keeps the JSON actions readable when their labels need more space", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 900 });
+  const { panel } = await openCase(page);
+  const buttons = panel.getByRole("group", { name: "Investigation JSON" }).getByRole("button");
+  await expect(buttons).toHaveText(["Open JSON", "Download JSON"]);
+  const openFile = buttons.nth(0);
+  const download = buttons.nth(1);
+  await page.addStyleTag({ content: ".mars-json-actions button span { letter-spacing: 0.12em; }" });
+
+  async function expectReadableActions(width: number) {
+    expect(await buttons.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+    for (const button of [openFile, download]) {
+      await expect(button).toBeVisible();
+      const box = (await button.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      expect(await button.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+
+  await expectReadableActions(393);
+  for (const button of [openFile, download]) await expectIconBesideLabel(button);
+  const [openBox, downloadBox] = await Promise.all([openFile.boundingBox(), download.boundingBox()]);
+  expect(openBox!.y).toBeCloseTo(downloadBox!.y, 0);
+  expect(openBox!.x + openBox!.width).toBeLessThanOrEqual(downloadBox!.x);
+
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.addStyleTag({ content: ":root { font-size: 200%; }" });
+  await expectReadableActions(320);
+  const [wrappedOpen, wrappedDownload] = await Promise.all([openFile.boundingBox(), download.boundingBox()]);
+  expect(wrappedOpen!.y + wrappedOpen!.height).toBeLessThan(wrappedDownload!.y);
 });

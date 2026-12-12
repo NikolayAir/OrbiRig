@@ -63,6 +63,11 @@
   max-inline-size: 100%;
 }
 
+.mars-json-actions .secondary-action {
+  /* The action group can wrap while each button keeps its icon with its label. */
+  flex-wrap: nowrap;
+}
+
 .mars-open-controls button svg {
   block-size: 1.125em;
   inline-size: 1.125em;
@@ -825,6 +830,11 @@
   .mars-open-controls .secondary-action {
     column-gap: min(0.375rem, 2vw);
     padding-inline: min(0.625rem, 3vw);
+  }
+
+  .mars-json-actions .secondary-action {
+    column-gap: min(0.25rem, 2vw);
+    padding-inline: min(0.25rem, 3vw);
   }
 
   .mars-json-actions {
