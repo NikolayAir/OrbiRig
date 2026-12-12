@@ -172,7 +172,7 @@ describe("MarsInvestigation", () => {
       .getByText("No paired full-shadow interval is available.")).toBeVisible();
   });
 
-  it("keeps partial coverage and unavailable statistics in the comparison table", async () => {
+  it("distinguishes channel statistics from window coverage in the comparison table", async () => {
     const example = investigation(false);
     const [first, second] = example.results.eclipses;
     const unavailable = { count: 0, mean_a: null, median_a: null, min_a: null, max_a: null };
@@ -185,29 +185,49 @@ describe("MarsInvestigation", () => {
           before: {
             ...first.before,
             coverage: "partial",
-            channels: { ...first.before.channels, NPWD2372: { ...first.before.channels.NPWD2372, mean_a: 0.2123456789 } },
+            channels: {
+              ...first.before.channels,
+              NPWD2372: { ...first.before.channels.NPWD2372, mean_a: 0.2123456789 },
+              NPWD2721: unavailable,
+            },
+          },
+          umbra: {
+            ...first.umbra,
+            channels: {
+              ...first.umbra.channels,
+              NPWD2372: { count: 1, mean_a: 0, median_a: 0, min_a: 0, max_a: 0 },
+            },
           },
           after: {
             ...first.after, rows: 0, coverage: "unavailable",
-            channels: { ...first.after.channels, NPWD2372: unavailable },
+            channels: { NPWD2372: unavailable, NPWD2721: unavailable, NPWD2771: unavailable },
           },
         }, second],
       },
     });
 
     const [, row] = within(screen.getByRole("table")).getAllByRole("row");
-    const [before, , after] = within(row).getAllByRole("cell");
+    const [before, umbra, after] = within(row).getAllByRole("cell");
+    expect(screen.getByRole("region", { name: "Comparison across Mars eclipses" })).toHaveAccessibleDescription(
+      /sample counts use the selected current channel. Coverage describes each window across all three channels./,
+    );
     expect(before).toHaveTextContent("0.2123 A");
     expect(within(before).getByText("1 sample", { exact: true })).toBeVisible();
     expect(within(before).getByText("Partial coverage")).toBeVisible();
+    expect(within(umbra).getByText("0 A", { exact: true })).toBeVisible();
+    expect(within(umbra).getByText("1 sample", { exact: true })).toBeVisible();
     expect(after).toHaveTextContent("Unavailable");
     expect(within(after).getByText("0 samples")).toBeVisible();
     expect(within(after).getByText("No coverage")).toBeVisible();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Show full precision" }));
+    const digits = screen.getByRole("checkbox", { name: "Show more digits" });
+    const accuracyNote = "Extra digits show the calculated mean. Measurement accuracy depends on the source readings.";
+    expect(screen.queryByText(accuracyNote)).not.toBeInTheDocument();
+    fireEvent.click(digits);
+    expect(digits).toHaveAccessibleDescription(accuracyNote);
     expect(before).toHaveTextContent("0.2123456789 A");
     fireEvent.click(screen.getByRole("button", { name: /^Investigate eclipse 1/ }));
     fireEvent.click(screen.getByRole("button", { name: "Full day" }));
-    expect(screen.getByRole("checkbox", { name: "Show full precision" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Show more digits" })).toBeChecked();
     expect(screen.getByText("0.2123456789 A", { exact: true })).toBeVisible();
   });
 

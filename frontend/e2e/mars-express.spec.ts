@@ -424,10 +424,14 @@ test("keeps comparison values together and scrolls the table within the page", a
   const firstUmbra = table.getByRole("row").nth(1).getByRole("cell").nth(1);
   await expect(firstUmbra).toContainText("0.1598 A");
   await expect(firstUmbra).toContainText("75 samples");
-  const precision = panel.getByRole("checkbox", { name: "Show full precision" });
-  await precision.check();
+  const digits = panel.getByRole("checkbox", { name: "Show more digits" });
+  const accuracyNote = "Extra digits show the calculated mean. Measurement accuracy depends on the source readings.";
+  await expect(panel.getByText(accuracyNote)).toHaveCount(0);
+  await digits.check();
+  await expect(digits).toHaveAccessibleDescription(accuracyNote);
   await expect(firstUmbra).toContainText("0.15980646399999998 A");
-  await precision.uncheck();
+  await digits.uncheck();
+  await expect(panel.getByText(accuracyNote)).toHaveCount(0);
 
   for (const enlarged of [false, true]) {
     if (enlarged) {

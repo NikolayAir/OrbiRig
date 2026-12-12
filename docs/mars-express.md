@@ -62,9 +62,11 @@ generated JSON and checksum match the bundled files byte for byte.
 `analyse(snapshot)` in `orbirig.mars_express.analysis` compares current
 readings around the four Mars eclipses. It pairs the EVTF start and end
 records for the partial shadow (penumbra) and full shadow (umbra) of each
-body in source order. A full-shadow interval must fit inside the partial
-shadow of the same body. An incomplete pair leaves insufficient context.
-Repeated starts and contradictory boundaries are reported as inconsistencies.
+body in source order. A full-shadow interval must fit between the paired
+penumbra boundaries of the same body. The time from penumbra entry to exit
+includes any full shadow within those boundaries. An incomplete pair leaves
+insufficient context. Repeated starts and contradictory boundaries are
+reported as inconsistencies.
 
 ESA describes the LTDATA eclipse duration as a daily total in the
 [dataset field guide](https://kelvins.esa.int/mars-express-power-challenge/data/#context-data).

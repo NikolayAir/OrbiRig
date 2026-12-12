@@ -689,7 +689,7 @@
   margin-block-start: 0.2em;
 }
 
-.mars-precision-control {
+.mars-digits-control {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -699,13 +699,17 @@
   cursor: pointer;
 }
 
-.mars-precision-control input {
+.mars-digits-control input {
   flex: none;
   inline-size: 1em;
   block-size: 1em;
   margin: 0;
   padding: 0;
   accent-color: var(--accent);
+}
+
+.mars-digits-control + .mars-note {
+  margin-block-start: 0;
 }
 
 .mars-text-button {

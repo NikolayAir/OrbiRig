@@ -242,9 +242,10 @@ export function TelemetryHelpContent() {
           Mars Express observations for 15 April 2009 UTC.
         </li>
         <li>
-          Choose a <strong>Thermal current channel</strong>. In <strong>Full day</strong>, compare the mean current,
-          sample counts and coverage before penumbra, in full shadow and after penumbra. Use{" "}
-          <strong>Show full precision</strong> to see the values supplied by Python. Open the{" "}
+          Choose a <strong>Thermal current channel</strong>. In <strong>Full day</strong>, compare means and sample
+          counts for that channel before penumbra, in full shadow and after penumbra. Coverage describes each
+          window across all three channels. Use <strong>Show more digits</strong> to see the calculated means
+          supplied by Python. Open the{" "}
           <strong>Full-day timeline</strong> to inspect readings across the day, or select an eclipse to see its
           phase boundaries, plots and statistics.
         </li>
@@ -265,8 +266,9 @@ export function TelemetryHelpContent() {
       </ol>
       <p>
         <strong>What the observations show</strong> explains the readings, eclipse phases and recorded operations.
-        {" "}Coverage describes all three current channels. <strong>Recorded data checks</strong> shows whether the
-        retained eclipse markers and the spacecraft-axis angles for the UTC day are internally consistent.
+        {" "}The interval from penumbra entry to penumbra exit includes any time in full shadow.{" "}
+        <strong>Recorded data checks</strong> shows whether the retained eclipse markers and the spacecraft-axis
+        angles for the UTC day are internally consistent.
         {" "}<strong>Insufficient context</strong> means missing records or values leave a check unresolved.
         {" "}<strong>Snapshot identity</strong> in <strong>Source and licence</strong> reports whether the
         observations match the bundled excerpt. The same section gives the archive’s LTDATA daily eclipse duration

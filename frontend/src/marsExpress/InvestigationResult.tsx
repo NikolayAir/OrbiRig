@@ -77,7 +77,8 @@ function ObservationGuide() {
       <summary>What the observations show</summary>
       <dl className="mars-summary">
         <dt>Thermal current</dt><dd>The electrical current in a spacecraft thermal power line, measured in amperes (A).</dd>
-        <dt>Eclipse phases</dt><dd>In penumbra, Mars partly blocks sunlight. In umbra, Mars blocks it completely.</dd>
+        <dt>Eclipse phases</dt><dd>In penumbra, Mars partly blocks sunlight. In umbra, Mars blocks it completely.
+          {" "}The interval from penumbra entry to penumbra exit includes any time in full shadow.</dd>
         <dt>Solar aspect angles</dt><dd>Angles, in degrees, between the direction to the Sun and the solar panel normal
           {" "}(perpendicular to the panel) or each spacecraft axis (X, Y and Z).</dd>
         <dt>Recorded operations</dt><dd>Pointing intervals, command entries and flight events give context for the readings.
@@ -157,7 +158,7 @@ export function InvestigationResult({ document }: { document: Investigation }) {
   const [preferredTrack, setPreferredTrack] = useState<MeasurementTrack>("current");
   const [picked, setPicked] = useState<SourceSelection | null>(null);
   const [fullDayTimelineOpen, setFullDayTimelineOpen] = useState(eclipses.length === 0);
-  const [fullPrecision, setFullPrecision] = useState(false);
+  const [showMoreDigits, setShowMoreDigits] = useState(false);
   const checksHeadingId = useId();
   const plotsHeadingId = useId();
   const observationsHeadingId = useId();
@@ -275,7 +276,7 @@ export function InvestigationResult({ document }: { document: Investigation }) {
           </>
         ) : (
           <EclipseComparison eclipses={eclipses} day={snapshot.window_ms} channel={channel} marginMs={document.configuration.before_and_after_ms}
-            fullPrecision={fullPrecision} onPrecisionChange={setFullPrecision}
+            showMoreDigits={showMoreDigits} onDigitsChange={setShowMoreDigits}
             onSelect={index => {
               showEclipse(index);
               // The comparison table goes away when a single eclipse is selected.
@@ -293,7 +294,8 @@ export function InvestigationResult({ document }: { document: Investigation }) {
       {eclipse && (
         <section className="mars-section" aria-labelledby={statisticsHeadingId}>
           <h4 className="mars-jump-target" id={statisticsHeadingId} tabIndex={-1}>Current statistics for {channel}</h4>
-          <p className="mars-note">Coverage includes all three current channels.</p>
+          <p className="mars-note">Sample counts and statistics use the selected current channel.
+            {" "}Coverage describes each window across all three channels.</p>
           <PhaseDetails eclipse={eclipse} day={snapshot.window_ms} channel={channel} />
         </section>
       )}
