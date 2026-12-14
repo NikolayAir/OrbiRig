@@ -1177,7 +1177,12 @@
 }
 
 @container (max-width: 8rem) {
-  /* At large text sizes the icon can push the last letter of Comparison onto a new line. */
+  /* Let the controls use part of the panel padding at high text zoom.
+     Even without the icon, Comparison can otherwise split inside the word. */
+  .mars-view-controls {
+    margin-inline: max(-2.5vw, -0.5rem);
+  }
+
   .mars-day-choices svg {
     display: none;
   }
