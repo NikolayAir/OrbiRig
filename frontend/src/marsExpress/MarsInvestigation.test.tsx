@@ -147,6 +147,29 @@ describe("MarsInvestigation", () => {
     expect(screen.getByRole("combobox", { name: "Browse samples" })).toHaveValue("current");
   });
 
+  it("keeps the eclipse view when supporting angles fall at the start of its ten-minute margin", async () => {
+    const example = investigation(false);
+    const angle = DAY_MS + 32 * MINUTE_MS;
+    await openCase({
+      ...example,
+      snapshot: { ...example.snapshot, angles: [[angle, 90, 0, 90, 90]] },
+      results: {
+        ...example.results,
+        geometry: { ...example.results.geometry, supported_at_ms: angle },
+        coverage: {
+          ...example.results.coverage, matched_current_rows: 0, largest_offset_ms: null,
+          alignment: [[DAY_MS + 42 * MINUTE_MS, null, null]],
+        },
+      },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /^Investigate eclipse 1 / }));
+    fireEvent.click(screen.getByRole("button", { name: "Show supporting angles" }));
+    expect(screen.getByRole("button", { name: /^Eclipse 1 / })).toHaveAttribute("aria-pressed", "true");
+    const source = within(screen.getByRole("region", { name: "Source records" }));
+    expect(source.getByRole("time")).toHaveAttribute("datetime", "2009-04-15T00:32:00.000Z");
+  });
+
   it("opens the first current sample after a gap with an unavailable reading", async () => {
     const example = investigation(false);
     const gapStart = DAY_MS + MINUTE_MS;
