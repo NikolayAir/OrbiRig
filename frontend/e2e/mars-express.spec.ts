@@ -81,17 +81,32 @@ for (const input of ["click", "tap"] as const) {
 
         // Let the browser finish reflow and scrolling without repositioning the button.
         const open = panel.getByRole("button", { name: "Open recorded case", exact: true });
-        await open.evaluate(async button => {
+        await open.evaluate(button => new Promise<void>((resolve, reject) => {
           let previous = "";
           let stable = 0;
-          while (stable < 12) {
-            await new Promise(resolve => requestAnimationFrame(resolve));
+          let frame = requestAnimationFrame(checkPosition);
+          const timeout = setTimeout(() => {
+            cancelAnimationFrame(frame);
+            reject(new Error(`Open recorded case did not settle within 5 s. Last position: ${position()}`));
+          }, 5_000);
+
+          function position() {
             const { x, y, width, height } = button.getBoundingClientRect();
-            const position = [scrollY, x, y, width, height].join(",");
-            stable = position === previous ? stable + 1 : 0;
-            previous = position;
+            return JSON.stringify({ scrollY, x, y, width, height });
           }
-        });
+
+          function checkPosition() {
+            const current = position();
+            stable = current === previous ? stable + 1 : 0;
+            previous = current;
+            if (stable < 12) {
+              frame = requestAnimationFrame(checkPosition);
+              return;
+            }
+            clearTimeout(timeout);
+            resolve();
+          }
+        }));
         const response = page.waitForResponse(reply => reply.url().endsWith(EXAMPLE));
         if (input === "tap") await open.tap();
         else await open.click();
