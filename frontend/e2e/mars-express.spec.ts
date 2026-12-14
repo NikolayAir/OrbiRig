@@ -1028,6 +1028,32 @@ test("opens an angle sample at the selected command time without moving the curs
   await expect(panel.getByRole("button", { name: /^Eclipse 1/ })).toHaveAttribute("aria-pressed", "true");
 });
 
+test("matches the phase and gap outlines to the legend in both themes", async ({ page }) => {
+  const { panel } = await openCase(page);
+  await openDayTimeline(panel);
+  const legend = panel.locator(".mars-legend").first();
+  const current = panel.getByRole("img", { name: /current chart in amperes/ });
+  for (const theme of ["day", "night"]) {
+    await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+    const patterns = new Set<string>();
+    for (const phase of ["penumbra", "umbra", "gap"]) {
+      const selector = "rect.mars-" + phase;
+      const symbol = legend.locator(selector);
+      const mark = current.locator(selector).first();
+      const style = await symbol.evaluate(node => {
+        const { fill, stroke, strokeDasharray } = getComputedStyle(node);
+        return { fill, stroke, strokeDasharray };
+      });
+      expect(style.stroke).not.toBe("none");
+      await expect(mark).toHaveCSS("fill", style.fill);
+      await expect(mark).toHaveCSS("stroke", style.stroke);
+      await expect(mark).toHaveCSS("stroke-dasharray", style.strokeDasharray);
+      patterns.add(style.strokeDasharray);
+    }
+    expect(patterns.size).toBe(3);
+  }
+});
+
 test("keeps the timeline legend distinguishable in forced colours", async ({ page }) => {
   await page.emulateMedia({ forcedColors: "active" });
   const { panel } = await openCase(page);

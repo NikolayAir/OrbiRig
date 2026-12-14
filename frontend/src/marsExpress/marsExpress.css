@@ -1,7 +1,7 @@
 .mars-investigation {
-  --mars-penumbra-fill: color-mix(in srgb, var(--accent) 10%, var(--surface));
-  --mars-umbra-fill: color-mix(in srgb, var(--accent) 25%, var(--surface));
-  --mars-gap-fill: color-mix(in srgb, #ba782a 20%, var(--surface));
+  --mars-penumbra-fill: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  --mars-umbra-fill: color-mix(in srgb, var(--accent) 34%, var(--surface));
+  --mars-gap-fill: color-mix(in srgb, #ba782a 30%, var(--surface));
   --mars-angle-x: var(--accent);
   --mars-angle-y: var(--positive, var(--heading));
   --mars-angle-z: var(--negative, var(--heading));
@@ -457,7 +457,15 @@
   overflow-wrap: anywhere;
 }
 
+.mars-penumbra,
+.mars-umbra,
+.mars-gap {
+  vector-effect: non-scaling-stroke;
+  stroke: var(--muted);
+}
+
 .mars-penumbra {
+  stroke-dasharray: 1 3;
   fill: var(--mars-penumbra-fill);
 }
 
@@ -466,6 +474,7 @@
 }
 
 .mars-gap {
+  stroke-dasharray: 4 3;
   fill: var(--mars-gap-fill);
 }
 
@@ -1187,7 +1196,7 @@
   .mars-mean-scale span { forced-color-adjust: none; background: CanvasText; }
   .mars-mean-scale .mars-mean-zero { background: Highlight; }
   .mars-sample-steps button[aria-disabled="true"] { color: GrayText; }
-  .mars-penumbra { fill: Canvas; stroke: GrayText; }
+  .mars-penumbra { fill: Canvas; stroke: GrayText; stroke-dasharray: none; }
   .mars-umbra { fill: Highlight; fill-opacity: 0.25; stroke: Highlight; }
   .mars-gap { fill: Canvas; stroke: CanvasText; stroke-dasharray: 4 3; }
   .mars-grid { stroke: GrayText; }
