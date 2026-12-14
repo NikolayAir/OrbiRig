@@ -60,11 +60,11 @@ See the [EPS simulation verification guide](simulation-verification.md) for the 
 
 Choose **Telemetry investigation**, then **Open recorded case** for the observations from 15 April 2009 UTC. Use **Thermal current channel** to select one of the three recorded electrical currents, in amperes (A). **What the observations show** describes the thermal power lines, the partial shadow (penumbra), the full shadow (umbra), the angles to the Sun and the records that describe spacecraft operations. The interval from penumbra entry to penumbra exit includes any time in full shadow.
 
+The first comparison scrolls into view when the case opens. If you move to another control while the case loads, the page keeps your place. The transition follows your device’s reduced motion setting.
+
 1. Use **Comparison** to compare mean currents and sample counts for the selected channel across the four eclipses in the bundled case. The bars share the current plot’s scale for that channel. A mean of zero has an empty track. An unavailable mean has no track. Coverage describes each window across all three channels. Each row represents paired penumbra boundaries and opens an eclipse. If the records yield no paired full-shadow interval, the full-shadow column shows **No paired interval**. **Show more digits** shows the calculated means supplied by Python. Measurement accuracy depends on the source readings. When space is limited, each row shows the phase names alongside its values. If long numbers need more room, scroll the comparison sideways or focus it and use Left Arrow and Right Arrow.
 2. Read **Eclipse records** and **Axis angles** for check results and links to the details. The angle check covers the UTC day. The eclipse check uses all retained events, including records from outside the day.
-3. Choose **Day timeline** for the whole day’s plots and source records. The timeline opens with the case when it has no complete Mars penumbra intervals. Choose an eclipse in the table or above the plots to inspect its phase boundaries. Use **Plots**, **Source records** and **Current statistics** to move between sections. Choose **Comparison** to return to the table. Switching between **Comparison** and **Day timeline** keeps the channel, sample series and cursor time. The plots share UTC grid lines and mark eclipse phases and measurement gaps. Times outside the UTC day carry a date in the comparison, boundary labels and timeline range. Phase markers and statistics intervals show milliseconds when a boundary falls between whole seconds.
-
-![Mean currents and sample counts for four eclipses with the full-shadow column highlighted](images/orbirig-mars-express-comparison.png)
+3. Choose **Day timeline** for the whole day’s plots and source records. The timeline opens with the case when it has no complete Mars penumbra intervals. Choose an eclipse in the table or above the plots to inspect its phase boundaries. Each eclipse button shows the UTC entry time with seconds, any non-zero milliseconds and a date for entries outside the day. Use **Plots**, **Source records** and **Current statistics** to move between sections. Choose **Comparison** to return to the table. Switching between **Comparison** and **Day timeline** keeps the channel, sample series and cursor time. The plots share UTC grid lines and mark eclipse phases and measurement gaps. In both themes, the legend and plots use dotted outlines for penumbra, solid outlines for umbra and dashed outlines for gaps. Times outside the UTC day carry a date in the comparison, boundary labels and timeline range. Phase markers and statistics intervals show milliseconds when a boundary falls between whole seconds.
 
 ### Inspect source records
 
@@ -97,8 +97,6 @@ Choose **Download JSON** to save the observations and calculated results togethe
 3. In **Current statistics for NPWD2372**, compare the full-shadow mean of 0.1598 A with the median of 0.0022 A. The higher readings raise the mean, while the median remains near the lower level shown in the plot.
 4. Choose **Umbra entry 00:43:19 UTC** to see the original event. Choose **Next** to see the current reading recorded at 00:43:20.434 UTC. Open **Pointing, commands and flight events** to inspect the surrounding operations.
 5. Choose **Download JSON**, then reopen the file with **Open JSON** to review the same observations and findings.
-
-![Eclipse 1 with a shared UTC ruler, separate pointing and event tracks, and sample navigation above the selected record](images/orbirig-mars-express-timeline.png)
 
 ## Verify an observation
 
