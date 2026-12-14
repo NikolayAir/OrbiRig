@@ -1213,9 +1213,9 @@
   .mars-mean-scale span { forced-color-adjust: none; background: CanvasText; }
   .mars-mean-scale .mars-mean-zero { background: Highlight; }
   .mars-sample-steps button[aria-disabled="true"] { color: GrayText; }
-  .mars-penumbra { fill: Canvas; stroke: GrayText; stroke-dasharray: none; }
+  .mars-penumbra { fill: Canvas; stroke: GrayText; }
   .mars-umbra { fill: Highlight; fill-opacity: 0.25; stroke: Highlight; }
-  .mars-gap { fill: Canvas; stroke: CanvasText; stroke-dasharray: 4 3; }
+  .mars-gap { fill: Canvas; stroke: CanvasText; }
   .mars-grid { stroke: GrayText; }
   .mars-trace { stroke: CanvasText; }
   .mars-cursor { stroke: LinkText; }

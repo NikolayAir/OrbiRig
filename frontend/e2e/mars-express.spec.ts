@@ -1110,13 +1110,18 @@ test("keeps the timeline legend distinguishable in forced colours", async ({ pag
     return [fill, fillOpacity, stroke, strokeDasharray].join("/");
   });
 
-  const bandStyles = [];
-  for (const phase of ["penumbra", "umbra", "gap"]) {
-    const style = await paint(bands.locator(`rect.mars-${phase}`));
-    expect(style).toBe(await paint(current.locator(`.mars-${phase}`).first()));
-    bandStyles.push(style);
+  const outlines = [
+    ["penumbra", /^1(?:px)?,?\s+3(?:px)?$/],
+    ["umbra", /^none$/],
+    ["gap", /^4(?:px)?,?\s+3(?:px)?$/],
+  ] as const;
+  for (const [phase, outline] of outlines) {
+    const symbol = bands.locator(`rect.mars-${phase}`);
+    const mark = current.locator(`rect.mars-${phase}`).first();
+    await expect(symbol).toHaveCSS("stroke-dasharray", outline);
+    await expect(mark).toHaveCSS("stroke-dasharray", outline);
+    expect(await paint(symbol)).toBe(await paint(mark));
   }
-  expect(new Set(bandStyles).size).toBe(3);
 
   const angleStyles = [];
   for (let index = 0; index < 4; index += 1) {
