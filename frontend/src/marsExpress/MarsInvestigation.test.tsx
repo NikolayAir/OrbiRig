@@ -115,6 +115,38 @@ describe("MarsInvestigation", () => {
     expect(within(source).getByText("00:02:00", { exact: false })).toBeVisible();
   });
 
+  it("keeps the first available angle when returning from an eclipse without current samples", async () => {
+    const example = investigation(false);
+    const angle = DAY_MS + 33 * MINUTE_MS + 11_000;
+    const current = DAY_MS + 8_454;
+    await openCase({
+      ...example,
+      snapshot: {
+        ...example.snapshot,
+        currents: [[current, 0.1, 0.2, 0.3]],
+        angles: [[angle, 90, 0, 90, 90], [angle + MINUTE_MS, 91, 0, 90, 90]],
+      },
+      results: {
+        ...example.results,
+        geometry: { ...example.results.geometry, evaluated: 2, supported_at_ms: angle },
+        coverage: {
+          ...example.results.coverage, day_angle_rows: 2, matched_current_rows: 0,
+          largest_offset_ms: null, alignment: [[current, null, null]],
+        },
+      },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /^Investigate eclipse 1 / }));
+    const sourceTime = () => within(screen.getByRole("region", { name: "Source records" })).getByRole("time");
+    expect(sourceTime()).toHaveAttribute("datetime", "2009-04-15T00:33:11.000Z");
+
+    fireEvent.click(screen.getByRole("button", { name: "Back to comparison" }));
+    await openDayTimeline();
+    expect(sourceTime()).toHaveAttribute("datetime", "2009-04-15T00:33:11.000Z");
+    expect(screen.getByText("Solar-angle sample", { exact: true })).toBeVisible();
+    expect(screen.getByRole("combobox", { name: "Browse samples" })).toHaveValue("current");
+  });
+
   it("opens the first current sample after a gap with an unavailable reading", async () => {
     const example = investigation(false);
     const gapStart = DAY_MS + MINUTE_MS;

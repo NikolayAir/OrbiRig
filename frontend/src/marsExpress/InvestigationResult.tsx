@@ -223,7 +223,16 @@ export function InvestigationResult({ document }: { document: Investigation }) {
     const interval = selected.umbra_ms[0] ?? selected.penumbra_ms;
     const samples = preferredTrack === "current" ? snapshot.currents : snapshot.angles;
     const sample = nearestRow(samples, (interval[0] + interval[1]) / 2, range);
-    setPicked(sample ? { kind: preferredTrack, time: sample[0] } : null);
+    if (sample) {
+      setPicked({ kind: preferredTrack, time: sample[0] });
+      return;
+    }
+
+    // Keep the first available record when the view expands back to the full day.
+    const kind = preferredTrack === "current" ? "angle" : "current";
+    const rows = kind === "angle" ? snapshot.angles : snapshot.currents;
+    const fallback = rows.find(([time]) => inView(time, range));
+    setPicked(fallback ? { kind, time: fallback[0] } : null);
   }
 
   function backToComparison() {
