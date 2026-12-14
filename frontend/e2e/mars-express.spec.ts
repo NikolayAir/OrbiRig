@@ -14,8 +14,117 @@ async function openCase(page: Page) {
   const reply = page.waitForResponse(response => response.url().endsWith(EXAMPLE) && response.ok());
   await panel.getByRole("button", { name: "Open recorded case", exact: true }).click();
   await expect(panel.getByRole("heading", { name: "15 April 2009 UTC" })).toBeVisible();
+  // Wait for the opening scroll before measuring plots or activating another control.
+  await expect.poll(() => panel.locator(".mars-open-controls").evaluate(node =>
+    node.getBoundingClientRect().top)).toBeLessThan(40);
   return { panel, example: await reply };
 }
+
+for (const motion of ["reduce", "no-preference"] as const) {
+  test(`reveals the recorded case with ${motion} motion and keeps reload in place`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await page.setViewportSize({ width: 393, height: 700 });
+    await page.addInitScript(() => {
+      const scroll = Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView = function (options) {
+        if (this.matches(".mars-open-controls") && typeof options === "object") {
+          this.setAttribute("data-scroll", options.behavior + " " + options.block);
+        }
+        scroll.call(this, options);
+      };
+    });
+    const { panel } = await openCase(page);
+    const toolbar = panel.locator(".mars-open-controls");
+    await expect(toolbar).toHaveAttribute("data-scroll", motion === "reduce" ? "auto start" : "smooth start");
+    const reload = panel.getByRole("button", { name: "Reload recorded case" });
+    await expect(reload).toBeFocused();
+    // Wait for the last scroll frame before comparing the position across a reload.
+    await expect.poll(() => toolbar.evaluate(node => {
+      const margin = parseFloat(getComputedStyle(node).scrollMarginBlockStart);
+      return Math.abs(node.getBoundingClientRect().top - margin);
+    })).toBeLessThan(0.75);
+    const scrollY = await page.evaluate(() => window.scrollY);
+    await reload.press("Enter");
+    await expect(toolbar).toHaveAttribute("data-scroll", /nearest$/);
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
+  });
+}
+
+for (const input of ["click", "tap"] as const) {
+  test.describe(`first ${input} after resizing the investigation`, () => {
+    test.use({ hasTouch: input === "tap", viewport: { width: 393, height: 780 } });
+
+    for (const motion of ["reduce", "no-preference"] as const) {
+      test(`opens the recorded case with ${motion} motion`, async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: motion });
+        await page.goto("/");
+        await page.getByRole("button", { name: "Show Telemetry investigation" }).click();
+        const panel = page.getByRole("region", { name: "Telemetry investigation", exact: true });
+        const evidence = await page.request.get(EXAMPLE);
+        await expect(evidence).toBeOK();
+        const choosing = page.waitForEvent("filechooser");
+        await panel.getByRole("button", { name: "Open JSON", exact: true }).click();
+        await (await choosing).setFiles({
+          name: "saved.json", mimeType: "application/json", buffer: await evidence.body(),
+        });
+        await panel.getByRole("button", { name: /^Investigate eclipse 1 / }).press("Enter");
+        const eclipse = panel.getByRole("button", { name: /^Eclipse 1 / });
+        await expect(eclipse).toBeFocused();
+
+        await page.setViewportSize({ width: 320, height: 680 });
+        const text = page.getByRole("combobox", { name: "Text size" });
+        await text.selectOption("large");
+        const zoom = await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+        await expect(page.locator("html")).toHaveCSS("font-size", "36px");
+        await zoom.evaluate(style => style.parentNode!.removeChild(style));
+        await text.selectOption("medium");
+
+        // Let the browser finish reflow and scrolling without repositioning the button.
+        const open = panel.getByRole("button", { name: "Open recorded case", exact: true });
+        await open.evaluate(async button => {
+          let previous = "";
+          let stable = 0;
+          while (stable < 12) {
+            await new Promise(resolve => requestAnimationFrame(resolve));
+            const { x, y, width, height } = button.getBoundingClientRect();
+            const position = [scrollY, x, y, width, height].join(",");
+            stable = position === previous ? stable + 1 : 0;
+            previous = position;
+          }
+        });
+        const response = page.waitForResponse(reply => reply.url().endsWith(EXAMPLE));
+        if (input === "tap") await open.tap();
+        else await open.click();
+        expect((await response).ok()).toBe(true);
+        await expect(panel.getByRole("button", { name: "Reload recorded case" })).toBeVisible();
+      });
+    }
+  });
+}
+
+test("keeps the reader's place when focus leaves a pending case", async ({ page }) => {
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**" + EXAMPLE, async route => {
+    const response = await route.fetch();
+    await gate;
+    await route.fulfill({ response });
+  });
+  await page.goto("/");
+  const workflow = page.getByRole("button", { name: "Show Telemetry investigation" });
+  await workflow.click();
+  const panel = page.locator("#telemetry-workflow");
+  try {
+    await panel.getByRole("button", { name: "Open recorded case" }).press("Enter");
+    await expect(panel.getByText("Opening recorded case…")).toBeVisible();
+    await workflow.focus();
+  } finally {
+    release();
+  }
+  await expect(panel.getByRole("heading", { name: "Mars Express" })).toBeVisible();
+  await expect(workflow).toBeFocused();
+  await expect(workflow).toBeInViewport();
+});
 
 async function openDayTimeline(panel: Locator) {
   const timeline = panel.getByRole("group", { name: "Synchronised timeline in UTC" });

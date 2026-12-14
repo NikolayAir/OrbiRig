@@ -2,8 +2,10 @@ import { useLayoutEffect, useRef, useState } from "react";
 
 import { downloadEvidence } from "../downloadEvidence";
 import { EvidenceFilePicker, useEvidenceFilePicker } from "../EvidenceFilePicker";
+import { focusAndScrollToResult } from "../feedbackScroll";
 import { restoreButtonFocus } from "../formHelpers";
 import { OutlineIcon } from "../OutlineIcon";
+import { useAbandonResultFocus } from "../useAbandonResultFocus";
 import { useCancellableRequest } from "../useCancellableRequest";
 import {
   type OpenInvestigation,
@@ -34,16 +36,25 @@ export function MarsInvestigation({ active }: { active: boolean }) {
     { limit: INVESTIGATION_FILE_LIMIT, active, onReadStart: () => { setState({ kind: "idle", current }); } },
   );
   const reading = picker.state.kind === "reading";
-  const hadCase = useRef(false);
+  const reveal = useRef<"open" | "reload" | "file" | null>(null);
+
+  useAbandonResultFocus(
+    target => openCase.current?.contains(target) === true || cancelButton.current?.contains(target) === true,
+    () => { reveal.current = null; },
+  );
 
   useLayoutEffect(() => {
-    // Reveal the first comparison without taking focus back from another control.
+    if (active && busy) return;
+    const intent = reveal.current;
+    reveal.current = null;
     const toolbar = actions.current;
-    if (current && !hadCase.current && toolbar?.contains(document.activeElement)) {
-      toolbar.scrollIntoView({ block: "start" });
-    }
-    hadCase.current = !!current;
-  }, [current]);
+    if (!active || !intent || state.kind !== "ready" || !toolbar?.contains(document.activeElement)) return;
+    // Keep focus on the initiating button, including Open JSON after a file check.
+    focusAndScrollToResult(toolbar, null, {
+      block: intent === "reload" ? "nearest" : "start",
+      smooth: intent !== "file",
+    });
+  }, [active, busy, state]);
 
   useLayoutEffect(() => {
     if (active) return;
@@ -54,6 +65,8 @@ export function MarsInvestigation({ active }: { active: boolean }) {
   }, [active, busy, reading, cancel, current, setState]);
 
   function start(saved?: string) {
+    if (saved !== undefined) reveal.current = current ? null : "file";
+    else reveal.current = current && !current.fromFile ? "reload" : "open";
     setDownloadFailed(false);
     void run({ kind: "pending", current, fromFile: saved !== undefined }, async signal => {
       try {
