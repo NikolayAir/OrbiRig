@@ -60,7 +60,7 @@ See the [EPS simulation verification guide](simulation-verification.md) for the 
 
 Choose **Telemetry investigation**, then **Open recorded case** for the observations from 15 April 2009 UTC. Use **Thermal current channel** to select one of the three recorded electrical currents, in amperes (A). **What the observations show** describes the thermal power lines, the partial shadow (penumbra), the full shadow (umbra), the angles to the Sun and the records that describe spacecraft operations. The interval from penumbra entry to penumbra exit includes any time in full shadow.
 
-The first comparison scrolls into view when the case opens. If you move to another control while the case loads, the page keeps your place. The transition follows your device’s reduced motion setting.
+When you first open the recorded case, the page scrolls to the investigation controls. If you move to another control while the case loads, the page keeps your place. The transition follows your device’s reduced motion setting.
 
 1. Use **Comparison** to compare mean currents and sample counts for the selected channel across the four eclipses in the bundled case. The bars share the current plot’s scale for that channel. A mean of zero has an empty track. An unavailable mean has no track. Coverage describes each window across all three channels. Each row represents paired penumbra boundaries and opens an eclipse. If the records yield no paired full-shadow interval, the full-shadow column shows **No paired interval**. **Show more digits** shows the calculated means supplied by Python. Measurement accuracy depends on the source readings. When space is limited, each row shows the phase names alongside its values. If long numbers need more room, scroll the comparison sideways or focus it and use Left Arrow and Right Arrow.
 2. Read **Eclipse records** and **Axis angles** for check results and links to the details. The angle check covers the UTC day. The eclipse check uses all retained events, including records from outside the day.
@@ -78,7 +78,9 @@ When an event or another record shares a timestamp with a sample in the series y
 
 The record identifies a paired eclipse interval at the selected time and marks full shadow within it. A matched angle shows its own timestamp and the signed offset from the current sample. A positive offset means the angle was recorded later. **Source records** also says when there is no match within the alignment window.
 
-Choose a phase boundary or **Show supporting angles** to move focus to **Source records**. A finding outside the selected eclipse opens **Day timeline** at its source record. On a short screen, **Previous** and **Next** stay in view when they fit above the timestamp. Open **Pointing, commands and flight events** to inspect operations in the visible interval.
+Choose a phase boundary or **Show supporting angles** to move focus to **Source records**. From **Comparison**, links to source records open **Day timeline**. When you are viewing an eclipse, these links open **Day timeline** only if the record falls outside the plotted range. This range includes ten minutes before and after the eclipse.
+
+On a short screen, **Previous** and **Next** stay in view when they fit above the timestamp. Open **Pointing, commands and flight events** to inspect operations in the visible interval.
 
 The operations plot gives overlapping pointing intervals separate tracks labelled by the recorded type. Bars show intervals and short marks show command entries or flight events. Select a time on a pointing track to see all covering intervals under **Source records**. When eight tracks are visible, the disclosure below them reveals any further tracks. The operations records give context for the measurements. Establishing the cause of a current change requires additional evidence.
 
