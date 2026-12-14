@@ -8,6 +8,7 @@ import { SourceObservations } from "./SourceObservations";
 const DAY_MS = 1_239_753_600_000;
 const MINUTE_MS = 60_000;
 const CHANNELS = ["NPWD2372", "NPWD2721", "NPWD2771"];
+const originalScrollIntoView = Object.getOwnPropertyDescriptor(Element.prototype, "scrollIntoView");
 
 function phase(start: number, end: number) {
   const stats = { count: 1, mean_a: 0.2, median_a: 0.2, min_a: 0.2, max_a: 0.2 };
@@ -92,6 +93,11 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  if (originalScrollIntoView) {
+    Object.defineProperty(Element.prototype, "scrollIntoView", originalScrollIntoView);
+  } else {
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+  }
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
