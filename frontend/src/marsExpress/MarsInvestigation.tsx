@@ -1,9 +1,11 @@
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { downloadEvidence } from "../downloadEvidence";
 import { EvidenceFilePicker, useEvidenceFilePicker } from "../EvidenceFilePicker";
+import { focusAndScrollToResult } from "../feedbackScroll";
 import { restoreButtonFocus } from "../formHelpers";
 import { OutlineIcon } from "../OutlineIcon";
+import { useAbandonResultFocus } from "../useAbandonResultFocus";
 import { useCancellableRequest } from "../useCancellableRequest";
 import {
   type OpenInvestigation,
@@ -21,7 +23,7 @@ type LoadState =
   | { kind: "error"; current: OpenInvestigation | null; message: string };
 
 export function MarsInvestigation({ active }: { active: boolean }) {
-  const titleId = useId();
+  const actions = useRef<HTMLDivElement>(null);
   const openCase = useRef<HTMLButtonElement>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
   const [downloadFailed, setDownloadFailed] = useState(false);
@@ -34,6 +36,25 @@ export function MarsInvestigation({ active }: { active: boolean }) {
     { limit: INVESTIGATION_FILE_LIMIT, active, onReadStart: () => { setState({ kind: "idle", current }); } },
   );
   const reading = picker.state.kind === "reading";
+  const reveal = useRef<"open" | "reload" | "file" | null>(null);
+
+  useAbandonResultFocus(
+    target => openCase.current?.contains(target) === true || cancelButton.current?.contains(target) === true,
+    () => { reveal.current = null; },
+  );
+
+  useLayoutEffect(() => {
+    if (active && busy) return;
+    const intent = reveal.current;
+    reveal.current = null;
+    const toolbar = actions.current;
+    if (!active || !intent || state.kind !== "ready" || !toolbar?.contains(document.activeElement)) return;
+    // Keep focus on the initiating button, including Open JSON after a file check.
+    focusAndScrollToResult(toolbar, null, {
+      block: intent === "reload" ? "nearest" : "start",
+      smooth: intent !== "file",
+    });
+  }, [active, busy, state]);
 
   useLayoutEffect(() => {
     if (active) return;
@@ -44,6 +65,8 @@ export function MarsInvestigation({ active }: { active: boolean }) {
   }, [active, busy, reading, cancel, current, setState]);
 
   function start(saved?: string) {
+    if (saved !== undefined) reveal.current = current ? null : "file";
+    else reveal.current = current && !current.fromFile ? "reload" : "open";
     setDownloadFailed(false);
     void run({ kind: "pending", current, fromFile: saved !== undefined }, async signal => {
       try {
@@ -70,14 +93,19 @@ export function MarsInvestigation({ active }: { active: boolean }) {
 
   return (
     <section className="workflow-panel mars-investigation" id="telemetry-workflow"
-      aria-labelledby={titleId} hidden={!active}>
+      aria-label="Telemetry investigation" hidden={!active}>
       {active && <>
-        <div className="workflow-heading"><h2 id={titleId}>Telemetry investigation</h2></div>
-        <p className="mars-intro">Compare archived Mars Express current readings around eclipses and inspect the records behind the data checks.</p>
-        <div className="form-actions mars-open-controls">
-          <button type="button" className="primary-action" ref={openCase} aria-disabled={busy || reading || undefined}
-            onClick={() => {
-              if (!busy && picker.clearFeedback()) start();
+        {!current && <>
+          <div className="workflow-heading"><h2>Telemetry investigation</h2></div>
+          <p className="mars-intro">Compare archived Mars Express current readings around eclipses and inspect the records behind the data checks.</p>
+        </>}
+        <div className="form-actions mars-open-controls" ref={actions}>
+          {current && <h2>Mars Express</h2>}
+          <button type="button" className={current ? "mars-text-button" : "primary-action"} ref={openCase}
+            aria-disabled={busy || reading || undefined} onClick={event => {
+              if (busy || !picker.clearFeedback()) return;
+              event.currentTarget.focus({ preventScroll: true });
+              start();
             }}>{current && !current.fromFile ? "Reload recorded case" : "Open recorded case"}</button>
           <div className="mars-json-actions" role="group" aria-label="Investigation JSON">
             <EvidenceFilePicker picker={picker} fieldLabel="Investigation evidence" disabled={busy} keepFocusWhileDisabled
@@ -91,7 +119,9 @@ export function MarsInvestigation({ active }: { active: boolean }) {
         </div>
         <div role="status" aria-atomic="true">
           {state.kind === "pending" && <p className="mars-note">{state.fromFile ? "Checking investigation evidence…" : "Opening recorded case…"}</p>}
-          {state.kind === "ready" && <p className="mars-note">{state.current.fromFile ? "Investigation evidence rechecked." : "Recorded case opened."}</p>}
+          {state.kind === "ready" && (state.current.fromFile
+            ? <p className="mars-note">Investigation evidence rechecked.</p>
+            : <span className="visually-hidden">Recorded case opened.</span>)}
           {state.kind === "cancelled" && <p className="mars-note">{current
             ? "Opening cancelled. The previous investigation is still available." : "Opening cancelled."}</p>}
         </div>

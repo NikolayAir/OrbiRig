@@ -36,7 +36,9 @@ export function sampleBounds(rows: readonly Sample[], [min, max]: Span, firstCol
   return [min, max];
 }
 
-export function currentAxisBounds(bounds: Span): Span {
+export function currentAxisBounds(rows: readonly Sample[], channelIndex: number): Span {
+  // A common scale across all views needs zero and a non-zero span even for a flat trace.
+  const bounds = sampleBounds(rows, [0, 0.1], channelIndex + 1);
   const [min, max] = bounds;
   const halfSpan = (max - min) / 2;
   if (!Number.isFinite(halfSpan)) return bounds;
@@ -48,13 +50,18 @@ export function currentAxisBounds(bounds: Span): Span {
   return Number.isFinite(lower) && Number.isFinite(upper) ? [lower, upper] : bounds;
 }
 
-export function valueAxis([min, max]: Span, height: number) {
+export function valueFraction([min, max]: Span) {
   // Halving both bounds keeps the span finite even at both numeric extremes.
   const factor = Number.isFinite(max - min) ? 1 : 0.5;
   const scaledMin = min * factor;
   const span = max * factor - scaledMin;
+  return (value: number) => (value * factor - scaledMin) / span;
+}
+
+export function valueAxis([min, max]: Span, height: number) {
+  const fraction = valueFraction([min, max]);
   const padding = 3;
-  const y = (value: number) => height - padding - (value * factor - scaledMin) / span * (height - 2 * padding);
+  const y = (value: number) => height - padding - fraction(value) * (height - 2 * padding);
   const magnitude = Math.max(Math.abs(min), Math.abs(max));
   // A shared multiplier in the units keeps very large tick labels short.
   const exponent = magnitude >= 10_000 ? Math.floor(Math.log10(magnitude)) : 0;

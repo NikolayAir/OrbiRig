@@ -8,7 +8,10 @@ entries. The source command identifiers are preserved. The published channel
 hierarchy places NPWD2372 in AEXT and the other two lines in BEXT in
 [Figure 6.1 of Osojnik's dissertation](https://kt.ijs.si/wp-content/uploads/2021/11/phd_aljaz_osojnik.pdf#page=127).
 
-The browser shows the eclipse comparison in **Full day**. It also lets you step
+When you first open an investigation, the browser shows **Comparison** if the
+observations include a complete Mars penumbra interval. Otherwise, it shows
+**Day timeline**. Reloading the same observations keeps your current view.
+In **Day timeline** or an individual eclipse you can step
 through current rows and solar-angle rows independently on the shared UTC scale.
 See the [Telemetry investigation workflow](web-interface.md#telemetry-investigation).
 The sections below explain how to reproduce the excerpt and recheck saved evidence offline.

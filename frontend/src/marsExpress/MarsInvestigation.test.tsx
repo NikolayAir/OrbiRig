@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { openInvestigation, type Pointing, type Sample } from "./api";
 import { MarsInvestigation } from "./MarsInvestigation";
@@ -8,6 +8,7 @@ import { SourceObservations } from "./SourceObservations";
 const DAY_MS = 1_239_753_600_000;
 const MINUTE_MS = 60_000;
 const CHANNELS = ["NPWD2372", "NPWD2721", "NPWD2771"];
+const originalScrollIntoView = Object.getOwnPropertyDescriptor(Element.prototype, "scrollIntoView");
 
 function phase(start: number, end: number) {
   const stats = { count: 1, mean_a: 0.2, median_a: 0.2, min_a: 0.2, max_a: 0.2 };
@@ -82,12 +83,21 @@ async function openCase(document: unknown = investigation(true)) {
 }
 
 async function openDayTimeline() {
-  fireEvent.click(screen.getByText("Full-day timeline", { exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Day timeline" }));
   await screen.findByRole("group", { name: "Synchronised timeline in UTC" });
 }
 
+beforeEach(() => {
+  Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, value: vi.fn() });
+});
+
 afterEach(() => {
   cleanup();
+  if (originalScrollIntoView) {
+    Object.defineProperty(Element.prototype, "scrollIntoView", originalScrollIntoView);
+  } else {
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+  }
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -109,6 +119,61 @@ describe("MarsInvestigation", () => {
     const source = screen.getByRole("region", { name: "Source records" });
     expect(within(source).getByText(message, { exact: true })).toBeVisible();
     expect(within(source).getByText("00:02:00", { exact: false })).toBeVisible();
+  });
+
+  it("keeps the first available angle when returning from an eclipse without current samples", async () => {
+    const example = investigation(false);
+    const angle = DAY_MS + 33 * MINUTE_MS + 11_000;
+    const current = DAY_MS + 8_454;
+    await openCase({
+      ...example,
+      snapshot: {
+        ...example.snapshot,
+        currents: [[current, 0.1, 0.2, 0.3]],
+        angles: [[angle, 90, 0, 90, 90], [angle + MINUTE_MS, 91, 0, 90, 90]],
+      },
+      results: {
+        ...example.results,
+        geometry: { ...example.results.geometry, evaluated: 2, supported_at_ms: angle },
+        coverage: {
+          ...example.results.coverage, day_angle_rows: 2, matched_current_rows: 0,
+          largest_offset_ms: null, alignment: [[current, null, null]],
+        },
+      },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /^Investigate eclipse 1 / }));
+    const sourceTime = () => within(screen.getByRole("region", { name: "Source records" })).getByRole("time");
+    expect(sourceTime()).toHaveAttribute("datetime", "2009-04-15T00:33:11.000Z");
+
+    fireEvent.click(screen.getByRole("button", { name: "Back to comparison" }));
+    await openDayTimeline();
+    expect(sourceTime()).toHaveAttribute("datetime", "2009-04-15T00:33:11.000Z");
+    expect(screen.getByText("Solar-angle sample", { exact: true })).toBeVisible();
+    expect(screen.getByRole("combobox", { name: "Browse samples" })).toHaveValue("current");
+  });
+
+  it("keeps the eclipse view when supporting angles fall at the start of its ten-minute margin", async () => {
+    const example = investigation(false);
+    const angle = DAY_MS + 32 * MINUTE_MS;
+    await openCase({
+      ...example,
+      snapshot: { ...example.snapshot, angles: [[angle, 90, 0, 90, 90]] },
+      results: {
+        ...example.results,
+        geometry: { ...example.results.geometry, supported_at_ms: angle },
+        coverage: {
+          ...example.results.coverage, matched_current_rows: 0, largest_offset_ms: null,
+          alignment: [[DAY_MS + 42 * MINUTE_MS, null, null]],
+        },
+      },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /^Investigate eclipse 1 / }));
+    fireEvent.click(screen.getByRole("button", { name: "Show supporting angles" }));
+    expect(screen.getByRole("button", { name: /^Eclipse 1 / })).toHaveAttribute("aria-pressed", "true");
+    const source = within(screen.getByRole("region", { name: "Source records" }));
+    expect(source.getByRole("time")).toHaveAttribute("datetime", "2009-04-15T00:32:00.000Z");
   });
 
   it("opens the first current sample after a gap with an unavailable reading", async () => {
@@ -200,6 +265,7 @@ describe("MarsInvestigation", () => {
     const firstEclipse = within(screen.getByRole("table")).getAllByRole("row")[1];
     expect(within(firstEclipse).getByRole("cell", { name: /No paired interval/ })).toHaveTextContent("0 samples");
     fireEvent.click(within(firstEclipse).getByRole("button", { name: "Investigate eclipse 1 at 14 Apr 23:56:40.000 UTC" }));
+    expect(screen.getByRole("button", { name: "Eclipse 1 14 Apr 23:56:40 UTC" })).toHaveFocus();
     expect(screen.getByRole("button", { name: "Penumbra entry 14 Apr 23:56:40 UTC" })).toBeVisible();
     expect(screen.getByText("14 Apr 23:46:40–00:20:00 UTC")).toBeVisible();
     expect(screen.getByText("14 Apr 23:46:40–14 Apr 23:56:40 UTC")).toBeVisible();
@@ -250,6 +316,8 @@ describe("MarsInvestigation", () => {
     expect(within(before).getByText("1 sample", { exact: true })).toBeVisible();
     expect(within(before).getByText("Partial coverage")).toBeVisible();
     expect(within(umbra).getByText("0 A", { exact: true })).toBeVisible();
+    expect(umbra.querySelector(".mars-mean-scale > span")).toHaveStyle({ width: "0%" });
+    expect(after.querySelector(".mars-mean-scale")).toBeNull();
     expect(within(umbra).getByText("1 sample", { exact: true })).toBeVisible();
     expect(after).toHaveTextContent("Unavailable");
     expect(within(after).getByText("0 samples")).toBeVisible();
@@ -261,9 +329,25 @@ describe("MarsInvestigation", () => {
     expect(digits).toHaveAccessibleDescription(accuracyNote);
     expect(before).toHaveTextContent("0.2123456789 A");
     fireEvent.click(screen.getByRole("button", { name: /^Investigate eclipse 1/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Full day" }));
+    fireEvent.click(screen.getByRole("button", { name: "Comparison" }));
     expect(screen.getByRole("checkbox", { name: "Show more digits" })).toBeChecked();
     expect(screen.getByText("0.2123456789 A", { exact: true })).toBeVisible();
+  });
+
+  it("shows negative and positive means on opposite sides of zero even at the finite limits", async () => {
+    const example = investigation(false);
+    const [first] = example.snapshot.currents[0];
+    const limit = Number.MAX_VALUE;
+    example.snapshot.currents = [[first, -limit, 0, 0], [first + 1000, limit, 0, 0]];
+    const { before, umbra } = example.results.eclipses[0];
+    before.channels.NPWD2372.mean_a = -limit;
+    umbra.channels.NPWD2372.mean_a = limit;
+    await openCase(example);
+
+    const cells = screen.getAllByRole("cell");
+    expect(cells[0].querySelector(".mars-mean-scale > span")).toHaveStyle({ left: "0%", width: "50%" });
+    expect(cells[1].querySelector(".mars-mean-scale > span")).toHaveStyle({ left: "50%", width: "50%" });
+    expect(cells[0].querySelector(".mars-mean-zero")).toHaveStyle({ left: "50%" });
   });
 
   it("plots extreme finite currents at the top and bottom with zero between them", async () => {
@@ -426,7 +510,7 @@ describe("MarsInvestigation", () => {
     first.umbra_ms = windows;
     first.umbra.windows_ms = windows;
     await openCase(example);
-    fireEvent.click(screen.getByRole("button", { name: /^Eclipse 1/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Investigate eclipse 1/ }));
 
     const shadow = within(screen.getByRole("region", { name: "Full shadow" }));
     expect(shadow.getAllByRole("listitem").map(item => item.textContent)).toEqual([
@@ -452,7 +536,8 @@ describe("MarsInvestigation", () => {
       umbra: phase(shadowStart, shadowEnd),
     }];
     await openCase(example);
-    fireEvent.click(screen.getByRole("button", { name: "Eclipse 1 00:58 UTC" }));
+    fireEvent.click(screen.getByRole("button", { name: "Investigate eclipse 1 at 00:58:00.123 UTC" }));
+    expect(screen.getByRole("button", { name: "Eclipse 1 00:58:00.123 UTC" })).toHaveFocus();
 
     const markers = within(screen.getByRole("group", { name: "Recorded eclipse markers" }));
     expect(markers.getAllByRole("button").map(button => button.textContent)).toEqual([
@@ -464,6 +549,15 @@ describe("MarsInvestigation", () => {
     expect(shadow.getByText("1 sample", { exact: true })).toBeVisible();
     const before = within(screen.getByRole("region", { name: "Before penumbra" }));
     expect(before.getByRole("listitem")).toHaveTextContent("00:48:00.123–00:58:00.123 UTC");
+
+    const record = within(screen.getByRole("region", { name: "Source records" }));
+    expect(record.getByText("Eclipse 1 · Full shadow")).toBeVisible();
+    fireEvent.click(markers.getByRole("button", { name: /Umbra entry/ }));
+    expect(record.getByText("Eclipse 1 · Full shadow")).toBeVisible();
+    fireEvent.click(markers.getByRole("button", { name: /Umbra exit/ }));
+    expect(record.getByText("Eclipse 1 · Penumbra interval")).toBeVisible();
+    fireEvent.click(markers.getByRole("button", { name: /Penumbra exit/ }));
+    expect(record.queryByText("Recorded eclipse interval")).toBeNull();
   });
 
   it("distinguishes conflicting eclipse markers recorded at the same time", async () => {
@@ -502,7 +596,7 @@ describe("MarsInvestigation", () => {
     example.snapshot.currents = [];
     example.snapshot.angles = [];
     await openCase(example);
-    fireEvent.click(screen.getByRole("button", { name: /^Eclipse 1/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Investigate eclipse 1/ }));
 
     const records = within(screen.getByRole("region", { name: "Source records" }));
     const heading = records.getByRole("heading", { name: "Source records" });
@@ -608,7 +702,7 @@ describe("MarsInvestigation", () => {
     example.snapshot.currents = [start - 1, start, entry + 1, end - 1, end]
       .map(time => [time, 0.1, 0.2, 0.3]);
     await openCase(example);
-    fireEvent.click(screen.getByRole("button", { name: /^Eclipse 1/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Investigate eclipse 1/ }));
 
     const controls = screen.getByRole("group", { name: "Current sample controls" });
     const previous = within(controls).getByRole("button", { name: "Previous current sample" });
@@ -742,10 +836,10 @@ describe("MarsInvestigation", () => {
     const checks = within(screen.getByRole("region", { name: "Recorded data checks" }));
     expect(checks.getByText("Insufficient context")).toBeVisible();
     expect(checks.getByText("Inconsistent", { exact: true })).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: /^Eclipse 1/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Investigate eclipse 1/ }));
     const summary = within(screen.getByRole("navigation", { name: "Recorded data check summary" }));
-    expect(summary.getByRole("link", { name: "Eclipse records · Insufficient context" })).toBeVisible();
-    expect(summary.getByRole("link", { name: "Axis angles · Inconsistent" })).toBeVisible();
+    expect(summary.getByRole("link", { name: "Eclipse records Insufficient context" })).toBeVisible();
+    expect(summary.getByRole("link", { name: "Axis angles Inconsistent" })).toBeVisible();
     expect(screen.getByText("Angle checks cover the UTC day. Eclipse checks use all retained event records."))
       .toBeVisible();
     expect(screen.getByText(/partial coverage/)).toBeVisible();
