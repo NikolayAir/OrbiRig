@@ -202,6 +202,11 @@
   align-content: center;
 }
 
+.mars-eclipse-choices small {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
 .mars-check-summary {
   display: flex;
   align-items: center;
@@ -1147,6 +1152,23 @@
 
   .mars-phase .mars-summary {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container (max-width: 8rem) {
+  /* At large text sizes the icon can push the last letter of Comparison onto a new line. */
+  .mars-day-choices svg {
+    display: none;
+  }
+
+  /* Give fractional seconds room without shrinking the text as the container narrows. */
+  .mars-day-choices button,
+  .mars-eclipse-choices button {
+    padding-inline: 0.125rem;
+  }
+
+  .mars-eclipse-choices small {
+    font-size: 0.82rem;
   }
 }
 

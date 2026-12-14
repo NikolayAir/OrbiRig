@@ -259,7 +259,7 @@ export function InvestigationResult({ document }: { document: Investigation }) {
             <button type="button" className="secondary-action" key={item.penumbra_ms[0]}
               ref={index === view ? selectedEclipseButton : undefined}
               aria-pressed={index === view} onClick={() => showEclipse(index)}>
-              <span>Eclipse {index + 1}</span> <small>{utcTimeForDay(item.penumbra_ms[0], snapshot.window_ms, "minute")} UTC</small>
+              <span>Eclipse {index + 1}</span> <small>{utcTimeForDay(item.penumbra_ms[0], snapshot.window_ms)} UTC</small>
             </button>
           ))}
         </div>}

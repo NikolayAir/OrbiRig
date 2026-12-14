@@ -204,6 +204,7 @@ describe("MarsInvestigation", () => {
     const firstEclipse = within(screen.getByRole("table")).getAllByRole("row")[1];
     expect(within(firstEclipse).getByRole("cell", { name: /No paired interval/ })).toHaveTextContent("0 samples");
     fireEvent.click(within(firstEclipse).getByRole("button", { name: "Investigate eclipse 1 at 14 Apr 23:56:40.000 UTC" }));
+    expect(screen.getByRole("button", { name: "Eclipse 1 14 Apr 23:56:40 UTC" })).toHaveFocus();
     expect(screen.getByRole("button", { name: "Penumbra entry 14 Apr 23:56:40 UTC" })).toBeVisible();
     expect(screen.getByText("14 Apr 23:46:40–00:20:00 UTC")).toBeVisible();
     expect(screen.getByText("14 Apr 23:46:40–14 Apr 23:56:40 UTC")).toBeVisible();
@@ -475,7 +476,7 @@ describe("MarsInvestigation", () => {
     }];
     await openCase(example);
     fireEvent.click(screen.getByRole("button", { name: "Investigate eclipse 1 at 00:58:00.123 UTC" }));
-    expect(screen.getByRole("button", { name: "Eclipse 1 00:58 UTC" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Eclipse 1 00:58:00.123 UTC" })).toHaveFocus();
 
     const markers = within(screen.getByRole("group", { name: "Recorded eclipse markers" }));
     expect(markers.getAllByRole("button").map(button => button.textContent)).toEqual([

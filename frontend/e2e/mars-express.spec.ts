@@ -330,7 +330,7 @@ test("returns from the fourth eclipse to the comparison and the same instant in 
     await expect(row.getByText(mean, { exact: true })).toBeInViewport({ ratio: 1 });
   }
   await row.getByRole("button", { name: /^Investigate eclipse 4/ }).press("Enter");
-  await expect(panel.getByRole("button", { name: /^Eclipse 4/ })).toBeFocused();
+  await expect(panel.getByRole("button", { name: "Eclipse 4 21:24:35 UTC" })).toBeFocused();
   const source = panel.getByRole("region", { name: "Source records" });
   const time = source.locator(".mars-cursor-time time");
   await expect(time).toHaveAttribute("datetime", "2009-04-15T21:44:40.437Z");
@@ -1180,7 +1180,7 @@ test("keeps the investigation usable with enlarged text and keyboard input", asy
       await text.selectOption(size);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
       await expect(panel.getByRole("combobox", { name: "Thermal current channel" })).toBeVisible();
-      expect(await panel.locator(".mars-open-controls button").evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+      expect(await actionButtons.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
       for (const action of await actionButtons.all()) {
         expect(await action.evaluate(button => {
           const { width, height } = button.getBoundingClientRect();
@@ -1206,7 +1206,21 @@ test("keeps the investigation usable with enlarged text and keyboard input", asy
       await expect(steps.nth(0)).toHaveAccessibleName("Previous current sample");
       await expect(steps.nth(1)).toHaveAccessibleName("Next current sample");
 
-      const labels = captions.or(legend).or(steps);
+      const entries = panel.locator(".mars-eclipse-choices small");
+      await expect(entries).toHaveCount(4);
+      const entrySize = () => entries.first().evaluate(label => parseFloat(getComputedStyle(label).fontSize));
+      const mediumSize = await entrySize();
+      await text.selectOption("large");
+      await expect.poll(entrySize).toBeGreaterThan(mediumSize);
+      expect(await entries.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+      for (const entry of await entries.all()) {
+        expect(await entry.evaluate(label => label.scrollWidth <= label.clientWidth)).toBe(true);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+      await text.selectOption("medium");
+      await expect.poll(entrySize).toBe(mediumSize);
+
+      const labels = captions.or(legend).or(steps).or(entries);
       expect(await labels.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
       for (const label of await labels.all()) {
         await expect(label).toBeVisible();

@@ -62,7 +62,8 @@ export function EclipseComparison({ eclipses, day, channel, marginMs, currentBou
   return (
     <>
       <p className="mars-note mars-comparison-description">
-        Mean current (A) before penumbra entry, in full shadow and after penumbra exit.
+        Compare mean current (A) before penumbra entry, in full shadow and after penumbra exit.
+        {" "}Select an eclipse to inspect its measurements and recorded operations.
       </p>
       {hasOverflow && <p id={hintId} className="mars-note mars-table-hint">Scroll sideways to read all values.</p>}
       <div ref={scrollRegion} className="mars-table-scroll" tabIndex={0} role="region"
