@@ -305,7 +305,7 @@ export function InvestigationResult({ document }: { document: Investigation }) {
                 currents={currents} angles={angles} preferredTrack={preferredTrack} onTrackChange={setPreferredTrack}
                 headingId={observationsHeadingId} headingRef={observationsHeading} onSelect={showSource} />
               <nav className="mars-eclipse-links" aria-label="From the selected record">
-                <a href={"#" + operationsHeadingId}>Recorded operations</a>
+                <a href={"#" + operationsHeadingId}><OutlineIcon name="layers" /> Recorded operations</a>
                 {eclipses.length > 0 && (
                   <button type="button" className="mars-text-button" onClick={backToComparison}>
                     <span aria-hidden="true">←</span> Back to comparison

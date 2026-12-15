@@ -384,8 +384,9 @@ test("keeps eclipse navigation and source links large enough to tap on narrow sc
   await panel.getByText("Source and licence", { exact: true }).press("Enter");
   const navigation = panel.getByRole("navigation", { name: "Explore the selected eclipse" });
   const source = panel.locator(".mars-provenance");
-  const links = navigation.getByRole("link").or(source.getByRole("link"));
-  await expect(links).toHaveCount(5);
+  const operations = panel.getByRole("link", { name: "Recorded operations", exact: true });
+  const links = navigation.getByRole("link").or(source.getByRole("link")).or(operations);
+  await expect(links).toHaveCount(6);
   for (const width of [320, 393]) {
     await page.setViewportSize({ width, height: 680 });
     for (const link of await links.all()) {

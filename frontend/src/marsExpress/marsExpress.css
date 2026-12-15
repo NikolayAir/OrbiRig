@@ -278,6 +278,16 @@
   text-underline-offset: 0.15em;
 }
 
+.mars-eclipse-links a {
+  gap: 0.375em;
+}
+
+.mars-eclipse-links a > svg {
+  flex: none;
+  width: 1.125em;
+  height: 1.125em;
+}
+
 .mars-investigation .mars-jump-target {
   margin: 0 0 0.4rem;
   color: var(--heading);
