@@ -13,6 +13,7 @@ import {
   openInvestigation,
 } from "./api";
 import { InvestigationResult } from "./InvestigationResult";
+import { type GuideCategory, ObservationGuide } from "./ObservationGuide";
 import "./marsExpress.css";
 
 type LoadState =
@@ -37,6 +38,8 @@ export function MarsInvestigation({ active }: { active: boolean }) {
   const actions = useRef<HTMLDivElement>(null);
   const openCase = useRef<HTMLButtonElement>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
+  const guideTrigger = useRef<HTMLButtonElement>(null);
+  const [initialGuideCategory, setInitialGuideCategory] = useState<GuideCategory | null>(null);
   const [downloadFailed, setDownloadFailed] = useState(false);
   const { state, run, cancel, setState } = useCancellableRequest<LoadState>({ kind: "idle", current: null });
   const busy = state.kind === "pending";
@@ -144,7 +147,13 @@ export function MarsInvestigation({ active }: { active: boolean }) {
         {state.kind === "error" && <p role="alert" className="mars-error">{state.message}</p>}
         {downloadFailed && <p role="alert" className="mars-error">The investigation could not be downloaded. Try again.</p>}
       </>}
-      {current && <InvestigationResult key={current.document.snapshot_sha256} document={current.document} />}
+      {current && <InvestigationResult key={current.document.snapshot_sha256} document={current.document}
+        guideTrigger={guideTrigger} onOpenGuide={setInitialGuideCategory} />}
+      {/* A new snapshot resets the result, but the reader may still be using the guide. */}
+      {initialGuideCategory && <ObservationGuide initialCategory={initialGuideCategory} onClose={() => {
+        setInitialGuideCategory(null);
+        restoreButtonFocus(guideTrigger.current);
+      }} />}
     </section>
   );
 }

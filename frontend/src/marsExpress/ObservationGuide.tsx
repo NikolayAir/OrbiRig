@@ -1,7 +1,6 @@
-import { useId, useRef, useState, type KeyboardEvent } from "react";
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { OutlineIcon } from "../OutlineIcon";
-import { restoreButtonFocus } from "../formHelpers";
 
 const CATEGORIES = [
   {
@@ -63,23 +62,21 @@ const CATEGORIES = [
   },
 ] as const;
 
-type GuideCategory = (typeof CATEGORIES)[number]["id"];
+export type GuideCategory = (typeof CATEGORIES)[number]["id"];
 
-export function ObservationGuide({ initialCategory }: { initialCategory: GuideCategory }) {
+export function ObservationGuide({ initialCategory, onClose }: { initialCategory: GuideCategory; onClose: () => void }) {
   const id = useId();
   const [category, setCategory] = useState(initialCategory);
-  const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
 
-  function openGuide() {
-    if (!dialog.current) return;
-    setCategory(initialCategory);
+  useLayoutEffect(() => {
+    if (!dialog.current || dialog.current.open) return;
     dialog.current.showModal();
     dialog.current.scrollTop = 0;
     if (content.current) content.current.scrollTop = 0;
-  }
+  }, []);
 
   function selectTab(index: number) {
     setCategory(CATEGORIES[index].id);
@@ -111,39 +108,33 @@ export function ObservationGuide({ initialCategory }: { initialCategory: GuideCa
   }
 
   return (
-    <>
-      <button ref={trigger} type="button" className="mars-text-button mars-guide-trigger"
-        aria-haspopup="dialog" onClick={openGuide}>
-        <OutlineIcon name="info" /> How to read this
-      </button>
-      <dialog ref={dialog} className="workflow-help-dialog mars-reading-guide" aria-labelledby={`${id}-title`}
-        onClose={() => restoreButtonFocus(trigger.current)}>
-        <div className="workflow-help-header workflow-help-heading">
-          <h2 id={`${id}-title`}>How to read this</h2>
-          <button type="button" className="workflow-help-close" aria-label="Close" onClick={() => dialog.current?.close()}>
-            <OutlineIcon name="close" />
-          </button>
-        </div>
-        <div ref={content} className="workflow-help-content" tabIndex={-1}>
-          <p>These terms explain how to interpret the Mars Express observations and what the recorded data checks can tell you.</p>
-          <div className="workflow-help-workflows mars-guide-tabs" role="tablist" aria-label="Reading guide categories">
-            {CATEGORIES.map(({ id: topic, label }, index) => (
-              <button key={topic} ref={button => { tabs.current[index] = button; }} type="button" role="tab"
-                id={`${id}-${topic}-tab`} aria-controls={`${id}-${topic}-panel`}
-                aria-selected={category === topic} tabIndex={category === topic ? 0 : -1}
-                onClick={() => selectTab(index)} onKeyDown={event => navigateTabs(event, index)}>
-                {label}
-              </button>
-            ))}
-          </div>
-          {CATEGORIES.map(({ id: topic, definitions }) => (
-            <div key={topic} className="workflow-help-instructions" role="tabpanel"
-              id={`${id}-${topic}-panel`} aria-labelledby={`${id}-${topic}-tab`} hidden={category !== topic} tabIndex={0}>
-              {definitions}
-            </div>
+    <dialog ref={dialog} className="workflow-help-dialog mars-reading-guide" aria-labelledby={`${id}-title`}
+      onClose={onClose}>
+      <div className="workflow-help-header workflow-help-heading">
+        <h2 id={`${id}-title`}>How to read this</h2>
+        <button type="button" className="workflow-help-close" aria-label="Close" onClick={() => dialog.current?.close()}>
+          <OutlineIcon name="close" />
+        </button>
+      </div>
+      <div ref={content} className="workflow-help-content" tabIndex={-1}>
+        <p>These terms explain how to interpret the Mars Express observations and what the recorded data checks can tell you.</p>
+        <div className="workflow-help-workflows mars-guide-tabs" role="tablist" aria-label="Reading guide categories">
+          {CATEGORIES.map(({ id: topic, label }, index) => (
+            <button key={topic} ref={button => { tabs.current[index] = button; }} type="button" role="tab"
+              id={`${id}-${topic}-tab`} aria-controls={`${id}-${topic}-panel`}
+              aria-selected={category === topic} tabIndex={category === topic ? 0 : -1}
+              onClick={() => selectTab(index)} onKeyDown={event => navigateTabs(event, index)}>
+              {label}
+            </button>
           ))}
         </div>
-      </dialog>
-    </>
+        {CATEGORIES.map(({ id: topic, definitions }) => (
+          <div key={topic} className="workflow-help-instructions" role="tabpanel"
+            id={`${id}-${topic}-panel`} aria-labelledby={`${id}-${topic}-tab`} hidden={category !== topic} tabIndex={0}>
+            {definitions}
+          </div>
+        ))}
+      </div>
+    </dialog>
   );
 }

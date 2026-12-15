@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type Ref, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { DocLink } from "../DocLink";
 import { focusAndScrollToResult } from "../feedbackScroll";
@@ -6,7 +6,7 @@ import { OutlineIcon } from "../OutlineIcon";
 import type { Eclipse, Investigation, Span } from "./api";
 import { ECLIPSE_PHASES, EclipseComparison } from "./EclipseComparison";
 import { numberText, utcTimeForDay } from "./format";
-import { ObservationGuide } from "./ObservationGuide";
+import type { GuideCategory } from "./ObservationGuide";
 import { OperationRecords } from "./OperationRecords";
 import { DataCheckSummary, RecordedDataChecks } from "./RecordedDataChecks";
 import { SourceObservations } from "./SourceObservations";
@@ -141,7 +141,11 @@ function viewDomain(eclipse: Eclipse | undefined, document: Investigation): Span
   return [eclipse.penumbra_ms[0] - margin, eclipse.penumbra_ms[1] + margin];
 }
 
-export function InvestigationResult({ document }: { document: Investigation }) {
+export function InvestigationResult({ document, guideTrigger, onOpenGuide }: {
+  document: Investigation;
+  guideTrigger: Ref<HTMLButtonElement>;
+  onOpenGuide: (category: GuideCategory) => void;
+}) {
   const { snapshot, results: { eclipses } } = document;
   const [view, setView] = useState<"comparison" | "day" | number>(eclipses.length ? "comparison" : "day");
   const [channelIndex, setChannelIndex] = useState(0);
@@ -270,7 +274,10 @@ export function InvestigationResult({ document }: { document: Investigation }) {
             <OutlineIcon name={view === "comparison" ? "comparison" : view === "day" ? "clock" : "eclipse"} />
             <span>{title}{view !== "comparison" && " · " + channel}</span>
           </h4>
-          <ObservationGuide initialCategory={view === "day" ? "measurements" : "eclipses"} />
+          <button ref={guideTrigger} type="button" className="mars-text-button mars-guide-trigger"
+            aria-haspopup="dialog" onClick={() => onOpenGuide(view === "day" ? "measurements" : "eclipses")}>
+            <OutlineIcon name="info" /> How to read this
+          </button>
         </div>
         {view === "comparison" ? (
           <EclipseComparison eclipses={eclipses} day={snapshot.window_ms} channel={channel}

@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { expect, test, type Download, type Locator, type Page } from "@playwright/test";
 import { wordsSplitAcrossLines } from "./text-layout-support";
 
@@ -1007,10 +1008,7 @@ test("forced colours identify the selected eclipse and reading guide category", 
   await expect(eclipses).not.toHaveCSS("border-top-color", highlight);
 });
 
-test("keeps keyboard focus on Open JSON while rechecking an investigation", async ({ page, browserName }) => {
-  const { panel, example } = await openCase(page);
-  const evidence = await example.body();
-  const open = panel.getByRole("button", { name: "Open JSON", exact: true });
+async function holdInspectionResponse(page: Page) {
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
   await page.route("**" + INSPECT, async route => {
@@ -1018,7 +1016,17 @@ test("keeps keyboard focus on Open JSON while rechecking an investigation", asyn
     await gate;
     await route.fulfill({ response });
   });
+  return async () => {
+    release();
+    await page.unrouteAll({ behavior: "wait" });
+  };
+}
 
+test("keeps keyboard focus on Open JSON while rechecking an investigation", async ({ page, browserName }) => {
+  const { panel, example } = await openCase(page);
+  const evidence = await example.body();
+  const open = panel.getByRole("button", { name: "Open JSON", exact: true });
+  const release = await holdInspectionResponse(page);
   try {
     await panel.getByRole("button", { name: "Reload recorded case" }).focus();
     await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
@@ -1031,12 +1039,48 @@ test("keeps keyboard focus on Open JSON while rechecking an investigation", asyn
     await expect(open).toBeFocused();
     await expect(open).toHaveCSS("outline-style", "solid");
   } finally {
-    release();
-    await page.unrouteAll({ behavior: "wait" });
+    await release();
   }
   await expect(panel.getByRole("status", { name: "Investigation status" })).toHaveText("Investigation evidence rechecked.");
   await expect(open).toBeEnabled();
   await expect(open).toBeFocused();
+});
+
+test("keeps the reading guide open when a different snapshot arrives", async ({ page }) => {
+  const { panel } = await openCase(page);
+  await openDayTimeline(panel);
+  // Python recomputes the evidence for a snapshot without commands before FastAPI checks the file.
+  const evidence = execFileSync("python", ["-c", `
+from dataclasses import replace
+from sys import stdout
+from orbirig.mars_express.dataset import load_bundled_snapshot
+from orbirig.mars_express.evidence import write_investigation
+stdout.buffer.write(write_investigation(replace(load_bundled_snapshot(), commands=())))
+`], { cwd: "../src" });
+  const trigger = panel.getByRole("button", { name: "How to read this" });
+  const guide = panel.getByRole("dialog", { name: "How to read this" });
+  const operations = guide.getByRole("tab", { name: "Operations", selected: true });
+  const status = panel.getByRole("status", { name: "Investigation status" });
+  const release = await holdInspectionResponse(page);
+  try {
+    await panel.getByLabel("Investigation file", { exact: true }).setInputFiles({
+      name: "saved.json", mimeType: "application/json", buffer: evidence,
+    });
+    await expect(status).toHaveText("Checking investigation evidence…");
+    await trigger.press("Enter");
+    await guide.getByRole("tab", { name: "Measurements" }).press("ArrowRight");
+    await expect(operations).toBeFocused();
+  } finally {
+    await release();
+  }
+  await expect(status).toHaveText("Investigation evidence rechecked.");
+  await expect(operations).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toBeInViewport({ ratio: 1 });
+  await expect(panel.getByRole("button", { name: "Comparison", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await trigger.press("Enter");
+  await expect(guide.getByRole("tab", { name: "Eclipses", selected: true })).toBeVisible();
 });
 
 test("keeps the recorded case through invalid files and a transport error", async ({ page }) => {
