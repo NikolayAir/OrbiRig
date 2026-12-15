@@ -60,6 +60,31 @@ describe("OperationRecords", () => {
     expect(onSelect).toHaveBeenCalledWith({ kind: "event", time: 2000, label: "event-6" });
   });
 
+  it("updates the existing status when the page, category or cursor changes", () => {
+    const snapshot = {
+      window_ms: [0, 86400000], pointings: [[0, 4000, "EARTH", false]], events: [],
+      commands: Array.from({ length: 8 }, (_, index) => [(index + 1) * 1000, "command"] as const),
+    } as const;
+    const props = { snapshot, domain: [0, 10000] as const, headingId: "operations", onSelect: vi.fn() };
+    const { rerender } = render(<OperationRecords {...props} selection={{ kind: "current", time: 7500 }} />);
+    const status = screen.getByRole("status", { name: "Operation records" });
+    const expectStatus = (text: string) => {
+      expect(screen.getByRole("status", { name: "Operation records" })).toBe(status);
+      expect(status).toHaveTextContent(text);
+    };
+
+    fireEvent.click(screen.getByRole("button", { name: "Commands (8)" }));
+    expectStatus("Commands 7–8 of 8");
+    fireEvent.click(screen.getByRole("button", { name: "First" }));
+    expectStatus("Commands 1–6 of 8");
+    fireEvent.click(screen.getByRole("button", { name: "Events (0)" }));
+    expectStatus("No records of this type in the visible interval.");
+    fireEvent.click(screen.getByRole("button", { name: "Commands (8)" }));
+    expectStatus("Commands 7–8 of 8");
+    rerender(<OperationRecords {...props} selection={{ kind: "current", time: 1000 }} />);
+    expectStatus("Commands 1–6 of 8");
+  });
+
   it("keeps identical event marks at the selected time without guessing which was opened", () => {
     render(<OperationRecords domain={[0, 5000]} selection={{ kind: "event", time: 1000, label: "same" }}
       headingId="operations" onSelect={vi.fn()} snapshot={{

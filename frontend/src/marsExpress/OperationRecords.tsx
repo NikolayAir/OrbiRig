@@ -53,6 +53,7 @@ function operationBadge(row: Operation, time: number | undefined, nearest: boole
 interface PageProps {
   rows: readonly Operation[];
   category: Category;
+  pageContext: string;
   nearest: number;
   day: Span;
   start: number;
@@ -60,14 +61,21 @@ interface PageProps {
   onSelect: (target: SourceSelection) => void;
 }
 
-function OperationPage({ rows, category, nearest, day, start, cursor, onSelect }: PageProps) {
+function OperationPage({ rows, category, pageContext, nearest, day, start, cursor, onSelect }: PageProps) {
   const badgeId = useId();
   const nearPage = Math.floor(Math.max(0, nearest) / PAGE_SIZE);
   const [page, setPage] = useState(nearPage);
+  const [previousContext, setPreviousContext] = useState(pageContext);
   const first = page * PAGE_SIZE;
   const lastPage = Math.ceil(rows.length / PAGE_SIZE) - 1;
   const nearestButton = useRef<HTMLButtonElement>(null);
   const pendingJump = useRef(false);
+
+  // Reset the page while keeping the live status mounted for assistive technology.
+  if (pageContext !== previousContext) {
+    setPreviousContext(pageContext);
+    setPage(nearPage);
+  }
 
   useLayoutEffect(() => {
     if (!pendingJump.current) return;
@@ -88,14 +96,13 @@ function OperationPage({ rows, category, nearest, day, start, cursor, onSelect }
     else if (category !== "pointing") onSelect({ kind: category, time: row[0], label: row[1] });
   }
 
-  if (!rows.length) return <p role="status" aria-label="Operation records">No records of this type in the visible interval.</p>;
+  const status = rows.length > 0
+    ? `${CATEGORIES[category]} ${numberText(first + 1)}–${numberText(Math.min(first + PAGE_SIZE, rows.length))} of ${numberText(rows.length)}`
+    : "No records of this type in the visible interval.";
   return (
     <>
       <div className="mars-operation-pages">
-        <span role="status" aria-label="Operation records">
-          {CATEGORIES[category]} {numberText(first + 1)}–{numberText(Math.min(first + PAGE_SIZE, rows.length))}
-          {" of "}{numberText(rows.length)}
-        </span>
+        <span role="status" aria-label="Operation records" aria-atomic="true">{status}</span>
         {lastPage > 0 && <div role="group" aria-label="Browse operation records">
           <button type="button" className="mars-text-button" aria-disabled={page === 0} onClick={() => setPage(0)}>First</button>
           <button type="button" className="mars-text-button" aria-disabled={page === 0}
@@ -109,7 +116,7 @@ function OperationPage({ rows, category, nearest, day, start, cursor, onSelect }
           Near selected time
         </button>}
       </div>
-      <ol className="mars-operation-records" start={first + 1} aria-label={CATEGORIES[category]}>
+      {rows.length > 0 && <ol className="mars-operation-records" start={first + 1} aria-label={CATEGORIES[category]}>
         {rows.slice(first, first + PAGE_SIZE).map((row, index) => {
           const position = first + index;
           const near = position === nearest;
@@ -132,7 +139,7 @@ function OperationPage({ rows, category, nearest, day, start, cursor, onSelect }
             </li>
           );
         })}
-      </ol>
+      </ol>}
     </>
   );
 }
@@ -153,6 +160,8 @@ export function OperationRecords({ snapshot, domain, selection, headingId, onSel
   const rows = records[category];
   const cursor = selection && inView(selection.time, domain) ? selection : undefined;
   const nearest = nearestOperation(rows, category, cursor);
+  // A new view or cursor opens the page near that time. Paging alone never moves the cursor.
+  const pageContext = [category, ...domain, cursor?.time, nearest].join(":");
   return (
     <section className="mars-section mars-operations" aria-labelledby={headingId}>
       <div className="mars-operation-heading">
@@ -167,9 +176,8 @@ export function OperationRecords({ snapshot, domain, selection, headingId, onSel
         </div>
       </div>
       {cursor && <p className="mars-note">Selected time · {utcTimeForDay(cursor.time, snapshot.window_ms, "millisecond")} UTC</p>}
-      {/* A new view or cursor opens the page near that time. Paging alone never moves the cursor. */}
-      <OperationPage key={[category, ...domain, cursor?.time, nearest].join(":")}
-        rows={rows} category={category} nearest={nearest} start={domain[0]} cursor={cursor}
+      <OperationPage rows={rows} category={category} pageContext={pageContext}
+        nearest={nearest} start={domain[0]} cursor={cursor}
         day={snapshot.window_ms} onSelect={onSelect} />
     </section>
   );
