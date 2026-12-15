@@ -22,6 +22,16 @@ type LoadState =
   | { kind: "cancelled"; current: OpenInvestigation | null }
   | { kind: "error"; current: OpenInvestigation | null; message: string };
 
+function offscreenComparison(toolbar: HTMLElement) {
+  const comparison = toolbar.closest(".mars-investigation")?.querySelector<HTMLElement>(".mars-table-scroll");
+  if (!comparison) return null;
+
+  // Predict where the table will start after the controls scroll into place.
+  const margin = parseFloat(getComputedStyle(toolbar).scrollMarginBlockStart);
+  const top = comparison.getBoundingClientRect().top - toolbar.getBoundingClientRect().top + margin;
+  return top >= window.innerHeight ? comparison : null;
+}
+
 export function MarsInvestigation({ active }: { active: boolean }) {
   const actions = useRef<HTMLDivElement>(null);
   const openCase = useRef<HTMLButtonElement>(null);
@@ -49,6 +59,11 @@ export function MarsInvestigation({ active }: { active: boolean }) {
     reveal.current = null;
     const toolbar = actions.current;
     if (!active || !intent || state.kind !== "ready" || !toolbar?.contains(document.activeElement)) return;
+    const comparison = intent === "open" && offscreenComparison(toolbar);
+    if (comparison) {
+      focusAndScrollToResult(comparison);
+      return;
+    }
     // Keep focus on the initiating button, including Open JSON after a file check.
     focusAndScrollToResult(toolbar, null, {
       block: intent === "reload" ? "nearest" : "start",

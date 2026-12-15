@@ -758,6 +758,7 @@
 }
 
 .mars-table-scroll {
+  scroll-margin-block-start: 0.5rem;
   container-type: inline-size;
   overflow-x: auto;
 }
