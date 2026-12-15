@@ -80,7 +80,7 @@ Choose **Show more digits** to see the means supplied by Python. The extra digit
 
 1. When you first open the case, keep **NPWD2372** selected. For **Eclipse 4**, compare the mean of 0.1591 A across 19 readings before penumbra entry with 0.0934 A across 73 readings in full shadow.
 2. Choose **Eclipse 4** in the comparison. **Source records** shows 0.001821 A at 21:44:40.437 UTC in full shadow. The matched panel angle was 16° at 21:44:11.000 UTC. The offset of −29.437 s means that the angle was recorded earlier.
-3. Follow **Recorded operations**, choose **Commands** and select **Near selected time**. This focuses the nearest command, `AMMMF01A0` at 21:45:39.000 UTC, while keeping the sample selected. **Nearest · 58.563 s later** gives the time from the sample to the command. Timing alone cannot explain why the current changed.
+3. Follow **Recorded operations**, choose **Commands** and press **Near selected time**. The button moves keyboard focus to `AMMMF01A0` at 21:45:39.000 UTC. The label **Nearest · 58.563 s later** gives the time from the sample to the command. The sample stays selected until you open the command. Timing alone cannot explain why the current changed.
 4. Return to **Source records** and choose **Back to comparison**. Switch to **Day timeline** to find the same time on the whole day’s plots.
 
 ![Eclipse 4 plots beside the selected current sample, its matched panel angle, the signed time offset and the covering SLEW interval](images/orbirig-mars-express-timeline.png)

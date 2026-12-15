@@ -45,7 +45,10 @@ export function ObservationGuide() {
               {" "}A positive time offset means the matched angles were recorded after the current sample.</dd>
             <dt>Recorded operations</dt>
             <dd>Pointing describes the spacecraft’s orientation. Pointing intervals can overlap.
-              {" "}Commands and flight events give context. Timing alone cannot explain why a current changed.</dd>
+              {" "}The <strong>Near selected time</strong> button focuses the closest record in the chosen category
+              while the timeline cursor stays at the selected time. Opening a command or flight event selects
+              its timestamp. Opening a pointing interval selects the start of its visible portion.
+              {" "}Timing alone cannot explain why a current changed.</dd>
             <dt>Recorded data checks</dt>
             <dd>The checks describe the internal consistency of eclipse events and spacecraft-axis angles.
               {" "}OrbiRig’s verification workflows use requirements for simplified spacecraft scenarios.</dd>

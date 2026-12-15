@@ -512,6 +512,15 @@ test("returns from the fourth eclipse to the comparison and the same instant in 
   await expect(source.getByText("0.001821 A", { exact: true })).toBeInViewport({ ratio: 1 });
   await expect(source.getByText("2009-04-15 21:44:11.000 UTC · -29.437 s (before current sample)")).toBeVisible();
 
+  await panel.getByRole("link", { name: "Recorded operations" }).press("Enter");
+  const operations = panel.getByRole("region", { name: "Recorded operations" });
+  await operations.getByRole("button", { name: "Commands (16)" }).press("Enter");
+  await operations.getByRole("button", { name: "Near selected time" }).press("Enter");
+  const nearest = operations.getByRole("button", { name: "21:45:39.000 UTC AMMMF01A0" });
+  await expect(nearest).toBeFocused();
+  await expect(nearest).toHaveAccessibleDescription("Nearest · 58.563 s later");
+  await expect(time).toHaveAttribute("datetime", "2009-04-15T21:44:40.437Z");
+
   const channel = panel.getByRole("combobox", { name: "Thermal current channel" });
   await channel.selectOption("1");
   await panel.getByRole("button", { name: "Back to comparison" }).press("Enter");
