@@ -27,7 +27,7 @@ describe("OperationRecords", () => {
     expect(within(rows[1]).getByRole("button")).toHaveFocus();
     expect(onSelect).not.toHaveBeenCalled();
     fireEvent.click(within(rows[0]).getByRole("button"));
-    expect(onSelect).toHaveBeenCalledWith({ kind: "pointing", time: 1000 });
+    expect(onSelect).toHaveBeenCalledWith({ kind: "pointing", time: 1000, sourceIndex: 1 });
 
     fireEvent.click(screen.getByRole("button", { name: "Events (1)" }));
     expect(screen.getByRole("listitem")).toHaveTextContent(/00:00:01\.000 UTC\s*entry/);
@@ -57,7 +57,7 @@ describe("OperationRecords", () => {
     expect(screen.getByRole("button", { name: /UTC event-6/ })).toHaveAccessibleDescription("At selected time");
     expect(onSelect).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: /UTC event-6/ }));
-    expect(onSelect).toHaveBeenCalledWith({ kind: "event", time: 2000, label: "event-6" });
+    expect(onSelect).toHaveBeenCalledWith({ kind: "event", time: 2000, label: "event-6", sourceIndex: 6 });
   });
 
   it("updates the existing status when the page, category or cursor changes", () => {
@@ -83,6 +83,28 @@ describe("OperationRecords", () => {
     expectStatus("Commands 7–8 of 8");
     rerender(<OperationRecords {...props} selection={{ kind: "current", time: 1000 }} />);
     expectStatus("Commands 1–6 of 8");
+  });
+
+  it("keeps the chosen duplicate across pages, a wider view and a reload of the same observations", () => {
+    const snapshot = {
+      window_ms: [0, 86400000] as const, pointings: [], commands: [],
+      events: [[500, "earlier"] as const, ...Array.from({ length: 7 }, () => [2000, "same"] as const)],
+    };
+    const onSelect = vi.fn();
+    const { rerender } = render(<OperationRecords domain={[1000, 5000]} selection={{ kind: "current", time: 2000 }}
+      headingId="operations" onSelect={onSelect} snapshot={snapshot} />);
+    fireEvent.click(screen.getByRole("button", { name: "Events (7)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Last" }));
+    fireEvent.click(screen.getByRole("button", { name: /UTC same/ }));
+    expect(onSelect).toHaveBeenCalledWith({ kind: "event", time: 2000, label: "same", sourceIndex: 7 });
+
+    rerender(<OperationRecords domain={[0, 5000]} selection={onSelect.mock.calls[0][0]}
+      headingId="operations" onSelect={onSelect} snapshot={structuredClone(snapshot)} />);
+    fireEvent.click(screen.getByRole("button", { name: "Near selected time" }));
+    const rows = screen.getAllByRole("button", { name: /UTC same/ });
+    expect(rows[0]).toHaveAccessibleDescription("At selected time");
+    expect(rows[1]).toHaveAccessibleDescription("Selected");
+    expect(rows[1]).toHaveFocus();
   });
 
   it("keeps identical event marks at the selected time without guessing which was opened", () => {

@@ -421,6 +421,27 @@ test("returns from the fourth eclipse to the comparison and the same instant in 
   await expect(comparison).toHaveCount(0);
 });
 
+test("returns to the selected pointing interval when an overlap spans two pages", async ({ page }) => {
+  const { panel } = await openCase(page);
+  await openDayTimeline(panel);
+  const jump = panel.getByRole("link", { name: "Recorded operations" });
+  const operations = panel.getByRole("region", { name: "Recorded operations" });
+  const radio = operations.getByRole("button", { name: /03:52:48–07:10:11 UTC RADIO_SCIENCE/ });
+  const earth = operations.getByRole("button", { name: /02:50:48–07:25:11 UTC EARTH/ });
+  await jump.press("Enter");
+  await operations.getByRole("button", { name: "Later" }).press("Enter");
+  await radio.press("Enter");
+  await expectRevealedSource(panel, "2009-04-15 03:52:48.000 UTC");
+  await jump.press("Enter");
+  await expect(operations.getByRole("status")).toHaveText("Pointing 7–12 of 29");
+  await expect(radio).toHaveAccessibleDescription("Selected");
+  await operations.getByRole("button", { name: "First" }).press("Enter");
+  await expect(earth).toHaveAccessibleDescription("At selected time");
+  await operations.getByRole("button", { name: "Near selected time" }).press("Enter");
+  await expect(radio).toBeFocused();
+  await expect(panel.locator(".mars-cursor-time time")).toHaveAttribute("datetime", "2009-04-15T03:52:48.000Z");
+});
+
 test("keeps simultaneous pointing intervals and track labels distinct", async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 900 });
   const { panel } = await openCase(page);
