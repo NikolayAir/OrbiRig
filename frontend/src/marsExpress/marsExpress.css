@@ -331,6 +331,11 @@
   height: 1.125em;
 }
 
+:root:has(.mars-reading-guide[open]) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
 .workflow-help-dialog.mars-reading-guide {
   width: min(38rem, 94vw);
   max-width: none;

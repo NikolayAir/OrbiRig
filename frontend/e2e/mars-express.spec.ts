@@ -425,6 +425,34 @@ test.describe("day timeline reading guide", () => {
   });
 });
 
+test("keeps the page in place when scrolling over the reading guide backdrop", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { panel } = await openCase(page);
+  await panel.getByRole("button", { name: /^Investigate eclipse 4/ }).press("Enter");
+  const trigger = panel.getByRole("button", { name: "How to read this" });
+  await trigger.evaluate(button => button.scrollIntoView({ block: "center" }));
+  const scrollY = () => page.evaluate(() => window.scrollY);
+  const initialScroll = await scrollY();
+
+  await trigger.press("Enter");
+  const guide = panel.getByRole("dialog", { name: "How to read this" });
+  await expect(guide).toBeVisible();
+  // Scroll outside the dialog, where the wheel would otherwise move the page behind it.
+  await page.mouse.move(10, 450);
+  await page.mouse.wheel(0, 620);
+  await page.evaluate(() => new Promise<void>(resolve => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  }));
+  expect(await scrollY()).toBe(initialScroll);
+
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  expect(await scrollY()).toBe(initialScroll);
+  await page.keyboard.press("PageDown");
+  await expect.poll(scrollY).toBeGreaterThan(initialScroll);
+});
+
 test("keeps the end of the reading guide readable in a short window", async ({ page }) => {
   const { panel } = await openCase(page);
   await page.setViewportSize({ width: 320, height: 200 });
