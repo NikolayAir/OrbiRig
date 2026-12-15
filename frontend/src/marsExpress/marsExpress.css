@@ -1086,6 +1086,11 @@
   text-underline-offset: 0.15em;
 }
 
+.mars-operation-records [aria-current="true"] .mars-nearest {
+  background: var(--accent-strong);
+  color: var(--surface);
+}
+
 .mars-nearest {
   display: inline-block;
   max-width: 100%;

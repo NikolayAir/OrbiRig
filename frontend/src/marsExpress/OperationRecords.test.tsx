@@ -53,9 +53,44 @@ describe("OperationRecords", () => {
     rerender(<OperationRecords {...props} selection={{ kind: "event", time: 2000, label: "event-7" }} />);
     fireEvent.click(screen.getByRole("button", { name: "Near selected time" }));
     expect(screen.getByRole("button", { name: /UTC event-7/ })).toHaveFocus();
+    expect(screen.getByRole("button", { name: /UTC event-7/ })).toHaveAccessibleDescription("Selected");
+    expect(screen.getByRole("button", { name: /UTC event-6/ })).toHaveAccessibleDescription("At selected time");
     expect(onSelect).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: /UTC event-6/ }));
     expect(onSelect).toHaveBeenCalledWith({ kind: "event", time: 2000, label: "event-6" });
+  });
+
+  it("keeps identical event marks at the selected time without guessing which was opened", () => {
+    render(<OperationRecords domain={[0, 5000]} selection={{ kind: "event", time: 1000, label: "same" }}
+      headingId="operations" onSelect={vi.fn()} snapshot={{
+        window_ms: [0, 86400000], pointings: [], commands: [], events: [[1000, "same"], [1000, "same"]],
+      }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Events (2)" }));
+    const events = screen.getAllByRole("button", { name: /UTC same/ });
+    expect(events).toHaveLength(2);
+    for (const event of events) expect(event).toHaveAccessibleDescription("At selected time");
+  });
+
+  it("measures distance to a mark or the nearest pointing boundary in seconds", () => {
+    const props = {
+      domain: [0, 100000] as const, headingId: "operations", onSelect: vi.fn(),
+      snapshot: {
+        window_ms: [0, 86400000], pointings: [[2000, 3000, "SLEW", false]],
+        commands: [[1000, "first"]], events: [[83000, "later"]],
+      } as const,
+    };
+    const at = (time: number) => <OperationRecords {...props} selection={{ kind: "current", time }} />;
+    const { rerender } = render(at(1500));
+    const operation = () => within(screen.getByRole("listitem")).getByRole("button");
+    expect(operation()).toHaveAccessibleDescription("Nearest · starts 0.5 s later");
+    rerender(at(3000));
+    expect(operation()).toHaveAccessibleDescription("Nearest · ends at selected time");
+    rerender(at(4439));
+    expect(operation()).toHaveAccessibleDescription("Nearest · ended 1.439 s earlier");
+    fireEvent.click(screen.getByRole("button", { name: "Commands (1)" }));
+    expect(operation()).toHaveAccessibleDescription("Nearest · 3.439 s earlier");
+    fireEvent.click(screen.getByRole("button", { name: "Events (1)" }));
+    expect(operation()).toHaveAccessibleDescription("Nearest · 78.561 s later");
   });
 
   it("does not imply a nearby record when there is no cursor in the view", () => {

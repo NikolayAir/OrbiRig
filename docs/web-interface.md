@@ -93,7 +93,9 @@ On a short screen, **Previous** and **Next** stay in view when they fit above th
 In **Recorded operations**, choose **Pointing**, **Commands** or **Events**. Each count covers the current view. An interval appears if any part of it falls within that view. The list opens near the cursor and keeps the original record order.
 
 - **First**, **Earlier**, **Later** and **Last** change the page without moving the cursor.
-- **Near selected time** focuses the nearest record. If several pointing intervals cover the cursor, the list marks each one and focuses the first.
+- **Near selected time** focuses the nearest record. **Nearest** shows how much earlier or later a command or event occurred. For a pointing interval outside the selected time, the label refers to its nearest boundary.
+- **At selected time** marks every coincident command or event and each pointing interval that covers the cursor. An interval includes its start and excludes its end. If several intervals cover the cursor, the first one receives focus.
+- **Selected** identifies the command or event open in **Source records** when its timestamp and label uniquely identify it.
 - Selecting a command or event moves to its recorded time. Selecting a pointing interval moves to its start or the start of the view if the interval began earlier.
 
 The operations plot gives overlapping pointing intervals separate tracks labelled by the recorded type. Bars show intervals and short marks show command entries or flight events. Select a time on a pointing track to see all covering intervals under **Source records**. When eight tracks are visible, the disclosure below them reveals any further tracks. The operations records give context for the measurements. Establishing the cause of a current change requires additional evidence.

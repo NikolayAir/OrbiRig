@@ -231,6 +231,28 @@ test("keeps a selected time in empty track space and in a recorded current gap",
 test.describe("touch operation tracks", () => {
   test.use({ hasTouch: true });
 
+  test("distinguishes a selected command from the nearest command by touch", async ({ page }) => {
+    await page.setViewportSize({ width: 393, height: 852 });
+    const { panel } = await openCase(page);
+    await page.getByRole("combobox", { name: "Color theme" }).selectOption("night");
+    await panel.getByRole("button", { name: /^Investigate eclipse 4/ }).tap();
+    const jump = panel.getByRole("link", { name: "Recorded operations" });
+    await jump.tap();
+    const operations = panel.getByRole("region", { name: "Recorded operations" });
+    await operations.getByRole("button", { name: "Commands (16)" }).tap();
+    const command = operations.getByRole("button", { name: "21:45:39.000 UTC AMMMF01A0" });
+    await expect(command).toHaveAccessibleDescription("Nearest · 58.563 s later");
+    await command.tap();
+    await expect(panel.locator(".mars-cursor-time time")).toHaveAttribute("datetime", "2009-04-15T21:45:39.000Z");
+
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.addStyleTag({ content: ":root { font-size: 200%; }" });
+    await jump.tap();
+    await expect(command).toHaveAccessibleDescription("Selected");
+    await expect(command).toHaveAttribute("aria-current", "true");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  });
+
   test("selects visible operation marks on narrow full-day tracks", async ({ page }) => {
     const { panel } = await openCase(page);
     await openDayTimeline(panel);
@@ -1087,7 +1109,7 @@ test("browses operation pages near a reading without moving the cursor", async (
   await expect(button("Earlier")).toBeDisabled();
   await jump.press("Enter");
   await expect(command).toBeFocused();
-  await expect(command).toHaveAccessibleDescription("Nearest");
+  await expect(command).toHaveAccessibleDescription("Nearest · 58.563 s later");
   await expect(command).toBeInViewport();
   const controls = operations.getByRole("button");
   expect(await controls.evaluateAll(buttons => buttons.every(button => {

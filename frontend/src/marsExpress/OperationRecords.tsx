@@ -33,17 +33,34 @@ function nearestOperation(rows: readonly Operation[], category: Category, select
   return nearest;
 }
 
+function operationBadge(row: Operation, time: number | undefined, nearest: boolean, selected: boolean) {
+  if (time === undefined) return null;
+  if (selected) return "Selected";
+  if (row.length === 4) {
+    if (row[0] <= time && time < row[1]) return "At selected time";
+    if (!nearest) return null;
+    // The end boundary itself is outside the half-open pointing interval.
+    if (time === row[1]) return "Nearest · ends at selected time";
+    if (time > row[1]) return `Nearest · ended ${(time - row[1]) / 1000} s earlier`;
+    return `Nearest · starts ${(row[0] - time) / 1000} s later`;
+  }
+  if (row[0] === time) return "At selected time";
+  if (!nearest) return null;
+  const seconds = Math.abs(row[0] - time) / 1000;
+  return `Nearest · ${seconds} s ${row[0] < time ? "earlier" : "later"}`;
+}
+
 interface PageProps {
   rows: readonly Operation[];
   category: Category;
   nearest: number;
   day: Span;
   start: number;
-  cursorTime?: number;
+  cursor?: SourceSelection;
   onSelect: (target: SourceSelection) => void;
 }
 
-function OperationPage({ rows, category, nearest, day, start, cursorTime, onSelect }: PageProps) {
+function OperationPage({ rows, category, nearest, day, start, cursor, onSelect }: PageProps) {
   const badgeId = useId();
   const nearPage = Math.floor(Math.max(0, nearest) / PAGE_SIZE);
   const [page, setPage] = useState(nearPage);
@@ -96,13 +113,15 @@ function OperationPage({ rows, category, nearest, day, start, cursorTime, onSele
         {rows.slice(first, first + PAGE_SIZE).map((row, index) => {
           const position = first + index;
           const near = position === nearest;
-          const atCursor = cursorTime !== undefined && (row.length === 4
-            ? row[0] <= cursorTime && cursorTime < row[1] : row[0] === cursorTime);
-          const badge = atCursor ? "At selected time" : near ? "Nearest" : null;
+          const selected = near && row.length === 2 && cursor?.kind === category
+            && "label" in cursor && cursor.time === row[0] && cursor.label === row[1]
+            // Identical marks have no individual identity in the source selection.
+            && !rows.some((other, i) => i !== position && other[0] === row[0] && other[1] === row[1]);
+          const badge = operationBadge(row, cursor?.time, near, selected);
           return (
             <li key={position} aria-setsize={rows.length} aria-posinset={position + 1}>
               <button type="button" className="mars-text-button" ref={near ? nearestButton : undefined}
-                aria-describedby={badge ? badgeId + position : undefined} onClick={() => select(row)}>
+                aria-current={selected || undefined} aria-describedby={badge ? badgeId + position : undefined} onClick={() => select(row)}>
                 <span className="mars-operation-time">{row.length === 4
                   ? <>{utcTimeForDay(row[0], day)}–{utcTimeForDay(row[1], day)} UTC</>
                   : <>{utcTimeForDay(row[0], day, "millisecond")} UTC</>}</span>{" "}
@@ -150,7 +169,7 @@ export function OperationRecords({ snapshot, domain, selection, headingId, onSel
       {cursor && <p className="mars-note">Selected time · {utcTimeForDay(cursor.time, snapshot.window_ms, "millisecond")} UTC</p>}
       {/* A new view or cursor opens the page near that time. Paging alone never moves the cursor. */}
       <OperationPage key={[category, ...domain, cursor?.time, nearest].join(":")}
-        rows={rows} category={category} nearest={nearest} start={domain[0]} cursorTime={cursor?.time}
+        rows={rows} category={category} nearest={nearest} start={domain[0]} cursor={cursor}
         day={snapshot.window_ms} onSelect={onSelect} />
     </section>
   );
