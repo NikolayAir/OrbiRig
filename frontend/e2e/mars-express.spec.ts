@@ -378,6 +378,35 @@ test("compares the four recorded eclipses and reopens the downloaded investigati
   await expect(channel).toHaveValue("2");
 });
 
+test("shows a dark eclipse disc and a visible corona in both themes", async ({ page }) => {
+  const { panel } = await openCase(page);
+  await panel.getByRole("button", { name: /^Investigate eclipse 4/ }).click();
+  const icon = panel.getByRole("heading", { name: "Eclipse 4 · NPWD2372" }).locator("svg");
+  await expect(icon).toBeVisible();
+  const theme = page.getByRole("combobox", { name: "Color theme" });
+  for (const palette of ["day", "night"]) {
+    await theme.selectOption(palette);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", palette);
+    const [disc, ring, corona] = await icon.locator("circle").evaluateAll(circles => {
+      const context = document.createElement("canvas").getContext("2d")!;
+      return circles.map((circle, index) => {
+        const style = getComputedStyle(circle);
+        context.clearRect(0, 0, 1, 1);
+        context.fillStyle = "transparent";
+        context.fillStyle = index === 0 ? style.fill : style.stroke;
+        context.fillRect(0, 0, 1, 1);
+        return Array.from(context.getImageData(0, 0, 1, 1).data);
+      });
+    });
+    expect(disc[3]).toBe(255);
+    expect(Math.max(...disc.slice(0, 3))).toBeLessThan(64);
+    for (const outline of [ring, corona]) {
+      expect(outline[3]).toBe(255);
+      expect(Math.min(...outline.slice(0, 3))).toBeGreaterThan(96);
+    }
+  }
+});
+
 test("keeps eclipse navigation and source links large enough to tap on narrow screens", async ({ page }) => {
   const { panel } = await openCase(page);
   await panel.getByRole("button", { name: /^Investigate eclipse 4/ }).click();
