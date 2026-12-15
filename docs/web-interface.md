@@ -58,7 +58,7 @@ See the [EPS simulation verification guide](simulation-verification.md) for the 
 
 ## Telemetry investigation
 
-Choose **Telemetry investigation**, then **Open recorded case** for the observations from 15 April 2009 UTC. Use **Thermal current channel** to select one of the three recorded electrical currents, in amperes (A). **What the observations show** describes the thermal power lines, the partial shadow (penumbra), the full shadow (umbra), the angles to the Sun and the records that describe spacecraft operations. The interval from penumbra entry to penumbra exit includes any time in full shadow.
+Choose **Telemetry investigation**, then **Open recorded case** for the observations from 15 April 2009 UTC. Use **Thermal current channel** to select one of the three recorded electrical currents, in amperes (A). **How to read this** describes the thermal power lines, the partial shadow (penumbra), the full shadow (umbra), the angles to the Sun and the records that describe spacecraft operations. The interval from penumbra entry to penumbra exit includes any time in full shadow.
 
 When you first open the recorded case, the page scrolls to the investigation controls. If you move to another control while the case loads, the page keeps your place. The transition follows your device’s reduced motion setting.
 

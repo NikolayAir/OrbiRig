@@ -11,6 +11,7 @@ const ICONS = {
   "circle-minus": <>{CIRCLE}<path d="M8 12h8" /></>,
   "circle-x": <>{CIRCLE}<path d="m9 9 6 6m0-6-6 6" /></>,
   clock: <>{CIRCLE}<path d="M12 7v5l3 2" /></>,
+  close: <path d="M6 6l12 12M18 6L6 18" />,
   comparison: <path d="M3 8h17m-4-4 4 4-4 4M21 16H4m4-4-4 4 4 4" />,
   cpu: <path d="M6 6h12v12H6zM9 9h6v6H9zM9 3v3m6-3v3m-6 12v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3" />,
   crosshair: <>{CIRCLE}<path d="M12 3v5m0 8v5M3 12h5m8 0h5" /></>,

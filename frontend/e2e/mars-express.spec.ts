@@ -291,11 +291,12 @@ test("compares the four recorded eclipses and reopens the downloaded investigati
     .toHaveAttribute("href", "https://doi.org/10.5281/zenodo.6327379");
   await expect(panel.getByRole("link", { name: /CC BY 4.0/ })).toHaveAttribute("href", "https://creativecommons.org/licenses/by/4.0/");
   await expect(panel.getByText("4 complete Mars penumbra intervals", { exact: true })).toBeVisible();
-  const context = panel.getByText("What the observations show", { exact: true });
+  const context = panel.getByRole("button", { name: "How to read this" });
   await context.press("Enter");
   await expect(panel.getByText(/Mars partly blocks sunlight/)).toBeVisible();
   await expect(panel.getByText(/angles.*requirements for simplified spacecraft scenarios/i)).toBeVisible();
-  await context.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(context).toBeFocused();
   const durations = panel.locator(".mars-duration-values");
   await expect(durations.locator("dt")).toHaveText(["LTDATA daily eclipse duration", "EVTF Mars penumbra total"]);
   await expect(durations.locator("dd")).toHaveText(["40 min 4 s", "159 min 16 s"]);
@@ -381,6 +382,64 @@ test("keeps eclipse navigation and source links large enough to tap on narrow sc
       expect(box.right).toBeLessThanOrEqual(width);
     }
   }
+});
+
+test.describe("day timeline reading guide", () => {
+  test.use({ hasTouch: true, viewport: { width: 393, height: 852 } });
+
+  test("returns to the selected command after closing the guide by touch", async ({ page }) => {
+    const { panel } = await openCase(page);
+    await panel.getByRole("button", { name: "Day timeline" }).tap();
+    const operations = panel.getByRole("region", { name: "Recorded operations" });
+    await operations.getByRole("button", { name: "Commands (319)" }).tap();
+    const command = operations.getByRole("button", { name: "00:06:49.000 UTC ASSSF06A0", exact: true });
+    await command.tap();
+    const trigger = panel.getByRole("button", { name: "How to read this" });
+    await trigger.tap();
+    const guide = page.getByRole("dialog", { name: "How to read this" });
+    await guide.getByRole("button", { name: "Close" }).tap();
+    await expect(trigger).toBeFocused();
+    await expect(trigger).toBeInViewport({ ratio: 1 });
+    await expect(command).toHaveAttribute("aria-current", "true");
+    await expect(panel.locator(".mars-cursor-time time")).toHaveAttribute("datetime", "2009-04-15T00:06:49.000Z");
+  });
+});
+
+test("reads the glossary and returns to the same eclipse, sample and keyboard position", async ({ page }) => {
+  const { panel } = await openCase(page);
+  await panel.getByRole("button", { name: /^Investigate eclipse 4/ }).press("Enter");
+  const trigger = panel.getByRole("button", { name: "How to read this" });
+  const guide = page.getByRole("dialog", { name: "How to read this" });
+  const close = guide.getByRole("button", { name: "Close" });
+  const terms = guide.getByRole("region", { name: "Mars Express terms" });
+  await page.getByRole("combobox", { name: "Color theme" }).selectOption("night");
+  await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+  await trigger.press("Enter");
+  await expect(close).toBeFocused();
+
+  // A narrower window can move the trigger off screen while the guide is open.
+  await page.setViewportSize({ width: 320, height: 400 });
+  await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+  await expect(close).toBeInViewport({ ratio: 1 });
+  await expect(guide.getByText("Solar aspect angles", { exact: true })).toBeVisible();
+  expect(await guide.getByRole("heading").evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+  expect(await terms.evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0);
+  expect(await terms.evaluate(element => element.clientHeight / parseFloat(getComputedStyle(element).lineHeight)))
+    .toBeGreaterThanOrEqual(3);
+  await terms.press("End");
+  await expect(terms.getByText(/whether the observations match the bundled excerpt/)).toBeInViewport();
+  await expect(close).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Escape");
+  await expect(guide).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toBeInViewport({ ratio: 1 });
+
+  await trigger.click();
+  await expect(terms.getByText("Thermal current", { exact: true })).toBeInViewport({ ratio: 1 });
+  await close.click();
+  await expect(trigger).toBeFocused();
+  await expect(panel.getByRole("button", { name: /^Eclipse 4/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.locator(".mars-cursor-time time")).toHaveAttribute("datetime", "2009-04-15T21:44:40.437Z");
 });
 
 test("returns from the fourth eclipse to the comparison and the same instant in the day", async ({ page }) => {
@@ -711,7 +770,7 @@ test("compares all three means on one scale and scrolls only when extra digits n
   await expect(panel.getByText(hint, { exact: true })).toBeVisible();
   await expect(comparison).toHaveAccessibleDescription(/Scroll sideways to read all values/);
   expect(await table.locator("td").evaluateAll(comparisonValuesSplitAcrossLines)).toEqual([]);
-  await panel.getByText("What the observations show", { exact: true }).focus();
+  await panel.getByRole("button", { name: "How to read this" }).focus();
   await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
   await expect(comparison).toBeFocused();
   await expect(comparison).toHaveCSS("outline-style", "solid");

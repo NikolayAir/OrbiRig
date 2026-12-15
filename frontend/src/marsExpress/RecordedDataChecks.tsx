@@ -1,3 +1,4 @@
+import { OutlineIcon } from "../OutlineIcon";
 import type { Consistency, Investigation } from "./api";
 import { numberText, utcTimeForDay } from "./format";
 import type { SourceSelection } from "./timelineSelection";
@@ -57,7 +58,7 @@ export function RecordedDataChecks({ document, headingId, onShowSource, onInspec
   const firstGap = dayGaps[0];
   return (
     <section className="mars-section" aria-labelledby={headingId}>
-      <h4 id={headingId}>Recorded data checks</h4>
+      <h4 id={headingId} className="mars-icon-heading"><OutlineIcon name="list-checks" /> Recorded data checks</h4>
       <div className="mars-checks">
         <div className="mars-phase">
           <h5 id={headingId + "-eclipse"} tabIndex={-1}>Eclipse event sequence</h5>
