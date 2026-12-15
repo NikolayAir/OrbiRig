@@ -312,8 +312,11 @@ test("compares the four recorded eclipses and reopens the downloaded investigati
   await expect(panel.getByText("4 complete Mars penumbra intervals", { exact: true })).toBeVisible();
   const context = panel.getByRole("button", { name: "How to read this" });
   await context.press("Enter");
-  await expect(panel.getByText(/Mars partly blocks sunlight/)).toBeVisible();
-  await expect(panel.getByText(/angles.*requirements for simplified spacecraft scenarios/i)).toBeVisible();
+  const guide = panel.getByRole("dialog", { name: "How to read this" });
+  await expect(guide.getByRole("tabpanel", { name: "Eclipses" })).toContainText("Mars partly blocks sunlight");
+  await guide.getByRole("tab", { name: "Checks & source" }).click();
+  await expect(guide.getByRole("tabpanel", { name: "Checks & source" }))
+    .toContainText(/angles.*requirements for simplified spacecraft scenarios/i);
   await page.keyboard.press("Escape");
   await expect(context).toBeFocused();
   const durations = panel.locator(".mars-duration-values");
@@ -439,6 +442,8 @@ test.describe("day timeline reading guide", () => {
   test("returns to the selected command after closing the guide by touch", async ({ page }) => {
     const { panel } = await openCase(page);
     await panel.getByRole("button", { name: "Day timeline" }).tap();
+    const channel = panel.getByRole("combobox", { name: "Thermal current channel" });
+    await channel.selectOption("1");
     const operations = panel.getByRole("region", { name: "Recorded operations" });
     await operations.getByRole("button", { name: "Commands (319)" }).tap();
     const command = operations.getByRole("button", { name: "00:06:49.000 UTC ASSSF06A0", exact: true });
@@ -446,11 +451,18 @@ test.describe("day timeline reading guide", () => {
     const trigger = panel.getByRole("button", { name: "How to read this" });
     await trigger.tap();
     const guide = page.getByRole("dialog", { name: "How to read this" });
+    await expect(guide.getByRole("tab", { name: "Measurements", selected: true })).toBeVisible();
+    await expect(guide.getByRole("tabpanel", { name: "Measurements" })).toContainText("Solar aspect angles");
+    await guide.getByRole("tab", { name: "Operations" }).tap();
+    await expect(guide.getByRole("tabpanel", { name: "Operations" }))
+      .toContainText("Timing alone cannot explain why a current changed.");
     await guide.getByRole("button", { name: "Close" }).tap();
     await expect(trigger).toBeFocused();
     await expect(trigger).toBeInViewport({ ratio: 1 });
     await expect(command).toHaveAttribute("aria-current", "true");
     await expect(panel.locator(".mars-cursor-time time")).toHaveAttribute("datetime", "2009-04-15T00:06:49.000Z");
+    await expect(channel).toHaveValue("1");
+    await expect(panel.getByRole("button", { name: "Day timeline" })).toHaveAttribute("aria-pressed", "true");
   });
 });
 
@@ -468,6 +480,8 @@ test("keeps the page in place when scrolling over the reading guide backdrop", a
   await trigger.press("Enter");
   const guide = panel.getByRole("dialog", { name: "How to read this" });
   await expect(guide).toBeVisible();
+  await guide.getByRole("tab", { name: "Operations" }).click();
+  expect(await scrollY()).toBe(initialScroll);
   // Scroll outside the dialog, where the wheel would otherwise move the page behind it.
   await page.mouse.move(10, 450);
   await page.mouse.wheel(0, 620);
@@ -497,7 +511,15 @@ test("keeps the end of the reading guide readable in a short window", async ({ p
   const trigger = panel.getByRole("button", { name: "How to read this" });
   await trigger.press("Enter");
   const guide = page.getByRole("dialog", { name: "How to read this" });
-  const terms = guide.getByRole("region", { name: "Mars Express terms" });
+  await page.keyboard.press("Tab");
+  const eclipses = guide.getByRole("tab", { name: "Eclipses" });
+  await expect(eclipses).toBeFocused();
+  await eclipses.press("End");
+  const checks = guide.getByRole("tab", { name: "Checks & source", selected: true });
+  await expect(checks).toBeFocused();
+  await checks.press("Tab");
+  const terms = guide.getByRole("tabpanel", { name: "Checks & source" });
+  await expect(terms).toBeFocused();
   await terms.press("End");
 
   // A long definition can intersect the viewport while its final line is clipped.
@@ -505,10 +527,10 @@ test("keeps the end of the reading guide readable in a short window", async ({ p
     const definition = element.querySelector("dd:last-child")!;
     const bottom = definition.getBoundingClientRect().bottom;
     const lineHeight = parseFloat(getComputedStyle(definition).lineHeight);
-    const panel = element.getBoundingClientRect();
+    const content = element.closest(".workflow-help-content")!.getBoundingClientRect();
     const dialog = element.closest("dialog")!.getBoundingClientRect();
-    return bottom - lineHeight >= Math.max(panel.top, dialog.top)
-      && bottom <= Math.min(panel.bottom, dialog.bottom);
+    return bottom - lineHeight >= Math.max(content.top, dialog.top)
+      && bottom <= Math.min(content.bottom, dialog.bottom);
   })).toBe(true);
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
@@ -516,27 +538,57 @@ test("keeps the end of the reading guide readable in a short window", async ({ p
   await expect(guide.getByRole("button", { name: "Close" })).toBeInViewport({ ratio: 1 });
 });
 
-test("reads the glossary and returns to the same eclipse, sample and keyboard position", async ({ page }) => {
+test("switches reading guide categories and returns to the same eclipse and sample", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   const { panel } = await openCase(page);
+  const channel = panel.getByRole("combobox", { name: "Thermal current channel" });
+  await channel.selectOption("1");
   await panel.getByRole("button", { name: /^Investigate eclipse 4/ }).press("Enter");
   const trigger = panel.getByRole("button", { name: "How to read this" });
   const guide = page.getByRole("dialog", { name: "How to read this" });
   const close = guide.getByRole("button", { name: "Close" });
-  const terms = guide.getByRole("region", { name: "Mars Express terms" });
+  const tabList = guide.getByRole("tablist", { name: "Reading guide categories" });
+  const eclipses = tabList.getByRole("tab", { name: "Eclipses" });
+  const measurements = tabList.getByRole("tab", { name: "Measurements" });
+  const checks = tabList.getByRole("tab", { name: "Checks & source" });
+  const content = guide.locator(".workflow-help-content");
   await page.getByRole("combobox", { name: "Color theme" }).selectOption("night");
-  await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
   await trigger.press("Enter");
   await expect(close).toBeFocused();
+  await expect(eclipses).toHaveAttribute("aria-selected", "true");
+  await expect(guide.getByRole("tabpanel", { name: "Eclipses" })).toContainText("Missing readings do not count as zero.");
+
+  for (const [width, columns] of [[1440, 4], [768, 4], [393, 2], [320, 2]]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await tabList.evaluate(node => getComputedStyle(node).gridTemplateColumns.split(" ").length)).toBe(columns);
+    expect(await tabList.getByRole("tab").evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+    expect(await content.evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
+  }
 
   // A narrower window can move the trigger off screen while the guide is open.
   await page.setViewportSize({ width: 320, height: 400 });
   await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
   await expect(close).toBeInViewport({ ratio: 1 });
-  await expect(guide.getByText("Solar aspect angles", { exact: true })).toBeVisible();
-  expect(await guide.getByRole("heading").evaluateAll(wordsSplitAcrossLines)).toEqual([]);
-  expect(await terms.evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0);
-  expect(await terms.evaluate(element => element.clientHeight / parseFloat(getComputedStyle(element).lineHeight)))
+  expect(await guide.getByRole("heading").or(tabList.getByRole("tab")).evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+  expect(await content.evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
+  expect(await content.evaluate(node => node.clientHeight / parseFloat(getComputedStyle(node).lineHeight)))
     .toBeGreaterThanOrEqual(3);
+
+  await close.press("Tab");
+  await expect(eclipses).toBeFocused();
+  await eclipses.press("ArrowRight");
+  await expect(measurements).toBeFocused();
+  await expect(measurements).toHaveAttribute("aria-selected", "true");
+  await expect(guide.getByRole("tabpanel")).toHaveCount(1);
+  await expect(guide.getByRole("tabpanel", { name: "Measurements" })).toContainText("Solar aspect angles");
+  await measurements.press("Home");
+  await expect(eclipses).toBeFocused();
+  await eclipses.press("ArrowLeft");
+  await expect(checks).toBeFocused();
+  await expect(checks).toHaveAttribute("aria-selected", "true");
+  await checks.press("Tab");
+  const terms = guide.getByRole("tabpanel", { name: "Checks & source" });
+  await expect(terms).toBeFocused();
   await terms.press("End");
   await expect(terms.getByText(/whether the observations match the bundled excerpt/)).toBeInViewport();
   await expect(close).toBeInViewport({ ratio: 1 });
@@ -546,11 +598,13 @@ test("reads the glossary and returns to the same eclipse, sample and keyboard po
   await expect(trigger).toBeInViewport({ ratio: 1 });
 
   await trigger.click();
-  await expect(terms.getByText("Thermal current", { exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(eclipses).toHaveAttribute("aria-selected", "true");
+  await expect(content).toHaveJSProperty("scrollTop", 0);
   await close.click();
   await expect(trigger).toBeFocused();
   await expect(panel.getByRole("button", { name: /^Eclipse 4/ })).toHaveAttribute("aria-pressed", "true");
   await expect(panel.locator(".mars-cursor-time time")).toHaveAttribute("datetime", "2009-04-15T21:44:40.437Z");
+  await expect(channel).toHaveValue("1");
 });
 
 test("returns from the fourth eclipse to the comparison and the same instant in the day", async ({ page }) => {
@@ -910,7 +964,7 @@ test("compares all three means on one scale and scrolls only when extra digits n
   await expect(panel.getByText(hint, { exact: true })).toHaveCount(0);
 });
 
-test("forced colours distinguish the selected eclipse from keyboard focus", async ({ page, browserName }) => {
+test("forced colours identify the selected eclipse and reading guide category", async ({ page, browserName }) => {
   await page.emulateMedia({ forcedColors: "active" });
   const { panel } = await openCase(page);
   test.skip(!await page.evaluate(() => matchMedia("(forced-colors: active)").matches),
@@ -938,6 +992,17 @@ test("forced colours distinguish the selected eclipse from keyboard focus", asyn
   await expect(selected).toHaveCSS("border-top-color", highlight);
   await expect(selected).toHaveCSS("border-top-width", "2px");
   await expect(next).toHaveCSS("border-top-width", "1px");
+
+  await panel.getByRole("button", { name: "How to read this" }).press("Enter");
+  const guide = panel.getByRole("dialog", { name: "How to read this" });
+  const eclipses = guide.getByRole("tab", { name: "Eclipses" });
+  const measurements = guide.getByRole("tab", { name: "Measurements" });
+  await expect(eclipses).toHaveCSS("border-top-color", highlight);
+  await expect(measurements).not.toHaveCSS("border-top-color", highlight);
+  await eclipses.press("ArrowRight");
+  await expect(measurements).toBeFocused();
+  await expect(measurements).toHaveCSS("border-top-color", highlight);
+  await expect(eclipses).not.toHaveCSS("border-top-color", highlight);
 });
 
 test("keeps keyboard focus on Open JSON while rechecking an investigation", async ({ page, browserName }) => {

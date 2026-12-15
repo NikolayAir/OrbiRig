@@ -62,7 +62,7 @@ Open **Telemetry investigation** and choose **Open recorded case** for the Mars 
 
 When you first open the recorded case, the page scrolls to the investigation controls if the first eclipse row fits below them. Otherwise, it scrolls straight to the comparison table and gives it keyboard focus. If you move to another control while the case loads, the page keeps your place. The transition follows your device’s reduced motion setting.
 
-**How to read this** opens a guide to eclipse phases, coverage, solar angles and operations. Press Escape or choose **Close** to return to the same point in the investigation.
+**How to read this** groups the reading guide into **Eclipses**, **Measurements**, **Operations** and **Checks & source**. **Comparison** and individual eclipses open on **Eclipses**. **Day timeline** opens on **Measurements**. Use Left Arrow and Right Arrow to move between categories. Press Escape or choose **Close** to return to the same point in the investigation.
 
 ### Compare eclipses
 

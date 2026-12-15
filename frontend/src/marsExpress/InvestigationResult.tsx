@@ -270,7 +270,7 @@ export function InvestigationResult({ document }: { document: Investigation }) {
             <OutlineIcon name={view === "comparison" ? "comparison" : view === "day" ? "clock" : "eclipse"} />
             <span>{title} · {channel}</span>
           </h4>
-          <ObservationGuide />
+          <ObservationGuide initialCategory={view === "day" ? "measurements" : "eclipses"} />
         </div>
         {view === "comparison" ? (
           <EclipseComparison eclipses={eclipses} day={snapshot.window_ms} channel={channel}
