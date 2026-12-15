@@ -424,6 +424,33 @@ test.describe("day timeline reading guide", () => {
   });
 });
 
+test("keeps the end of the reading guide readable in a short window", async ({ page }) => {
+  const { panel } = await openCase(page);
+  await page.setViewportSize({ width: 320, height: 200 });
+  await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+  await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+  const trigger = panel.getByRole("button", { name: "How to read this" });
+  await trigger.press("Enter");
+  const guide = page.getByRole("dialog", { name: "How to read this" });
+  const terms = guide.getByRole("region", { name: "Mars Express terms" });
+  await terms.press("End");
+
+  // A long definition can intersect the viewport while its final line is clipped.
+  await expect.poll(() => terms.evaluate(element => {
+    const definition = element.querySelector("dd:last-child")!;
+    const bottom = definition.getBoundingClientRect().bottom;
+    const lineHeight = parseFloat(getComputedStyle(definition).lineHeight);
+    const panel = element.getBoundingClientRect();
+    const dialog = element.closest("dialog")!.getBoundingClientRect();
+    return bottom - lineHeight >= Math.max(panel.top, dialog.top)
+      && bottom <= Math.min(panel.bottom, dialog.bottom);
+  })).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await trigger.press("Enter");
+  await expect(guide.getByRole("button", { name: "Close" })).toBeInViewport({ ratio: 1 });
+});
+
 test("reads the glossary and returns to the same eclipse, sample and keyboard position", async ({ page }) => {
   const { panel } = await openCase(page);
   await panel.getByRole("button", { name: /^Investigate eclipse 4/ }).press("Enter");
