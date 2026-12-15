@@ -78,6 +78,12 @@ export function ObservationGuide({ initialCategory, onClose }: { initialCategory
     if (content.current) content.current.scrollTop = 0;
   }, []);
 
+  function closeGuide() {
+    // The trigger can receive Enter before the browser dispatches the close event.
+    dialog.current?.close();
+    onClose();
+  }
+
   function selectTab(index: number) {
     setCategory(CATEGORIES[index].id);
     tabs.current[index]?.focus();
@@ -109,10 +115,13 @@ export function ObservationGuide({ initialCategory, onClose }: { initialCategory
 
   return (
     <dialog ref={dialog} className="workflow-help-dialog mars-reading-guide" aria-labelledby={`${id}-title`}
-      onClose={onClose}>
+      onCancel={event => {
+        event.preventDefault();
+        closeGuide();
+      }}>
       <div className="workflow-help-header workflow-help-heading">
         <h2 id={`${id}-title`}>How to read this</h2>
-        <button type="button" className="workflow-help-close" aria-label="Close" onClick={() => dialog.current?.close()}>
+        <button type="button" className="workflow-help-close" aria-label="Close" onClick={closeGuide}>
           <OutlineIcon name="close" />
         </button>
       </div>

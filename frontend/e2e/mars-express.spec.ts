@@ -469,6 +469,20 @@ test.describe("day timeline reading guide", () => {
   });
 });
 
+test("reopens the reading guide when Enter immediately follows Escape", async ({ page }) => {
+  const { panel } = await openCase(page);
+  const trigger = panel.getByRole("button", { name: "How to read this" });
+  const guide = panel.getByRole("dialog", { name: "How to read this" });
+  await trigger.press("Enter");
+  await guide.getByRole("tab", { name: "Operations" }).click();
+
+  // Send Enter before waiting for the browser's queued close event.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Enter");
+  await expect(guide.getByRole("button", { name: "Close" })).toBeFocused();
+  await expect(guide.getByRole("tab", { name: "Eclipses", selected: true })).toBeVisible();
+});
+
 test("keeps the page in place when scrolling over the reading guide backdrop", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
