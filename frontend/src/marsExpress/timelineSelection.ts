@@ -4,8 +4,9 @@ export type MeasurementTrack = "current" | "angle";
 type EventTrack = "command" | "event";
 export type TimelineTrack = MeasurementTrack | EventTrack | "pointing";
 export type SourceSelection =
-  | { kind: MeasurementTrack | "pointing"; time: number }
-  | { kind: EventTrack; time: number; label: string }
+  | { kind: MeasurementTrack; time: number }
+  | { kind: "pointing"; time: number; sourceIndex?: number }
+  | { kind: EventTrack; time: number; label: string; sourceIndex?: number }
   | { kind: "time"; time: number; track: MeasurementTrack; inGap: true }
   | { kind: "time"; time: number; track: MeasurementTrack | EventTrack; inGap?: false };
 

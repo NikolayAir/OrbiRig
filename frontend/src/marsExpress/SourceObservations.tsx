@@ -1,8 +1,8 @@
-import { type Ref, useId, useState } from "react";
+import { type Ref, useId } from "react";
 
 import { OutlineIcon } from "../OutlineIcon";
-import type { Investigation, RecordedEvent, Sample, Span } from "./api";
-import { numberText, utcTimeForDay } from "./format";
+import type { Investigation, Sample, Span } from "./api";
+import { numberText } from "./format";
 import { SampleControl } from "./SampleControl";
 import { inView, type MeasurementTrack, type SourceSelection } from "./timelineSelection";
 
@@ -97,57 +97,6 @@ function Readings({ document, selection, channelIndex }: {
   );
 }
 
-function EventEntries({ heading, kind, rows, day, onSelect }: {
-  heading: string; kind: "command" | "event"; rows: readonly RecordedEvent[]; day: Span;
-  onSelect: (selection: SourceSelection) => void;
-}) {
-  return (
-    <section>
-      <h5>{heading}</h5>
-      {rows.length ? <ul>{rows.map(([time, label], index) => (
-        <li key={index}>
-          <button type="button" className="mars-text-button" onClick={() => onSelect({ kind, time, label })}>
-            {utcTimeForDay(time, day, "millisecond")} UTC · {label}
-          </button>
-        </li>
-      ))}</ul> : <p>No entries in this view.</p>}
-    </section>
-  );
-}
-
-function OperationsList({ snapshot, domain, onSelect }: {
-  snapshot: Investigation["snapshot"]; domain: Span; onSelect: (selection: SourceSelection) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  // Keep the full-day event buttons out of the DOM until the list is opened.
-  const pointings = open ? snapshot.pointings.filter(([start, end]) => start < domain[1] && end > domain[0]) : [];
-  return (
-    <details onToggle={event => setOpen(event.currentTarget.open)}>
-      <summary>Pointing, commands and flight events</summary>
-      {open && <div className="mars-event-list">
-        <section>
-          <h5>Pointing intervals</h5>
-          {pointings.length ? <ul>{pointings.map(([start, end, label], index) => (
-              <li key={index}>
-                <button type="button" className="mars-text-button" onClick={() => {
-                  onSelect({ kind: "pointing", time: Math.max(start, domain[0]) });
-                }}>
-                  {label} · <RecordedTimestamp time={start} /> to <RecordedTimestamp time={end} />
-                </button>
-              </li>
-          ))}</ul> : <p>No intervals in this view.</p>}
-        </section>
-        <EventEntries heading="Command entries" kind="command" day={snapshot.window_ms}
-          rows={snapshot.commands.filter(([time]) => inView(time, domain))}
-          onSelect={onSelect} />
-        <EventEntries heading="Flight events" kind="event" day={snapshot.window_ms}
-          rows={snapshot.events.filter(([time]) => inView(time, domain))}
-          onSelect={onSelect} />
-      </div>}
-    </details>
-  );
-}
-
 export function SourceObservations({
   document, domain, selection, channelIndex, currents, angles, preferredTrack, onTrackChange, headingId, headingRef, onSelect,
 }: {
@@ -216,8 +165,6 @@ export function SourceObservations({
           )}
           <Readings document={document} selection={selection} channelIndex={channelIndex} />
         </>}
-        <OperationsList snapshot={document.snapshot} domain={domain}
-          onSelect={next => onSelect(next, true)} />
       </section>
     </>
   );

@@ -88,7 +88,15 @@ The record identifies a paired eclipse interval at the selected time and marks f
 
 Choose a phase boundary or **Show supporting angles** to move focus to **Source records**. From **Comparison**, links to source records open **Day timeline**. When you are viewing an eclipse, these links open **Day timeline** only if the record falls outside the plotted range. This range includes ten minutes before and after the eclipse.
 
-On a short screen, **Previous** and **Next** stay in view when they fit above the timestamp. Open **Pointing, commands and flight events** to inspect operations in the visible interval.
+On a short screen, **Previous** and **Next** stay in view when they fit above the timestamp. Follow **Recorded operations** to browse the visible interval.
+
+In **Recorded operations**, choose **Pointing**, **Commands** or **Events**. Each count covers the current view. An interval appears if any part of it falls within that view. The list opens near the cursor and keeps the original record order.
+
+- **First**, **Earlier**, **Later** and **Last** change the page without moving the cursor.
+- **Near selected time** focuses the nearest record. **Nearest** shows how much earlier or later a command or event occurred. When the cursor lies outside a pointing interval, the offset refers to the nearer boundary.
+- **Selected** marks the record you opened from the list. **Near selected time** returns to that record even when intervals overlap or entries share a timestamp and label. A command or event opened from a plot is marked **Selected** only if its timestamp and label identify a single entry.
+- **At selected time** marks other commands and events at the cursor time and other pointing intervals that cover it. An interval includes its start and excludes its end. If you choose a time on the pointing plot, **Near selected time** focuses the first interval that covers it.
+- Selecting a command or event moves to its recorded time. Selecting a pointing interval moves to its start or the start of the view if the interval began earlier.
 
 The operations plot gives overlapping pointing intervals separate tracks labelled by the recorded type. Bars show intervals and short marks show command entries or flight events. Select a time on a pointing track to see all covering intervals under **Source records**. When eight tracks are visible, the disclosure below them reveals any further tracks. The operations records give context for the measurements. Establishing the cause of a current change requires additional evidence.
 
@@ -105,7 +113,7 @@ Choose **Download JSON** to save the observations and calculated results togethe
 1. Open the recorded case, keep **NPWD2372** selected and choose **Eclipse 1**.
 2. Look at the current plot. During full shadow, the readings alternate between levels near 0 A and 0.37 A.
 3. In **Current statistics for NPWD2372**, compare the full-shadow mean of 0.1598 A with the median of 0.0022 A. The higher readings raise the mean, while the median remains near the lower level shown in the plot.
-4. Choose **Umbra entry 00:43:19 UTC** to see the original event. Choose **Next** to see the current reading recorded at 00:43:20.434 UTC. Open **Pointing, commands and flight events** to inspect the surrounding operations.
+4. Choose **Umbra entry 00:43:19 UTC** to see the original event. Choose **Next** to see the current reading recorded at 00:43:20.434 UTC. Follow **Recorded operations** to inspect the surrounding commands and flight events.
 5. Choose **Download JSON**, then reopen the file with **Open JSON** to review the same observations and findings.
 
 ## Verify an observation

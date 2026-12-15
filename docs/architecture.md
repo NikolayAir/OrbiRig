@@ -158,10 +158,10 @@ error responses.
 The [browser workflow](web-interface.md#telemetry-investigation) shows the
 means, counts, coverage and checks returned by Python. The comparison bars
 and current plot share a scale for the selected channel. The browser uses
-source timestamps to align the plots and step through samples. The matched
-solar angle and its time offset come from Python.
+source timestamps to align the plots, step through samples and locate nearby
+operations. The matched solar angle and its time offset come from Python.
 
-The selected view and cursor belong to the interface. The browser keeps
-the original response text for downloads and sends saved JSON
+The selected view, cursor and list position belong to the interface. The
+browser keeps the original response text for downloads and sends saved JSON
 text to the inspection endpoint. When users leave the workflow, it cancels
 pending work and keeps the last completed investigation available.

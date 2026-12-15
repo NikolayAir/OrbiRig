@@ -117,7 +117,7 @@ export function MarsInvestigation({ active }: { active: boolean }) {
             if (cancel({ kind: "cancelled", current })) restoreButtonFocus(openCase.current);
           }}>Cancel request</button>}
         </div>
-        <div role="status" aria-atomic="true">
+        <div role="status" aria-label="Investigation status" aria-atomic="true">
           {state.kind === "pending" && <p className="mars-note">{state.fromFile ? "Checking investigation evidence…" : "Opening recorded case…"}</p>}
           {state.kind === "ready" && (state.current.fromFile
             ? <p className="mars-note">Investigation evidence rechecked.</p>
