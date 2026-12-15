@@ -434,6 +434,7 @@ test("keeps the page in place when scrolling over the reading guide backdrop", a
   await trigger.evaluate(button => button.scrollIntoView({ block: "center" }));
   const scrollY = () => page.evaluate(() => window.scrollY);
   const initialScroll = await scrollY();
+  expect(initialScroll).toBeGreaterThan(0);
 
   await trigger.press("Enter");
   const guide = panel.getByRole("dialog", { name: "How to read this" });
@@ -447,10 +448,16 @@ test("keeps the page in place when scrolling over the reading guide backdrop", a
   expect(await scrollY()).toBe(initialScroll);
 
   await page.keyboard.press("Escape");
+  await expect(guide).toBeHidden();
   await expect(trigger).toBeFocused();
   expect(await scrollY()).toBe(initialScroll);
+
+  // Start a new wheel gesture over the page, then check keyboard scrolling separately.
+  await page.mouse.move(100, 450);
+  await page.mouse.wheel(0, -620);
+  await expect.poll(scrollY).toBe(0);
   await page.keyboard.press("PageDown");
-  await expect.poll(scrollY).toBeGreaterThan(initialScroll);
+  await expect.poll(scrollY).toBeGreaterThan(0);
 });
 
 test("keeps the end of the reading guide readable in a short window", async ({ page }) => {
