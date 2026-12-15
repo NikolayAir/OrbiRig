@@ -60,7 +60,7 @@ See the [EPS simulation verification guide](simulation-verification.md) for the 
 
 Open **Telemetry investigation** and choose **Open recorded case** for the Mars Express observations from 15 April 2009 UTC. **Thermal current channel** selects one of three spacecraft thermal power lines. The readings are electrical currents in amperes (A).
 
-When you first open the recorded case, the page scrolls to the investigation controls. If that would leave the comparison below the screen, the page scrolls directly to the table and gives it keyboard focus. If you move to another control while the case loads, the page keeps your place. The transition follows your device’s reduced motion setting.
+When you first open the recorded case, the page scrolls to the investigation controls if the first eclipse row fits below them. Otherwise, it scrolls straight to the comparison table and gives it keyboard focus. If you move to another control while the case loads, the page keeps your place. The transition follows your device’s reduced motion setting.
 
 **How to read this** opens a guide to eclipse phases, coverage, solar angles and operations. Press Escape or choose **Close** to return to the same point in the investigation.
 

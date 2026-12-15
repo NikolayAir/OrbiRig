@@ -24,12 +24,13 @@ type LoadState =
 
 function offscreenComparison(toolbar: HTMLElement) {
   const comparison = toolbar.closest(".mars-investigation")?.querySelector<HTMLElement>(".mars-table-scroll");
-  if (!comparison) return null;
+  const firstRow = comparison?.querySelector("tbody tr");
+  if (!firstRow) return null;
 
-  // Predict where the table will start after the controls scroll into place.
+  // The column headings may fit below the controls while the first eclipse is still off screen.
   const margin = parseFloat(getComputedStyle(toolbar).scrollMarginBlockStart);
-  const top = comparison.getBoundingClientRect().top - toolbar.getBoundingClientRect().top + margin;
-  return top >= window.innerHeight ? comparison : null;
+  const bottom = firstRow.getBoundingClientRect().bottom - toolbar.getBoundingClientRect().top + margin;
+  return bottom > window.innerHeight ? comparison : null;
 }
 
 export function MarsInvestigation({ active }: { active: boolean }) {

@@ -21,24 +21,28 @@ async function openCase(page: Page) {
 }
 
 for (const motion of ["reduce", "no-preference"] as const) {
-  test(`reveals the comparison below enlarged controls with ${motion} motion`, async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: motion });
-    await page.setViewportSize({ width: 320, height: 800 });
-    await page.goto("/");
-    await page.getByRole("button", { name: "Show Telemetry investigation" }).click();
-    await page.addStyleTag({ content: ":root { font-size: 200%; }" });
-    await page.getByRole("button", { name: "Open recorded case", exact: true }).click();
+  for (const { width, height, enlarged } of [
+    { width: 393, height: 640, enlarged: false },
+    { width: 320, height: 800, enlarged: true },
+  ]) {
+    test(`shows the first comparison row at ${width} px with ${motion} motion`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: motion });
+      await page.setViewportSize({ width, height });
+      await page.goto("/");
+      await page.getByRole("button", { name: "Show Telemetry investigation" }).click();
+      if (enlarged) await page.addStyleTag({ content: ":root { font-size: 200%; }" });
+      await page.getByRole("button", { name: "Open recorded case", exact: true }).click();
 
-    const comparison = page.getByRole("region", { name: "Comparison across Mars eclipses" });
-    await expect(comparison).toBeFocused();
-    const first = comparison.getByRole("button", { name: /^Investigate eclipse 1 / });
-    await expect(first).toBeInViewport({ ratio: 1 });
-    await expect(comparison.getByText("0.0802 A", { exact: true })).toBeInViewport({ ratio: 1 });
-  });
+      const comparison = page.getByRole("region", { name: "Comparison across Mars eclipses" });
+      const first = comparison.getByRole("row").filter({ hasText: "Eclipse 1" });
+      await expect(first).toBeInViewport({ ratio: 1 });
+      await expect(comparison).toBeFocused();
+    });
+  }
 
   test(`reveals the recorded case with ${motion} motion and keeps reload in place`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: motion });
-    await page.setViewportSize({ width: 393, height: 700 });
+    await page.setViewportSize({ width: 393, height: 900 });
     await page.addInitScript(() => {
       const scroll = Element.prototype.scrollIntoView;
       Element.prototype.scrollIntoView = function (options) {
