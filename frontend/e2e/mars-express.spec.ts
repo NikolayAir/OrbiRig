@@ -1291,28 +1291,44 @@ test("cancels delayed requests explicitly and when leaving the investigation", a
   }
 });
 
+// Read both rectangles in one frame, even while the opening scroll is settling.
+function actionBounds(elements: Element[]) {
+  return elements.map(element => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    return { x, y, width, height };
+  });
+}
+
 async function expectIconBesideLabel(button: Locator) {
   const icon = button.locator("svg");
   const label = button.locator("span");
   await expect(icon).toBeVisible();
   await expect(label).toBeVisible();
-  const [iconBox, labelBox] = await Promise.all([icon.boundingBox(), label.boundingBox()]);
-  expect(iconBox!.x + iconBox!.width).toBeLessThanOrEqual(labelBox!.x);
-  expect(iconBox!.y + iconBox!.height / 2).toBeCloseTo(labelBox!.y + labelBox!.height / 2, 0);
+  const bounds = await button.evaluate(element => {
+    const icon = element.querySelector("svg")!.getBoundingClientRect();
+    const label = element.querySelector("span")!.getBoundingClientRect();
+    return {
+      iconRight: icon.right, labelLeft: label.left,
+      iconCentre: icon.y + icon.height / 2, labelCentre: label.y + label.height / 2,
+    };
+  });
+  expect(bounds.iconRight).toBeLessThanOrEqual(bounds.labelLeft);
+  expect(bounds.iconCentre).toBeCloseTo(bounds.labelCentre, 0);
 }
 
 test("keeps the investigation usable with enlarged text and keyboard input", async ({ page, browserName }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   const { panel } = await openCase(page);
   const jsonActions = panel.getByRole("group", { name: "Investigation JSON" });
+  await expect(jsonActions.getByRole("button")).toHaveText(["Open JSON", "Download JSON"]);
   const openFile = jsonActions.getByRole("button", { name: "Open JSON", exact: true });
   const download = jsonActions.getByRole("button", { name: "Download JSON", exact: true });
   for (const width of [1512, 768, 393, 320]) {
     await page.setViewportSize({ width, height: 900 });
-    const [openBox, downloadBox] = await Promise.all([openFile.boundingBox(), download.boundingBox()]);
-    expect(openBox!.y).toBeCloseTo(downloadBox!.y, 0);
-    expect(openBox!.x + openBox!.width).toBeLessThanOrEqual(downloadBox!.x);
-    expect(downloadBox!.x + downloadBox!.width).toBeLessThanOrEqual(width);
+    const [openBox, downloadBox] = await openFile.or(download).evaluateAll(actionBounds);
+    expect(openBox.y).toBeCloseTo(downloadBox.y, 0);
+    expect(openBox.x + openBox.width).toBeLessThanOrEqual(downloadBox.x);
+    expect(downloadBox.x + downloadBox.width).toBeLessThanOrEqual(width);
     if (width === 393) {
       for (const button of [openFile, download]) {
         await expectIconBesideLabel(button);
@@ -1456,15 +1472,15 @@ test("keeps the JSON actions readable when their labels need more space", async 
 
   await expectReadableActions(393);
   for (const button of [openFile, download]) await expectIconBesideLabel(button);
-  const [openBox, downloadBox] = await Promise.all([openFile.boundingBox(), download.boundingBox()]);
-  expect(openBox!.y).toBeCloseTo(downloadBox!.y, 0);
-  expect(openBox!.x + openBox!.width).toBeLessThanOrEqual(downloadBox!.x);
+  const [openBox, downloadBox] = await openFile.or(download).evaluateAll(actionBounds);
+  expect(openBox.y).toBeCloseTo(downloadBox.y, 0);
+  expect(openBox.x + openBox.width).toBeLessThanOrEqual(downloadBox.x);
 
   await page.setViewportSize({ width: 320, height: 900 });
   await page.addStyleTag({ content: ":root { font-size: 200%; }" });
   await expectReadableActions(320);
-  const [wrappedOpen, wrappedDownload] = await Promise.all([openFile.boundingBox(), download.boundingBox()]);
-  expect(wrappedOpen!.y + wrappedOpen!.height).toBeLessThan(wrappedDownload!.y);
+  const [wrappedOpen, wrappedDownload] = await openFile.or(download).evaluateAll(actionBounds);
+  expect(wrappedOpen.y + wrappedOpen.height).toBeLessThan(wrappedDownload.y);
 });
 
 test("keeps the first JSON file's reading label inside its button", async ({ page }) => {
