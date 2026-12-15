@@ -307,11 +307,13 @@ describe("MarsInvestigation", () => {
       },
     });
 
-    const [, row] = within(screen.getByRole("table")).getAllByRole("row");
+    const table = screen.getByRole("table", { name: /Mean current · NPWD2372/ });
+    const [, row] = within(table).getAllByRole("row");
     const [before, umbra, after] = within(row).getAllByRole("cell");
     expect(screen.getByRole("region", { name: "Comparison across Mars eclipses" })).toHaveAccessibleDescription(
-      /sample counts use the selected current channel. Coverage describes each window across all three channels./,
+      /Means and counts use the selected channel\. Coverage spans all three channels in each window\./,
     );
+    expect(table).toHaveAccessibleName("Mean current · NPWD2372 Entry and exit refer to penumbra.");
     expect(before).toHaveTextContent("0.2123 A");
     expect(within(before).getByText("1 sample", { exact: true })).toBeVisible();
     expect(within(before).getByText("Partial coverage")).toBeVisible();
@@ -332,6 +334,12 @@ describe("MarsInvestigation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Comparison" }));
     expect(screen.getByRole("checkbox", { name: "Show more digits" })).toBeChecked();
     expect(screen.getByText("0.2123456789 A", { exact: true })).toBeVisible();
+    fireEvent.change(screen.getByRole("combobox", { name: "Thermal current channel" }), { target: { value: "1" } });
+    expect(screen.getByRole("table", { name: /Mean current · NPWD2721/ })).toBeVisible();
+    const [, nextRow] = within(screen.getByRole("table")).getAllByRole("row");
+    const newBefore = within(nextRow).getAllByRole("cell")[0];
+    expect(newBefore).toHaveTextContent("Unavailable");
+    expect(newBefore).toHaveTextContent("Partial coverage");
   });
 
   it("shows negative and positive means on opposite sides of zero even at the finite limits", async () => {

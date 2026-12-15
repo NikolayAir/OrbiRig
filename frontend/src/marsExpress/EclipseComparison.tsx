@@ -37,7 +37,7 @@ export function EclipseComparison({ eclipses, day, channel, marginMs, currentBou
   onSelect: (index: number) => void;
 }) {
   const duration = numberText(marginMs / 60_000) + " min";
-  const labels = { before: ["Before", duration], umbra: ["Full shadow", "Umbra"], after: ["After", duration] };
+  const labels = { before: ["Before entry", duration], umbra: ["Full shadow", "Umbra"], after: ["After exit", duration] };
   const fraction = valueFraction(currentBounds);
   const zero = fraction(0);
   const descriptionId = useId();
@@ -62,8 +62,7 @@ export function EclipseComparison({ eclipses, day, channel, marginMs, currentBou
   return (
     <>
       <p className="mars-note mars-comparison-description">
-        Compare mean current (A) before penumbra entry, in full shadow and after penumbra exit.
-        {" "}Select an eclipse to inspect its measurements and recorded operations.
+        Select an eclipse to inspect its measurements and recorded operations.
       </p>
       {hasOverflow && <p id={hintId} className="mars-note mars-table-hint">Scroll sideways to read all values.</p>}
       <div ref={scrollRegion} className="mars-table-scroll" tabIndex={0} role="region"
@@ -71,6 +70,10 @@ export function EclipseComparison({ eclipses, day, channel, marginMs, currentBou
         aria-describedby={descriptionId + (hasOverflow ? " " + hintId : "")} onKeyDown={scrollComparison}>
         {/* Explicit table roles preserve the header associations when narrow rows stack. */}
         <table className="mars-table" role="table">
+          <caption className="mars-table-caption">
+            <strong>Mean current · {channel}</strong>{" "}
+            <small>Entry and exit refer to penumbra.</small>
+          </caption>
           <thead role="rowgroup"><tr role="row">
             <th role="columnheader" scope="col">Eclipse <small>Entry, UTC</small></th>
             {ECLIPSE_PHASES.map(([phase]) => (
@@ -117,8 +120,8 @@ export function EclipseComparison({ eclipses, day, channel, marginMs, currentBou
       </div>
       <p className="mars-note mars-comparison-key" id={descriptionId}>
         Bars share the current plot’s scale ({currentText(currentBounds[0])} to {currentText(currentBounds[1])} A).
-        {" "}Mean currents and sample counts use the selected current channel.
-        {" "}Coverage describes each window across all three channels.
+        {" "}Means and counts use the selected channel.
+        {" "}Coverage spans all three channels in each window.
       </p>
       <label className="mars-digits-control">
         <input type="checkbox" checked={showMoreDigits} aria-describedby={showMoreDigits ? digitsNoteId : undefined}

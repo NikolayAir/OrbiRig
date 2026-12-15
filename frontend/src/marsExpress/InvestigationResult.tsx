@@ -268,7 +268,7 @@ export function InvestigationResult({ document }: { document: Investigation }) {
         <div className="mars-workspace-heading">
           <h4 className="mars-icon-heading">
             <OutlineIcon name={view === "comparison" ? "comparison" : view === "day" ? "clock" : "eclipse"} />
-            <span>{title} · {channel}</span>
+            <span>{title}{view !== "comparison" && " · " + channel}</span>
           </h4>
           <ObservationGuide initialCategory={view === "day" ? "measurements" : "eclipses"} />
         </div>

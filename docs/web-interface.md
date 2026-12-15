@@ -66,9 +66,9 @@ When you first open the recorded case, the page scrolls to the investigation con
 
 ### Compare eclipses
 
-**Comparison** shows the mean current and sample count for each eclipse. The three columns cover the ten minutes before penumbra entry, full shadow (umbra) and the ten minutes after penumbra exit. In penumbra, Mars partly blocks sunlight. The interval between penumbra entry and exit includes any time in full shadow.
+**Comparison** names the current channel above the table and shows its mean and sample count for each window. **Before entry** and **After exit** cover the ten minutes before penumbra entry and after penumbra exit, respectively. **Full shadow** covers umbra. In penumbra, Mars partly blocks sunlight. The interval between penumbra entry and exit includes any time in full shadow.
 
-The bars use the current plot’s scale for the selected channel. A mean of zero has an empty track. An unavailable mean has no track. **No paired interval** means the records lack a complete pair of full-shadow boundaries.
+The bars use the current plot’s scale for the selected channel. Coverage describes each window across the three channels. A mean of zero has an empty track. An unavailable mean has no track. **No paired interval** means the records lack a complete pair of full-shadow boundaries.
 
 Choose **Show more digits** to see the means supplied by Python. The extra digits do not indicate measurement accuracy. On narrow screens each eclipse has its own phase labels. If long numbers need more room, scroll the comparison sideways or focus it and use Left Arrow and Right Arrow.
 

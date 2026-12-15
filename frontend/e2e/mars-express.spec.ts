@@ -35,6 +35,8 @@ for (const motion of ["reduce", "no-preference"] as const) {
 
       const comparison = page.getByRole("region", { name: "Comparison across Mars eclipses" });
       const first = comparison.getByRole("row").filter({ hasText: "Eclipse 1" });
+      await expect(comparison.getByText("Mean current · NPWD2372", { exact: true })).toBeInViewport({ ratio: 1 });
+      await expect(comparison.getByText("Entry and exit refer to penumbra.", { exact: true })).toBeInViewport({ ratio: 1 });
       await expect(first).toBeInViewport({ ratio: 1 });
       await expect(comparison).toBeFocused();
     });
@@ -645,7 +647,7 @@ test("returns from the fourth eclipse to the comparison and the same instant in 
   await panel.getByRole("button", { name: "Back to comparison" }).press("Enter");
   await expect(panel.getByRole("button", { name: "Comparison", exact: true })).toBeFocused();
   await expect(row.getByRole("button", { name: /^Investigate eclipse 4/ })).toBeInViewport();
-  await expect(panel.getByRole("heading", { name: "Compare eclipses · NPWD2721" })).toBeVisible();
+  await expect(comparison.getByRole("table", { name: /Mean current · NPWD2721/ })).toBeVisible();
   await expect(source).toHaveCount(0);
   await panel.getByRole("button", { name: "Day timeline" }).press("Enter");
   await expect(channel).toHaveValue("1");
@@ -894,7 +896,7 @@ test("compares all three means on one scale and scrolls only when extra digits n
   const table = comparison.getByRole("table");
   const hint = "Scroll sideways to read all values.";
   await expect(table.getByRole("columnheader")).toHaveText([
-    "Eclipse Entry, UTC", "Before 10 min", "Full shadow Umbra", "After 10 min",
+    "Eclipse Entry, UTC", "Before entry 10 min", "Full shadow Umbra", "After exit 10 min",
   ]);
   await expect(table.getByRole("rowheader")).toHaveText([
     /Eclipse 1\s*00:42:57/, /Eclipse 2\s*07:36:50/, /Eclipse 3\s*14:30:42/, /Eclipse 4\s*21:24:35/,
@@ -921,7 +923,7 @@ test("compares all three means on one scale and scrolls only when extra digits n
     for (const [width, height] of [[393, 852], [350, 800], [320, 800]]) {
       await test.step(`${width} px at ${enlarged ? "200%" : "100%"}`, async () => {
         await page.setViewportSize({ width, height });
-        expect(await table.locator("th, td").evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+        expect(await table.locator("caption, th, td").evaluateAll(wordsSplitAcrossLines)).toEqual([]);
         expect(await table.locator("td").evaluateAll(comparisonValuesSplitAcrossLines)).toEqual([]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
         await expect.poll(() => comparison.evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0);
