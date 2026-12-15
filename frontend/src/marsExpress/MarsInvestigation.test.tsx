@@ -764,7 +764,8 @@ describe("MarsInvestigation", () => {
 
     await act(async () => { reply(new Response(JSON.stringify(replacement))); });
     rerender(<MarsInvestigation active />);
-    expect(screen.getByRole("status")).toHaveTextContent("Opening cancelled. The previous investigation is still available.");
+    expect(screen.getByRole("status", { name: "Investigation status" }))
+      .toHaveTextContent("Opening cancelled. The previous investigation is still available.");
     expect(screen.getByRole("heading", { name: "15 April 2009 UTC" })).toBeVisible();
     expect(screen.queryByText(/differ from the bundled ESA excerpt/)).not.toBeInTheDocument();
   });
@@ -793,7 +794,8 @@ describe("MarsInvestigation", () => {
 
     expect(abort).toHaveBeenCalledOnce();
     expect(fetch).toHaveBeenCalledOnce();
-    expect(screen.getByRole("status")).toHaveTextContent("Opening cancelled. The previous investigation is still available.");
+    expect(screen.getByRole("status", { name: "Investigation status" }))
+      .toHaveTextContent("Opening cancelled. The previous investigation is still available.");
     expect(screen.getByRole("button", { name: "Open JSON" })).toBeEnabled();
   });
 
@@ -832,7 +834,8 @@ describe("MarsInvestigation", () => {
     });
     await screen.findByRole("heading", { name: "15 April 2009 UTC" });
 
-    expect(screen.getByRole("status")).toHaveTextContent("Investigation evidence rechecked.");
+    expect(screen.getByRole("status", { name: "Investigation status" }))
+      .toHaveTextContent("Investigation evidence rechecked.");
     const checks = within(screen.getByRole("region", { name: "Recorded data checks" }));
     expect(checks.getByText("Insufficient context")).toBeVisible();
     expect(checks.getByText("Inconsistent", { exact: true })).toBeVisible();

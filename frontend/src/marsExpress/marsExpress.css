@@ -249,7 +249,7 @@
 }
 
 @media (forced-colors: active) {
-  .mars-view-controls button[aria-pressed="true"] {
+  .mars-investigation button[aria-pressed="true"] {
     border: 2px solid Highlight;
   }
 }
@@ -285,8 +285,7 @@
 
 .mars-observation-guide > summary,
 .mars-extra-pointing > summary,
-.mars-provenance > summary,
-.mars-observations > details > summary {
+.mars-provenance > summary {
   box-sizing: border-box;
   min-block-size: var(--touch-target);
   align-content: center;
@@ -648,14 +647,12 @@
   overflow-wrap: anywhere;
 }
 
-.mars-provenance,
-.mars-observations details {
+.mars-provenance {
   margin-top: 0.75rem;
 }
 
 .mars-extra-pointing > summary,
-.mars-provenance summary,
-.mars-observations summary {
+.mars-provenance summary {
   cursor: pointer;
   font-weight: 650;
   color: var(--accent-strong);
@@ -666,7 +663,6 @@
 }
 
 .mars-phases,
-.mars-event-list,
 .mars-checks {
   display: grid;
   gap: 0.75rem;
@@ -685,8 +681,7 @@
 .mars-section h4,
 .mars-observations h4,
 .mars-phase h4,
-.mars-phase h5,
-.mars-event-list h5 {
+.mars-phase h5 {
   margin: 0 0 0.4rem;
   color: var(--heading);
 }
@@ -768,7 +763,6 @@
 .mars-jump-target:focus,
 .mars-observations h4:focus,
 .mars-checks h5:focus,
-.mars-observations summary:focus-visible,
 .mars-provenance summary:focus-visible {
   outline: 2px solid var(--focus-edge);
   outline-offset: 2px;
@@ -1006,20 +1000,131 @@
   padding-inline-start: 1rem;
 }
 
-.mars-event-list {
-  margin-top: 0.625rem;
+.mars-operations {
+  border-block: 1px solid var(--line);
+  padding-block: 0.875rem;
 }
 
-.mars-event-list ul {
-  max-height: 12rem;
-  overflow: auto;
+.mars-operation-heading,
+.mars-operation-categories,
+.mars-operation-pages,
+.mars-operation-pages [role="group"] {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.375rem 0.75rem;
+}
+
+.mars-operation-heading {
+  justify-content: space-between;
+}
+
+.mars-operation-categories {
+  gap: 0.375rem;
+  align-items: stretch;
+}
+
+.mars-operation-categories button {
+  flex: 1 1 auto;
+  padding: 0.375rem 0.625rem;
+}
+
+.mars-operations p {
+  margin: 0.375rem 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.mars-operation-pages {
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  justify-content: space-between;
+}
+
+.mars-operation-pages button {
+  font-size: inherit;
+  min-width: var(--touch-target);
+}
+
+.mars-operation-pages button[aria-disabled="true"] {
+  color: var(--disabled-ink);
+  text-decoration: none;
+  cursor: default;
+}
+
+.mars-operation-records {
+  padding-inline-start: 2.5em;
   margin: 0;
-  padding: 0.375rem 0.5rem;
-  list-style: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
-.mars-event-list button {
-  text-align: left;
+.mars-operation-records li {
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.mars-operation-records button {
+  display: inline-flex;
+  width: 100%;
+  gap: 0.125rem 0.75rem;
+  flex-wrap: wrap;
+  align-items: center;
+  text-align: start;
+  vertical-align: middle;
+  text-decoration: none;
+  scroll-margin-block: 0.5rem;
+}
+
+.mars-operation-time {
+  color: var(--ink);
+  font-weight: 500;
+  min-width: min(100%, 10rem);
+}
+
+.mars-operation-name {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.mars-nearest {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.25rem;
+  background: var(--selected-soft);
+  color: var(--heading);
+  font-size: 0.875em;
+  font-weight: 650;
+}
+
+@container (max-width: 31rem) {
+  .mars-operation-categories {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
+    width: 100%;
+  }
+
+  .mars-operation-categories button {
+    display: grid;
+    place-content: center;
+    font-size: clamp(0.8125rem, 5cqi, 0.9375rem);
+    padding-inline: 0.125rem;
+  }
+
+  .mars-operation-pages [role="group"] {
+    width: 100%;
+    justify-content: space-between;
+    column-gap: 0.25rem;
+  }
+
+  .mars-operation-records,
+  .mars-operation-records button {
+    font-size: 0.9375rem;
+  }
+
+  .mars-operation-time {
+    flex-basis: 100%;
+  }
 }
 
 .mars-check-issues {
@@ -1166,6 +1271,22 @@
 }
 
 @container (max-width: 16rem) {
+  .mars-operation-categories {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mars-operation-categories button {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    column-gap: 0.375em;
+  }
+
+  .mars-operation-records {
+    list-style-position: inside;
+    padding-inline-start: 0;
+  }
+
   .mars-cursor-time {
     font-weight: 400;
     font-variant-numeric: normal;

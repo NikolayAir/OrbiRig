@@ -330,7 +330,7 @@ test("compares the four recorded eclipses and reopens the downloaded investigati
   await page.keyboard.press("Enter");
   const inspected = page.waitForResponse(response => response.url().endsWith(INSPECT) && response.ok());
   await (await choosing).setFiles({ name: "saved.json", mimeType: "application/json", buffer: evidence });
-  await expect(panel.getByRole("status")).toHaveText("Investigation evidence rechecked.");
+  await expect(panel.getByRole("status", { name: "Investigation status" })).toHaveText("Investigation evidence rechecked.");
   expect((await (await inspected).body()).equals(evidence)).toBe(true);
   await expect(shadow.getByText("0.1855 A", { exact: true })).toBeVisible();
   await expect(channel).toHaveValue("2");
@@ -431,8 +431,10 @@ test("keeps simultaneous pointing intervals and track labels distinct", async ({
   expect(await covers(nadir, boundary - 0.0001)).toBe(false);
   expect(await covers(slew, boundary + 0.0001)).toBe(false);
   expect(await covers(nadir, boundary + 0.0001)).toBe(true);
-  await source.getByText("Pointing, commands and flight events", { exact: true }).press("Enter");
-  await source.getByRole("button", { name: /^NADIR · 2009-04-15 00:44:28\.000 UTC/ }).press("Enter");
+  await panel.getByRole("link", { name: "Recorded operations" }).press("Enter");
+  const operations = panel.getByRole("region", { name: "Recorded operations" });
+  await expect(operations.getByRole("heading")).toBeFocused();
+  await operations.getByRole("button", { name: "00:44:28–01:51:48 UTC NADIR" }).press("Enter");
   await expectRevealedSource(panel, "2009-04-15 00:44:28.000 UTC");
   await expect(pointing.getByText(/^NADIR ·/)).toBeVisible();
   await expect(pointing.getByText(/^SLEW ·/)).toHaveCount(0);
@@ -735,7 +737,7 @@ test("keeps keyboard focus on Open JSON while rechecking an investigation", asyn
     const choosing = page.waitForEvent("filechooser");
     await page.keyboard.press("Enter");
     await (await choosing).setFiles({ name: "saved.json", mimeType: "application/json", buffer: evidence });
-    await expect(panel.getByRole("status")).toHaveText("Checking investigation evidence…");
+    await expect(panel.getByRole("status", { name: "Investigation status" })).toHaveText("Checking investigation evidence…");
     await expect(open).toBeDisabled();
     await expect(open).toBeFocused();
     await expect(open).toHaveCSS("outline-style", "solid");
@@ -743,7 +745,7 @@ test("keeps keyboard focus on Open JSON while rechecking an investigation", asyn
     release();
     await page.unrouteAll({ behavior: "wait" });
   }
-  await expect(panel.getByRole("status")).toHaveText("Investigation evidence rechecked.");
+  await expect(panel.getByRole("status", { name: "Investigation status" })).toHaveText("Investigation evidence rechecked.");
   await expect(open).toBeEnabled();
   await expect(open).toBeFocused();
 });
@@ -832,8 +834,9 @@ test("follows eclipse markers and geometry findings to their source records", as
   await expectRevealedSource(panel, "2009-04-15 00:00:11.000 UTC");
   await expect(source.getByText("X 21.5°", { exact: true })).toBeVisible();
 
-  await source.getByText("Pointing, commands and flight events", { exact: true }).press("Enter");
-  await source.getByRole("button", { name: "00:06:49.000 UTC · ASSSF06A0", exact: true }).press("Enter");
+  const operations = panel.getByRole("region", { name: "Recorded operations" });
+  await operations.getByRole("button", { name: "Commands (319)" }).press("Enter");
+  await operations.getByRole("button", { name: "00:06:49.000 UTC ASSSF06A0", exact: true }).press("Enter");
   await expectRevealedSource(panel, "2009-04-15 00:06:49.000 UTC");
   await expect(source.getByText("ASSSF06A0", { exact: true })).toBeVisible();
   await expect(source.locator("dd").filter({ hasText: /INERTIAL.*2009-04-14.*2009-04-15/ })).toBeVisible();
@@ -1050,13 +1053,73 @@ test("explains the browsing series and reaches solar-angle records inside a curr
   await expect(angles).toHaveAttribute("aria-valuetext", "2009-04-15 01:03:11.000 UTC");
 });
 
+test("browses operation pages near a reading without moving the cursor", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  const { panel } = await openCase(page);
+  await panel.getByRole("button", { name: /^Investigate eclipse 4/ }).press("Enter");
+  const source = panel.getByRole("region", { name: "Source records" });
+  const time = source.locator(".mars-cursor-time time");
+  const operations = panel.getByRole("region", { name: "Recorded operations" });
+  await expect(operations.getByRole("button", { name: "Pointing (5)" })).toBeVisible();
+  await expect(operations.getByRole("button", { name: "Commands (16)" })).toBeVisible();
+  await expect(operations.getByRole("button", { name: "Events (10)" })).toBeVisible();
+  await panel.getByRole("button", { name: "Day timeline" }).press("Enter");
+  await panel.getByRole("link", { name: "Recorded operations" }).press("Enter");
+  await expect(operations.getByRole("heading")).toBeFocused();
+
+  const button = (name: string) => operations.getByRole("button", { name, exact: true });
+  const jump = button("Near selected time");
+  const command = button("21:45:39.000 UTC AMMMF01A0");
+  const event = button("21:45:25.000 UTC 2000_KM_DESCEND");
+  await expect(button("Pointing (29)")).toHaveAttribute("aria-pressed", "true");
+  await button("Last").press("Enter");
+  await expect(operations.getByRole("button", { name: "22:53:10–16 Apr 01:17:15 UTC EARTH" })).toBeVisible();
+  await button("Commands (319)").press("Enter");
+  await expect(command).toBeVisible();
+  await expect(operations.getByRole("listitem")).toHaveCount(6);
+  await button("Last").press("Enter");
+  await expect(button("23:02:54.000 UTC AAAAF20C1")).toBeVisible();
+  await expect(button("Later")).toBeDisabled();
+  await button("Earlier").press("Enter");
+  await expect(operations.getByRole("status", { name: "Operation records" })).toHaveText("Commands 313–318 of 319");
+  await button("First").press("Enter");
+  await expect(button("00:06:49.000 UTC ASSSF06A0")).toBeVisible();
+  await expect(button("Earlier")).toBeDisabled();
+  await jump.press("Enter");
+  await expect(command).toBeFocused();
+  await expect(command).toHaveAccessibleDescription("Nearest");
+  await expect(command).toBeInViewport();
+  const controls = operations.getByRole("button");
+  expect(await controls.evaluateAll(buttons => buttons.every(button => {
+    const { width, height } = button.getBoundingClientRect();
+    return width >= 44 && height >= 44 && button.scrollWidth <= button.clientWidth;
+  }))).toBe(true);
+
+  await button("Events (121)").press("Enter");
+  await button("Last").press("Enter");
+  await expect(button("23:20:08.000 UTC GDS_LOS_05_/_RTLT_02133")).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.addStyleTag({ content: ":root { font-size: 200%; }" });
+  await jump.press("Enter");
+  await expect(event).toBeFocused();
+  await expect(time).toHaveAttribute("datetime", "2009-04-15T21:44:40.437Z");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await event.press("Enter");
+  await expect(source.getByRole("heading")).toBeFocused();
+  await expect(time).toHaveAttribute("datetime", "2009-04-15T21:45:25.000Z");
+  await expect(source.getByText("2000_KM_DESCEND", { exact: true })).toBeVisible();
+});
+
 test("opens an angle sample at the selected command time without moving the cursor", async ({ page }) => {
   const { panel } = await openCase(page);
   await panel.getByRole("button", { name: /^Investigate eclipse 1/ }).press("Enter");
   await panel.getByRole("combobox", { name: "Browse samples" }).selectOption("angle");
   const source = panel.getByRole("region", { name: "Source records" });
-  await source.getByText("Pointing, commands and flight events", { exact: true }).press("Enter");
-  await source.getByRole("button", { name: "00:42:11.000 UTC · AAAAF20E1", exact: true }).press("Enter");
+  const operations = panel.getByRole("region", { name: "Recorded operations" });
+  await operations.getByRole("button", { name: "Commands (74)" }).press("Enter");
+  await operations.getByRole("button", { name: "First" }).press("Enter");
+  await operations.getByRole("button", { name: "Later" }).press("Enter");
+  await operations.getByRole("button", { name: "00:42:11.000 UTC AAAAF20E1", exact: true }).press("Enter");
   const slider = panel.getByRole("slider", { name: "Solar-angle sample" });
   await expect(slider).toHaveAttribute("aria-valuetext", "Selected time 2009-04-15 00:42:11.000 UTC");
 
@@ -1186,7 +1249,7 @@ test("cancels delayed requests explicitly and when leaving the investigation", a
       });
       try {
         await reload.click();
-        await expect(panel.getByRole("status")).toHaveText("Opening recorded case…");
+        await expect(panel.getByRole("status", { name: "Investigation status" })).toHaveText("Opening recorded case…");
         if (action === "cancel") {
           await panel.getByRole("button", { name: "Cancel request" }).press("Enter");
           await expect(reload).toBeFocused();
@@ -1198,7 +1261,8 @@ test("cancels delayed requests explicitly and when leaving the investigation", a
         release();
         await page.unrouteAll({ behavior: "wait" });
       }
-      await expect(panel.getByRole("status")).toHaveText("Opening cancelled. The previous investigation is still available.");
+      await expect(panel.getByRole("status", { name: "Investigation status" }))
+        .toHaveText("Opening cancelled. The previous investigation is still available.");
       await expect(panel.getByRole("button", { name: "Download JSON" })).toBeEnabled();
       await expect(channel).toHaveValue("2");
     });
@@ -1426,7 +1490,7 @@ test("keeps the first JSON file's reading label inside its button", async ({ pag
 
   await releaseRead.evaluate(resume => resume());
   await releaseRead.dispose();
-  await expect(panel.getByRole("status")).toHaveText("Investigation evidence rechecked.");
+  await expect(panel.getByRole("status", { name: "Investigation status" })).toHaveText("Investigation evidence rechecked.");
   await expect(open).toBeEnabled();
   await expect(open).toBeFocused();
 });

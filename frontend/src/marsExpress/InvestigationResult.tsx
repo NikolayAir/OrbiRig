@@ -6,6 +6,7 @@ import { OutlineIcon } from "../OutlineIcon";
 import type { Eclipse, Investigation, Span } from "./api";
 import { ECLIPSE_PHASES, EclipseComparison } from "./EclipseComparison";
 import { numberText, utcTimeForDay } from "./format";
+import { OperationRecords } from "./OperationRecords";
 import { DataCheckSummary, RecordedDataChecks } from "./RecordedDataChecks";
 import { SourceObservations } from "./SourceObservations";
 import { TelemetryPlots } from "./TelemetryPlots";
@@ -167,6 +168,7 @@ export function InvestigationResult({ document }: { document: Investigation }) {
   const plotsHeadingId = useId();
   const observationsHeadingId = useId();
   const statisticsHeadingId = useId();
+  const operationsHeadingId = useId();
   const observationsStart = useRef<HTMLDivElement>(null);
   const observationsHeading = useRef<HTMLHeadingElement>(null);
   const revealNextRecord = useRef(false);
@@ -314,11 +316,14 @@ export function InvestigationResult({ document }: { document: Investigation }) {
               <SourceObservations document={document} domain={domain} selection={selection} channelIndex={channelIndex}
                 currents={currents} angles={angles} preferredTrack={preferredTrack} onTrackChange={setPreferredTrack}
                 headingId={observationsHeadingId} headingRef={observationsHeading} onSelect={showSource} />
-              {eclipses.length > 0 && (
-                <button type="button" className="mars-text-button" onClick={backToComparison}>
-                  <span aria-hidden="true">←</span> Back to comparison
-                </button>
-              )}
+              <nav className="mars-eclipse-links" aria-label="From the selected record">
+                <a href={"#" + operationsHeadingId}>Recorded operations</a>
+                {eclipses.length > 0 && (
+                  <button type="button" className="mars-text-button" onClick={backToComparison}>
+                    <span aria-hidden="true">←</span> Back to comparison
+                  </button>
+                )}
+              </nav>
             </div>
           </div>
         </section>
@@ -331,6 +336,8 @@ export function InvestigationResult({ document }: { document: Investigation }) {
           <PhaseDetails eclipse={eclipse} day={snapshot.window_ms} channel={channel} />
         </section>
       )}
+      {view !== "comparison" && <OperationRecords snapshot={snapshot} domain={domain} selection={selection}
+        headingId={operationsHeadingId} onSelect={target => showSource(target, true)} />}
       <RecordedDataChecks document={document} headingId={checksHeadingId} onShowSource={showSource}
         onInspectEvent={inspectEvent} />
       <SourceDetails document={document} />

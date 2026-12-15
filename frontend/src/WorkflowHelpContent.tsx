@@ -260,6 +260,11 @@ export function TelemetryHelpContent() {
           {" "}Select a time on a pointing track to see all intervals that cover it.
         </li>
         <li>
+          In <strong>Recorded operations</strong>, choose <strong>Pointing</strong>, <strong>Commands</strong> or{" "}
+          <strong>Events</strong>. Browse the list without moving the cursor. <strong>Near selected time</strong>{" "}
+          focuses the closest record. Selecting a record moves the cursor.
+        </li>
+        <li>
           Choose <strong>Download JSON</strong> to save the investigation with its observations and results.
           {" "}<strong>Open JSON</strong> rechecks a saved investigation.
         </li>
