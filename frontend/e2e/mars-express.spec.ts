@@ -1100,6 +1100,49 @@ test("keeps the focused view and channel when reopening the same snapshot", asyn
   await expect(channel).toHaveValue("1");
 });
 
+for (const viewport of [{ width: 1280, height: 900 }, { width: 393, height: 640 }]) {
+  test(`restores focus when a snapshot replaces the results at ${viewport.width} px`, async ({ page, browserName }) => {
+    await page.setViewportSize(viewport);
+    const { panel } = await openCase(page);
+    const day = panel.getByRole("button", { name: "Day timeline" });
+    await recheckWhile(page, panel, investigationWithoutCommands(), async () => {
+      await day.press("Enter");
+      await expect(day).toBeFocused();
+      await expect(day).toHaveAttribute("aria-pressed", "true");
+    });
+
+    const channel = panel.getByRole("combobox", { name: "Thermal current channel" });
+    await expect(channel).toBeFocused();
+    await expect(channel).toBeInViewport({ ratio: 1 });
+    await expect(channel).toHaveCSS("outline-style", "solid");
+    await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
+    await expect(panel.getByRole("button", { name: "Comparison", exact: true })).toBeFocused();
+  });
+}
+
+test("reveals the focus outline after replacing a snapshot from the end of the results", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  const { panel } = await openCase(page);
+  await page.addStyleTag({ content: ":root { font-size: 200%; }" });
+  const channel = panel.getByRole("combobox", { name: "Thermal current channel" });
+  await recheckWhile(page, panel, investigationWithoutCommands(), async () => {
+    const source = panel.getByText("Source and licence", { exact: true });
+    await source.press("Enter");
+    await expect(source).toBeFocused();
+    await expect(channel).not.toBeInViewport();
+  });
+  await expect(channel).toBeFocused();
+  await expect(channel).toHaveCSS("outline-style", "solid");
+  // The select can be fully visible while its outline is clipped at the top.
+  const clearance = await channel.evaluate(node => {
+    const style = getComputedStyle(node);
+    const edge = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+    const rect = node.getBoundingClientRect();
+    return Math.min(rect.top, window.innerHeight - rect.bottom) - edge;
+  });
+  expect(clearance).toBeGreaterThanOrEqual(0);
+});
+
 test("keeps focus outside the results when a different snapshot arrives", async ({ page }) => {
   const { panel } = await openCase(page);
   const download = panel.getByRole("button", { name: "Download JSON" });
