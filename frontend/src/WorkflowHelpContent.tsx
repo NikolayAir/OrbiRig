@@ -197,8 +197,10 @@ export function SimulationHelpContent() {
           <strong>Stale telemetry</strong> to repeat the first reading taken in SAFE. Then run again.
         </li>
         <li>
-          Open the verdict link to reach the requirement list. Select a check to see its expected and observed values.
-          Use a <strong>Go to</strong> button to set <strong>Simulation time</strong> to a delivery cited by the check.
+          Open the verdict link to reach the requirement list. Select a requirement to see its acceptance criterion
+          and the observed values. If the check cites deliveries, replay moves to the earliest one.
+          Each <strong>Go to</strong> button sets <strong>Simulation time</strong> to the listed delivery time
+          and moves keyboard focus to the slider.
         </li>
         <li>
           Move <strong>Simulation time</strong> or choose <strong>Play replay</strong> to follow the readings.
@@ -247,9 +249,12 @@ export function TelemetryHelpContent() {
           Choose a <strong>Thermal current channel</strong>. In <strong>Comparison</strong>, read the means and sample
           counts for that channel. <strong>Before entry</strong> and <strong>After exit</strong> refer to the
           penumbra boundaries. <strong>Full shadow</strong> covers umbra. Coverage describes each window across the
-          three channels. <strong>Show more digits</strong> displays the calculated means supplied by Python.
-          The extra digits do not indicate measurement accuracy. Choose <strong>Day timeline</strong> to inspect
-          readings across the day or open a row to see the eclipse boundaries, plots and statistics.
+          three channels. The <strong>Show more digits</strong> option displays the means supplied by Python
+          without the table’s usual rounding. The extra digits do not indicate measurement accuracy.
+        </li>
+        <li>
+          Select a numbered eclipse button to see the boundaries, plots and statistics for that eclipse.
+          Choose <strong>Day timeline</strong> to inspect readings across the day.
           Returning to <strong>Comparison</strong> keeps the selected channel and cursor time.
         </li>
         <li>
