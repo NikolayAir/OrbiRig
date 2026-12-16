@@ -1,6 +1,7 @@
 import { type Ref, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { DocLink } from "../DocLink";
+import { revealOpenedDisclosure } from "../disclosureScroll";
 import { focusAndScrollToResult } from "../feedbackScroll";
 import { OutlineIcon } from "../OutlineIcon";
 import type { Eclipse, Investigation, Span } from "./api";
@@ -81,7 +82,7 @@ function SourceDetails({ document }: { document: Investigation }) {
   const { daily_eclipse_context: daily } = document.results;
   return (
     <details className="mars-provenance">
-      <summary>Source and licence</summary>
+      <summary onClick={revealOpenedDisclosure}>Source and licence</summary>
       <p className="mars-source-links">
         <DocLink href={"https://doi.org/" + source.doi}>{source.dataset}</DocLink>
         <span>Version {source.version}</span>

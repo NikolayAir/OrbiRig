@@ -1,5 +1,6 @@
 import type { KeyboardEvent } from "react";
 
+import { revealOpenedDisclosure } from "../disclosureScroll";
 import { OutlineIcon, StatusIcon } from "../OutlineIcon";
 import type { ScenarioConfiguration, TelemetrySample } from "./contract";
 import { NUMBER, ageS, formatSigned, formatWhValue, isFresh, netPowerW, timeLabel, totalLoadW } from "./format";
@@ -30,7 +31,7 @@ export function TelemetryTable({ configuration, samples, selectedTime, evidenceT
 
   return (
     <details className="lab-parameters lab-telemetry-table">
-      <summary>
+      <summary onClick={revealOpenedDisclosure}>
         <OutlineIcon name="table" className="lab-section-icon" />
         Telemetry samples ({samples.length} deliveries{stale > 0 ? `, ${stale} stale` : ""})
       </summary>
