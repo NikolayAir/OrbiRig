@@ -1106,6 +1106,20 @@ test("keeps the view, selected sample and focus when reopening the same snapshot
   await expect(sample).toHaveAttribute("aria-valuetext", selectedTime);
 });
 
+async function expectVisibleFocus(control: Locator) {
+  await expect(control).toBeFocused();
+  await expect(control).toBeInViewport({ ratio: 1 });
+  await expect(control).toHaveCSS("outline-style", "solid");
+  // The control can fit inside the viewport while its focus outline is clipped.
+  const clearance = await control.evaluate(node => {
+    const style = getComputedStyle(node);
+    const edge = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+    const rect = node.getBoundingClientRect();
+    return Math.min(rect.top, innerHeight - rect.bottom, rect.left, innerWidth - rect.right) - edge;
+  });
+  expect(clearance).toBeGreaterThanOrEqual(0);
+}
+
 for (const viewport of [{ width: 1280, height: 900 }, { width: 393, height: 640 }]) {
   test(`restores focus when a snapshot replaces the results at ${viewport.width} px`, async ({ page, browserName }) => {
     await page.setViewportSize(viewport);
@@ -1118,9 +1132,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 393, height: 640 
     });
 
     const channel = panel.getByRole("combobox", { name: "Thermal current channel" });
-    await expect(channel).toBeFocused();
-    await expect(channel).toBeInViewport({ ratio: 1 });
-    await expect(channel).toHaveCSS("outline-style", "solid");
+    await expectVisibleFocus(channel);
     await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
     await expect(panel.getByRole("button", { name: "Comparison", exact: true })).toBeFocused();
   });
@@ -1139,16 +1151,19 @@ test("reveals the focused channel when the new snapshot has no complete eclipse"
   });
   await expect(panel.getByText("No complete Mars penumbra interval is available for this window.")).toBeVisible();
   await expect(panel.getByRole("group", { name: "Synchronised timeline in UTC" })).toBeVisible();
-  await expect(channel).toBeFocused();
-  await expect(channel).toHaveCSS("outline-style", "solid");
-  // The select can be fully visible while its outline is clipped at the top.
-  const clearance = await channel.evaluate(node => {
-    const style = getComputedStyle(node);
-    const edge = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
-    const rect = node.getBoundingClientRect();
-    return Math.min(rect.top, window.innerHeight - rect.bottom) - edge;
+  await expectVisibleFocus(channel);
+});
+
+test("keeps the focus outline in view when a file check removes Cancel request", async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 320, height: 400 });
+  const { panel } = await openCase(page);
+  await page.addStyleTag({ content: ":root { font-size: 200%; }" });
+  await recheckWhile(page, panel, investigationWithout("commands"), async () => {
+    await panel.getByRole("button", { name: "Download JSON" }).focus();
+    await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
+    await expect(panel.getByRole("button", { name: "Cancel request" })).toBeFocused();
   });
-  expect(clearance).toBeGreaterThanOrEqual(0);
+  await expectVisibleFocus(panel.getByRole("button", { name: "Open recorded case" }));
 });
 
 test("keeps focus outside the results when a different snapshot arrives", async ({ page }) => {
