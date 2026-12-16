@@ -140,7 +140,9 @@ These checks describe the archived records. **Verify observation** and **Simulat
 
 Choose **Download JSON** to save the observations and calculated results together. **Open JSON** sends the original UTF-8 text to Python for rechecking. Files can be up to 512 KiB. **Snapshot identity** in **Source and licence** reports whether the saved observations match the bundled excerpt. A failed or cancelled open leaves the previous investigation available. Switching workflows cancels pending file reads and requests.
 
-You can keep using the current results while Python checks the file. If a different snapshot replaces the control you were using, keyboard focus moves to **Thermal current channel**. Reopening the same snapshot keeps the current view, selection and focus.
+You can keep using the results while Python checks the file. Reopening the same snapshot preserves the view and selection. Keyboard focus stays on the control you were using in the results. If a different snapshot removes the focused result control, focus moves to **Thermal current channel**. Focus stays on **Download JSON** or in the reading guide if you move there during the check.
+
+If **Cancel request** has focus when the check succeeds, focus moves to **Open recorded case** as the cancel button disappears.
 
 ### Explore current during Eclipse 1
 
