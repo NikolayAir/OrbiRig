@@ -52,12 +52,12 @@ export function MarsInvestigation({ active }: { active: boolean }) {
   const reading = picker.state.kind === "reading";
   const reveal = useRef<"open" | "reload" | "file" | null>(null);
 
-  const restoreResultFocus = useRef(false);
-  const resultRef = useCallback((result: HTMLDivElement | null) => {
+  const previousResultHadFocus = useRef(false);
+  const resultFocusRef = useCallback((result: HTMLDivElement | null) => {
     if (!result) return;
     // Strict Mode can reattach the same result while the comparison still has focus.
-    const lostFocus = restoreResultFocus.current && document.activeElement === document.body;
-    restoreResultFocus.current = false;
+    const lostFocus = previousResultHadFocus.current && document.activeElement === document.body;
+    previousResultHadFocus.current = false;
     if (lostFocus) {
       // The channel selector is available even when the new snapshot has no eclipses.
       const channel = result.querySelector<HTMLSelectElement>(".mars-channel select");
@@ -66,7 +66,7 @@ export function MarsInvestigation({ active }: { active: boolean }) {
     return () => {
       // Read focus just before React removes the keyed results. The reader may
       // have moved to the toolbar or the guide while the request was pending.
-      restoreResultFocus.current = result.contains(document.activeElement);
+      previousResultHadFocus.current = result.contains(document.activeElement);
     };
   }, []);
 
@@ -165,7 +165,7 @@ export function MarsInvestigation({ active }: { active: boolean }) {
         {state.kind === "error" && <p role="alert" className="mars-error">{state.message}</p>}
         {downloadFailed && <p role="alert" className="mars-error">The investigation could not be downloaded. Try again.</p>}
       </>}
-      {current && <InvestigationResult key={current.document.snapshot_sha256} ref={resultRef} document={current.document}
+      {current && <InvestigationResult key={current.document.snapshot_sha256} ref={resultFocusRef} document={current.document}
         guideTrigger={guideTrigger} onOpenGuide={setInitialGuideCategory} />}
       {/* A new snapshot resets the result, but the reader may still be using the guide. */}
       {initialGuideCategory && <ObservationGuide initialCategory={initialGuideCategory} onClose={() => {
