@@ -11,15 +11,16 @@ const ICONS = {
   "circle-minus": <>{CIRCLE}<path d="M8 12h8" /></>,
   "circle-x": <>{CIRCLE}<path d="m9 9 6 6m0-6-6 6" /></>,
   clock: <>{CIRCLE}<path d="M12 7v5l3 2" /></>,
+  close: <path d="M6 6l12 12M18 6L6 18" />,
   comparison: <path d="M3 8h17m-4-4 4 4-4 4M21 16H4m4-4-4 4 4 4" />,
   cpu: <path d="M6 6h12v12H6zM9 9h6v6H9zM9 3v3m6-3v3m-6 12v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3" />,
   crosshair: <>{CIRCLE}<path d="M12 3v5m0 8v5M3 12h5m8 0h5" /></>,
   download: <path d="M12 3v12m-5-5 5 5 5-5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />,
   eclipse: <>
-    <circle cx="12" cy="12" r="5.25" fill="var(--lab-eclipse-disc)" stroke="none" />
-    <circle cx="12" cy="12" r="5.9" stroke="var(--lab-eclipse-ring)" strokeWidth="1.1" />
-    <circle cx="12" cy="12" r="8.15" stroke="var(--lab-eclipse-corona)" strokeWidth="0.75" />
-    <path d={SOLAR_RAYS} stroke="var(--lab-eclipse-corona)" strokeWidth="0.9" />
+    <circle cx="12" cy="12" r="5.25" fill="var(--eclipse-icon-disc)" stroke="none" />
+    <circle cx="12" cy="12" r="5.9" stroke="var(--eclipse-icon-ring)" strokeWidth="1.1" />
+    <circle cx="12" cy="12" r="8.15" stroke="var(--eclipse-icon-corona)" strokeWidth="0.75" />
+    <path d={SOLAR_RAYS} stroke="var(--eclipse-icon-corona)" strokeWidth="0.9" />
   </>,
   "file-input": <path d="M14 3H6a1 1 0 0 0-1 1v3m0 10v3a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1V9l-6-6Zm0 0v6h6M2 12h10m-3-3 3 3-3 3" />,
   info: <>{CIRCLE}<path d="M12 11v5m0-8h.01" /></>,
@@ -36,7 +37,7 @@ const ICONS = {
   "shield-x": <>{SHIELD}<path d="m9.5 9.5 5 5m0-5-5 5" /></>,
   sliders: <path d="M3 6h6m4 0h8M11 3v6M3 12h2m4 0h12M7 9v6M3 18h12m4 0h2M17 15v6" />,
   sun: <>
-    <circle cx="12" cy="12" r="5.65" fill="var(--lab-sun-disc)" stroke="var(--lab-eclipse-corona)" strokeWidth="1.1" />
+    <circle cx="12" cy="12" r="5.65" fill="var(--sun-icon-disc)" stroke="var(--eclipse-icon-corona)" strokeWidth="1.1" />
     <path d={SOLAR_RAYS} strokeWidth="1" />
   </>,
   table: <path d="M4 4h16v16H4zM4 10h16M4 15h16m-9-5v10" />,

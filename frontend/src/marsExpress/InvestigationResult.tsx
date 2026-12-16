@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type Ref, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { DocLink } from "../DocLink";
 import { focusAndScrollToResult } from "../feedbackScroll";
@@ -6,6 +6,7 @@ import { OutlineIcon } from "../OutlineIcon";
 import type { Eclipse, Investigation, Span } from "./api";
 import { ECLIPSE_PHASES, EclipseComparison } from "./EclipseComparison";
 import { numberText, utcTimeForDay } from "./format";
+import type { GuideCategory } from "./ObservationGuide";
 import { OperationRecords } from "./OperationRecords";
 import { DataCheckSummary, RecordedDataChecks } from "./RecordedDataChecks";
 import { SourceObservations } from "./SourceObservations";
@@ -74,25 +75,6 @@ function DailyEclipseDurations({ daily }: { daily: Investigation["results"]["dai
   );
 }
 
-function ObservationGuide() {
-  return (
-    <details className="mars-observation-guide">
-      <summary>What the observations show</summary>
-      <dl className="mars-summary">
-        <dt>Thermal current</dt><dd>The electrical current in a spacecraft thermal power line, measured in amperes (A).</dd>
-        <dt>Eclipse phases</dt><dd>In penumbra, Mars partly blocks sunlight. In umbra, Mars blocks it completely.
-          {" "}The interval from penumbra entry to penumbra exit includes any time in full shadow.</dd>
-        <dt>Solar aspect angles</dt><dd>Angles, in degrees, between the direction to the Sun and the solar panel normal
-          {" "}(perpendicular to the panel) or each spacecraft axis (X, Y and Z).</dd>
-        <dt>Recorded operations</dt><dd>Pointing intervals, command entries and flight events give context for the readings.
-          {" "}Determining why a current changed requires more evidence.</dd>
-      </dl>
-      <p className="mars-note">Recorded data checks describe the internal consistency of eclipse events and spacecraft-axis
-        {" "}angles. OrbiRig's verification workflows use requirements for simplified spacecraft scenarios.</p>
-    </details>
-  );
-}
-
 function SourceDetails({ document }: { document: Investigation }) {
   const { snapshot, snapshot_sha256: checksum, matches_bundled_snapshot: matches } = document;
   const { source } = snapshot;
@@ -134,14 +116,16 @@ function CaseHeader({ document, channelIndex, onChannelChange }: {
             {numberText(eclipseCount)} complete Mars penumbra {eclipseCount === 1 ? "interval" : "intervals"}</p>}
         </div>
         <div className="mars-channel">
-          <label htmlFor={channelId}>Thermal current channel</label>
+          <div>
+            <label htmlFor={channelId}>Thermal current channel</label>
+            <small id={channelId + "-unit"}>{snapshot.source.channels[channelIndex].group} · amperes (A)</small>
+          </div>
           <select id={channelId} aria-describedby={channelId + "-unit"} value={channelIndex}
             onChange={event => onChannelChange(Number(event.currentTarget.value))}>
             {snapshot.source.channels.map(({ id }, index) => (
               <option key={id} value={index}>{id}</option>
             ))}
           </select>
-          <small id={channelId + "-unit"}>{snapshot.source.channels[channelIndex].group} · amperes (A)</small>
         </div>
       </div>
       {!document.matches_bundled_snapshot && <p className="mars-snapshot-notice">
@@ -157,7 +141,11 @@ function viewDomain(eclipse: Eclipse | undefined, document: Investigation): Span
   return [eclipse.penumbra_ms[0] - margin, eclipse.penumbra_ms[1] + margin];
 }
 
-export function InvestigationResult({ document }: { document: Investigation }) {
+export function InvestigationResult({ document, guideTrigger, onOpenGuide }: {
+  document: Investigation;
+  guideTrigger: Ref<HTMLButtonElement>;
+  onOpenGuide: (category: GuideCategory) => void;
+}) {
   const { snapshot, results: { eclipses } } = document;
   const [view, setView] = useState<"comparison" | "day" | number>(eclipses.length ? "comparison" : "day");
   const [channelIndex, setChannelIndex] = useState(0);
@@ -176,6 +164,7 @@ export function InvestigationResult({ document }: { document: Investigation }) {
   const selectedEclipseButton = useRef<HTMLButtonElement>(null);
   const fromComparison = useRef(false);
   const eclipse = typeof view === "number" ? eclipses[view] : undefined;
+  const title = view === "comparison" ? "Compare eclipses" : view === "day" ? "Day timeline" : "Eclipse " + (view + 1);
   const channel = snapshot.source.channels[channelIndex].id;
   const currentBounds = useMemo(() => currentAxisBounds(snapshot.currents, channelIndex), [snapshot.currents, channelIndex]);
   const domain = useMemo(() => viewDomain(eclipse, document), [eclipse, document]);
@@ -279,16 +268,22 @@ export function InvestigationResult({ document }: { document: Investigation }) {
         </div>}
       </div> : <p className="mars-note">No complete Mars penumbra interval is available for this window.</p>}
       <DataCheckSummary results={document.results} headingId={checksHeadingId} />
-      <ObservationGuide />
-      {view === "comparison" ? (
-        <section className="mars-section">
-          <h4>Compare eclipses · {channel}</h4>
-          <EclipseComparison eclipses={eclipses} day={snapshot.window_ms} channel={channel} marginMs={document.configuration.before_and_after_ms}
-            currentBounds={currentBounds} showMoreDigits={showMoreDigits} onDigitsChange={setShowMoreDigits} onSelect={showEclipse} />
-        </section>
-      ) : (
-        <section className="mars-section">
-          <h4>{view === "day" ? "Day timeline" : `Eclipse ${view + 1}`} · {channel}</h4>
+      <section className="mars-section mars-workspace">
+        <div className="mars-workspace-heading">
+          <h4 className="mars-icon-heading">
+            <OutlineIcon name={view === "comparison" ? "comparison" : view === "day" ? "clock" : "eclipse"} />
+            <span>{title}{view !== "comparison" && " · " + channel}</span>
+          </h4>
+          <button ref={guideTrigger} type="button" className="mars-text-button mars-guide-trigger"
+            aria-haspopup="dialog" onClick={() => onOpenGuide(view === "day" ? "measurements" : "eclipses")}>
+            <OutlineIcon name="info" /> How to read this
+          </button>
+        </div>
+        {view === "comparison" ? (
+          <EclipseComparison eclipses={eclipses} day={snapshot.window_ms} channel={channel}
+            marginMs={document.configuration.before_and_after_ms} currentBounds={currentBounds}
+            showMoreDigits={showMoreDigits} onDigitsChange={setShowMoreDigits} onSelect={showEclipse} />
+        ) : (<>
           {eclipse && (
             <>
               <div className="mars-marker-links" role="group" aria-label="Recorded eclipse markers">
@@ -317,7 +312,7 @@ export function InvestigationResult({ document }: { document: Investigation }) {
                 currents={currents} angles={angles} preferredTrack={preferredTrack} onTrackChange={setPreferredTrack}
                 headingId={observationsHeadingId} headingRef={observationsHeading} onSelect={showSource} />
               <nav className="mars-eclipse-links" aria-label="From the selected record">
-                <a href={"#" + operationsHeadingId}>Recorded operations</a>
+                <a href={"#" + operationsHeadingId}><OutlineIcon name="layers" /> Recorded operations</a>
                 {eclipses.length > 0 && (
                   <button type="button" className="mars-text-button" onClick={backToComparison}>
                     <span aria-hidden="true">←</span> Back to comparison
@@ -326,8 +321,8 @@ export function InvestigationResult({ document }: { document: Investigation }) {
               </nav>
             </div>
           </div>
-        </section>
-      )}
+        </>)}
+      </section>
       {eclipse && (
         <section className="mars-section" aria-labelledby={statisticsHeadingId}>
           <h4 className="mars-jump-target" id={statisticsHeadingId} tabIndex={-1}>Current statistics for {channel}</h4>

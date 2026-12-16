@@ -58,39 +58,59 @@ See the [EPS simulation verification guide](simulation-verification.md) for the 
 
 ## Telemetry investigation
 
-Choose **Telemetry investigation**, then **Open recorded case** for the observations from 15 April 2009 UTC. Use **Thermal current channel** to select one of the three recorded electrical currents, in amperes (A). **What the observations show** describes the thermal power lines, the partial shadow (penumbra), the full shadow (umbra), the angles to the Sun and the records that describe spacecraft operations. The interval from penumbra entry to penumbra exit includes any time in full shadow.
+Open **Telemetry investigation** and choose **Open recorded case** for the Mars Express observations from 15 April 2009 UTC. **Thermal current channel** selects one of three spacecraft thermal power lines. The readings are electrical currents in amperes (A).
 
-When you first open the recorded case, the page scrolls to the investigation controls. If you move to another control while the case loads, the page keeps your place. The transition follows your device’s reduced motion setting.
+When you first open the recorded case, the page scrolls to the investigation controls if the first eclipse row fits below them. Otherwise, it scrolls straight to the comparison table and gives it keyboard focus. If you move to another control while the case loads, the page keeps your place. The transition follows your device’s reduced motion setting.
 
-1. Use **Comparison** to compare mean currents and sample counts for the selected channel across the four eclipses in the bundled case. The bars share the current plot’s scale for that channel. A mean of zero has an empty track. An unavailable mean has no track. Coverage describes each window across all three channels. Each row represents paired penumbra boundaries and opens an eclipse. If the records yield no paired full-shadow interval, the full-shadow column shows **No paired interval**. **Show more digits** shows the calculated means supplied by Python. Measurement accuracy depends on the source readings. When space is limited, each row shows the phase names alongside its values. If long numbers need more room, scroll the comparison sideways or focus it and use Left Arrow and Right Arrow.
-2. Read **Eclipse records** and **Axis angles** for check results and links to the details. The angle check covers the UTC day. The eclipse check uses all retained events, including records from outside the day.
-3. Choose **Day timeline** for the whole day’s plots and source records. The timeline opens with the case when it has no complete Mars penumbra intervals. Choose an eclipse in the table or above the plots to inspect its phase boundaries. Each eclipse button shows the UTC entry time with seconds, any non-zero milliseconds and a date for entries outside the day. Use **Plots**, **Source records** and **Current statistics** to move between sections. Choose **Comparison** to return to the table. Switching between **Comparison** and **Day timeline** keeps the channel, sample series and cursor time. The plots share UTC grid lines and mark eclipse phases and measurement gaps. The legend and plots use dotted outlines for penumbra, solid outlines for umbra and dashed outlines for gaps in both themes and in forced colours. Times outside the UTC day carry a date in the comparison, boundary labels and timeline range. Phase markers and statistics intervals show milliseconds when a boundary falls between whole seconds.
+**How to read this** opens a guide to the current view. The guide starts on **Eclipses** in **Comparison** and individual eclipse views, and on **Measurements** in **Day timeline**. Use Left Arrow and Right Arrow to move between topics, including **Operations** and **Checks & source**.
 
-The comparison for **NPWD2372** shows the four recorded eclipses on a shared 0 to 0.4 A scale.
+If a different investigation finishes loading while you read, the guide stays on your chosen topic. Press Escape or choose **Close** to return focus to **How to read this** in the current view.
 
-![Four eclipse rows with mean currents, sample counts and bars for the before, full shadow and after phases](images/orbirig-mars-express-comparison.png)
+### Compare eclipses
+
+**Comparison** names the current channel above the table and shows its mean and sample count for each window. **Before entry** and **After exit** cover the ten minutes before penumbra entry and after penumbra exit, respectively. **Full shadow** covers umbra. In penumbra, Mars partly blocks sunlight. The interval between penumbra entry and exit includes any time in full shadow.
+
+The bars use the current plot’s scale for the selected channel. Coverage describes each window across the three channels. A mean of zero has an empty track. An unavailable mean has no track. **No paired interval** means the records lack a complete pair of full-shadow boundaries.
+
+Choose **Show more digits** to see the means supplied by Python. The extra digits do not indicate measurement accuracy. On narrow screens each eclipse has its own phase labels. If long numbers need more room, scroll the comparison sideways or focus it and use Left Arrow and Right Arrow.
+
+![Mean currents and sample counts for four eclipses on channel NPWD2372, with bars on a shared scale from 0 to 0.4 A](images/orbirig-mars-express-comparison.png)
+
+*On this channel, only Eclipse 4 has a lower mean current in full shadow than in the preceding ten minutes.*
+
+### Follow a comparison to a reading
+
+1. When you first open the case, keep **NPWD2372** selected. For **Eclipse 4**, compare the mean of 0.1591 A across 19 readings before penumbra entry with 0.0934 A across 73 readings in full shadow.
+2. Choose **Eclipse 4** in the comparison. **Source records** shows 0.001821 A at 21:44:40.437 UTC in full shadow. The matched panel angle was 16° at 21:44:11.000 UTC. The offset of −29.437 s means that the angle was recorded earlier.
+3. Follow **Recorded operations** below **Source records**, choose **Commands** and press **Near selected time**. Keyboard focus moves to `AMMMF01A0` at 21:45:39.000 UTC. The label **Nearest · 58.563 s later** gives the time from the sample to the command. Timing alone cannot explain why the current changed.
+4. To keep the sample selected, return to **Source records** without opening the command. Choose **Back to comparison**, then switch to **Day timeline**. Check that the cursor marks the original reading at 21:44:40.437 UTC.
+
+![Eclipse 4 plots beside the selected current sample, its matched panel angle, the signed time offset and the covering SLEW interval](images/orbirig-mars-express-timeline.png)
+
+*The vertical cursor marks the time of the current sample. The matched solar-angle record retains its own timestamp.*
 
 ### Inspect source records
 
-Select a time in a plot. For readings, commands and flight events, the cursor can snap to a record within six CSS pixels and one minute of the selected time. Command and event marks remain selectable within one CSS pixel even when that pixel represents more than a minute. A measurement gap or a nearby row without a value keeps the selected time. **Source records** identifies the time or the record selected. In **Recorded data checks**, **Show the first current sample after the gap** opens the source row at the end of the gap. A missing measurement in the selected channel appears as **Unavailable**.
+Choose **Day timeline** for the whole day or an eclipse for a closer view. An investigation with no complete Mars penumbra intervals opens on the day timeline. Switching between **Comparison** and **Day timeline** keeps the channel, sample series and cursor time.
 
-On a wide screen, **Source records** sits beside the plots. On smaller screens the record follows the sample controls below the plots. **Back to comparison** returns to the table when the investigation has complete eclipses.
+Select an eclipse in the table to inspect its measurements and recorded operations. Each eclipse button shows penumbra entry in UTC, including seconds, any non-zero milliseconds and a date for entries outside the recorded day. Opening an eclipse keeps the selected time if it falls in that view. Otherwise the view selects the sample in the preferred series closest to the midpoint of the first full-shadow interval. If there is no paired full shadow, it uses the midpoint of the penumbra interval. If the preferred series has no samples in view, the first available sample in the other series stays selected when you return to the day timeline.
 
-The Eclipse 4 view shows the selected current reading at 21:44:40.437 UTC and its matched solar-angle record beside the plots.
+Use **Plots**, **Source records** and **Current statistics** to move around a selected eclipse. The plots share UTC grid lines and mark eclipse phases and measurement gaps. The legend and plots use dotted outlines for penumbra, solid outlines for umbra and dashed outlines for gaps in both themes and in forced colours. Dates distinguish times outside the UTC day. Phase markers and statistics intervals retain non-zero milliseconds.
 
-![Eclipse 4 current, solar-angle and operations plots with the selected NPWD2372 source record on the right](images/orbirig-mars-express-timeline.png)
+Select a time in a plot to inspect a record. The cursor can snap to a reading, command or flight event within six CSS pixels and one minute. Command and event marks remain selectable within one CSS pixel even when that pixel represents more than a minute. The cursor keeps the chosen time if it falls in a measurement gap or the nearest sample lacks a reading for the selected channel.
 
-Use **Browse samples** to choose current readings or solar angles when both are available. **Previous**, **Next** and the slider's arrow keys step through the source rows in that series. A row can have a missing measurement. Selecting a series keeps the cursor at the same time and selects a row if one exists at that time. If the selected sample belongs to the other series, a note below its timestamp explains what the next step will browse. The view remembers the series when you change eclipses or return to the day timeline. The solar-angle controls can reach angle records even in a gap in the current readings.
+On wide screens, **Source records** sits beside the plots. On smaller screens the record follows the sample controls. The record identifies the eclipse interval at the selected time and marks full shadow within it.
 
-When an event or another record shares a timestamp with a sample in the series you are browsing, **Source records** offers an action to inspect that sample at the selected time. The step buttons still move to the previous or next timestamp.
+- **Browse samples** — Choose current readings or solar angles when both are available. **Previous**, **Next** and the slider’s arrow keys step through that series. A row can have a missing measurement. You can step through the solar angles even in a gap in the current readings.
+- **Changing series** — The cursor stays at the same time. If the new series has a sample there, the view selects it. Otherwise the original record stays visible. A note explains when the controls browse a different series from the displayed sample. The view remembers the series when you change eclipses.
+- **Shared timestamps** — If a sample in the active series shares a timestamp with another record, **Source records** offers an action to inspect the sample at that time. The step buttons still move to the previous or next timestamp.
+- **Matched angles** — The record shows the angle timestamp and the signed offset from the current sample. A positive offset means the angle was recorded later. **Source records** also says when there is no match within the alignment window.
 
-The record identifies a paired eclipse interval at the selected time and marks full shadow within it. A matched angle shows its own timestamp and the signed offset from the current sample. A positive offset means the angle was recorded later. **Source records** also says when there is no match within the alignment window.
+Choose a phase boundary or **Show supporting angles** to move focus to **Source records**. From **Comparison**, links to source records open **Day timeline**. When you are viewing an eclipse, these links open **Day timeline** only if the record falls outside the plotted range. This range includes ten minutes before and after the eclipse. On a short screen, **Previous** and **Next** stay in view when they fit above the timestamp.
 
-Choose a phase boundary or **Show supporting angles** to move focus to **Source records**. From **Comparison**, links to source records open **Day timeline**. When you are viewing an eclipse, these links open **Day timeline** only if the record falls outside the plotted range. This range includes ten minutes before and after the eclipse.
+### Find nearby operations
 
-On a short screen, **Previous** and **Next** stay in view when they fit above the timestamp. Follow **Recorded operations** to browse the visible interval.
-
-In **Recorded operations**, choose **Pointing**, **Commands** or **Events**. Each count covers the current view. An interval appears if any part of it falls within that view. The list opens near the cursor and keeps the original record order.
+Follow **Recorded operations** below the selected record, then choose **Pointing**, **Commands** or **Events**. Each count covers the current view. An interval appears if any part of it falls within that view. The list opens near the cursor and keeps the original record order.
 
 - **First**, **Earlier**, **Later** and **Last** change the page without moving the cursor.
 - **Near selected time** focuses the nearest record. **Nearest** shows how much earlier or later a command or event occurred. When the cursor lies outside a pointing interval, the offset refers to the nearer boundary.
@@ -98,13 +118,25 @@ In **Recorded operations**, choose **Pointing**, **Commands** or **Events**. Eac
 - **At selected time** marks other commands and events at the cursor time and other pointing intervals that cover it. An interval includes its start and excludes its end. If you choose a time on the pointing plot, **Near selected time** focuses the first interval that covers it.
 - Selecting a command or event moves to its recorded time. Selecting a pointing interval moves to its start or the start of the view if the interval began earlier.
 
-The operations plot gives overlapping pointing intervals separate tracks labelled by the recorded type. Bars show intervals and short marks show command entries or flight events. Select a time on a pointing track to see all covering intervals under **Source records**. When eight tracks are visible, the disclosure below them reveals any further tracks. The operations records give context for the measurements. Establishing the cause of a current change requires additional evidence.
+The operations plot gives overlapping pointing intervals separate tracks labelled by the recorded type. Bars show intervals and short marks show command entries or flight events. Select a time on a pointing track to see all covering intervals under **Source records**. When eight tracks are visible, the disclosure below them reveals any further tracks.
 
-Below **Source records**, the selected eclipse lists the sample count, mean, median, minimum and maximum for the ten minutes before penumbra entry, full shadow and the ten minutes after penumbra exit. If the eclipse has several full-shadow intervals, the view lists each interval and summarises their readings together. Partial coverage marks gaps, missing readings or time windows that extend beyond the excerpt. Coverage describes all three channels, so a missing value in another channel can make coverage partial even when the selected channel has values for every recorded timestamp. Statistics are unavailable for a channel with no readings.
+### Read the statistics and checks
 
-In **Recorded data checks**, **Insufficient context** means missing records or values leave a check unresolved. **Inconsistent** means the records contradict the check's rules. The angle details give separate counts for observations with an angle outside 0–180° and observations that fail the geometry check. These checks describe the archived records. **Verify observation** and **Simulation Lab** check behaviour against requirements for simplified scenarios. The rules for the two recorded data checks are in the [Mars Express analysis guide](mars-express.md#analyse-the-recorded-eclipses).
+**Current statistics** lists the count, mean, median, minimum and maximum for the selected channel in each of the three windows. If the eclipse has several full-shadow intervals, the view lists each interval and summarises their readings together. A channel with no readings shows a count of zero and unavailable statistics.
 
-**Source and licence** links to the dataset and its licence. It shows the archive’s LTDATA daily eclipse duration and the total that Python calculates from the complete EVTF penumbra intervals within the UTC day. On 15 April 2009 these are 40 min 4 s and 159 min 16 s, respectively. The reason for the difference is unknown. The section also gives the archive, checksums and data attribution.
+**Coverage** describes all three channels. Gaps, missing readings or time windows extending beyond the excerpt can make coverage partial. A missing value in another channel can affect coverage even when the selected channel has readings at every sample.
+
+**Eclipse records** and **Axis angles** link to **Recorded data checks**. The angle check covers the UTC day. The eclipse check uses all retained events, including records from outside the day.
+
+- **Insufficient context** means missing records or values leave a check unresolved. **Inconsistent** means the records contradict the check’s rules.
+- The angle details give separate counts for observations with a spacecraft-axis angle outside 0–180° and those that fail the geometry check.
+- **Show the first current sample after the gap** opens the source row at the end of the gap. A missing measurement in the selected channel appears as **Unavailable**.
+
+These checks describe the archived records. **Verify observation** and **Simulation Lab** check behaviour against requirements for simplified scenarios. See the [Mars Express analysis guide](mars-express.md#analyse-the-recorded-eclipses) for the recorded data checks.
+
+### Check the source and reopen an investigation
+
+**Source and licence** gives the archive name, checksums, attribution and links to the dataset and licence. On 15 April 2009, the archive’s LTDATA daily eclipse duration is 40 min 4 s. Python calculates 159 min 16 s by adding the portions of complete EVTF Mars penumbra intervals that fall within that UTC day. The reason for the difference is unknown.
 
 Choose **Download JSON** to save the observations and calculated results together. **Open JSON** sends the original UTF-8 text to Python for rechecking. Files can be up to 512 KiB. **Snapshot identity** in **Source and licence** reports whether the saved observations match the bundled excerpt. A failed or cancelled open leaves the previous investigation available. Switching workflows cancels pending file reads and requests.
 

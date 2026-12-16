@@ -31,6 +31,12 @@
   --dialog-backdrop: rgb(23 43 58 / 48%);
   --shadow-rgb: 21 62 86;
 
+  --eclipse-shade: color-mix(in srgb, var(--selected-soft) 72%, var(--soft));
+  --eclipse-icon-disc: color-mix(in srgb, var(--eclipse-shade) 16%, black);
+  --eclipse-icon-corona: color-mix(in srgb, var(--muted) 75%, var(--eclipse-shade));
+  --eclipse-icon-ring: color-mix(in srgb, var(--eclipse-icon-corona) 65%, white);
+  --sun-icon-disc: color-mix(in srgb, var(--eclipse-icon-ring) 58%, white);
+
   --focus: #00f3ff;
   --focus-edge: #007c91;
   /* Separate the outer focus band from the control border. */

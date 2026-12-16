@@ -154,6 +154,7 @@
 }
 
 .mars-channel small {
+  display: block;
   color: var(--muted);
 }
 
@@ -234,7 +235,7 @@
 }
 
 .mars-check-summary .mars-status {
-  margin-inline-start: 0.15rem;
+  margin-inline-start: 0.375rem;
 }
 
 .mars-check-summary p {
@@ -277,24 +278,158 @@
   text-underline-offset: 0.15em;
 }
 
+.mars-eclipse-links a {
+  gap: 0.375em;
+}
+
+.mars-eclipse-links a > svg {
+  flex: none;
+  width: 1.125em;
+  height: 1.125em;
+}
+
 .mars-investigation .mars-jump-target {
   margin: 0 0 0.4rem;
   color: var(--heading);
   scroll-margin-block-start: 0.5rem;
 }
 
-.mars-observation-guide > summary,
-.mars-extra-pointing > summary,
-.mars-provenance > summary {
+.mars-provenance > summary,
+.mars-extra-pointing > summary {
   box-sizing: border-box;
   min-block-size: var(--touch-target);
   align-content: center;
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--accent-strong);
 }
 
-.mars-observation-guide > summary {
-  color: var(--accent-strong);
-  font-weight: 650;
-  cursor: pointer;
+.mars-workspace-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 0.625rem;
+}
+
+.mars-workspace-heading .mars-icon-heading {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.mars-guide-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.9375rem;
+  scroll-margin-block: 0.5rem;
+}
+
+.mars-guide-trigger svg {
+  flex: none;
+  width: 1.125em;
+  height: 1.125em;
+}
+
+:root:has(.mars-reading-guide[open]) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
+.workflow-help-dialog.mars-reading-guide {
+  width: min(38rem, 94vw);
+  max-width: none;
+  max-height: calc(100dvh - min(1.5rem, 6dvh));
+}
+
+.mars-reading-guide .workflow-help-heading {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem;
+  padding: min(0.5rem, 2.5vw) min(3vw, 1.25rem);
+}
+
+.mars-reading-guide h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.mars-reading-guide .workflow-help-close {
+  width: clamp(44px, 2.75rem, 64px);
+  height: clamp(44px, 2.75rem, 64px);
+}
+
+.mars-reading-guide .workflow-help-content {
+  container-type: inline-size;
+  line-height: 1.5;
+  padding: min(0.875rem, 4vw) min(3vw, 1.25rem) 1.25rem;
+}
+
+.mars-reading-guide .workflow-help-content > p {
+  margin: 0;
+}
+
+.mars-guide-tabs {
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0.75rem auto;
+  padding: min(0.375rem, 1.5vw);
+}
+
+.mars-guide-tabs [role="tab"] {
+  padding-inline: min(0.625rem, 1.25vw);
+  overflow-wrap: normal;
+}
+
+@container (min-width: 15rem) {
+  .mars-guide-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 29rem) {
+  .mars-guide-tabs {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (forced-colors: active) {
+  .mars-guide-tabs [role="tab"] {
+    border: 2px solid transparent;
+  }
+
+  .mars-guide-tabs [aria-selected="true"] {
+    border-color: Highlight;
+  }
+}
+
+/* On short screens the fixed heading can leave less than one line for enlarged text. */
+@media (max-height: 16rem) {
+  .workflow-help-dialog.mars-reading-guide[open] {
+    display: block;
+    overflow: auto;
+  }
+
+  .mars-reading-guide .workflow-help-content {
+    overflow: visible;
+  }
+}
+
+.mars-reading-guide dl,
+.mars-reading-guide dd {
+  margin: 0;
+}
+
+.mars-reading-guide dt {
+  margin: 0;
+  color: var(--heading);
+  font-size: 1rem;
+}
+
+.mars-reading-guide dd + dt {
+  margin-top: 0.875rem;
 }
 
 .mars-duration-values {
@@ -651,13 +786,6 @@
   margin-top: 0.75rem;
 }
 
-.mars-extra-pointing > summary,
-.mars-provenance summary {
-  cursor: pointer;
-  font-weight: 650;
-  color: var(--accent-strong);
-}
-
 .mars-source-links {
   margin-block: 0.375rem;
 }
@@ -690,7 +818,12 @@
   margin-block: 1.25rem;
 }
 
+.mars-workspace {
+  margin-block-start: 0.5rem;
+}
+
 .mars-table-scroll {
+  scroll-margin-block-start: 0.5rem;
   container-type: inline-size;
   overflow-x: auto;
 }
@@ -759,7 +892,6 @@
 .mars-eclipse-links a:focus-visible,
 .mars-source-links a:focus-visible,
 .mars-extra-pointing summary:focus-visible,
-.mars-observation-guide summary:focus-visible,
 .mars-jump-target:focus,
 .mars-observations h4:focus,
 .mars-checks h5:focus,
@@ -829,6 +961,21 @@
 .mars-table small {
   display: block;
   font-weight: 500;
+}
+
+.mars-table-caption {
+  color: var(--heading);
+  line-height: 1.3;
+  padding-block: 0.125rem 0.375rem;
+  text-align: start;
+}
+
+.mars-table-caption strong {
+  margin-inline-end: 0.5rem;
+}
+
+.mars-table-caption small {
+  display: inline;
 }
 
 .mars-table .mars-text-button {
@@ -924,12 +1071,23 @@
     grid-template-columns: 1fr;
   }
 
+  .mars-table td {
+    padding-block: 0.25rem;
+    line-height: 1.25;
+  }
+
+  .mars-table td .mars-row-label {
+    margin-bottom: 0.125rem;
+    line-height: inherit;
+  }
+
   .mars-row-label span {
     display: inline;
   }
 
   .mars-mean-scale {
     width: 92cqi;
+    margin-block: 0.125rem;
   }
 }
 
@@ -1238,13 +1396,22 @@
     inline-size: 100%;
   }
 
+  .mars-channel {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .mars-channel > div {
+    flex: 1 1 7rem;
+    line-height: 1.25;
+  }
+
   .mars-channel select {
     background-position: right 0.5em center;
     padding-inline: 0.625em 1.75em;
   }
 
   .mars-observations .mars-summary,
-  .mars-observation-guide .mars-summary,
   .mars-provenance .mars-summary {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1325,8 +1492,16 @@
 }
 
 @container (max-width: 17rem) {
+  .mars-workspace-heading .mars-icon-heading {
+    font-size: 1rem;
+  }
+
   .mars-open-controls.form-actions {
     column-gap: 0.25rem;
+  }
+
+  .mars-open-controls .mars-text-button {
+    font-size: 0.8125rem;
   }
 
   .mars-json-actions .secondary-action {

@@ -271,7 +271,7 @@ export function TelemetryHelpContent() {
         </li>
       </ol>
       <p>
-        <strong>What the observations show</strong> explains the readings, eclipse phases and recorded operations.
+        <strong>How to read this</strong> explains the readings, eclipse phases and recorded operations.
         {" "}The interval from penumbra entry to penumbra exit includes any time in full shadow.{" "}
         <strong>Recorded data checks</strong> shows whether the retained eclipse markers and the spacecraft-axis
         angles for the UTC day are internally consistent.
