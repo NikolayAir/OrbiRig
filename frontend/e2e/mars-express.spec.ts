@@ -1060,20 +1060,18 @@ test("keeps keyboard focus on Open JSON while rechecking an investigation", asyn
   await expect(open).toBeFocused();
 });
 
-test("keeps the reading guide open when a different snapshot arrives", async ({ page }) => {
-  const { panel } = await openCase(page);
-  await openDayTimeline(panel);
+function investigationWithoutCommands() {
   // Python recomputes the evidence for a snapshot without commands before FastAPI checks the file.
-  const evidence = execFileSync("python", ["-c", `
+  return execFileSync("python", ["-c", `
 from dataclasses import replace
 from sys import stdout
 from orbirig.mars_express.dataset import load_bundled_snapshot
 from orbirig.mars_express.evidence import write_investigation
 stdout.buffer.write(write_investigation(replace(load_bundled_snapshot(), commands=())))
 `], { cwd: "../src" });
-  const trigger = panel.getByRole("button", { name: "How to read this" });
-  const guide = panel.getByRole("dialog", { name: "How to read this" });
-  const operations = guide.getByRole("tab", { name: "Operations", selected: true });
+}
+
+async function recheckWhile(page: Page, panel: Locator, evidence: Buffer, interact: () => Promise<void>) {
   const status = panel.getByRole("status", { name: "Investigation status" });
   const release = await holdInspectionResponse(page);
   try {
@@ -1081,13 +1079,50 @@ stdout.buffer.write(write_investigation(replace(load_bundled_snapshot(), command
       name: "saved.json", mimeType: "application/json", buffer: evidence,
     });
     await expect(status).toHaveText("Checking investigation evidence…");
-    await trigger.press("Enter");
-    await guide.getByRole("tab", { name: "Measurements" }).press("ArrowRight");
-    await expect(operations).toBeFocused();
+    await interact();
   } finally {
     await release();
   }
   await expect(status).toHaveText("Investigation evidence rechecked.");
+}
+
+test("keeps the focused view and channel when reopening the same snapshot", async ({ page }) => {
+  const { panel, example } = await openCase(page);
+  const day = panel.getByRole("button", { name: "Day timeline" });
+  const channel = panel.getByRole("combobox", { name: "Thermal current channel" });
+  await recheckWhile(page, panel, await example.body(), async () => {
+    await channel.selectOption("1");
+    await day.press("Enter");
+    await expect(day).toBeFocused();
+  });
+  await expect(day).toBeFocused();
+  await expect(day).toHaveAttribute("aria-pressed", "true");
+  await expect(channel).toHaveValue("1");
+});
+
+test("keeps focus outside the results when a different snapshot arrives", async ({ page }) => {
+  const { panel } = await openCase(page);
+  const download = panel.getByRole("button", { name: "Download JSON" });
+  await recheckWhile(page, panel, investigationWithoutCommands(), async () => {
+    await panel.getByRole("button", { name: "Day timeline" }).press("Enter");
+    await download.focus();
+    await expect(download).toBeFocused();
+  });
+  await expect(download).toBeFocused();
+  await expect(panel.getByRole("button", { name: "Comparison", exact: true })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("keeps the reading guide open when a different snapshot arrives", async ({ page }) => {
+  const { panel } = await openCase(page);
+  await openDayTimeline(panel);
+  const trigger = panel.getByRole("button", { name: "How to read this" });
+  const guide = panel.getByRole("dialog", { name: "How to read this" });
+  const operations = guide.getByRole("tab", { name: "Operations", selected: true });
+  await recheckWhile(page, panel, investigationWithoutCommands(), async () => {
+    await trigger.press("Enter");
+    await guide.getByRole("tab", { name: "Measurements" }).press("ArrowRight");
+    await expect(operations).toBeFocused();
+  });
   await expect(operations).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
