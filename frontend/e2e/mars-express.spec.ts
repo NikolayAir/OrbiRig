@@ -1110,6 +1110,7 @@ async function expectVisibleFocus(control: Locator) {
   await expect(control).toBeFocused();
   await expect(control).toBeInViewport({ ratio: 1 });
   await expect(control).toHaveCSS("outline-style", "solid");
+  await expect(control).not.toHaveCSS("outline-width", "0px");
   // The control can fit inside the viewport while its focus outline is clipped.
   const clearance = await control.evaluate(node => {
     const style = getComputedStyle(node);
@@ -1192,8 +1193,7 @@ test("keeps the reading guide open when a different snapshot arrives", async ({ 
   });
   await expect(operations).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(trigger).toBeFocused();
-  await expect(trigger).toBeInViewport({ ratio: 1 });
+  await expectVisibleFocus(trigger);
   await expect(panel.getByRole("button", { name: "Comparison", exact: true })).toHaveAttribute("aria-pressed", "true");
   await trigger.press("Enter");
   await expect(guide.getByRole("tab", { name: "Eclipses", selected: true })).toBeVisible();
