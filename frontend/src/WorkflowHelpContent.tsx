@@ -189,6 +189,8 @@ export function SimulationHelpContent() {
         <li>
           In <strong>Simulation Lab</strong>, set <strong>Fault profile</strong> to <strong>No fault</strong> and choose{" "}
           <strong>Run simulation</strong> for a normal run.
+          {" "}Open <strong>Scenario parameters</strong> to see the run’s eclipse timing, battery values,
+          power settings and telemetry age limit.
         </li>
         <li>
           Choose <strong>Payload stuck on</strong> to keep the payload drawing power in SAFE or{" "}
@@ -196,7 +198,7 @@ export function SimulationHelpContent() {
         </li>
         <li>
           Open the verdict link to reach the requirement list. Select a check to see its expected and observed values.
-          Use the <strong>Go to</strong> buttons to open the readings it cites.
+          Use a <strong>Go to</strong> button to set <strong>Simulation time</strong> to a delivery cited by the check.
         </li>
         <li>
           Move <strong>Simulation time</strong> or choose <strong>Play replay</strong> to follow the readings.
@@ -243,11 +245,12 @@ export function TelemetryHelpContent() {
         </li>
         <li>
           Choose a <strong>Thermal current channel</strong>. In <strong>Comparison</strong>, read the means and sample
-          counts for that channel before penumbra, in full shadow and after penumbra. Coverage describes each
-          window across all three channels. Use <strong>Show more digits</strong> to see the calculated means
-          supplied by Python. Choose <strong>Day timeline</strong> to inspect readings across the day or open a row
-          to see the eclipse boundaries, plots and statistics. Returning to <strong>Comparison</strong> keeps
-          the selected channel and cursor time.
+          counts for that channel. <strong>Before entry</strong> and <strong>After exit</strong> refer to the
+          penumbra boundaries. <strong>Full shadow</strong> covers umbra. Coverage describes each window across the
+          three channels. <strong>Show more digits</strong> displays the calculated means supplied by Python.
+          The extra digits do not indicate measurement accuracy. Choose <strong>Day timeline</strong> to inspect
+          readings across the day or open a row to see the eclipse boundaries, plots and statistics.
+          Returning to <strong>Comparison</strong> keeps the selected channel and cursor time.
         </li>
         <li>
           Select a time in a plot to inspect source records in UTC. Choose a command or event mark to see its
