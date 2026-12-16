@@ -138,6 +138,59 @@ test.describe("touch disclosure", () => {
   });
 });
 
+test.describe("zoomed mobile disclosure", () => {
+  test.skip(({ browserName }) => browserName !== "chromium", "Pinch zoom emulation uses Chromium's DevTools Protocol.");
+  test.use({ viewport: { width: 393, height: 640 }, isMobile: true, hasTouch: true });
+
+  test("reveals scenario parameters after zooming and panning", async ({ page, context }) => {
+    const lab = await openSimulation(page);
+    const summary = lab.locator("summary").filter({ hasText: /^Scenario parameters$/ });
+    const session = await context.newCDPSession(page);
+    await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
+    await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(2);
+    await summary.evaluate(node => {
+      const { offsetTop, height } = window.visualViewport!;
+      (node as HTMLElement).focus({ preventScroll: true });
+      window.scrollBy({
+        top: node.getBoundingClientRect().bottom - offsetTop - height - 24,
+        behavior: "instant",
+      });
+    });
+    // Pan down to place the summary just inside the zoomed viewport.
+    await page.mouse.move(90, 200);
+    await page.mouse.wheel(0, 64);
+    await expect.poll(() => summary.evaluate(node => {
+      const { offsetTop, height } = window.visualViewport!;
+      return offsetTop + height - node.getBoundingClientRect().bottom;
+    })).toBeGreaterThan(0);
+    const viewport = await summary.evaluate(node => {
+      const { offsetTop, height, pageLeft } = window.visualViewport!;
+      return { offsetTop, pageLeft, spaceBelowSummary: offsetTop + height - node.getBoundingClientRect().bottom };
+    });
+    expect(viewport.offsetTop).toBeGreaterThan(0);
+    expect(viewport.spaceBelowSummary).toBeLessThan(12);
+    await page.keyboard.press("Enter");
+    await expect(summary.locator("..")).toHaveJSProperty("open", true);
+    await expect(summary).toBeFocused();
+    await scrollAfterLayout(page);
+
+    const geometry = await summary.evaluate(node => {
+      const { offsetTop, height, pageLeft } = window.visualViewport!;
+      const intro = node.nextElementSibling!.getBoundingClientRect();
+      return {
+        summaryTop: node.getBoundingClientRect().top - offsetTop,
+        spaceBelowIntro: offsetTop + height - intro.bottom,
+        pageLeft,
+      };
+    });
+    expect(geometry.summaryTop).toBeGreaterThanOrEqual(0);
+    expect(geometry.spaceBelowIntro).toBeGreaterThanOrEqual(0);
+    // Including the pan offset avoids scrolling farther than the introduction needs.
+    expect(geometry.spaceBelowIntro).toBeLessThan(12);
+    expect(geometry.pageLeft).toBe(viewport.pageLeft);
+  });
+});
+
 test("reveals source and licence after a mouse click and keeps the selected reading", async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 640 });
   await page.goto("/");
