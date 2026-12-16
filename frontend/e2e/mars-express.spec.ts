@@ -1086,18 +1086,24 @@ async function recheckWhile(page: Page, panel: Locator, evidence: Buffer, intera
   await expect(status).toHaveText("Investigation evidence rechecked.");
 }
 
-test("keeps the focused view and channel when reopening the same snapshot", async ({ page }) => {
+test("keeps the view, selected sample and focus when reopening the same snapshot", async ({ page }) => {
   const { panel, example } = await openCase(page);
   const day = panel.getByRole("button", { name: "Day timeline" });
   const channel = panel.getByRole("combobox", { name: "Thermal current channel" });
+  const sample = panel.getByRole("slider", { name: "Current sample" });
+  const selectedTime = "2009-04-15 00:04:24.438 UTC";
   await recheckWhile(page, panel, await example.body(), async () => {
     await channel.selectOption("1");
     await day.press("Enter");
+    await sample.press("ArrowRight");
+    await expect(sample).toHaveAttribute("aria-valuetext", selectedTime);
+    await day.focus();
     await expect(day).toBeFocused();
   });
   await expect(day).toBeFocused();
   await expect(day).toHaveAttribute("aria-pressed", "true");
   await expect(channel).toHaveValue("1");
+  await expect(sample).toHaveAttribute("aria-valuetext", selectedTime);
 });
 
 for (const viewport of [{ width: 1280, height: 900 }, { width: 393, height: 640 }]) {
@@ -1158,6 +1164,7 @@ test("keeps focus outside the results when a different snapshot arrives", async 
 });
 
 test("keeps the reading guide open when a different snapshot arrives", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 640 });
   const { panel } = await openCase(page);
   await openDayTimeline(panel);
   const trigger = panel.getByRole("button", { name: "How to read this" });
