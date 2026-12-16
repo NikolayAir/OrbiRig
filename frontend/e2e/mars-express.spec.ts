@@ -1060,15 +1060,15 @@ test("keeps keyboard focus on Open JSON while rechecking an investigation", asyn
   await expect(open).toBeFocused();
 });
 
-function investigationWithoutCommands() {
-  // Python recomputes the evidence for a snapshot without commands before FastAPI checks the file.
+function investigationWithout(records: "commands" | "events") {
+  // Python recomputes the evidence after removing records from the source snapshot.
   return execFileSync("python", ["-c", `
 from dataclasses import replace
-from sys import stdout
+from sys import argv, stdout
 from orbirig.mars_express.dataset import load_bundled_snapshot
 from orbirig.mars_express.evidence import write_investigation
-stdout.buffer.write(write_investigation(replace(load_bundled_snapshot(), commands=())))
-`], { cwd: "../src" });
+stdout.buffer.write(write_investigation(replace(load_bundled_snapshot(), **{argv[1]: ()})))
+`, records], { cwd: "../src" });
 }
 
 async function recheckWhile(page: Page, panel: Locator, evidence: Buffer, interact: () => Promise<void>) {
@@ -1105,7 +1105,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 393, height: 640 
     await page.setViewportSize(viewport);
     const { panel } = await openCase(page);
     const day = panel.getByRole("button", { name: "Day timeline" });
-    await recheckWhile(page, panel, investigationWithoutCommands(), async () => {
+    await recheckWhile(page, panel, investigationWithout("commands"), async () => {
       await day.press("Enter");
       await expect(day).toBeFocused();
       await expect(day).toHaveAttribute("aria-pressed", "true");
@@ -1120,17 +1120,19 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 393, height: 640 
   });
 }
 
-test("reveals the focus outline after replacing a snapshot from the end of the results", async ({ page }) => {
+test("reveals the focused channel when the new snapshot has no complete eclipse", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   const { panel } = await openCase(page);
   await page.addStyleTag({ content: ":root { font-size: 200%; }" });
   const channel = panel.getByRole("combobox", { name: "Thermal current channel" });
-  await recheckWhile(page, panel, investigationWithoutCommands(), async () => {
+  await recheckWhile(page, panel, investigationWithout("events"), async () => {
     const source = panel.getByText("Source and licence", { exact: true });
     await source.press("Enter");
     await expect(source).toBeFocused();
     await expect(channel).not.toBeInViewport();
   });
+  await expect(panel.getByText("No complete Mars penumbra interval is available for this window.")).toBeVisible();
+  await expect(panel.getByRole("group", { name: "Synchronised timeline in UTC" })).toBeVisible();
   await expect(channel).toBeFocused();
   await expect(channel).toHaveCSS("outline-style", "solid");
   // The select can be fully visible while its outline is clipped at the top.
@@ -1146,7 +1148,7 @@ test("reveals the focus outline after replacing a snapshot from the end of the r
 test("keeps focus outside the results when a different snapshot arrives", async ({ page }) => {
   const { panel } = await openCase(page);
   const download = panel.getByRole("button", { name: "Download JSON" });
-  await recheckWhile(page, panel, investigationWithoutCommands(), async () => {
+  await recheckWhile(page, panel, investigationWithout("commands"), async () => {
     await panel.getByRole("button", { name: "Day timeline" }).press("Enter");
     await download.focus();
     await expect(download).toBeFocused();
@@ -1161,7 +1163,7 @@ test("keeps the reading guide open when a different snapshot arrives", async ({ 
   const trigger = panel.getByRole("button", { name: "How to read this" });
   const guide = panel.getByRole("dialog", { name: "How to read this" });
   const operations = guide.getByRole("tab", { name: "Operations", selected: true });
-  await recheckWhile(page, panel, investigationWithoutCommands(), async () => {
+  await recheckWhile(page, panel, investigationWithout("commands"), async () => {
     await trigger.press("Enter");
     await guide.getByRole("tab", { name: "Measurements" }).press("ArrowRight");
     await expect(operations).toBeFocused();
@@ -1175,6 +1177,33 @@ test("keeps the reading guide open when a different snapshot arrives", async ({ 
   await expect(guide.getByRole("tab", { name: "Eclipses", selected: true })).toBeVisible();
 });
 
+test("keeps the previous results usable after cancelling an investigation file check", async ({ page }) => {
+  const { panel } = await openCase(page);
+  const channel = panel.getByRole("combobox", { name: "Thermal current channel" });
+  const day = panel.getByRole("button", { name: "Day timeline" });
+  const status = panel.getByRole("status", { name: "Investigation status" });
+  const evidence = investigationWithout("events");
+  await channel.selectOption("1");
+  const release = await holdInspectionResponse(page);
+  try {
+    await panel.getByLabel("Investigation file", { exact: true }).setInputFiles({
+      name: "saved.json", mimeType: "application/json", buffer: evidence,
+    });
+    await expect(status).toHaveText("Checking investigation evidence…");
+    await day.press("Enter");
+    await expect(day).toHaveAttribute("aria-pressed", "true");
+    await panel.getByRole("button", { name: "Cancel request" }).press("Enter");
+  } finally {
+    await release();
+  }
+  await expect(status).toHaveText("Opening cancelled. The previous investigation is still available.");
+  await expect(day).toHaveAttribute("aria-pressed", "true");
+  await expect(channel).toHaveValue("1");
+  const comparison = panel.getByRole("button", { name: "Comparison", exact: true });
+  await comparison.press("Enter");
+  await expect(comparison).toHaveAttribute("aria-pressed", "true");
+});
+
 test("keeps the recorded case through invalid files and a transport error", async ({ page }) => {
   const { panel, example } = await openCase(page);
   const channel = panel.getByRole("combobox", { name: "Thermal current channel" });
@@ -1185,8 +1214,20 @@ test("keeps the recorded case through invalid files and a transport error", asyn
   changed.results.geometry.status = "inconsistent";
   const evidence = Buffer.from(JSON.stringify(changed));
   const setFile = (buffer: Buffer) => file.setInputFiles({ name: "saved.json", mimeType: "application/json", buffer });
-  await setFile(evidence);
+  const day = panel.getByRole("button", { name: "Day timeline" });
+  const release = await holdInspectionResponse(page);
+  try {
+    await setFile(evidence);
+    await expect(panel.getByRole("status", { name: "Investigation status" })).toHaveText("Checking investigation evidence…");
+    await day.press("Enter");
+    await expect(day).toBeFocused();
+  } finally {
+    await release();
+  }
   await expect(alert).toContainText("differs from the recalculated document");
+  await expect(day).toBeFocused();
+  await expect(day).toHaveAttribute("aria-pressed", "true");
+  await expect(channel).toHaveValue("1");
 
   let inspections = 0;
   page.on("request", request => { if (request.url().endsWith(INSPECT)) inspections += 1; });
