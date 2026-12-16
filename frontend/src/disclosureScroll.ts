@@ -21,16 +21,22 @@ export function revealOpenedDisclosure(event: MouseEvent<HTMLElement>) {
     const top = Math.min(bounds.top, heading.top - outline);
 
     // A long section only needs enough movement to show its opening content.
-    const first = summary.nextElementSibling?.getBoundingClientRect();
-    const bottom = bounds.bottom - top <= height ? bounds.bottom : (first?.bottom ?? heading.bottom);
+    const sectionFits = bounds.height <= height;
+    const bottom = sectionFits
+      ? bounds.bottom
+      : summary.nextElementSibling?.getBoundingClientRect().bottom ?? heading.bottom;
     if (top >= 0 && bottom <= height) return;
 
-    const sectionHeight = bottom - top;
+    const revealHeight = bottom - top;
+    const spare = height - revealHeight;
     // Keep room at the top even if the opening paragraph is too tall to fit.
-    const margin = sectionHeight > height ? 4 : Math.min(4, (height - sectionHeight) / 2);
-    const delta = scrollDeltaToReveal({
-      areaTop: 0, areaHeight: height, sectionTop: top, sectionHeight, margin, preferBottomClearance: false,
+    const margin = !sectionFits && spare < 0 ? 4 : Math.min(4, Math.max(0, spare / 2));
+    const reveal = scrollDeltaToReveal({
+      areaTop: 0, areaHeight: height, sectionTop: top, sectionHeight: revealHeight, margin, preferBottomClearance: false,
     });
+    // When the section just fits, its outline can extend above it. Rounding
+    // the scroll up to reveal the bottom must not clip the focused summary.
+    const delta = Math.min(reveal, Math.floor(top));
     // Correct the layout in one step so focus and the newly visible content
     // can be used immediately, including when reduced motion is requested.
     if (delta !== 0) window.scrollBy({ top: delta, behavior: "instant" });

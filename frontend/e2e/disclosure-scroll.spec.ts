@@ -26,6 +26,30 @@ function scrollAfterLayout(page: Page) {
   }));
 }
 
+async function focusScenarioSummary(lab: Locator, browserName: string) {
+  const summary = lab.locator("summary").filter({ hasText: /^Scenario parameters$/ });
+  await lab.getByRole("link", { name: "Verification PASS" }).focus();
+  await lab.page().keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
+  await expect(summary).toBeFocused();
+  await expect(summary).toHaveCSS("outline-style", "solid");
+  return summary;
+}
+
+function scenarioBounds(summary: Locator) {
+  return summary.evaluate(node => {
+    const style = getComputedStyle(node);
+    const outset = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+    const section = node.parentElement!.getBoundingClientRect();
+    const outlineTop = node.getBoundingClientRect().top - outset;
+    return {
+      outlineTop,
+      sectionHeight: section.height,
+      heightWithOutline: section.bottom - outlineTop,
+      spaceBelowSection: document.documentElement.clientHeight - section.bottom,
+    };
+  });
+}
+
 test("reveals all scenario parameters with minimal scrolling and keeps focus on the summary", async ({ page, browserName }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const lab = await openSimulation(page);
@@ -33,12 +57,8 @@ test("reveals all scenario parameters with minimal scrolling and keeps focus on 
   await time.press("Home");
   await time.press("ArrowRight");
   await expect(time).toHaveValue("60");
-  const summary = lab.locator("summary").filter({ hasText: /^Scenario parameters$/ });
+  const summary = await focusScenarioSummary(lab, browserName);
   const section = summary.locator("..");
-  await lab.getByRole("link", { name: "Verification PASS" }).focus();
-  await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
-  await expect(summary).toBeFocused();
-  await expect(summary).toHaveCSS("outline-style", "solid");
   await placeNearBottom(summary);
   await page.keyboard.press("Enter");
 
@@ -46,14 +66,7 @@ test("reveals all scenario parameters with minimal scrolling and keeps focus on 
   await expect(section).toBeInViewport({ ratio: 1 });
   await expect(summary).toBeFocused();
   await expect(summary).toHaveCSS("outline-style", "solid");
-  const geometry = await summary.evaluate(node => {
-    const outline = getComputedStyle(node);
-    const outset = parseFloat(outline.outlineWidth) + parseFloat(outline.outlineOffset);
-    return {
-      outlineTop: node.getBoundingClientRect().top - outset,
-      spaceBelowSection: document.documentElement.clientHeight - node.parentElement!.getBoundingClientRect().bottom,
-    };
-  });
+  const geometry = await scenarioBounds(summary);
   expect(geometry.outlineTop).toBeGreaterThanOrEqual(0);
   expect(geometry.spaceBelowSection).toBeLessThan(12);
 
@@ -66,6 +79,32 @@ test("reveals all scenario parameters with minimal scrolling and keeps focus on 
   await expect(section).toBeInViewport({ ratio: 1 });
   expect(await scrollAfterLayout(page)).toBe(scroll);
   await expect(time).toHaveValue("60");
+});
+
+test("keeps the focus outline visible when the scenario parameters just fit", async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const lab = await openSimulation(page);
+  const summary = await focusScenarioSummary(lab, browserName);
+  await page.keyboard.press("Enter");
+  await scrollAfterLayout(page);
+  const { sectionHeight, heightWithOutline } = await scenarioBounds(summary);
+  await page.keyboard.press("Enter");
+
+  // Measure both limits with the current browser's font metrics.
+  for (const height of [Math.ceil(heightWithOutline), Math.ceil(sectionHeight)]) {
+    await page.setViewportSize({ width: 1280, height });
+    await placeNearBottom(summary);
+    await page.keyboard.press("Enter");
+    await scrollAfterLayout(page);
+    await expect(summary.locator("..")).toHaveJSProperty("open", true);
+    await expect(summary).toBeFocused();
+    await expect(summary).toHaveCSS("outline-style", "solid");
+    const bounds = await scenarioBounds(summary);
+    expect(bounds.outlineTop).toBeGreaterThanOrEqual(0);
+    // Only the outline and whole-pixel scroll rounding can cost space at the bottom.
+    expect(bounds.spaceBelowSection).toBeGreaterThan(Math.min(0, height - heightWithOutline) - 1);
+    await page.keyboard.press("Enter");
+  }
 });
 
 test.describe("touch disclosure", () => {
