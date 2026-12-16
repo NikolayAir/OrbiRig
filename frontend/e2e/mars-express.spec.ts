@@ -1060,20 +1060,18 @@ test("keeps keyboard focus on Open JSON while rechecking an investigation", asyn
   await expect(open).toBeFocused();
 });
 
-test("keeps the reading guide open when a different snapshot arrives", async ({ page }) => {
-  const { panel } = await openCase(page);
-  await openDayTimeline(panel);
-  // Python recomputes the evidence for a snapshot without commands before FastAPI checks the file.
-  const evidence = execFileSync("python", ["-c", `
+function investigationWithout(records: "commands" | "events") {
+  // Python recomputes the evidence after removing records from the source snapshot.
+  return execFileSync("python", ["-c", `
 from dataclasses import replace
-from sys import stdout
+from sys import argv, stdout
 from orbirig.mars_express.dataset import load_bundled_snapshot
 from orbirig.mars_express.evidence import write_investigation
-stdout.buffer.write(write_investigation(replace(load_bundled_snapshot(), commands=())))
-`], { cwd: "../src" });
-  const trigger = panel.getByRole("button", { name: "How to read this" });
-  const guide = panel.getByRole("dialog", { name: "How to read this" });
-  const operations = guide.getByRole("tab", { name: "Operations", selected: true });
+stdout.buffer.write(write_investigation(replace(load_bundled_snapshot(), **{argv[1]: ()})))
+`, records], { cwd: "../src" });
+}
+
+async function recheckWhile(page: Page, panel: Locator, evidence: Buffer, interact: () => Promise<void>) {
   const status = panel.getByRole("status", { name: "Investigation status" });
   const release = await holdInspectionResponse(page);
   try {
@@ -1081,20 +1079,151 @@ stdout.buffer.write(write_investigation(replace(load_bundled_snapshot(), command
       name: "saved.json", mimeType: "application/json", buffer: evidence,
     });
     await expect(status).toHaveText("Checking investigation evidence…");
-    await trigger.press("Enter");
-    await guide.getByRole("tab", { name: "Measurements" }).press("ArrowRight");
-    await expect(operations).toBeFocused();
+    await interact();
   } finally {
     await release();
   }
   await expect(status).toHaveText("Investigation evidence rechecked.");
+}
+
+test("keeps the view, selected sample and focus when reopening the same snapshot", async ({ page }) => {
+  const { panel, example } = await openCase(page);
+  const day = panel.getByRole("button", { name: "Day timeline" });
+  const channel = panel.getByRole("combobox", { name: "Thermal current channel" });
+  const sample = panel.getByRole("slider", { name: "Current sample" });
+  const selectedTime = "2009-04-15 00:04:24.438 UTC";
+  await recheckWhile(page, panel, await example.body(), async () => {
+    await channel.selectOption("1");
+    await day.press("Enter");
+    await sample.press("ArrowRight");
+    await expect(sample).toHaveAttribute("aria-valuetext", selectedTime);
+    await day.focus();
+    await expect(day).toBeFocused();
+  });
+  await expect(day).toBeFocused();
+  await expect(day).toHaveAttribute("aria-pressed", "true");
+  await expect(channel).toHaveValue("1");
+  await expect(sample).toHaveAttribute("aria-valuetext", selectedTime);
+});
+
+async function expectVisibleFocus(control: Locator) {
+  await expect(control).toBeFocused();
+  await expect(control).toBeInViewport({ ratio: 1 });
+  await expect(control).toHaveCSS("outline-style", "solid");
+  await expect(control).not.toHaveCSS("outline-width", "0px");
+  // The control can fit inside the viewport while its focus outline is clipped.
+  const clearance = await control.evaluate(node => {
+    const style = getComputedStyle(node);
+    const edge = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+    const rect = node.getBoundingClientRect();
+    return Math.min(rect.top, innerHeight - rect.bottom, rect.left, innerWidth - rect.right) - edge;
+  });
+  expect(clearance).toBeGreaterThanOrEqual(0);
+}
+
+for (const viewport of [{ width: 1280, height: 900 }, { width: 393, height: 640 }]) {
+  test(`restores focus when a snapshot replaces the results at ${viewport.width} px`, async ({ page, browserName }) => {
+    await page.setViewportSize(viewport);
+    const { panel } = await openCase(page);
+    const day = panel.getByRole("button", { name: "Day timeline" });
+    await recheckWhile(page, panel, investigationWithout("commands"), async () => {
+      await day.press("Enter");
+      await expect(day).toBeFocused();
+      await expect(day).toHaveAttribute("aria-pressed", "true");
+    });
+
+    const channel = panel.getByRole("combobox", { name: "Thermal current channel" });
+    await expectVisibleFocus(channel);
+    await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
+    await expect(panel.getByRole("button", { name: "Comparison", exact: true })).toBeFocused();
+  });
+}
+
+test("reveals the focused channel when the new snapshot has no complete eclipse", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  const { panel } = await openCase(page);
+  await page.addStyleTag({ content: ":root { font-size: 200%; }" });
+  const channel = panel.getByRole("combobox", { name: "Thermal current channel" });
+  await recheckWhile(page, panel, investigationWithout("events"), async () => {
+    const source = panel.getByText("Source and licence", { exact: true });
+    await source.press("Enter");
+    await expect(source).toBeFocused();
+    await expect(channel).not.toBeInViewport();
+  });
+  await expect(panel.getByText("No complete Mars penumbra interval is available for this window.")).toBeVisible();
+  await expect(panel.getByRole("group", { name: "Synchronised timeline in UTC" })).toBeVisible();
+  await expectVisibleFocus(channel);
+});
+
+test("keeps the focus outline in view when a file check removes Cancel request", async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 320, height: 400 });
+  const { panel } = await openCase(page);
+  await page.addStyleTag({ content: ":root { font-size: 200%; }" });
+  await recheckWhile(page, panel, investigationWithout("commands"), async () => {
+    await panel.getByRole("button", { name: "Download JSON" }).focus();
+    await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
+    await expect(panel.getByRole("button", { name: "Cancel request" })).toBeFocused();
+  });
+  await expectVisibleFocus(panel.getByRole("button", { name: "Open recorded case" }));
+});
+
+test("keeps focus outside the results when a different snapshot arrives", async ({ page }) => {
+  const { panel } = await openCase(page);
+  const download = panel.getByRole("button", { name: "Download JSON" });
+  await recheckWhile(page, panel, investigationWithout("commands"), async () => {
+    await panel.getByRole("button", { name: "Day timeline" }).press("Enter");
+    await download.focus();
+    await expect(download).toBeFocused();
+  });
+  await expect(download).toBeFocused();
+  await expect(panel.getByRole("button", { name: "Comparison", exact: true })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("keeps the reading guide open when a different snapshot arrives", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 640 });
+  const { panel } = await openCase(page);
+  await openDayTimeline(panel);
+  const trigger = panel.getByRole("button", { name: "How to read this" });
+  const guide = panel.getByRole("dialog", { name: "How to read this" });
+  const operations = guide.getByRole("tab", { name: "Operations", selected: true });
+  await recheckWhile(page, panel, investigationWithout("commands"), async () => {
+    await trigger.press("Enter");
+    await guide.getByRole("tab", { name: "Measurements" }).press("ArrowRight");
+    await expect(operations).toBeFocused();
+  });
   await expect(operations).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(trigger).toBeFocused();
-  await expect(trigger).toBeInViewport({ ratio: 1 });
+  await expectVisibleFocus(trigger);
   await expect(panel.getByRole("button", { name: "Comparison", exact: true })).toHaveAttribute("aria-pressed", "true");
   await trigger.press("Enter");
   await expect(guide.getByRole("tab", { name: "Eclipses", selected: true })).toBeVisible();
+});
+
+test("keeps the previous results usable after cancelling an investigation file check", async ({ page }) => {
+  const { panel } = await openCase(page);
+  const channel = panel.getByRole("combobox", { name: "Thermal current channel" });
+  const day = panel.getByRole("button", { name: "Day timeline" });
+  const status = panel.getByRole("status", { name: "Investigation status" });
+  const evidence = investigationWithout("events");
+  await channel.selectOption("1");
+  const release = await holdInspectionResponse(page);
+  try {
+    await panel.getByLabel("Investigation file", { exact: true }).setInputFiles({
+      name: "saved.json", mimeType: "application/json", buffer: evidence,
+    });
+    await expect(status).toHaveText("Checking investigation evidence…");
+    await day.press("Enter");
+    await expect(day).toHaveAttribute("aria-pressed", "true");
+    await panel.getByRole("button", { name: "Cancel request" }).press("Enter");
+  } finally {
+    await release();
+  }
+  await expect(status).toHaveText("Opening cancelled. The previous investigation is still available.");
+  await expect(day).toHaveAttribute("aria-pressed", "true");
+  await expect(channel).toHaveValue("1");
+  const comparison = panel.getByRole("button", { name: "Comparison", exact: true });
+  await comparison.press("Enter");
+  await expect(comparison).toHaveAttribute("aria-pressed", "true");
 });
 
 test("keeps the recorded case through invalid files and a transport error", async ({ page }) => {
@@ -1107,8 +1236,20 @@ test("keeps the recorded case through invalid files and a transport error", asyn
   changed.results.geometry.status = "inconsistent";
   const evidence = Buffer.from(JSON.stringify(changed));
   const setFile = (buffer: Buffer) => file.setInputFiles({ name: "saved.json", mimeType: "application/json", buffer });
-  await setFile(evidence);
+  const day = panel.getByRole("button", { name: "Day timeline" });
+  const release = await holdInspectionResponse(page);
+  try {
+    await setFile(evidence);
+    await expect(panel.getByRole("status", { name: "Investigation status" })).toHaveText("Checking investigation evidence…");
+    await day.press("Enter");
+    await expect(day).toBeFocused();
+  } finally {
+    await release();
+  }
   await expect(alert).toContainText("differs from the recalculated document");
+  await expect(day).toBeFocused();
+  await expect(day).toHaveAttribute("aria-pressed", "true");
+  await expect(channel).toHaveValue("1");
 
   let inspections = 0;
   page.on("request", request => { if (request.url().endsWith(INSPECT)) inspections += 1; });

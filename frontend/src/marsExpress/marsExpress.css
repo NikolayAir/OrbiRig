@@ -148,6 +148,12 @@
   max-width: 100%;
 }
 
+/* Leave room for the focus outline when a file check removes the focused control. */
+.mars-open-controls > button,
+.mars-channel select {
+  scroll-margin-block: 0.5rem;
+}
+
 .mars-channel select {
   width: auto;
   max-width: 100%;
@@ -887,6 +893,8 @@
   scroll-margin-block-start: 0.5rem;
 }
 
+/* Firefox can omit :focus-visible when the previous control has just been removed. */
+.mars-channel select:focus:not(:focus-visible),
 .mars-table-scroll:focus-visible,
 .mars-check-summary a:focus,
 .mars-eclipse-links a:focus-visible,

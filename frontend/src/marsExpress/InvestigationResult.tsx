@@ -141,8 +141,9 @@ function viewDomain(eclipse: Eclipse | undefined, document: Investigation): Span
   return [eclipse.penumbra_ms[0] - margin, eclipse.penumbra_ms[1] + margin];
 }
 
-export function InvestigationResult({ document, guideTrigger, onOpenGuide }: {
+export function InvestigationResult({ document, ref, guideTrigger, onOpenGuide }: {
   document: Investigation;
+  ref: Ref<HTMLDivElement>;
   guideTrigger: Ref<HTMLButtonElement>;
   onOpenGuide: (category: GuideCategory) => void;
 }) {
@@ -248,7 +249,7 @@ export function InvestigationResult({ document, guideTrigger, onOpenGuide }: {
   }
 
   return (
-    <div className="mars-case">
+    <div className="mars-case" ref={ref}>
       <CaseHeader document={document} channelIndex={channelIndex} onChannelChange={setChannelIndex} />
       {eclipses.length > 0 ? <div className="mars-view-controls" role="group" aria-label="Investigation view">
         <div className="mars-day-choices">
