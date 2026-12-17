@@ -60,7 +60,7 @@ function verificationSummary(checks: readonly RequirementResult[]) {
   if (passed === total) return `${passed} of ${total} requirements passed.`;
   const parts = [
     failed && `${failed} of ${total} failed`,
-    unavailable && `${unavailable} could not be decided from the telemetry`,
+    unavailable && `${unavailable} unavailable`,
     passed && `${passed} passed`,
   ].filter(Boolean);
   return `${parts.join(", ")}.`.replace(/^./, first => first.toUpperCase());
@@ -169,13 +169,13 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
           <div>
             <dt><OutlineIcon name="clock" className="lab-meta-icon" />Executed</dt>
             <dd>
-              <time dateTime={run.executed_at}>{UTC_TIME.format(new Date(run.executed_at))} UTC</time>
+              <time dateTime={run.executed_at}>{UTC_TIME.format(new Date(run.executed_at))}&nbsp;UTC</time>
               <span className="lab-run-reference">Run <span className="lab-run-id">{shortRunId(run.run_id)}</span></span>
             </dd>
           </div>
           <div>
             <dt><OutlineIcon name="activity" className="lab-meta-icon" />Simulation</dt>
-            <dd>Completed with {run.samples.length} telemetry deliveries</dd>
+            <dd>Completed · {run.samples.length}&nbsp;telemetry records</dd>
           </div>
           <div>
             <dt><OutlineIcon name="list-checks" className="lab-meta-icon" />Verification</dt>
@@ -192,7 +192,7 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
             <OutlineIcon name="comparison" className="lab-annotation-icon" />
             Compared with the No fault baseline executed at{" "}
             <time dateTime={baseline.evidence.executed_at}>
-              {UTC_TIME.format(new Date(baseline.evidence.executed_at))} UTC
+              {UTC_TIME.format(new Date(baseline.evidence.executed_at))}&nbsp;UTC
             </time>{" "}
             (run <span className="lab-run-id">{shortRunId(baseline.evidence.run_id)}</span>,{" "}
             {baseline.source === "saved" ? "opened from a file and rechecked" : "from this session"}).
@@ -237,9 +237,9 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
               </li>
             ))}
             {heldTimes.length > 0 && (
-              <li><span className="lab-held-key" aria-hidden="true" />Stale deliveries</li>
+              <li><span className="lab-held-key" aria-hidden="true" />Stale records</li>
             )}
-            {evidenceTimes.length > 0 && <li><span className="lab-evidence-key" aria-hidden="true" />Supporting deliveries</li>}
+            {evidenceTimes.length > 0 && <li><span className="lab-evidence-key" aria-hidden="true" />Supporting records</li>}
           </ul>
           <StateTimeline configuration={run.configuration} samples={run.samples} selectedTime={time}
             evidenceTimes={evidenceTimes} onSeek={seek} />

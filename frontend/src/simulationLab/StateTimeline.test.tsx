@@ -91,7 +91,7 @@ describe("Telemetry table", () => {
     render(<TelemetryTable configuration={configuration} samples={samples} selectedTime={180} evidenceTimes={[240]}
       onSeek={onSeek} />);
 
-    expect(screen.getByText("Telemetry samples (6 deliveries, 2 stale)")).toBeInTheDocument();
+    expect(screen.getByText("Telemetry samples (6 records, 2 stale)")).toBeInTheDocument();
     const rows = screen.getAllByRole("row").slice(1);
     expect(rows.map(row => within(row).getAllByRole("cell")[2].textContent)).toEqual([
       "Fresh", "Fresh", "Fresh", "Stale, within age limit", "Stale, over age limit", "Fresh",

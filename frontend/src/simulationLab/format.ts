@@ -6,6 +6,12 @@ const JOULES_PER_TENTH_WH = BigInt(JOULES_PER_WH / 10);
 // A displayed quantity and its unit belong on the same line.
 const UNIT_SPACE = "\u00a0";
 
+// Keep units with their values in the displayed check, including the text
+// supplied by Python. The saved evidence retains its original spacing.
+export function formatRequirementText(text: string) {
+  return text.replace(/(\d) (J|W|s)\b/g, `$1${UNIT_SPACE}$2`);
+}
+
 export const formatS = (seconds: number) => `${NUMBER.format(seconds)}${UNIT_SPACE}s`;
 
 function roundMagnitude(numerator: bigint, denominator: bigint) {

@@ -120,7 +120,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await lab.getByRole("button", { name: /PWR-001.*UNAVAILABLE/ }).click();
   await expect(timings).toHaveValue("2460");
   await expect(lab.getByRole("group", { name: "PWR-001 evidence" })).toContainText(
-    "UNAVAILABLE shows neither correct nor incorrect behaviour of the simulated spacecraft.",
+    "Under the recorded rules, these readings neither confirm nor rule out a violation.",
   );
   await expect(lab.getByText(/^Operating mode \(observed\)/)).toHaveText(
     "Operating mode (observed): NOMINAL 00:00–40:00, SAFE 40:00–41:00, Not observed 41:00–44:00, SAFE 44:00–60:00.",
@@ -131,14 +131,14 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   const ageKey = lab.getByRole("list", { name: "Telemetry age at delivery series" });
   await expect(ageKey.getByRole("listitem")).toHaveText(["Within the limit", "Above the limit", "60 s limit"]);
   await lab.getByText(/^Telemetry samples/).click();
-  await expect(lab.getByText("Telemetry samples (61 deliveries, 3 stale)")).toBeVisible();
+  await expect(lab.getByText("Telemetry samples (61 records, 3 stale)")).toBeVisible();
   await lab.getByRole("button", { name: "Show 43:00 in the plots" }).click();
   await expect(timings).toHaveValue("2580");
   await expect(lab.locator('tr[aria-current="true"]')).toContainText("Stale, over age limit");
   await lab.getByText(/^Telemetry samples/).click();
   await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).click();
   await expect(timings).toHaveValue("2520");
-  await expect(lab.getByText(/Age 120 s at delivery, above the 60 s limit/)).toBeVisible();
+  await expect(lab.getByText("Age 120 s, above the 60 s limit")).toBeVisible();
   await expect(lab.getByText("Baseline 29.7 Wh · difference unavailable", { exact: true })).toBeVisible();
   const freshness = lab.getByRole("group", { name: "PWR-003 evidence" });
   await expect(freshness).toContainText("Every delivery has a measurement age of 60 s or less.");
@@ -147,8 +147,10 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await freshness.getByRole("button", { name: "Go to 43:00 (2,580 s)" }).click();
   await expect(timings).toBeFocused();
   await expect(timings).toHaveValue("2580");
-  await expect(freshness).toContainText("Selecting this requirement moves replay to its first supporting delivery at 42:00.");
-  await expect(lab.getByText(/Age 180 s at delivery/)).toBeVisible();
+  await expect(freshness).toContainText(
+    "Selecting this check highlights its supporting records and moves replay to the earliest report time (42:00).",
+  );
+  await expect(lab.getByText("Age 180 s, above the 60 s limit")).toBeVisible();
   await expect(lab.getByText("Baseline 29.5 Wh · difference unavailable", { exact: true })).toBeVisible();
   await expect(lab.getByLabel("Stale telemetry measured at 40:00, delivered at 43:00")).toBeVisible();
 
@@ -188,7 +190,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await expect(identity.locator(".lab-run-reference")).toHaveText(`Run ${staleRun.run_id.slice(0, 8)}`);
   await expect(identity.locator(".lab-run-reference")).toHaveCSS("display", "block");
   await expect(identity).toContainText("Opened from a file and rechecked");
-  await expect(identity).toContainText("Completed with 61 telemetry deliveries");
+  await expect(identity).toContainText("Completed · 61 telemetry records");
   await lab.getByRole("button", { name: "Play replay" }).click();
   await expect(timings).not.toHaveValue("3600");
   await expect(timings).not.toHaveValue("0");
@@ -609,9 +611,9 @@ test("shows measurement and delivery times for a first delayed reading", async (
   const delayedLabel = "Go to 43:00 (2,580 s)";
   const delivery = (name: string) => details.getByRole("listitem").filter({ has: page.getByRole("button", { name }) });
   await expect(delivery(delayedLabel))
-    .toContainText("Measured at 41:00 · age 120 s at delivery");
+    .toContainText("Measured at 41:00 · reported 120 s later");
   await expect(delivery("Go to 42:00 (2,520 s)"))
-    .toContainText("Measured at 40:00 · age 120 s at delivery");
+    .toContainText("Measured at 40:00 · reported 120 s later");
 
   await details.getByRole("button", { name: delayedLabel }).click();
   const slider = lab.getByRole("slider", { name: "Simulation time" });

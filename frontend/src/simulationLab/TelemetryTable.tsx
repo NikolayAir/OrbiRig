@@ -33,11 +33,11 @@ export function TelemetryTable({ configuration, samples, selectedTime, evidenceT
     <details className="lab-parameters lab-telemetry-table">
       <summary onClick={revealOpenedDisclosure}>
         <OutlineIcon name="table" className="lab-section-icon" />
-        Telemetry samples ({samples.length} deliveries{stale > 0 ? `, ${stale} stale` : ""})
+        Telemetry samples ({samples.length} records{stale > 0 ? `, ${stale} stale` : ""})
       </summary>
       <p className="lab-muted">
-        <strong>Delivered</strong> shows when the record was reported. <strong>Measured</strong> shows when the
-        reading was taken. <strong>Age (s)</strong> is the difference.
+        <strong>Delivered</strong> = report time · <strong>Measured</strong> = sampling time ·{" "}
+        <strong>Age (s)</strong> = Delivered − Measured
       </p>
       <div className="lab-table-scroll" role="region" aria-label="Telemetry deliveries" tabIndex={0}
         onKeyDown={scrollDeliveries}>

@@ -84,8 +84,7 @@ export function StateTimeline({ configuration, samples, selectedTime, evidenceTi
       <figcaption className="lab-chart-caption">
         <h4 id={titleId}><OutlineIcon name="layers" className="lab-section-icon" />State timeline</h4>
         <p className="lab-muted">
-          Illumination follows the scenario. The mode and payload tracks use each fresh measurement until
-          the next telemetry record.
+          Illumination follows the scenario. Mode and payload show fresh readings until the next telemetry record.
         </p>
       </figcaption>
       <div className="lab-state-rows">

@@ -52,7 +52,7 @@ The state timeline shows illumination from the scenario and the operating mode a
 
 With the telemetry table focused, use the Left and Right arrow keys to scroll through its columns. The headings stay visible when you scroll down. On wider layouts, the **Delivered** column stays visible as you scroll across the values.
 
-The result header shows the profile, execution time, run ID and source of a completed run. It lists the number of telemetry deliveries separately from the verification outcome. After a simulated run completes, **Run simulation** stays unavailable for the same profile, because the bundled target would produce the same telemetry again.
+The result header shows the profile, execution time, run ID and source of a completed run. It lists the number of telemetry records separately from the verification outcome. After a simulated run completes, **Run simulation** stays unavailable for the same profile, because the bundled target would produce the same telemetry again.
 
 If you stay at the **Run simulation** or **Open evidence** controls while waiting, the Lab moves keyboard focus to the new result heading when it is ready. It brings a reopened result into view immediately. For a new simulation, it scrolls smoothly unless your browser asks for reduced motion.
 

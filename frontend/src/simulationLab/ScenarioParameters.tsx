@@ -1,9 +1,7 @@
 import { revealOpenedDisclosure } from "../disclosureScroll";
 import { OutlineIcon, type OutlineIconName } from "../OutlineIcon";
 import type { ScenarioConfiguration } from "./contract";
-import { NUMBER, formatJ, formatPercent, formatW, formatWh, timeLabel } from "./format";
-
-const formatS = (seconds: number) => `${NUMBER.format(seconds)}\u00a0s`;
+import { NUMBER, formatJ, formatPercent, formatS, formatW, formatWh, timeLabel } from "./format";
 
 export function ScenarioParameters({ configuration }: { configuration: ScenarioConfiguration }) {
   const {

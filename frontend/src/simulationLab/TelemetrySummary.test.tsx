@@ -128,8 +128,8 @@ describe("Telemetry summary", () => {
     const baseline = { ...nominal, t_s: 2_520, sampled_at_s: 2_520, battery_energy_j: 106_800, solar_power_w: 0 };
     render(<TelemetrySummary sample={stale} baselineSample={baseline} configuration={configuration} />);
 
-    expect(screen.getByText(/and delivered at 42:00/)).toHaveTextContent(
-      "Stale delivery. Measured at 40:00 and delivered at 42:00. Age 120 s at delivery, above the 60 s limit.",
+    expect(screen.getByText(/and reported at 42:00/)).toHaveTextContent(
+      "Stale reading. Measured at 40:00 and reported at 42:00. Age 120 s, above the 60 s limit.",
     );
     const values = screen.getByLabelText("Stale telemetry measured at 40:00, delivered at 42:00");
     expect(within(values).getAllByText("Stale", { exact: true })).toHaveLength(5);
@@ -140,7 +140,7 @@ describe("Telemetry summary", () => {
   it("states whether a stale delivery is still within the age limit", () => {
     const stale = { ...stuck, t_s: 2_460, sampled_at_s: 2_400 };
     render(<TelemetrySummary sample={stale} baselineSample={undefined} configuration={configuration} />);
-    expect(screen.getByText(/and delivered at 41:00/)).toHaveTextContent("Age 60 s at delivery, within the 60 s limit.");
+    expect(screen.getByText(/and reported at 41:00/)).toHaveTextContent("Age 60 s, within the 60 s limit.");
     expect(screen.queryByText(/Baseline/)).toBeNull();
   });
 });

@@ -257,6 +257,7 @@
 .lab-run-identity dd {
   color: var(--heading);
   margin: 0.1rem 0 0;
+  text-wrap: pretty;
 }
 
 .lab-run-reference {
@@ -354,6 +355,11 @@
   gap: 0.35rem 0.6rem;
   justify-content: space-between;
   margin: 0;
+}
+
+.lab-check-heading strong {
+  flex: 1 1 10rem;
+  text-wrap: balance;
 }
 
 .lab-requirements > .lab-check-hint .lab-status {
@@ -489,6 +495,7 @@ input.lab-scrubber[type="range"]:focus {
   color: var(--muted);
   font-size: 0.8rem;
   margin: 0;
+  text-wrap: pretty;
 }
 
 .lab-metrics .lab-metric-value {
@@ -567,6 +574,11 @@ input.lab-scrubber[type="range"]:focus {
   font-size: 0.875rem;
   margin: 0.25rem 0 0.6rem;
   max-inline-size: 80ch;
+}
+
+.lab-telemetry-table > p {
+  max-inline-size: none;
+  text-wrap: balance;
 }
 
 .lab-parameter-list {
@@ -1248,6 +1260,7 @@ input.lab-scrubber[type="range"]:focus {
 
 .lab-check strong {
   font-size: 0.9rem;
+  text-wrap: balance;
 }
 
 .lab-check .lab-status {
@@ -1260,6 +1273,7 @@ input.lab-scrubber[type="range"]:focus {
   border-radius: 0.5rem;
   display: grid;
   gap: 0.55rem;
+  grid-template-columns: minmax(0, 1fr);
   padding: 0.65rem;
 }
 
@@ -1279,6 +1293,7 @@ input.lab-scrubber[type="range"]:focus {
 .lab-check-details dd,
 .lab-check-hint {
   margin: 0;
+  text-wrap: pretty;
 }
 
 .lab-check-hint {

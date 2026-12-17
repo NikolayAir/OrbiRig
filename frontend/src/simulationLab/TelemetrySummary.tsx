@@ -1,7 +1,7 @@
 import { OutlineIcon, type OutlineIconName } from "../OutlineIcon";
 import type { ScenarioConfiguration, TelemetrySample } from "./contract";
 import {
-  ageS, formatEnergyDifference, formatJ, formatPercent, formatSigned, formatW, formatWh, isFresh,
+  ageS, formatEnergyDifference, formatJ, formatPercent, formatS, formatSigned, formatW, formatWh, isFresh,
   netPowerW, timeLabel, totalLoadW,
 } from "./format";
 
@@ -93,9 +93,9 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
         </p>
       ) : (
         <p className="lab-held-note">
-          <strong>Stale delivery.</strong> Measured at <strong>{timeLabel(sample.sampled_at_s)}</strong> and
-          delivered at {timeLabel(sample.t_s)}. Age {age} s at delivery,{" "}
-          {age > limitS ? `above the ${limitS} s limit` : `within the ${limitS} s limit`}.
+          <strong>Stale reading.</strong> Measured at <strong>{timeLabel(sample.sampled_at_s)}</strong> and
+          reported at {timeLabel(sample.t_s)}. Age {formatS(age)},{" "}
+          {age > limitS ? "above" : "within"} the {formatS(limitS)} limit.
         </p>
       )}
       <dl className="lab-metrics" data-state={fresh ? "fresh" : "stale"}
