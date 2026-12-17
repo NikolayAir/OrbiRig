@@ -154,7 +154,7 @@ for (const [workflow, field] of [
   ["Inspect evidence", "Evidence JSON"],
   ["Verify observation", "Observation evidence JSON"],
 ] as const) {
-  test(`attributes retained feedback to the unchanged input after file rejection in ${workflow}`, async ({ page }) => {
+  test(`distinguishes a rejected file from form inputs and results in ${workflow}`, async ({ page }) => {
     const inspecting = workflow === "Inspect evidence";
     const endpoint = inspecting ? "/api/inspect/verified-execution" : "/api/verify/observation";
     const original = inspecting
@@ -181,7 +181,7 @@ for (const [workflow, field] of [
     const result = page.getByRole("region", { name: "Verified execution", exact: true });
     const status = page.getByRole("status");
     const alert = page.getByRole("alert");
-    const context = "Any result or request error shown is for those inputs.";
+    const context = "Any result or request error shown is for the current form inputs.";
     const choose = (buffer: Buffer) => chooseFile(page, buffer, async button => {
       await button.scrollIntoViewIfNeeded();
       await button.press("Enter");
@@ -212,8 +212,6 @@ for (const [workflow, field] of [
 
     await choose(Buffer.alloc(4 * 1024 * 1024 + 1, 32));
     await expect(alert).toContainText("exceeds 4 MiB");
-    await expect(alert).toContainText("The current inputs are unchanged.");
-    await expect(alert).toContainText(context);
     await expect(status).toBeEmpty();
     await expect(open).toBeFocused();
     await expect(open).toBeInViewport({ ratio: 1 });
@@ -225,6 +223,19 @@ for (const [workflow, field] of [
     await result.getByRole("button", { name: inspecting ? "Download evidence JSON" : "Download result JSON" }).press("Enter");
     const expected = inspecting ? original : Buffer.from((await first.json()).verified_execution_evidence);
     expect(readFileSync(await (await downloaded).path())).toEqual(expected);
+
+    if (inspecting) {
+      await page.getByLabel("Observation", { exact: true }).check();
+    } else {
+      await page.getByLabel("Execution ID", { exact: true }).fill("updated-file-check");
+    }
+    await expect(status).toContainText("Inputs changed.");
+    await expect(alert).toContainText("The editor kept its previous contents.");
+    await expect(alert).toContainText(context);
+    await expect(input).toHaveValue(original.toString("utf8"));
+    await expect(result).toHaveCount(0);
+    expect(requests).toBe(1);
+    if (inspecting) await page.getByLabel("Verified execution", { exact: true }).check();
 
     await choose(Buffer.from("{}"));
     await expect(input).toHaveValue("{}");

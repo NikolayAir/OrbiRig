@@ -80,7 +80,7 @@ export const VERIFICATION_INPUTS_CHANGED = "Inputs changed. Verify to check the 
 export const INSPECTION_INPUTS_CHANGED = "Inputs changed. Inspect to check the current evidence.";
 
 export const FILE_REJECTION_INPUT_CONTEXT =
-  "The current inputs are unchanged. Any result or request error shown is for those inputs.";
+  "The editor kept its previous contents. Any result or request error shown is for the current form inputs.";
 
 export function isInspectionComplete(inspection: InspectionState): inspection is CompletedInspection {
   return inspection.kind === "valid-observation"

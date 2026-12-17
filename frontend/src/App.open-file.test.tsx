@@ -115,7 +115,7 @@ describe("Open JSON file", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("The JSON file exceeds 4 MiB");
     expect(screen.getByRole("button", { name: "Open JSON file" })).toHaveAccessibleDescription(/exceeds 4 MiB/);
     expect(status).toBeEmptyDOMElement();
-    expect(screen.getByRole("alert")).toHaveTextContent("The current inputs are unchanged.");
+    expect(screen.getByRole("alert")).toHaveTextContent("The editor kept its previous contents.");
     expect(reader).not.toHaveBeenCalled();
     expect(evidenceInput()).toHaveValue(observationEvidenceDocument);
     expect(result).toBeInTheDocument();
@@ -235,7 +235,7 @@ describe("Open JSON file for verification", () => {
 
     if (action !== "cancel") {
       expect(status).toBeEmptyDOMElement();
-      expect(screen.getByRole("alert")).toHaveTextContent("The current inputs are unchanged.");
+      expect(screen.getByRole("alert")).toHaveTextContent("The editor kept its previous contents.");
     }
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.queryByText(FILE_OPENED)).not.toBeInTheDocument();
