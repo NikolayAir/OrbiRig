@@ -89,7 +89,7 @@ Reopening compares saved values with the reconstructed document. Stored check ti
 
 New runs use requirements version 2. Inspection keeps the version recorded in the file. Version 1 could leave PWR-002 unresolved after a gap even when later readings established premature SAFE entry. A version 1 verdict of `INCONCLUSIVE` can therefore be valid for the saved rules even if version 2 would report `FAIL` for the same observations.
 
-When consecutive fresh readings establish premature entry, version 2 cites the preceding NOMINAL and first SAFE deliveries. Version 1 cited only the SAFE delivery when it detected premature entry.
+When fresh readings in adjacent slots establish premature entry, version 2 cites the first SAFE delivery and the NOMINAL delivery immediately before it. Version 1 cited only the SAFE delivery when it detected premature entry.
 
 Consider a run that starts above the threshold in NOMINAL. The first SAFE reading is at 180 s with 149,400 J.
 

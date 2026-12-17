@@ -8,7 +8,9 @@ import { OutlineIcon, StatusIcon } from "../OutlineIcon";
 import { useAbandonResultFocus } from "../useAbandonResultFocus";
 import { useCancellableRequest } from "../useCancellableRequest";
 import { inspectEpsRun, runEpsSimulation } from "./api";
-import { FAULT_PROFILES, type CompletedRun, type FaultProfile, type SimulationResponse } from "./contract";
+import {
+  EPS_REQUIREMENTS_VERSION, FAULT_PROFILES, type CompletedRun, type FaultProfile, type SimulationResponse,
+} from "./contract";
 import { Investigation, type RunSource } from "./Investigation";
 import { RunDetails } from "./RunDetails";
 import { useDelayedFlag } from "./useDelayedFlag";
@@ -44,6 +46,18 @@ function compatibleRuns(baseline: CompletedRun, run: CompletedRun) {
     && settings.length === Object.keys(baseline.configuration).length
     && settings.every(([key, value]) => Object.hasOwn(baseline.configuration, key)
       && baseline.configuration[key as keyof CompletedRun["configuration"]] === value);
+}
+
+function comparisonUnavailableHint(run: CompletedRun, baseline: CompletedRun | null) {
+  const version = run.requirements_version;
+  if (baseline?.requirements_version === version) {
+    return "The passing baseline has a different scenario configuration, target or run format.";
+  }
+  const nextStep = version === EPS_REQUIREMENTS_VERSION
+    ? `To compare, run with No fault or open a passing No fault run checked under requirements v${version}.`
+    : `To compare, open a passing No fault run checked under requirements v${version}, then reopen this run.`;
+  if (!baseline) return nextStep;
+  return `This run uses requirements v${version} and the baseline uses v${baseline.requirements_version}. ${nextStep}`;
 }
 
 export function SimulationLab({ active }: { active: boolean }) {
@@ -247,9 +261,7 @@ export function SimulationLab({ active }: { active: boolean }) {
               <Investigation key={run.view} run={completed} source={run.source}
                 baseline={comparable && showBaseline ? baseline : null}
                 baselineHint={faultRun && !comparable
-                  ? (baseline
-                    ? "The passing baseline has a different scenario configuration, model or requirements version."
-                    : "Run with No fault or open a passing No fault run to compare.")
+                  ? comparisonUnavailableHint(completed, baseline?.evidence ?? null)
                   : null}
                 active={active && !loading} />
             </>

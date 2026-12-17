@@ -324,11 +324,22 @@ describe("Simulation Lab response handling", () => {
     await screen.findByRole("link", { name: "Verification FAIL" });
     expect(screen.getByLabelText("Displayed run")).toHaveTextContent("Requirements v2");
     expect(screen.queryByRole("checkbox", { name: "Compare with baseline" })).toBeNull();
-    expect(screen.getByText(/different scenario configuration, model or requirements version/)).toBeVisible();
+    expect(screen.getByText(/This run uses requirements v2 and the baseline uses v1\./)).toBeVisible();
 
     openSavedRun(JSON.stringify(previousFault));
     expect(await screen.findByRole("checkbox", { name: "Compare with baseline" })).toBeChecked();
     expect(screen.getByLabelText("Displayed run")).toHaveTextContent("Requirements v1");
+  });
+
+  it("directs a reopened v1 fault run to a saved v1 baseline", async () => {
+    const savedFault = { ...faultRun, requirements_version: 1 };
+    showLab().mockResolvedValueOnce(response(savedFault));
+
+    openSavedRun(JSON.stringify(savedFault));
+    await screen.findByRole("link", { name: "Verification FAIL" });
+    expect(screen.queryByRole("checkbox", { name: "Compare with baseline" })).toBeNull();
+    expect(screen.getByText("To compare, open a passing No fault run checked under requirements v1, then reopen this run."))
+      .toBeVisible();
   });
 
   it("keeps comparison unavailable with different model versions", async () => {
@@ -343,7 +354,7 @@ describe("Simulation Lab response handling", () => {
 
     await screen.findByRole("link", { name: "Verification FAIL" });
     expect(screen.queryByRole("checkbox", { name: "Compare with baseline" })).toBeNull();
-    expect(screen.getByText("The passing baseline has a different scenario configuration, model or requirements version."))
+    expect(screen.getByText("The passing baseline has a different scenario configuration, target or run format."))
       .toBeVisible();
   });
 
