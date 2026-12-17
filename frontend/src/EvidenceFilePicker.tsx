@@ -123,11 +123,12 @@ type Props = {
   openLabel?: string;
   fileLabel?: string;
   openedMessage?: string;
+  rejectionContext?: string;
 };
 
 export function EvidenceFilePicker({
   picker, fieldLabel, disabled, keepFocusWhileDisabled = false, children, actionRef, openLabel = "Open JSON file",
-  fileLabel = "Evidence file", openedMessage = "File opened.",
+  fileLabel = "Evidence file", openedMessage = "File opened.", rejectionContext,
 }: Props) {
   const { state } = picker;
   const errorId = useId();
@@ -188,7 +189,9 @@ export function EvidenceFilePicker({
         {state.kind === "opened" ? openedMessage : ""}
       </p>
       {state.kind === "error" && (
-        <p id={errorId} className="field-error" role="alert">{state.message}</p>
+        <p id={errorId} className="field-error" role="alert">
+          {state.message}{rejectionContext && ` ${rejectionContext}`}
+        </p>
       )}
       {state.kind === "confirm" && (
         <ReplaceInputsDialog

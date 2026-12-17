@@ -1226,6 +1226,48 @@ test("keeps the previous results usable after cancelling an investigation file c
   await expect(comparison).toHaveAttribute("aria-pressed", "true");
 });
 
+test("replaces the old investigation status when the browser rejects a file", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 640 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { panel, example } = await openCase(page);
+  const evidence = await example.body();
+  const status = panel.getByRole("status", { name: "Investigation status" });
+  const open = panel.getByRole("button", { name: "Open JSON", exact: true });
+  const channel = panel.getByRole("combobox", { name: "Thermal current channel" });
+  let inspections = 0;
+  page.on("request", request => { if (request.url().endsWith(INSPECT)) inspections += 1; });
+
+  async function choose(buffer: Buffer) {
+    await open.scrollIntoViewIfNeeded();
+    const chooser = page.waitForEvent("filechooser");
+    await open.press("Enter");
+    await (await chooser).setFiles({ name: "investigation.json", mimeType: "application/json", buffer });
+  }
+
+  await choose(evidence);
+  await expect(status).toHaveText("Investigation evidence rechecked.");
+  await channel.selectOption("1");
+  await choose(Buffer.alloc(512 * 1024 + 1, 32));
+  const alert = panel.getByRole("alert");
+  await expect(alert).toContainText("exceeds 512 KiB");
+  await expect(status).toBeEmpty();
+  await expect(alert).toContainText("Showing the previous investigation.");
+  await expect(open).toBeFocused();
+  await expect(open).toBeInViewport({ ratio: 1 });
+  await expect(channel).toHaveValue("1");
+  expect(inspections).toBe(1);
+
+  const downloaded = page.waitForEvent("download");
+  await panel.getByRole("button", { name: "Download JSON" }).press("Enter");
+  expect(await downloadBytes(await downloaded)).toEqual(evidence);
+
+  await choose(evidence);
+  await expect(status).toHaveText("Investigation evidence rechecked.");
+  await expect(alert).toHaveCount(0);
+  await expect(channel).toHaveValue("1");
+  expect(inspections).toBe(2);
+});
+
 test("keeps the recorded case through invalid files and a transport error", async ({ page }) => {
   const { panel, example } = await openCase(page);
   const channel = panel.getByRole("combobox", { name: "Thermal current channel" });
@@ -1253,10 +1295,12 @@ test("keeps the recorded case through invalid files and a transport error", asyn
 
   let inspections = 0;
   page.on("request", request => { if (request.url().endsWith(INSPECT)) inspections += 1; });
+  await setFile(Buffer.alloc(512 * 1024 + 1, 32));
+  await expect(alert.filter({ hasText: "exceeds 512 KiB" })).toBeVisible();
+  await expect(alert).toHaveCount(1);
   await setFile(Buffer.from([0xc3, 0x28]));
   await expect(alert).toContainText("not valid UTF-8");
-  await setFile(Buffer.alloc(512 * 1024 + 1, 32));
-  await expect(alert).toContainText("exceeds 512 KiB");
+  await expect(day).toBeFocused();
   expect(inspections).toBe(0);
   await page.route("**" + EXAMPLE, route => route.abort());
   await panel.getByRole("button", { name: "Reload recorded case" }).click();
