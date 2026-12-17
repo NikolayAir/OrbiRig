@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from enum import StrEnum
 from itertools import pairwise
+from typing import TypeGuard
 
 from orbirig.models import OperatingMode
 from orbirig.simulation.scenario import (
@@ -20,7 +21,12 @@ from orbirig.simulation.scenario import (
 )
 from orbirig.simulation.telemetry import TelemetrySample, validate_delivery_times
 
-REQUIREMENTS_VERSION = 1
+REQUIREMENTS_VERSION = 2
+SUPPORTED_REQUIREMENTS_VERSIONS = (1, 2)
+
+
+def is_supported_requirements_version(value: object) -> TypeGuard[int]:
+    return type(value) is int and value in SUPPORTED_REQUIREMENTS_VERSIONS
 
 
 class CheckOutcome(StrEnum):
@@ -153,6 +159,7 @@ def _energy_balance(
 
 def _safe_transition(
     samples: tuple[TelemetrySample, ...], stale_times: tuple[int, ...],
+    requirements_version: int,
 ) -> CheckResult:
     if samples[0].mode is not OperatingMode.NOMINAL:
         return _SAFE.result(CheckOutcome.FAIL, "The first sample was already SAFE.", (0,))
@@ -165,14 +172,18 @@ def _safe_transition(
             measurement_gap = True
             continue
         if sample.mode is OperatingMode.SAFE:
-            if safe_since_s is None:
-                if threshold_at_s is None and sample.battery_energy_j > SAFE_THRESHOLD_J and not measurement_gap:
-                    return _SAFE.result(
-                        CheckOutcome.FAIL,
-                        f"SAFE began at {sample.t_s} s with energy still above the threshold.",
-                        (sample.t_s,),
-                    )
-                safe_since_s = sample.t_s
+            if safe_since_s is not None:
+                continue
+            if threshold_at_s is None and sample.battery_energy_j > SAFE_THRESHOLD_J and not measurement_gap:
+                # Version 1 cited only SAFE. Include the preceding fresh
+                # NOMINAL reading in new evidence of premature entry.
+                times = (sample.t_s,) if requirements_version == 1 else (sample.t_s - SAMPLE_PERIOD_S, sample.t_s)
+                return _SAFE.result(
+                    CheckOutcome.FAIL,
+                    f"SAFE began at {sample.t_s} s with energy still above the threshold.",
+                    times,
+                )
+            safe_since_s = sample.t_s
             continue
         if safe_since_s is not None:
             return _SAFE.result(
@@ -190,6 +201,10 @@ def _safe_transition(
             )
         if sample.battery_energy_j <= SAFE_THRESHOLD_J:
             threshold_at_s = sample.t_s
+        # A crossing hidden before this fresh NOMINAL reading would have
+        # required SAFE by now. Version 1 kept the gap for the entire run.
+        if requirements_version == 2:
+            measurement_gap = False
 
     if stale_times:
         return _SAFE.result(
@@ -250,14 +265,16 @@ def _payload_shutdown(
 
 
 def evaluate_eps_requirements(
-    samples: tuple[TelemetrySample, ...],
+    samples: tuple[TelemetrySample, ...], *, requirements_version: int = REQUIREMENTS_VERSION,
 ) -> tuple[CheckResult, ...]:
     """Evaluate the four requirements over a complete, ordered EPS telemetry timeline."""
+    if not is_supported_requirements_version(requirements_version):
+        raise ValueError("unsupported requirements_version")
     validate_delivery_times(samples)
     stale_times = tuple(sample.t_s for sample in samples if not sample.is_fresh)
     return (
         _energy_balance(samples, stale_times),
-        _safe_transition(samples, stale_times),
+        _safe_transition(samples, stale_times, requirements_version),
         _telemetry_age(samples),
         _payload_shutdown(samples, stale_times),
     )

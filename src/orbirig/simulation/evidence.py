@@ -17,6 +17,7 @@ from orbirig.simulation.requirements import (
     CheckResult,
     SimulationVerdict,
     evaluate_eps_requirements,
+    is_supported_requirements_version,
     verification_verdict,
 )
 from orbirig.simulation.scenario import (
@@ -93,6 +94,7 @@ class SimulationRun:
     request: SimulationRequest
     samples: tuple[TelemetrySample, ...] = ()
     diagnostic: DiagnosticCode | None = None
+    requirements_version: int = field(default=REQUIREMENTS_VERSION, kw_only=True)
     status: RunStatus = field(init=False)
     checks: tuple[CheckResult, ...] = field(init=False)
     verdict: SimulationVerdict | None = field(init=False)
@@ -108,6 +110,8 @@ class SimulationRun:
             raise SimulationEvidenceError("samples must be a tuple of validated telemetry samples")
         if self.diagnostic is not None and not isinstance(self.diagnostic, DiagnosticCode):
             raise SimulationEvidenceError("unsupported diagnostic code")
+        if not is_supported_requirements_version(self.requirements_version):
+            raise SimulationEvidenceError("unsupported requirements_version")
 
         try:
             identity = UUID(self.run_id)
@@ -119,7 +123,7 @@ class SimulationRun:
         validate_execution_metadata(execution_id=self.run_id, executed_at=self.executed_at)
 
         if self.diagnostic is None:
-            checks = evaluate_eps_requirements(self.samples)
+            checks = evaluate_eps_requirements(self.samples, requirements_version=self.requirements_version)
             object.__setattr__(self, "status", RunStatus.COMPLETED)
             object.__setattr__(self, "checks", checks)
             object.__setattr__(self, "verdict", verification_verdict(checks))
@@ -172,7 +176,7 @@ def _run_document(run: SimulationRun) -> dict[str, object]:
             "model_version": TARGET_MODEL_VERSION,
             "telemetry_schema_version": TELEMETRY_FORMAT_VERSION,
         },
-        "requirements_version": REQUIREMENTS_VERSION,
+        "requirements_version": run.requirements_version,
         "status": run.status.value,
         "verdict": run.verdict.value if run.verdict is not None else None,
         "samples": [asdict(sample) for sample in run.samples],
@@ -186,7 +190,7 @@ def serialize_simulation_run(run: SimulationRun) -> str:
     return json.dumps(_run_document(run), indent=2, allow_nan=False) + "\n"
 
 
-def _reconstruct_run(document: dict[str, object]) -> SimulationRun:
+def _reconstruct_run(document: dict[str, object], requirements_version: int) -> SimulationRun:
     run_id = document["run_id"]
     timestamp = document["executed_at"]
     if type(run_id) is not str or type(timestamp) is not str:
@@ -204,6 +208,7 @@ def _reconstruct_run(document: dict[str, object]) -> SimulationRun:
     if status is RunStatus.COMPLETED:
         return SimulationRun(
             run_id, executed_at, request, samples=parse_samples(document["samples"]),
+            requirements_version=requirements_version,
         )
 
     diagnostic = document["diagnostic"]
@@ -213,7 +218,7 @@ def _reconstruct_run(document: dict[str, object]) -> SimulationRun:
         code = DiagnosticCode(diagnostic.get("code"))
     except ValueError as exc:
         raise SimulationEvidenceError("unsupported diagnostic code") from exc
-    return SimulationRun(run_id, executed_at, request, diagnostic=code)
+    return SimulationRun(run_id, executed_at, request, diagnostic=code, requirements_version=requirements_version)
 
 
 def deserialize_simulation_run(raw: bytes) -> SimulationRun:
@@ -232,16 +237,14 @@ def deserialize_simulation_run(raw: bytes) -> SimulationRun:
         raise SimulationEvidenceError("simulation-run document fields are invalid")
     if document["document_type"] != _DOCUMENT_TYPE:
         raise SimulationEvidenceError("unsupported simulation-run document type")
-    for key, supported in (
-        ("schema_version", RUN_SCHEMA_VERSION),
-        ("requirements_version", REQUIREMENTS_VERSION),
-    ):
-        version = document[key]
-        if type(version) is not int or version != supported:
-            raise SimulationEvidenceError(f"unsupported {key}")
+    if type(document["schema_version"]) is not int or document["schema_version"] != RUN_SCHEMA_VERSION:
+        raise SimulationEvidenceError("unsupported schema_version")
+    version = document["requirements_version"]
+    if not is_supported_requirements_version(version):
+        raise SimulationEvidenceError("unsupported requirements_version")
 
     try:
-        run = _reconstruct_run(document)
+        run = _reconstruct_run(document, version)
     except (SimulationEvidenceError, InvalidExecutionMetadataError, TelemetryValidationError) as exc:
         raise SimulationEvidenceError("simulation-run inputs are invalid") from exc
 

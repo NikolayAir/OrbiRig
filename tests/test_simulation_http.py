@@ -10,6 +10,7 @@ import pytest
 from anyio.to_thread import current_default_thread_limiter
 from fastapi.testclient import TestClient
 from simulation_support import (
+    EPS_V1,
     _emit,
     _eps_samples,
     _install_peer,
@@ -33,6 +34,31 @@ REQUEST = SimulationRequest("eps_eclipse", FaultProfile.NONE)
 HTTP_REQUEST = {"scenario_id": "eps_eclipse", "fault_profile": "none"}
 ENDPOINT = "/api/simulation/eps/run"
 INSPECT_ENDPOINT = "/api/simulation/eps/inspect"
+
+
+def test_http_rechecks_safe_entry_under_the_recorded_version(monkeypatch) -> None:
+    saved = (EPS_V1 / "gap-60s.json").read_bytes()
+    headers = {"Content-Type": "application/json"}
+    with TestClient(app) as client:
+        original = client.post(INSPECT_ENDPOINT, content=saved, headers=headers)
+        assert original.status_code == 200
+        assert original.content == saved
+        assert original.json()["verdict"] == "INCONCLUSIVE"
+
+        telemetry = _telemetry(original.json()["samples"])
+        monkeypatch.setattr(execution, "_collect_eps_output", lambda request: _json_bytes(telemetry))
+        current = client.post(ENDPOINT, json=HTTP_REQUEST)
+        assert current.status_code == 200
+        document = current.json()
+        assert document["requirements_version"] == 2
+        assert document["verdict"] == document["checks"][1]["outcome"] == "FAIL"
+        assert document["checks"][1]["evidence_times_s"] == [120, 180]
+        reopened = client.post(INSPECT_ENDPOINT, content=current.content, headers=headers)
+        assert reopened.status_code == 200
+        assert reopened.content == current.content
+
+        document["requirements_version"] = 1
+        assert client.post(INSPECT_ENDPOINT, json=document).status_code == 422
 
 
 def test_http_keeps_fail_verdict_and_reopens_diagnostic_records(
@@ -285,6 +311,7 @@ def test_http_runs_the_bundled_target_and_reopens_its_evidence(
         )
         with allure_report.step("Compare the verification verdict and telemetry with independent expectations"):
             assert document["status"] == "completed"
+            assert document["requirements_version"] == 2
             assert document["verdict"] == verdict
             assert [item["outcome"] for item in document["checks"]] == list(outcomes)
             assert document["samples"][-1]["battery_energy_j"] == final_energy_j
@@ -304,6 +331,13 @@ def test_http_runs_the_bundled_target_and_reopens_its_evidence(
             restored = client.post(INSPECT_ENDPOINT, content=response.content, headers={"Content-Type": "application/json"})
             assert restored.status_code == 200
             assert restored.content == response.content
+
+            # The bundled profiles have identical results, including the
+            # supporting deliveries, under both versions of the rules.
+            previous = {**document, "requirements_version": 1}
+            legacy = client.post(INSPECT_ENDPOINT, json=previous)
+            assert legacy.status_code == 200
+            assert legacy.json() == previous
 
         with allure_report.step("Check that reopening rejects a changed result"):
             document["checks"][0]["actual"] = "Edited check."

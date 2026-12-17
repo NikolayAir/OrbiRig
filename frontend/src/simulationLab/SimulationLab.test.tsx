@@ -17,7 +17,7 @@ const scenario = {
     nominal_payload_power_w: 12, max_telemetry_age_s: 60,
   },
   target: { id: "orbirig_eps", model_version: 1, telemetry_schema_version: 1 },
-  requirements_version: 1,
+  requirements_version: 2,
 } as const;
 
 const measured = {
@@ -268,7 +268,8 @@ describe("Simulation Lab response handling", () => {
       changes: { checks: [{ ...firstCheck, requirement_id: "PWR-005" }, ...remainingChecks] },
     },
     { problem: "checks in the wrong order", changes: { checks: [...baseline.checks].reverse() } },
-    { problem: "an unsupported requirements version", changes: { requirements_version: 2 } },
+    { problem: "an unsupported requirements version", changes: { requirements_version: 3 } },
+    { problem: "historical requirements for a new run", changes: { requirements_version: 1 } },
     {
       problem: "a PASS verdict with a failed check",
       changes: { checks: [{ ...firstCheck, outcome: "FAIL" }, ...remainingChecks] },
@@ -298,6 +299,13 @@ describe("Simulation Lab response handling", () => {
     run();
     expect(await screen.findByRole("alert")).toHaveTextContent("did not return compatible run evidence");
     expect(screen.queryByRole("link", { name: /^Verification / })).toBeNull();
+  });
+
+  it("rejects an unknown requirements version on inspection", async () => {
+    const saved = { ...baseline, requirements_version: 3 };
+    showLab().mockResolvedValueOnce(response(saved));
+    openSavedRun(JSON.stringify(saved));
+    expect(await screen.findByRole("alert")).toHaveTextContent("did not return compatible run evidence");
   });
 
   it("keeps comparison unavailable with different model versions", async () => {

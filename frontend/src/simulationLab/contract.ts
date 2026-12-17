@@ -1,4 +1,11 @@
 export const EPS_SCENARIO_ID = "eps_eclipse";
+const SUPPORTED_EPS_REQUIREMENTS_VERSIONS = [1, 2] as const;
+type EpsRequirementsVersion = typeof SUPPORTED_EPS_REQUIREMENTS_VERSIONS[number];
+export const EPS_REQUIREMENTS_VERSION = 2 satisfies EpsRequirementsVersion;
+
+export function isSupportedEpsRequirementsVersion(value: unknown): value is EpsRequirementsVersion {
+  return SUPPORTED_EPS_REQUIREMENTS_VERSIONS.some(version => version === value);
+}
 
 export const FAULT_PROFILES = {
   none: { label: "No fault", description: "A passing run becomes the comparison baseline." },
@@ -58,7 +65,7 @@ interface RunMetadata {
   fault_profile: FaultProfile;
   configuration: ScenarioConfiguration;
   target: { id: string; model_version: number; telemetry_schema_version: number };
-  requirements_version: number;
+  requirements_version: EpsRequirementsVersion;
 }
 
 export interface CompletedRun extends RunMetadata {

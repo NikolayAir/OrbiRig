@@ -63,7 +63,7 @@ A run file is a UTF-8 JSON object. Its form and versions are specific to simulat
 | `scenario_id`, `fault_profile` | The configured scenario and fault. |
 | `configuration` | The scenario parameters that the checks applied. Integer timeline fields are `duration_s`, `sample_period_s`, `eclipse_start_s` and `eclipse_end_s`. Energy fields are `battery_capacity_j`, `initial_energy_j` and `safe_threshold_j`. Power fields are `sunlight_solar_power_w`, `nominal_base_load_w`, `safe_base_load_w` and `nominal_payload_power_w`; eclipse generation and SAFE payload consumption are 0 W. `max_telemetry_age_s` is the PWR-003 age limit. |
 | `target` | Object `{"id":"orbirig_eps","model_version":1,"telemetry_schema_version":1}`. |
-| `requirements_version` | Integer `1` for the independent requirements. |
+| `requirements_version` | Integer `2` for new runs. Inspection also supports version `1`. |
 | `status` | `"completed"`, `"collection_error"` or `"invalid_telemetry"`. |
 | `verdict` | `"PASS"`, `"FAIL"` or `"INCONCLUSIVE"` for a completed run. Unsuccessful attempts have `null`. |
 | `samples` | Ordered telemetry samples, or an empty array for an unsuccessful attempt. See the [target protocol](eps-simulator.md#process-interface) for sample fields. |
@@ -86,6 +86,15 @@ Run file versions are independent of the package version. When a released contra
 | `target.telemetry_schema_version` | Changes to the target's telemetry fields, units or their interpretation. |
 
 Reopening compares saved values with the reconstructed document. Stored check titles, descriptions, delivery references and diagnostic messages are part of that comparison. Even a wording edit can make a saved file fail validation. Supporting an older version requires reconstructing the document according to that version's contract.
+
+New runs use requirements version 2. Inspection keeps the version recorded in the file. Version 1 could leave PWR-002 unresolved after a gap even when later readings established premature SAFE entry. A version 1 verdict of `INCONCLUSIVE` can therefore be valid for the saved rules even if version 2 would report `FAIL` for the same observations.
+
+When consecutive readings establish premature entry, version 2 cites both the last NOMINAL reading and the first SAFE reading. Version 1 cited only the SAFE reading when it detected premature entry.
+
+Consider a run that starts above the threshold in NOMINAL. The first SAFE reading is at 180 s with 149,400 J.
+
+- If the 60 s delivery repeats an old measurement and a fresh NOMINAL reading at 120 s shows 147,600 J, a crossing at 60 s would have required SAFE by 120 s. Both fresh readings are above the threshold. Version 2 reports `FAIL` and cites 120 and 180 s.
+- If only the 120 s delivery is stale, the missing measurement could explain SAFE at 180 s. Both versions report `UNAVAILABLE` for PWR-002.
 
 OrbiRig v0.12.0 is the first release with saved EPS run evidence. Early development builds wrote fewer `configuration` fields under schema version `1`. The reader requires the complete configuration above. Run the same bundled fault profile with a released version to produce a file with those fields.
 
