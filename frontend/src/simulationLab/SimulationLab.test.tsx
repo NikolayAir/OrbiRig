@@ -324,7 +324,9 @@ describe("Simulation Lab response handling", () => {
     await screen.findByRole("link", { name: "Verification FAIL" });
     expect(screen.getByLabelText("Displayed run")).toHaveTextContent("Requirements v2");
     expect(screen.queryByRole("checkbox", { name: "Compare with baseline" })).toBeNull();
-    expect(screen.getByText(/This run uses requirements v2 and the baseline uses v1\./)).toBeVisible();
+    const hint = screen.getByText(/This run uses requirements v2 and the baseline uses v1\./);
+    expect(hint).toBeVisible();
+    expect(hint).toHaveTextContent("Then run the Payload stuck on profile again.");
 
     openSavedRun(JSON.stringify(previousFault));
     expect(await screen.findByRole("checkbox", { name: "Compare with baseline" })).toBeChecked();
@@ -338,8 +340,24 @@ describe("Simulation Lab response handling", () => {
     openSavedRun(JSON.stringify(savedFault));
     await screen.findByRole("link", { name: "Verification FAIL" });
     expect(screen.queryByRole("checkbox", { name: "Compare with baseline" })).toBeNull();
-    expect(screen.getByText("To compare, open a passing No fault run checked under requirements v1, then reopen this run."))
+    expect(screen.getByText("To compare, open a passing No fault run checked under requirements v1. Then reopen this file."))
       .toBeVisible();
+  });
+
+  it("explains how to compare the original v2 file after running a baseline", async () => {
+    showLab()
+      .mockResolvedValueOnce(response(faultRun))
+      .mockResolvedValueOnce(response(baseline))
+      .mockResolvedValueOnce(response(faultRun));
+
+    openSavedRun(JSON.stringify(faultRun));
+    const hint = await screen.findByText(/To compare, run with No fault/);
+    expect(hint).toHaveTextContent("Then reopen this file.");
+    run();
+    await screen.findByRole("link", { name: "Verification PASS" });
+    expect(screen.queryByRole("checkbox", { name: "Compare with baseline" })).toBeNull();
+    openSavedRun(JSON.stringify(faultRun));
+    expect(await screen.findByRole("checkbox", { name: "Compare with baseline" })).toBeChecked();
   });
 
   it("keeps comparison unavailable with different model versions", async () => {

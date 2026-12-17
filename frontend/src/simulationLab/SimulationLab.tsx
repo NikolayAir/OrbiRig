@@ -48,16 +48,19 @@ function compatibleRuns(baseline: CompletedRun, run: CompletedRun) {
       && baseline.configuration[key as keyof CompletedRun["configuration"]] === value);
 }
 
-function comparisonUnavailableHint(run: CompletedRun, baseline: CompletedRun | null) {
-  const version = run.requirements_version;
-  if (baseline?.requirements_version === version) {
+function comparisonUnavailableHint(run: DisplayedRun, baseline: Baseline | null) {
+  const version = run.evidence.requirements_version;
+  const baselineVersion = baseline?.evidence.requirements_version;
+  if (baselineVersion === version) {
     return "The passing baseline has a different scenario configuration, target or run format.";
   }
-  const nextStep = version === EPS_REQUIREMENTS_VERSION
-    ? `To compare, run with No fault or open a passing No fault run checked under requirements v${version}.`
-    : `To compare, open a passing No fault run checked under requirements v${version}, then reopen this run.`;
-  if (!baseline) return nextStep;
-  return `This run uses requirements v${version} and the baseline uses v${baseline.requirements_version}. ${nextStep}`;
+  const baselineAction = version === EPS_REQUIREMENTS_VERSION ? "run with No fault or open" : "open";
+  const returnStep = run.source === "saved"
+    ? "Then reopen this file."
+    : `Then run the ${FAULT_PROFILES[run.evidence.fault_profile].label} profile again.`;
+  const steps = `To compare, ${baselineAction} a passing No fault run checked under requirements v${version}. ${returnStep}`;
+  if (!baseline) return steps;
+  return `This run uses requirements v${version} and the baseline uses v${baselineVersion}. ${steps}`;
 }
 
 export function SimulationLab({ active }: { active: boolean }) {
@@ -261,7 +264,7 @@ export function SimulationLab({ active }: { active: boolean }) {
               <Investigation key={run.view} run={completed} source={run.source}
                 baseline={comparable && showBaseline ? baseline : null}
                 baselineHint={faultRun && !comparable
-                  ? comparisonUnavailableHint(completed, baseline?.evidence ?? null)
+                  ? comparisonUnavailableHint(run, baseline)
                   : null}
                 active={active && !loading} />
             </>
