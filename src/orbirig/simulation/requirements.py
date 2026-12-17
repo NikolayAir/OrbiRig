@@ -165,16 +165,20 @@ def _safe_transition(
         return _SAFE.result(CheckOutcome.FAIL, "The first sample was already SAFE.", (0,))
     safe_since_s = None
     threshold_at_s = None
-    measurement_gap = False
+    gap_may_explain_entry = False
 
     for sample in samples:
         if not sample.is_fresh:
-            measurement_gap = True
+            gap_may_explain_entry = True
             continue
         if sample.mode is OperatingMode.SAFE:
             if safe_since_s is not None:
                 continue
-            if threshold_at_s is None and sample.battery_energy_j > SAFE_THRESHOLD_J and not measurement_gap:
+            if (
+                threshold_at_s is None
+                and sample.battery_energy_j > SAFE_THRESHOLD_J
+                and not gap_may_explain_entry
+            ):
                 # Version 1 cited only SAFE. Include the preceding fresh
                 # NOMINAL reading in new evidence of premature entry.
                 times = (sample.t_s,) if requirements_version == 1 else (sample.t_s - SAMPLE_PERIOD_S, sample.t_s)
@@ -201,10 +205,10 @@ def _safe_transition(
             )
         if sample.battery_energy_j <= SAFE_THRESHOLD_J:
             threshold_at_s = sample.t_s
-        # A crossing hidden before this fresh NOMINAL reading would have
-        # required SAFE by now. Version 1 kept the gap for the entire run.
+        # A crossing hidden in an earlier slot would require SAFE by this
+        # fresh NOMINAL slot. Version 1 still considered any earlier gap.
         if requirements_version == 2:
-            measurement_gap = False
+            gap_may_explain_entry = False
 
     if stale_times:
         return _SAFE.result(

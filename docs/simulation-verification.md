@@ -30,7 +30,7 @@ Direct evaluation applies the same delivery-time validation as the telemetry rea
 | Requirement | Evaluation |
 | --- | --- |
 | PWR-001 | Check starting energy of 144,000 J, energy within 0–360,000 J and the clamped balance between consecutive fresh measurements. Check solar generation against the eclipse schedule, base load against mode, and payload power in NOMINAL. |
-| PWR-002 | Start in NOMINAL. Once energy reaches 108,000 J or lower, enter SAFE by the following slot and remain there. A fresh observation can establish a missed deadline, a premature entry or a return to NOMINAL. A threshold reached in the final NOMINAL slot leaves the deadline unobserved. |
+| PWR-002 | Start in NOMINAL. When energy reaches 108,000 J or lower, enter SAFE no later than the next scheduled delivery slot. SAFE must then remain latched. If energy first reaches the threshold in the final NOMINAL slot, the deadline falls outside the observed run. |
 | PWR-003 | Every delivery must have a measurement age of at most 60 s. |
 | PWR-004 | Every fresh SAFE measurement must report 0 W payload consumption. |
 
@@ -89,7 +89,7 @@ Reopening compares saved values with the reconstructed document. Stored check ti
 
 New runs use requirements version 2. Inspection keeps the version recorded in the file. Version 1 could leave PWR-002 unresolved after a gap even when later readings established premature SAFE entry. A version 1 verdict of `INCONCLUSIVE` can therefore be valid for the saved rules even if version 2 would report `FAIL` for the same observations.
 
-When consecutive readings establish premature entry, version 2 cites both the last NOMINAL reading and the first SAFE reading. Version 1 cited only the SAFE reading when it detected premature entry.
+When consecutive fresh readings establish premature entry, version 2 cites the preceding NOMINAL and first SAFE deliveries. Version 1 cited only the SAFE delivery when it detected premature entry.
 
 Consider a run that starts above the threshold in NOMINAL. The first SAFE reading is at 180 s with 149,400 J.
 

@@ -46,24 +46,28 @@ def _reading(time_s: int, slot: str) -> TelemetrySample:
 def test_safe_entry_for_every_six_slot_suffix() -> None:
     possible = _possible_observations()
     prefix = [_reading(t, "N+") for t in range(0, 3300, 60)]
+    suffix_times = range(3300, 3601, 60)
     outcomes = Counter()
     missed_in_v1 = 0
     for slots in product((*FRESH, GAP), repeat=6):
+        gap_times = tuple(t for t, slot in zip(suffix_times, slots, strict=True) if slot == GAP)
         if slots not in possible:
             expected = "FAIL"
-        elif GAP in slots or slots[-1] == "N=":
+        elif gap_times or slots[-1] == "N=":
             expected = "UNAVAILABLE"
         else:
             expected = "PASS"
 
         samples = prefix.copy()
-        for t, slot in zip(range(3300, 3601, 60), slots, strict=True):
+        for t, slot in zip(suffix_times, slots, strict=True):
             samples.append(replace(samples[-1], t_s=t) if slot == GAP else _reading(t, slot))
         timeline = tuple(samples)
         current = evaluate_eps_requirements(timeline)
         original = evaluate_eps_requirements(timeline, requirements_version=1)
         context = f"3300–3600 s in 60 s steps after 55 N+ deliveries: {slots}"
         assert current[1].outcome == expected, context
+        if expected == "UNAVAILABLE":
+            assert current[1].evidence_times_s == (gap_times or (3600,)), context
         assert current[0] == original[0], context
         assert current[2:] == original[2:], context
         outcomes[expected] += 1
