@@ -96,6 +96,8 @@ Consider a run that starts above the threshold in NOMINAL. The first SAFE readin
 - If the 60 s delivery repeats an old measurement and a fresh NOMINAL reading at 120 s shows 147,600 J, a crossing at 60 s would have required SAFE by 120 s. Both fresh readings are above the threshold. Version 2 reports `FAIL` and cites 120 and 180 s.
 - If only the 120 s delivery is stale, the missing measurement could explain SAFE at 180 s. Both versions report `UNAVAILABLE` for PWR-002.
 
+The [original version 1 files](../tests/fixtures/eps-v1/README.md) preserve both examples. To check the entry deadline and latch independently, run `uv run --no-sync python -m pytest -q tests/test_eps_safe_entry.py --durations=1`. The test enumerates 15,625 ways to observe the last six slots after a fresh NOMINAL history above the threshold. It hides subsets of readings from valid histories to determine which observations are consistent with PWR-002. The counts apply to this requirement alone.
+
 OrbiRig v0.12.0 is the first release with saved EPS run evidence. Early development builds wrote fewer `configuration` fields under schema version `1`. The reader requires the complete configuration above. Run the same bundled fault profile with a released version to produce a file with those fields.
 
 ## HTTP
