@@ -21,9 +21,10 @@ interface Metric {
   difference?: { value: bigint; text: string };
 }
 
-function netDirection(netW: bigint) {
-  if (netW > 0n) return "Charging";
-  return netW < 0n ? "Discharging" : "Balanced";
+function powerBalanceLabel(netW: bigint) {
+  // A positive balance can leave stored energy unchanged at full capacity.
+  if (netW > 0n) return "Power surplus";
+  return netW < 0n ? "Power deficit" : "Balanced";
 }
 
 function powerDifference(value: bigint) {
@@ -77,7 +78,7 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
       label: "Net power",
       icon: "lightning",
       value: formatSigned(net, "W"),
-      detail: netDirection(net),
+      detail: powerBalanceLabel(net),
       baseline: base && formatSigned(netPowerW(base), "W"),
       difference: base && powerDifference(net - netPowerW(base)),
     },

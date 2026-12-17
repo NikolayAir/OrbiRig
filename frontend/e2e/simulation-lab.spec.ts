@@ -66,6 +66,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   const summary = lab.locator(".lab-metrics");
   await expect(summary).toContainText("36.7 Wh");
   await expect(summary).toContainText("132,000 J · 36.7% of capacity");
+  await expect(summary.getByText("Power surplus", { exact: true })).toBeVisible();
   await lab.getByText("Scenario parameters").click();
   await expect(lab.getByRole("heading", { name: "Telemetry age at delivery (s)" })).toHaveCount(0);
   await expect(lab.locator(".lab-parameter-list").getByText("60 min", { exact: true })).toBeVisible();
@@ -83,6 +84,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await expect(timings).toHaveValue("2400");
   await expect(summary).toContainText("Base 10 W + payload 12 W");
   await expect(summary).toContainText("Baseline 10 W (payload 0 W) · Δ +12 W");
+  await expect(summary.getByText("Power deficit", { exact: true })).toBeVisible();
   const compare = actions.getByRole("checkbox", { name: "Compare with baseline" });
   const baselineLine = lab.getByRole("img", { name: /Battery energy in Wh/ }).locator('path[data-series="baseline"]');
   await expect(compare).toBeChecked();

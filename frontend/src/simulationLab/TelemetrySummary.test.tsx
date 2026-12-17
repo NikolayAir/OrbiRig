@@ -39,7 +39,7 @@ describe("Telemetry summary", () => {
     expect(metric("Total load").getByText("Baseline 10 W (payload 0 W) · Δ +12 W")).toBeVisible();
     expect(metric("Total load").getByText(/Δ \+12 W/).textContent).toContain("+12\u00a0W");
     expect(metric("Net power").getByText("+38 W")).toBeVisible();
-    expect(metric("Net power").getByText("Charging")).toBeVisible();
+    expect(metric("Net power").getByText("Power surplus")).toBeVisible();
     expect(metric("Net power").getByText("Baseline +50 W · Δ −12 W")).toBeVisible();
     expect(metric("Solar generation").getByText("Baseline 60 W · no difference")).toBeVisible();
     expect(screen.queryByText("Stale", { exact: true })).toBeNull();
@@ -50,12 +50,31 @@ describe("Telemetry summary", () => {
     }
   });
 
-  it("identifies a fresh delivery at the end of the run as the final sample", () => {
+  it.each([
+    { energyJ: 360_000, solarW: 60, energy: "100.0 Wh", power: "+30 W", balance: "Power surplus" },
+    { energyJ: 0, solarW: 0, energy: "0.0 Wh", power: "−30 W", balance: "Power deficit" },
+    { energyJ: 144_000, solarW: 30, energy: "40.0 Wh", power: "0 W", balance: "Balanced" },
+  ])("reports $balance at $energy independently of the stored energy", ({ energyJ, solarW, energy, power, balance }) => {
+    const sample: TelemetrySample = {
+      t_s: 120, sampled_at_s: 120, battery_energy_j: energyJ, solar_power_w: solarW,
+      base_load_w: 18, payload_power_w: 12, mode: "NOMINAL",
+    };
+    render(<TelemetrySummary sample={sample} baselineSample={undefined} configuration={configuration} />);
+
+    expect(metric("Battery energy").getByText(energy, { exact: true })).toBeVisible();
+    expect(metric("Net power").getByText(power, { exact: true })).toBeVisible();
+    expect(metric("Net power").getByText(balance, { exact: true })).toBeVisible();
+  });
+
+  it("reports net power and stored energy at the final sample", () => {
     const time = configuration.duration_s;
-    const last = { ...nominal, t_s: time, sampled_at_s: time };
+    const last = { ...nominal, t_s: time, sampled_at_s: time, battery_energy_j: 132_000 };
     render(<TelemetrySummary sample={last} baselineSample={undefined} configuration={configuration} />);
 
     expect(screen.getByText("Measured and delivered at 60:00. Final sample of this run.")).toBeVisible();
+    expect(metric("Battery energy").getByText("36.7 Wh", { exact: true })).toBeVisible();
+    expect(metric("Net power").getByText("+50 W", { exact: true })).toBeVisible();
+    expect(metric("Net power").getByText("Power surplus", { exact: true })).toBeVisible();
   });
 
   it.each([
