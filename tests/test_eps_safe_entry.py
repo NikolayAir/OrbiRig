@@ -1,4 +1,4 @@
-"""Exhaust the final six delivery slots of PWR-002 independently of the target."""
+"""Check the initial mode and exhaust the final six slots of PWR-002."""
 
 from collections import Counter
 from dataclasses import replace
@@ -43,6 +43,15 @@ def _reading(time_s: int, slot: str) -> TelemetrySample:
     )
 
 
+def test_safe_at_the_threshold_still_violates_the_initial_mode() -> None:
+    # SAFE at the threshold is legal later in the run, but never at 0 s.
+    samples = tuple(_reading(t, "S=") for t in range(0, 3601, 60))
+    for version in (1, 2):
+        check = evaluate_eps_requirements(samples, requirements_version=version)[1]
+        assert check.outcome == "FAIL", version
+        assert check.evidence_times_s == (0,), version
+
+
 def test_safe_entry_for_every_six_slot_suffix() -> None:
     possible = _possible_observations()
     prefix = [_reading(t, "N+") for t in range(0, 3300, 60)]
@@ -66,7 +75,19 @@ def test_safe_entry_for_every_six_slot_suffix() -> None:
         original = evaluate_eps_requirements(timeline, requirements_version=1)
         context = f"3300–3600 s in 60 s steps after 55 N+ deliveries: {slots}"
         assert current[1].outcome == expected, context
-        if expected == "UNAVAILABLE":
+        if expected == "FAIL":
+            # Hide uncited readings. The cited pair must still rule out
+            # every legal history, even across consecutive stale slots.
+            times = current[1].evidence_times_s
+            assert len(times) == 2, (context, times)
+            cited = tuple(
+                slot if t in times else GAP for t, slot in zip(suffix_times, slots, strict=True)
+            )
+            assert cited not in possible, (context, times)
+            # Masking the suffix cannot hide the preceding NOMINAL at 3240 s.
+            if slots[0] == "S+":
+                assert times == (3240, 3300), context
+        elif expected == "UNAVAILABLE":
             assert current[1].evidence_times_s == (gap_times or (3600,)), context
         assert current[0] == original[0], context
         assert current[2:] == original[2:], context
