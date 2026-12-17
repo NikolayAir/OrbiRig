@@ -66,6 +66,45 @@ describe("Telemetry chart gaps", () => {
     expect(Number(dot?.getAttribute("cx"))).toBeCloseTo(440);
   });
 
+  it("shows isolated energy readings for each series, including at the timeline ends", () => {
+    const readings = samples.slice(0, 9);
+    const withGaps = (gaps: number[], time: number, energy: number) => readings.map(sample => ({
+      ...sample,
+      sampled_at_s: gaps.includes(sample.t_s) ? sample.t_s - 60 : sample.t_s,
+      battery_energy_j: sample.t_s === time ? energy : sample.battery_energy_j,
+    }));
+    const current = withGaps([60, 180, 420], 120, 142_200);
+    const baseline = withGaps([120, 240], 180, 72_000);
+    const energyChart = (selectedTime: number) => (
+      <TelemetryChart {...chartProps} configuration={{ ...chartProps.configuration, duration_s: 480,
+        eclipse_start_s: 60, eclipse_end_s: 360 }} heldTimes={[60, 180, 420]} modeTimes={[]}
+        title="Battery energy" unit="Wh" description="Test." minimumCeiling={50} selectedTime={selectedTime}
+        series={[
+          { kind: "line", label: "Baseline", tone: "baseline", samples: baseline,
+            value: sample => sample.battery_energy_j / 3600 },
+          { kind: "line", label: "Selected run", tone: "current", samples: current,
+            value: sample => sample.battery_energy_j / 3600 },
+        ]} />
+    );
+    const { rerender } = render(energyChart(240));
+    const plot = screen.getByRole("img", { name: /Battery energy/ });
+    const points = (tone: string) => Array.from(plot.querySelectorAll(`.lab-isolated-dot[data-series="${tone}"]`),
+      dot => [Number(dot.getAttribute("cx")), Number(dot.getAttribute("cy"))]);
+
+    expect(points("current")).toEqual([[0, 60], [150, 31.5], [600, 60]]);
+    expect(points("baseline")).toEqual([[225, 90]]);
+    // The energy path cannot bridge from the isolated reading to a later fresh segment.
+    const incidentLine = plot.querySelector('path[data-series="current"]')?.getAttribute("d");
+    expect(incidentLine?.trim()).toMatch(/M 150 31\.5 M 300 60 L 375 60 L 450 60 M 600 60$/);
+
+    rerender(energyChart(120));
+    expect(points("current")).toEqual([[0, 60], [600, 60]]);
+    const selected = plot.querySelectorAll('circle[data-series="current"][cx="150"]');
+    expect(selected).toHaveLength(1);
+    expect(selected[0]).toHaveClass("lab-sample-dot");
+    expect(points("baseline")).toEqual([[225, 90]]);
+  });
+
   it("plots the last fresh power through its interval before leaving a gap", () => {
     render(
       <TelemetryChart {...chartProps} title="Power" unit="W" description="Test." minimumCeiling={60}

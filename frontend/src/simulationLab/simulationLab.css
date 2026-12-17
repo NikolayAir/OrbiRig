@@ -829,6 +829,7 @@ input.lab-scrubber[type="range"]:focus {
 .lab-reference-line,
 .lab-cursor-line,
 .lab-series-line,
+.lab-isolated-dot,
 .lab-sample-dot {
   vector-effect: non-scaling-stroke;
 }
@@ -860,6 +861,7 @@ input.lab-scrubber[type="range"]:focus {
   stroke-width: 2.4;
 }
 
+.lab-isolated-dot,
 .lab-sample-dot {
   fill: var(--series-colour, var(--accent));
   stroke: var(--surface);
@@ -1486,6 +1488,7 @@ input.lab-scrubber[type="range"]:focus {
     stroke: GrayText;
   }
 
+  .lab-isolated-dot,
   .lab-sample-dot,
   .lab-evidence-band,
   .lab-eclipse-band,

@@ -16,6 +16,26 @@ async function openLab(page: Page) {
   return page.getByRole("region", { name: "Simulation Lab" });
 }
 
+function withDelayedDeliveries(evidence: Buffer, measurements: Record<number, number>) {
+  // Keep the measurements from the original run and let Python recompute the checks for their new delivery times.
+  return execFileSync("python", ["-c", `
+from dataclasses import replace
+from json import load
+from sys import stdin, stdout
+from orbirig.simulation.evidence import deserialize_simulation_run, serialize_simulation_run
+
+case = load(stdin)
+original = deserialize_simulation_run(case["evidence"].encode("utf-8"))
+by_time = {sample.t_s: sample for sample in original.samples}
+samples = tuple(
+    replace(by_time[case["measurements"][str(sample.t_s)]], t_s=sample.t_s)
+    if str(sample.t_s) in case["measurements"] else sample
+    for sample in original.samples
+)
+stdout.buffer.write(serialize_simulation_run(replace(original, samples=samples)).encode("utf-8"))
+`], { cwd: "../src", input: JSON.stringify({ evidence: evidence.toString("utf8"), measurements }) });
+}
+
 test("follows supporting readings, compares fault runs and reopens exported evidence", async ({ page }) => {
   const lab = await openLab(page);
   const timings = lab.getByRole("slider", { name: "Simulation time" });
@@ -450,6 +470,37 @@ test("replays recorded EPS measurements on the simulation timeline", async ({ pa
   await expect(timings).not.toHaveValue("3600");
   await expect(timings).not.toHaveValue("0");
   await lab.getByRole("button", { name: "Pause replay" }).click();
+});
+
+test("plots an isolated fresh energy reading before it is selected", async ({ page }) => {
+  const lab = await openLab(page);
+  await lab.getByRole("button", { name: "Run simulation" }).click();
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  const original = await page.request.post(RUN_PATH, {
+    data: { scenario_id: "eps_eclipse", fault_profile: "payload_stuck_on" },
+  });
+  await expect(original).toBeOK();
+  const evidence = withDelayedDeliveries(await original.body(), { 1200: 1140, 1320: 1260 });
+  await lab.getByLabel("Run evidence file", { exact: true }).setInputFiles({
+    name: "isolated-reading.json", mimeType: "application/json", buffer: evidence,
+  });
+  await expect(lab.getByRole("heading", { name: "Reopened run" })).toBeVisible();
+  await expect(lab.getByRole("checkbox", { name: "Compare with baseline" })).toBeChecked();
+  const slider = lab.getByRole("slider", { name: "Simulation time" });
+  await expect(slider).toHaveValue("3600");
+  const plot = lab.getByRole("img", { name: /Battery energy in Wh/ });
+  const isolated = plot.locator('.lab-isolated-dot[data-series="current"]');
+  await expect(isolated).toHaveCount(1);
+  await expect(isolated).toBeVisible();
+  await expect(isolated).toHaveAttribute("cx", "210");
+  await expect(isolated).toHaveAttribute("cy", "31.5");
+  await expect(plot.locator('path[data-series="baseline"]')).toBeVisible();
+
+  await isolated.click();
+  await expect(slider).toHaveValue("1260");
+  await expect(lab.getByLabel("Telemetry measured at 21:00")).toContainText("39.5 Wh");
+  await expect(isolated).toHaveCount(0);
+  await expect(plot.locator('circle[data-series="current"][cx="210"]')).toHaveCount(1);
 });
 
 test("keeps requirement names and statuses readable with enlarged text", async ({ page }) => {

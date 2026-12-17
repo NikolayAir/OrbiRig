@@ -37,7 +37,7 @@ const WIDTH = 600;
 const HEIGHT = 150;
 
 function yTicks(series: ChartProps["series"], minimumCeiling: number) {
-  // Age bars include deliveries that repeat an earlier measurement.
+  // Age bars include stale deliveries.
   const values = series.flatMap(trace => trace.samples.filter(sample => trace.kind === "bars" || isFresh(sample))
     .map(trace.value));
   const low = Math.min(0, ...values);
@@ -81,7 +81,7 @@ function linePath(series: LineSeries, x: (time: number) => number, y: (value: nu
     if (isFresh(sample)) {
       path += `${previousWasFresh ? "L" : "M"} ${x(sample.t_s)} ${y(series.value(sample))} `;
     }
-    // Do not connect an energy curve across a repeated measurement.
+    // Do not connect an energy curve across a stale delivery.
     previousWasFresh = isFresh(sample);
   }
   return path;
@@ -214,6 +214,15 @@ export function TelemetryChart({
             <path key={line.tone} className="lab-series-line" data-series={line.tone}
               fill="none" d={linePath(line, x, y)} />
           ))}
+          {/* A move-only subpath has no visible stroke. Give each isolated reading its own mark. */}
+          {lines.filter(line => !line.stepped).flatMap(line =>
+            freshSegments(line.samples).filter(segment => segment.length === 1).map(([{ sample }]) => (
+              sample.t_s !== selectedTime && (
+                <circle key={`${line.tone}-${sample.t_s}`} data-series={line.tone} className="lab-isolated-dot"
+                  cx={x(sample.t_s)} cy={y(line.value(sample))} r={3} />
+              )
+            ))
+          )}
           <line className="lab-cursor-line"
             x1={x(selectedTime)} x2={x(selectedTime)} y1={0} y2={HEIGHT} />
           {lines.map(line => {
