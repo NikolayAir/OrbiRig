@@ -241,10 +241,13 @@ stdout.buffer.write(serialize_simulation_run(run).encode("utf-8"))
   const identity = lab.getByLabel("Displayed run");
   const slider = lab.getByRole("slider", { name: "Simulation time" });
   const evidence = lab.getByRole("group", { name: "PWR-002 evidence" });
+  const legacyNotice = "PWR-002 is unresolved. Requirements v1 could miss premature SAFE entry after a telemetry gap.";
   await file.setInputFiles({ name: "original.json", mimeType: "application/json", buffer: original });
   await expect(identity).toContainText("Requirements v1");
-  await expect(lab.getByRole("link", { name: "Verification INCONCLUSIVE" })).toBeVisible();
-  await expect(lab.getByText(/those rules could miss an early SAFE entry/)).toBeVisible();
+  const legacyVerdict = lab.getByRole("link", { name: "Verification INCONCLUSIVE" });
+  await expect(legacyVerdict).toBeVisible();
+  await expect(legacyVerdict).toHaveAccessibleDescription(legacyNotice);
+  await expect(lab.getByText(legacyNotice, { exact: true })).toBeVisible();
   await lab.getByRole("button", { name: /PWR-002.*UNAVAILABLE/ }).click();
   await expect(slider).toHaveValue("60");
   await expect(evidence.getByRole("button")).toHaveText(["Go to 01:00 (60 s)"]);
@@ -255,8 +258,10 @@ stdout.buffer.write(serialize_simulation_run(run).encode("utf-8"))
 
   await file.setInputFiles({ name: "current.json", mimeType: "application/json", buffer: current });
   await expect(identity).toContainText("Requirements v2");
-  await expect(lab.getByRole("link", { name: "Verification FAIL" })).toBeVisible();
-  await expect(lab.getByText(/those rules could miss an early SAFE entry/)).toHaveCount(0);
+  const currentVerdict = lab.getByRole("link", { name: "Verification FAIL" });
+  await expect(currentVerdict).toBeVisible();
+  await expect(currentVerdict).toHaveAccessibleDescription("");
+  await expect(lab.getByText(legacyNotice, { exact: true })).toHaveCount(0);
   await lab.getByRole("button", { name: /PWR-002.*FAIL/ }).click();
   await expect(slider).toHaveValue("120");
   await expect(evidence.getByRole("button")).toHaveText(["Go to 02:00 (120 s)", "Go to 03:00 (180 s)"]);
