@@ -1,3 +1,6 @@
 # The checksum covers the exact bytes installed with the Mars Express excerpt.
 src/orbirig/mars_express/data/mars-express-2009-04-15.json text eol=lf
 src/orbirig/mars_express/data/mars-express-2009-04-15.json.sha256 text eol=lf
+
+# Replay tests compare the original EPS writer's bytes on every platform.
+tests/fixtures/eps-v1/*.json text eol=lf

@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
-from simulation_support import _eps_samples, _json_bytes, _stale, _telemetry
+from simulation_support import EPS_V1, _eps_samples, _json_bytes, _stale, _telemetry
 
 from orbirig.simulation.evidence import (
     DiagnosticCode,
@@ -373,6 +373,17 @@ def test_simulation_request_rejects_invalid_documents(document: object) -> None:
 def test_simulation_request_constructor_requires_a_typed_fault_profile() -> None:
     with pytest.raises(TypeError, match="fault_profile must be a FaultProfile"):
         SimulationRequest("eps_eclipse", cast(FaultProfile, "none"))
+
+
+@pytest.mark.parametrize("gap_s", [60, 120])
+def test_original_safe_entry_evidence_reopens_byte_for_byte(gap_s: int) -> None:
+    raw = (EPS_V1 / f"gap-{gap_s}s.json").read_bytes()
+    run = deserialize_simulation_run(raw)
+
+    assert run.verdict == "INCONCLUSIVE"
+    assert run.checks[1].outcome == "UNAVAILABLE"
+    assert run.checks[1].evidence_times_s == (gap_s,)
+    assert serialize_simulation_run(run).encode("utf-8") == raw
 
 
 def test_canonical_run_roundtrip_recomputes_results_independently_of_fault() -> None:

@@ -205,6 +205,7 @@ def check_sdist(path: Path, project: dict) -> None:
         "tests/test_mars_express_dataset.py", "tests/test_prepare_mars_express.py",
         "tests/fixtures/subprocess_observation_peer.py",
         "tests/fixtures/simulation-run-v1-results.json",
+        "tests/fixtures/eps-v1/gap-60s.json", "tests/fixtures/eps-v1/gap-120s.json",
         "tests/simulation_support.py",
         "examples/stateful_target.py",
         "examples/dotnet_stateful_target/Program.cs",

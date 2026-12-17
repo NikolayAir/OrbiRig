@@ -5,6 +5,8 @@ from pathlib import Path
 
 from orbirig.simulation import execution
 
+EPS_V1 = Path(__file__).with_name("fixtures") / "eps-v1"
+
 
 def _eps_samples(*, stuck_payload: bool = False) -> list[dict[str, object]]:
     """Construct a measured trace directly from the four slopes and boundary energies."""
