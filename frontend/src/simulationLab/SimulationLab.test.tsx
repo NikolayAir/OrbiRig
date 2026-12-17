@@ -162,6 +162,27 @@ describe("Simulation Lab response handling", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps a diagnostic attempt available when the browser rejects a file", async () => {
+    const fetchMock = showLab().mockResolvedValueOnce(response({
+      ...scenario, fault_profile: "none", status: "collection_error", verdict: null,
+      samples: [], checks: [],
+      diagnostic: { code: "target_timed_out", message: "The target exceeded its deadline." },
+    }, 502));
+
+    run();
+    const attempt = within(await screen.findByRole("region", { name: "Run attempt" }));
+    const open = screen.getByRole("button", { name: "Open evidence" });
+    open.focus();
+    openSavedRun(" ".repeat(128 * 1024 + 1));
+
+    expect(open).toHaveAccessibleDescription(/exceeds 128 KiB.*Showing the previous attempt\./);
+    expect(open).toHaveFocus();
+    expect(attempt.getByRole("alert")).toHaveTextContent("The target exceeded its deadline.");
+    expect(attempt.getByText("No verification result")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Export evidence" })).toBeEnabled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("shows a verdict with the four requirement checks", async () => {
     showLab().mockResolvedValueOnce(response(baseline));
 

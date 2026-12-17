@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "./App";
@@ -106,12 +106,16 @@ describe("Open JSON file", () => {
     fireEvent.change(evidenceInput(), { target: { value: observationEvidenceDocument } });
     fireEvent.click(submitButton());
     const result = await screen.findByRole("region", { name: "Observation details" });
+    const status = screen.getByRole("status");
+    await waitFor(() => expect(status).toHaveTextContent("Inspection completed."));
     const reader = vi.spyOn(FileReader.prototype, "readAsArrayBuffer");
 
     selectFile(new File([new Uint8Array(4 * 1024 * 1024 + 1)], "oversized.json"));
 
     expect(screen.getByRole("alert")).toHaveTextContent("The JSON file exceeds 4 MiB");
     expect(screen.getByRole("button", { name: "Open JSON file" })).toHaveAccessibleDescription(/exceeds 4 MiB/);
+    expect(status).toBeEmptyDOMElement();
+    expect(screen.getByRole("alert")).toHaveTextContent("The editor kept its previous contents.");
     expect(reader).not.toHaveBeenCalled();
     expect(evidenceInput()).toHaveValue(observationEvidenceDocument);
     expect(result).toBeInTheDocument();
@@ -208,6 +212,8 @@ describe("Open JSON file for verification", () => {
     submitVerification({ evidence: observationEvidenceDocument });
     const result = await screen.findByRole("region", { name: "Verified execution" });
     const button = screen.getByRole("button", { name: "Open JSON file" });
+    const status = screen.getByRole("status");
+    await waitFor(() => expect(status).toHaveTextContent("Verification completed. Outcome: PASS."));
 
     if (action === "cancel") {
       fireEvent.change(screen.getByLabelText("Evidence file", { selector: "input" }), { target: { files: [] } });
@@ -227,6 +233,10 @@ describe("Open JSON file for verification", () => {
       expect(button).toHaveAccessibleDescription(/UTF-8 without a BOM/);
     }
 
+    if (action !== "cancel") {
+      expect(status).toBeEmptyDOMElement();
+      expect(screen.getByRole("alert")).toHaveTextContent("The editor kept its previous contents.");
+    }
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.queryByText(FILE_OPENED)).not.toBeInTheDocument();
     expect(observationInput()).toHaveValue(observationEvidenceDocument);

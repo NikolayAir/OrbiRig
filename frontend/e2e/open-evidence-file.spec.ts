@@ -154,6 +154,119 @@ for (const [workflow, field] of [
   ["Inspect evidence", "Evidence JSON"],
   ["Verify observation", "Observation evidence JSON"],
 ] as const) {
+  test(`distinguishes a rejected file from form inputs and results in ${workflow}`, async ({ page }) => {
+    const inspecting = workflow === "Inspect evidence";
+    const endpoint = inspecting ? "/api/inspect/verified-execution" : "/api/verify/observation";
+    const original = inspecting
+      ? readFileSync(new URL("../../docs/examples/verified-execution.json", import.meta.url))
+      : fixture("accepted.json");
+    let requests = 0;
+    page.on("request", request => { if (new URL(request.url()).pathname === endpoint) requests += 1; });
+
+    await page.setViewportSize({ width: 393, height: 640 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    if (inspecting) {
+      await page.getByRole("button", { name: "Show Inspect evidence", exact: true }).click();
+      await page.getByLabel("Verified execution", { exact: true }).check();
+    } else {
+      await page.getByLabel("Execution ID", { exact: true }).fill("retained-file-check");
+      await page.getByLabel("Execution time (UTC)", { exact: true }).fill("2026-12-17T17:00:00Z");
+      await page.getByLabel("Scenario", { exact: true }).selectOption("nominal_to_safe_mode");
+    }
+
+    const input = page.getByLabel(field, { exact: true });
+    const open = page.getByRole("button", { name: "Open JSON file", exact: true });
+    const submit = page.getByRole("button", { name: workflow, exact: true });
+    const result = page.getByRole("region", { name: "Verified execution", exact: true });
+    const status = page.getByRole("status");
+    const alert = page.getByRole("alert");
+    const context = "Any result or request error shown is for the current form inputs.";
+    const choose = (buffer: Buffer) => chooseFile(page, buffer, async button => {
+      await button.scrollIntoViewIfNeeded();
+      await button.press("Enter");
+    });
+
+    async function check() {
+      const reply = page.waitForResponse("**" + endpoint);
+      await submit.click();
+      return reply;
+    }
+
+    await choose(original);
+    await expect(input).toHaveValue(original.toString("utf8"));
+    expect(requests).toBe(0);
+    const first = await check();
+    expect(first.status()).toBe(200);
+    await expect(result.getByText("Verification outcome: PASS")).toBeVisible();
+    await expect(status).toContainText("PASS");
+
+    // An empty selection models closing the chooser without replacing the input.
+    const emptySelection = page.waitForEvent("filechooser");
+    await open.scrollIntoViewIfNeeded();
+    await open.press("Enter");
+    await (await emptySelection).setFiles([]);
+    await expect(alert).toHaveCount(0);
+    await expect(input).toHaveValue(original.toString("utf8"));
+    await expect(result.getByText("Verification outcome: PASS")).toBeVisible();
+
+    await choose(Buffer.alloc(4 * 1024 * 1024 + 1, 32));
+    await expect(alert).toContainText("exceeds 4 MiB");
+    await expect(status).toBeEmpty();
+    await expect(open).toBeFocused();
+    await expect(open).toBeInViewport({ ratio: 1 });
+    await expect(input).toHaveValue(original.toString("utf8"));
+    await expect(result.getByText("Verification outcome: PASS")).toBeVisible();
+    expect(requests).toBe(1);
+
+    const downloaded = page.waitForEvent("download");
+    await result.getByRole("button", { name: inspecting ? "Download evidence JSON" : "Download result JSON" }).press("Enter");
+    const expected = inspecting ? original : Buffer.from((await first.json()).verified_execution_evidence);
+    expect(readFileSync(await (await downloaded).path())).toEqual(expected);
+
+    if (inspecting) {
+      await page.getByLabel("Observation", { exact: true }).check();
+    } else {
+      await page.getByLabel("Execution ID", { exact: true }).fill("updated-file-check");
+    }
+    await expect(status).toContainText("Inputs changed.");
+    await expect(alert).toContainText("The editor kept its previous contents.");
+    await expect(alert).toContainText(context);
+    await expect(input).toHaveValue(original.toString("utf8"));
+    await expect(result).toHaveCount(0);
+    expect(requests).toBe(1);
+    if (inspecting) await page.getByLabel("Verified execution", { exact: true }).check();
+
+    await choose(Buffer.from("{}"));
+    await expect(input).toHaveValue("{}");
+    await expect(alert).toHaveCount(0);
+    expect(requests).toBe(1);
+    expect((await check()).status()).toBe(422);
+    const requestError = alert.filter({ hasText: inspecting ? "Invalid evidence" : "Input error" });
+    await expect(requestError).toBeVisible();
+
+    await choose(Buffer.from([0xc3, 0x28]));
+    const fileError = alert.filter({ hasText: "not valid UTF-8" });
+    await expect(fileError).toContainText(context);
+    await expect(requestError).toBeVisible();
+    await expect(result).toHaveCount(0);
+    await expect(input).toHaveValue("{}");
+    await expect(open).toBeFocused();
+    expect(requests).toBe(2);
+
+    const failing = inspecting ? fixture("failed-execution.json") : Buffer.from(JSON.stringify({
+      ...JSON.parse(original.toString("utf8")), telemetry: { operating_mode: "NOMINAL" },
+    }));
+    await choose(failing);
+    await expect(input).toHaveValue(failing.toString("utf8"));
+    await expect(alert).toHaveCount(0);
+    expect(requests).toBe(2);
+    expect((await check()).status()).toBe(200);
+    await expect(result.getByText("Verification outcome: FAIL")).toBeVisible();
+    await expect(status).toContainText("FAIL");
+    expect(requests).toBe(3);
+  });
+
   test(`the same file can be chosen again after cancelling replacement with Escape in ${workflow}`, async ({ page, browserName }) => {
     await page.setViewportSize({ width: 320, height: 800 });
     await page.goto("/");

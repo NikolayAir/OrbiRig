@@ -47,9 +47,11 @@ export function MarsInvestigation({ active }: { active: boolean }) {
   const picker = useEvidenceFilePicker(
     () => false,
     start,
-    { limit: INVESTIGATION_FILE_LIMIT, active, onReadStart: () => { setState({ kind: "idle", current }); } },
+    { limit: INVESTIGATION_FILE_LIMIT, active },
   );
   const reading = picker.state.kind === "reading";
+  // Even an oversized file takes over feedback before any read or request begins.
+  const showRequestFeedback = !reading && picker.state.kind !== "error";
   const reveal = useRef<"open" | "reload" | "file" | null>(null);
 
   const previousResultHadFocus = useRef(false);
@@ -146,7 +148,8 @@ export function MarsInvestigation({ active }: { active: boolean }) {
             }}>{current && !current.fromFile ? "Reload recorded case" : "Open recorded case"}</button>
           <div className="mars-json-actions" role="group" aria-label="Investigation JSON">
             <EvidenceFilePicker picker={picker} fieldLabel="Investigation evidence" disabled={busy} keepFocusWhileDisabled
-              openLabel="Open JSON" fileLabel="Investigation file" openedMessage="" />
+              openLabel="Open JSON" fileLabel="Investigation file" openedMessage=""
+              rejectionContext={`The file was not sent for checking.${current ? " Showing the previous investigation." : ""}`} />
             {current && <button type="button" className="secondary-action" onClick={download}>
               <OutlineIcon name="download" /> <span>Download JSON</span></button>}
           </div>
@@ -155,14 +158,16 @@ export function MarsInvestigation({ active }: { active: boolean }) {
           }}>Cancel request</button>}
         </div>
         <div role="status" aria-label="Investigation status" aria-atomic="true">
-          {state.kind === "pending" && <p className="mars-note">{state.fromFile ? "Checking investigation evidence…" : "Opening recorded case…"}</p>}
-          {state.kind === "ready" && (state.current.fromFile
+          {showRequestFeedback && state.kind === "pending" && (
+            <p className="mars-note">{state.fromFile ? "Checking investigation evidence…" : "Opening recorded case…"}</p>
+          )}
+          {showRequestFeedback && state.kind === "ready" && (state.current.fromFile
             ? <p className="mars-note">Investigation evidence rechecked.</p>
             : <span className="visually-hidden">Recorded case opened.</span>)}
-          {state.kind === "cancelled" && <p className="mars-note">{current
+          {showRequestFeedback && state.kind === "cancelled" && <p className="mars-note">{current
             ? "Opening cancelled. The previous investigation is still available." : "Opening cancelled."}</p>}
         </div>
-        {state.kind === "error" && <p role="alert" className="mars-error">{state.message}</p>}
+        {showRequestFeedback && state.kind === "error" && <p role="alert" className="mars-error">{state.message}</p>}
         {downloadFailed && <p role="alert" className="mars-error">The investigation could not be downloaded. Try again.</p>}
       </>}
       {current && <InvestigationResult key={current.document.snapshot_sha256} ref={resultFocusRef} document={current.document}

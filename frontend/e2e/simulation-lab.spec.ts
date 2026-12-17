@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { visibleTextContrast } from "./contrast-support";
+import { holdNextFileRead } from "./file-read-support";
 import { wordsSplitAcrossLines } from "./text-layout-support";
 
 const RUN_PATH = "/api/simulation/eps/run";
@@ -179,6 +180,81 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   );
   await expect(lab.getByRole("link", { name: "Verification FAIL" })).toBeVisible();
   expect(executions).toBe(3);
+});
+
+test("replaces old run feedback when the browser rejects a file", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 640 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const lab = await openLab(page);
+  const status = lab.getByRole("status");
+  const open = lab.getByRole("button", { name: "Open evidence", exact: true });
+  const alert = lab.getByRole("alert");
+  let inspections = 0;
+  page.on("request", request => { if (request.url().endsWith(OPEN_PATH)) inspections += 1; });
+
+  async function choose(buffer: Buffer) {
+    await open.scrollIntoViewIfNeeded();
+    const chooser = page.waitForEvent("filechooser");
+    await open.press("Enter");
+    await (await chooser).setFiles({ name: "run.json", mimeType: "application/json", buffer });
+  }
+
+  const run = page.waitForResponse("**" + RUN_PATH);
+  await lab.getByRole("button", { name: "Run simulation" }).click();
+  const original = await (await run).body();
+  await expect(status).toHaveText("Simulation completed. Verification PASS.");
+
+  await choose(Buffer.alloc(128 * 1024 + 1, 32));
+  await expect(alert).toContainText("exceeds 128 KiB");
+  await expect(status).toBeEmpty();
+  await expect(alert).toContainText("Showing the previous run.");
+  await expect(open).toBeFocused();
+  await expect(open).toBeInViewport({ ratio: 1 });
+  expect(inspections).toBe(0);
+
+  const reading = lab.getByRole("button", { name: "Opening file…", exact: true });
+  const finishFirstRead = await holdNextFileRead(page);
+  await choose(Buffer.from("{}"));
+  await expect(reading).toBeFocused();
+  expect(inspections).toBe(0);
+  await finishFirstRead();
+  await expect(alert).toContainText("The server could not validate this run evidence.");
+
+  const finishRetryRead = await holdNextFileRead(page);
+  await choose(Buffer.from([0xc3, 0x28]));
+  await expect(reading).toBeFocused();
+  await expect(alert).toHaveCount(0);
+  await expect(status).toBeEmpty();
+  const exportButton = lab.getByRole("button", { name: "Export evidence" });
+  await exportButton.focus();
+  await expect(exportButton).toBeInViewport({ ratio: 1 });
+  const scrollY = await page.evaluate(() => window.scrollY);
+
+  await finishRetryRead();
+  await expect(alert.filter({ hasText: "not valid UTF-8" })).toBeVisible();
+  await expect(alert).toHaveCount(1);
+  await expect(alert).toContainText("The file was not sent for checking.");
+  await expect(status).toBeEmpty();
+  await expect(exportButton).toBeFocused();
+  await expect(exportButton).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  expect(inspections).toBe(1);
+
+  const downloaded = page.waitForEvent("download");
+  await exportButton.press("Enter");
+  expect(await readFile(await (await downloaded).path())).toEqual(original);
+
+  const faultRun = await page.request.post(RUN_PATH, {
+    data: { scenario_id: "eps_eclipse", fault_profile: "payload_stuck_on" },
+  });
+  await expect(faultRun).toBeOK();
+  await choose(await faultRun.body());
+  await expect(status).toHaveText("Run evidence checked. Verification FAIL.");
+  await expect(alert).toHaveCount(0);
+  await expect(lab.getByRole("heading", { name: "Reopened run" })).toBeFocused();
+  await expect(lab.getByLabel("Displayed run")).toContainText("Payload stuck on");
+  expect(inspections).toBe(2);
 });
 
 test("keeps the evidence buttons together when comparison needs its own row", async ({ page }) => {

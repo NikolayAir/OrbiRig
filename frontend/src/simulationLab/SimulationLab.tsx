@@ -88,12 +88,18 @@ export function SimulationLab({ active }: { active: boolean }) {
     text => start("saved", signal => inspectEpsRun(text, signal)),
     { limit: RUN_FILE_LIMIT, active, onReadStart: () => { pendingScroll.current = true; } },
   );
-  const controlsLocked = loading || picker.state.kind === "reading";
+  const readingFile = picker.state.kind === "reading";
+  const fileRejected = picker.state.kind === "error";
+  const showRequestFeedback = !readingFile && !fileRejected;
+  const controlsLocked = loading || readingFile;
   // Prevent a second operation immediately. Progress feedback can wait.
   const busy = useDelayedFlag(controlsLocked, BUSY_INDICATOR_DELAY_MS);
   const slowRequest = loading && busy;
+  const showingPrevious = showRequestFeedback && (slowRequest || state.kind === "error" || state.kind === "cancelled");
   const displayed = run?.evidence;
   const completed = displayed?.status === "completed" ? displayed : null;
+  const fileRejectionContext = "The file was not sent for checking."
+    + (run ? ` Showing the previous ${completed ? "run" : "attempt"}.` : "");
   const faultRun = completed !== null && completed.fault_profile !== "none";
   const comparable = faultRun && baseline !== null && compatibleRuns(baseline.evidence, completed);
   const pendingProfile = run !== null && profile !== run.evidence.fault_profile && profile !== run.selectedProfile;
@@ -102,13 +108,15 @@ export function SimulationLab({ active }: { active: boolean }) {
     && completed !== null && completed.fault_profile === profile;
 
   useEffect(() => {
-    // Clear the intent on departure even if the request has yet to finish.
-    if (!active || state.kind === "cancelled") {
+    if (!active || fileRejected) {
       pendingScroll.current = false;
       return;
     }
-    if (!pendingScroll.current || state.kind === "loading") return;
+    // A retry starts reading before it replaces the previous request state.
+    // Wait for that file's check so focus does not move to the old result.
+    if (!pendingScroll.current || readingFile || state.kind === "loading") return;
     pendingScroll.current = false;
+    if (state.kind === "cancelled") return;
     if (state.kind === "error") {
       // The message sits beside the controls, so scroll only if it is out of view.
       if (errorAlert.current) focusAndScrollToResult(errorAlert.current, errorAlert.current, { block: "nearest" });
@@ -118,7 +126,7 @@ export function SimulationLab({ active }: { active: boolean }) {
         smooth: state.run?.source !== "saved",
       });
     }
-  }, [active, state]);
+  }, [active, fileRejected, readingFile, state]);
 
   useAbandonResultFocus(
     target => runActions.current?.contains(target) === true || openActions.current?.contains(target) === true,
@@ -229,7 +237,8 @@ export function SimulationLab({ active }: { active: boolean }) {
           )}
           <div className="lab-evidence-actions" role="group" aria-label="Run evidence">
             <EvidenceFilePicker picker={picker} fieldLabel="run evidence" disabled={loading} actionRef={openActions}
-              openLabel="Open evidence" fileLabel="Run evidence file" openedMessage="" />
+              openLabel="Open evidence" fileLabel="Run evidence file" openedMessage=""
+              rejectionContext={fileRejectionContext} />
             {run && (
               <button type="button" className="secondary-action" onClick={exportRun}>
                 <OutlineIcon name="download" />
@@ -244,9 +253,9 @@ export function SimulationLab({ active }: { active: boolean }) {
               </label>
             )}
           </div>
-          <p className={state.kind === "cancelled" || slowRequest ? "lab-muted lab-message" : "visually-hidden"}
-            role="status" aria-atomic="true">{announcement}</p>
-          {state.kind === "error" && (
+          <p className={showRequestFeedback && (state.kind === "cancelled" || slowRequest) ? "lab-muted lab-message" : "visually-hidden"}
+            role="status" aria-atomic="true">{showRequestFeedback ? announcement : ""}</p>
+          {showRequestFeedback && state.kind === "error" && (
             <p ref={errorAlert} tabIndex={-1} className="lab-error lab-message" role="alert">
               <StatusIcon status="WARNING" />{state.message}
             </p>
@@ -258,7 +267,7 @@ export function SimulationLab({ active }: { active: boolean }) {
         <div ref={resultArea} className="lab-result-area">
           {completed && run && (
             <>
-              {(slowRequest || state.kind === "error" || state.kind === "cancelled") && (
+              {showingPrevious && (
                 <p className="lab-muted lab-message">Showing the previous run.</p>
               )}
               <Investigation key={run.view} run={completed} source={run.source}
@@ -271,7 +280,7 @@ export function SimulationLab({ active }: { active: boolean }) {
           )}
           {active && run && displayed.status !== "completed" && (
             <section className="lab-attempt" aria-labelledby={attemptHeadingId}>
-              {(slowRequest || state.kind === "error" || state.kind === "cancelled") && (
+              {showingPrevious && (
                 <p className="lab-muted lab-message">Showing the previous attempt.</p>
               )}
               <div className="lab-result-title">

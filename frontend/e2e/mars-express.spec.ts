@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type Download, type Locator, type Page } from "@playwright/test";
+import { holdNextFileRead } from "./file-read-support";
 import { wordsSplitAcrossLines } from "./text-layout-support";
 
 const EXAMPLE = "/api/telemetry/mars-express/example";
@@ -1226,6 +1227,48 @@ test("keeps the previous results usable after cancelling an investigation file c
   await expect(comparison).toHaveAttribute("aria-pressed", "true");
 });
 
+test("replaces the old investigation status when the browser rejects a file", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 640 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { panel, example } = await openCase(page);
+  const evidence = await example.body();
+  const status = panel.getByRole("status", { name: "Investigation status" });
+  const open = panel.getByRole("button", { name: "Open JSON", exact: true });
+  const channel = panel.getByRole("combobox", { name: "Thermal current channel" });
+  let inspections = 0;
+  page.on("request", request => { if (request.url().endsWith(INSPECT)) inspections += 1; });
+
+  async function choose(buffer: Buffer) {
+    await open.scrollIntoViewIfNeeded();
+    const chooser = page.waitForEvent("filechooser");
+    await open.press("Enter");
+    await (await chooser).setFiles({ name: "investigation.json", mimeType: "application/json", buffer });
+  }
+
+  await choose(evidence);
+  await expect(status).toHaveText("Investigation evidence rechecked.");
+  await channel.selectOption("1");
+  await choose(Buffer.alloc(512 * 1024 + 1, 32));
+  const alert = panel.getByRole("alert");
+  await expect(alert).toContainText("exceeds 512 KiB");
+  await expect(status).toBeEmpty();
+  await expect(alert).toContainText("Showing the previous investigation.");
+  await expect(open).toBeFocused();
+  await expect(open).toBeInViewport({ ratio: 1 });
+  await expect(channel).toHaveValue("1");
+  expect(inspections).toBe(1);
+
+  const downloaded = page.waitForEvent("download");
+  await panel.getByRole("button", { name: "Download JSON" }).press("Enter");
+  expect(await downloadBytes(await downloaded)).toEqual(evidence);
+
+  await choose(evidence);
+  await expect(status).toHaveText("Investigation evidence rechecked.");
+  await expect(alert).toHaveCount(0);
+  await expect(channel).toHaveValue("1");
+  expect(inspections).toBe(2);
+});
+
 test("keeps the recorded case through invalid files and a transport error", async ({ page }) => {
   const { panel, example } = await openCase(page);
   const channel = panel.getByRole("combobox", { name: "Thermal current channel" });
@@ -1253,14 +1296,33 @@ test("keeps the recorded case through invalid files and a transport error", asyn
 
   let inspections = 0;
   page.on("request", request => { if (request.url().endsWith(INSPECT)) inspections += 1; });
-  await setFile(Buffer.from([0xc3, 0x28]));
+  const finishRead = await holdNextFileRead(page);
+  const chooser = page.waitForEvent("filechooser");
+  await panel.getByRole("button", { name: "Open JSON", exact: true }).press("Enter");
+  await (await chooser).setFiles({
+    name: "saved.json", mimeType: "application/json", buffer: Buffer.from([0xc3, 0x28]),
+  });
+  await expect(panel.getByRole("button", { name: "Opening file…", exact: true })).toBeFocused();
+  await expect(alert).toHaveCount(0);
+  const download = panel.getByRole("button", { name: "Download JSON" });
+  await download.focus();
+  await expect(download).toBeInViewport({ ratio: 1 });
+  const scrollY = await page.evaluate(() => window.scrollY);
+
+  await finishRead();
   await expect(alert).toContainText("not valid UTF-8");
-  await setFile(Buffer.alloc(512 * 1024 + 1, 32));
-  await expect(alert).toContainText("exceeds 512 KiB");
+  await expect(download).toBeFocused();
+  await expect(download).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
   expect(inspections).toBe(0);
   await page.route("**" + EXAMPLE, route => route.abort());
   await panel.getByRole("button", { name: "Reload recorded case" }).click();
   await expect(alert).toContainText("The investigation service is unreachable");
+  await setFile(Buffer.alloc(512 * 1024 + 1, 32));
+  await expect(alert).toHaveCount(1);
+  await expect(alert).toContainText("exceeds 512 KiB");
+  expect(inspections).toBe(0);
+  await expect(day).toHaveAttribute("aria-pressed", "true");
   await expect(channel).toHaveValue("1");
   await expect(panel.getByRole("heading", { name: "15 April 2009 UTC" })).toBeVisible();
 });
@@ -1967,15 +2029,7 @@ test("keeps the first JSON file's reading label inside its button", async ({ pag
   const evidence = await response.body();
 
   // Hold the first file read until the temporary label has been measured.
-  const releaseRead = await page.evaluateHandle(() => {
-    const read = FileReader.prototype.readAsArrayBuffer;
-    let resume: () => void = () => { throw new Error("The file read has not started"); };
-    FileReader.prototype.readAsArrayBuffer = function (this: FileReader, blob) {
-      FileReader.prototype.readAsArrayBuffer = read;
-      resume = () => read.call(this, blob);
-    };
-    return () => resume();
-  });
+  const releaseRead = await holdNextFileRead(page);
   const choosing = page.waitForEvent("filechooser");
   await open.press("Enter");
   await (await choosing).setFiles({ name: "saved.json", mimeType: "application/json", buffer: evidence });
@@ -1992,8 +2046,7 @@ test("keeps the first JSON file's reading label inside its button", async ({ pag
   expect(icon!.y + icon!.height).toBeLessThanOrEqual(label!.y);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 
-  await releaseRead.evaluate(resume => resume());
-  await releaseRead.dispose();
+  await releaseRead();
   await expect(panel.getByRole("status", { name: "Investigation status" })).toHaveText("Investigation evidence rechecked.");
   await expect(open).toBeEnabled();
   await expect(open).toBeFocused();

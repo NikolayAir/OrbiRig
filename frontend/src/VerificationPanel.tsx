@@ -11,6 +11,7 @@ import { FieldHelp } from "./FieldHelp";
 import { VerifiedExecutionDetails } from "./EvidenceDetails";
 import type { ExampleVariant } from "./examples";
 import {
+  FILE_REJECTION_INPUT_CONTEXT,
   SUPPORTED_SCENARIOS,
   VERIFICATION_CANCELLED,
   VERIFICATION_ERROR_GUIDANCE,
@@ -54,6 +55,7 @@ type Props = {
   requiresConfirmation: (variant: ExampleVariant) => boolean;
   requiresFileConfirmation: (text: string) => boolean;
   onOpenFile: (text: string) => void;
+  onFileReject: () => void;
   onInputChange: <Key extends keyof VerificationInputs>(field: Key, value: VerificationInputs[Key]) => void;
   onLoadExample: (variant: ExampleVariant) => void;
   onSubmit: (event: SubmitEvent<HTMLFormElement>) => Promise<void>;
@@ -65,7 +67,7 @@ export function VerificationPanel({
   state: verification, errors,
   inputRefs,
   feedback,
-  fieldHelp, requiresConfirmation: verificationNeedsConfirmation, requiresFileConfirmation, onOpenFile, onInputChange,
+  fieldHelp, requiresConfirmation: verificationNeedsConfirmation, requiresFileConfirmation, onOpenFile, onFileReject, onInputChange,
   onLoadExample: loadVerificationExample, onSubmit: verifyObservation, onCancel: cancelVerification,
 }: Props) {
   const { executionId, executedAt, scenarioId, observationEvidence } = input;
@@ -80,7 +82,7 @@ export function VerificationPanel({
     submitRef: verificationSubmitRef,
     cancelRef: verificationCancelRef,
   } = feedback;
-  const filePicker = useEvidenceFilePicker(requiresFileConfirmation, onOpenFile);
+  const filePicker = useEvidenceFilePicker(requiresFileConfirmation, onOpenFile, { onReject: onFileReject });
   const verifying = verification.kind === "loading";
   const inputsLocked = verifying || filePicker.state.kind === "reading";
   const verificationRequiredErrors = { ...errors };
@@ -244,7 +246,8 @@ export function VerificationPanel({
 
       <div className="verification-evidence">
         <div className="form-field evidence-input">
-          <EvidenceFilePicker picker={filePicker} fieldLabel="Observation evidence JSON" disabled={verifying}>
+          <EvidenceFilePicker picker={filePicker} fieldLabel="Observation evidence JSON" disabled={verifying}
+            rejectionContext={FILE_REJECTION_INPUT_CONTEXT}>
             <label htmlFor="verification-observation-evidence">Observation evidence JSON</label>
             <FieldHelp control={fieldHelp.observationEvidence} label="Observation evidence JSON" helpId="verification-observation-hint">
               Include the command, whether it was accepted (acknowledgement), the operating mode before and after

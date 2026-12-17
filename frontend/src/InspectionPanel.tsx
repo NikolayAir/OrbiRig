@@ -16,7 +16,10 @@ import {
   VerifiedExecutionSequenceDetails,
   type SequenceView,
 } from "./EvidenceDetails";
-import { INSPECTION_CANCELLED, INSPECTION_INPUTS_CHANGED, inspectionCompletedStatus, invalidEvidenceGuidance, invalidEvidenceMessage, isInspectionComplete } from "./workflowContent";
+import {
+  FILE_REJECTION_INPUT_CONTEXT, INSPECTION_CANCELLED, INSPECTION_INPUTS_CHANGED,
+  inspectionCompletedStatus, invalidEvidenceGuidance, invalidEvidenceMessage, isInspectionComplete,
+} from "./workflowContent";
 import type { EvidenceType, InspectionState } from "./workflowTypes";
 
 type Props = {
@@ -32,6 +35,7 @@ type Props = {
   requiresConfirmation: (variant: InspectionExampleVariant) => boolean;
   requiresFileConfirmation: (text: string) => boolean;
   onOpenFile: (text: string) => void;
+  onFileReject: () => void;
   onEvidenceTypeChange: (type: EvidenceType) => void;
   onEvidenceChange: (value: string) => void;
   onLoadExample: (variant: InspectionExampleVariant) => void;
@@ -44,7 +48,7 @@ export function InspectionPanel({
   requiredError, evidenceInputRef,
   sequenceView, onSequenceViewChange,
   feedback, evidenceHelp,
-  requiresConfirmation, requiresFileConfirmation, onOpenFile,
+  requiresConfirmation, requiresFileConfirmation, onOpenFile, onFileReject,
   onEvidenceTypeChange: selectEvidenceType, onEvidenceChange,
   onLoadExample: loadInspectionExample, onSubmit: inspectEvidence, onCancel: cancelInspection,
 }: Props) {
@@ -53,7 +57,7 @@ export function InspectionPanel({
     submitRef: inspectionSubmitRef,
     cancelRef: inspectionCancelRef,
   } = feedback;
-  const filePicker = useEvidenceFilePicker(requiresFileConfirmation, onOpenFile);
+  const filePicker = useEvidenceFilePicker(requiresFileConfirmation, onOpenFile, { onReject: onFileReject });
   const inspecting = inspection.kind === "loading";
   const inputsLocked = inspecting || filePicker.state.kind === "reading";
 
@@ -173,7 +177,8 @@ export function InspectionPanel({
 
       <div className="inspection-evidence">
         <div className="form-field evidence-input">
-          <EvidenceFilePicker picker={filePicker} fieldLabel="Evidence JSON" disabled={inspecting}>
+          <EvidenceFilePicker picker={filePicker} fieldLabel="Evidence JSON" disabled={inspecting}
+            rejectionContext={FILE_REJECTION_INPUT_CONTEXT}>
             <label htmlFor="evidence">Evidence JSON</label>
             <FieldHelp control={evidenceHelp} label="Evidence JSON" helpId="inspection-evidence-hint">
               Use Open JSON file (the folder icon) or paste the full document for the selected evidence type.

@@ -15,12 +15,13 @@ type FilePickerOptions = {
   limit?: typeof EVIDENCE_FILE_LIMIT;
   active?: boolean;
   onReadStart?: () => void;
+  onReject?: () => void;
 };
 
 export function useEvidenceFilePicker(
   requiresConfirmation: (text: string) => boolean,
   onOpen: (text: string) => void,
-  { limit = EVIDENCE_FILE_LIMIT, active = true, onReadStart }: FilePickerOptions = {},
+  { limit = EVIDENCE_FILE_LIMIT, active = true, onReadStart, onReject }: FilePickerOptions = {},
 ) {
   const readerRef = useRef<FileReader | null>(null);
   const [state, setState] = useState<FileOpenState>({ kind: "idle" });
@@ -40,10 +41,15 @@ export function useEvidenceFilePicker(
     setState({ kind: "opened" });
   }
 
+  function rejectFile(message: string) {
+    setState({ kind: "error", message });
+    onReject?.();
+  }
+
   function readFile(file: File) {
     if (readerRef.current) return;
     if (file.size > limit.bytes) {
-      setState({ kind: "error", message: `The JSON file exceeds ${limit.label}. Choose a smaller evidence document.` });
+      rejectFile(`The JSON file exceeds ${limit.label}. Choose a smaller evidence document.`);
       return;
     }
 
@@ -54,7 +60,7 @@ export function useEvidenceFilePicker(
     function reportReadError(message: string) {
       if (readerRef.current !== reader) return;
       readerRef.current = null;
-      setState({ kind: "error", message });
+      rejectFile(message);
     }
 
     reader.onerror = () => reportReadError(FILE_READ_ERROR);
@@ -123,11 +129,12 @@ type Props = {
   openLabel?: string;
   fileLabel?: string;
   openedMessage?: string;
+  rejectionContext?: string;
 };
 
 export function EvidenceFilePicker({
   picker, fieldLabel, disabled, keepFocusWhileDisabled = false, children, actionRef, openLabel = "Open JSON file",
-  fileLabel = "Evidence file", openedMessage = "File opened.",
+  fileLabel = "Evidence file", openedMessage = "File opened.", rejectionContext,
 }: Props) {
   const { state } = picker;
   const errorId = useId();
@@ -188,7 +195,9 @@ export function EvidenceFilePicker({
         {state.kind === "opened" ? openedMessage : ""}
       </p>
       {state.kind === "error" && (
-        <p id={errorId} className="field-error" role="alert">{state.message}</p>
+        <p id={errorId} className="field-error" role="alert">
+          {state.message}{rejectionContext && ` ${rejectionContext}`}
+        </p>
       )}
       {state.kind === "confirm" && (
         <ReplaceInputsDialog

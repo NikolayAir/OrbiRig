@@ -32,6 +32,8 @@ When you reopen a version 1 run, the Lab flags an unresolved PWR-002 check with 
 
 On narrow screens, **Open evidence** and **Export evidence** share a row when there is room. At larger text sizes the labels can wrap, and **Compare with baseline** can appear below the file actions.
 
+If the browser rejects a file before sending it, the file error replaces the previous request message. Any previous run remains visible and available to export.
+
 Switching away from Simulation Lab cancels an unfinished local file read. A request already submitted to the server can still complete.
 
 For the selected time, the telemetry summary shows battery energy in Wh with the exact joule value and percentage of capacity, the operating mode, solar generation, total load split into base load and payload, and net power. In the power plot, the base load and payload bands add up to the total load line. A stale delivery repeats an earlier measurement: the Lab shows its age, marks its values as repeated, leaves a gap in the plots and does not calculate baseline differences from it. **Scenario parameters** lists the timeline, battery values, power levels and telemetry age limit recorded in the run evidence.
@@ -144,6 +146,8 @@ These checks describe the archived records. **Verify observation** and **Simulat
 
 Choose **Download JSON** to save the observations and calculated results together. **Open JSON** sends the original UTF-8 text to Python for rechecking. Files can be up to 512 KiB. **Snapshot identity** in **Source and licence** reports whether the saved observations match the bundled excerpt. A failed or cancelled open leaves the previous investigation available. Switching workflows cancels pending file reads and requests.
 
+If the browser rejects a file, the file error takes the place of the previous check message and identifies any earlier investigation that remains on screen.
+
 You can keep using the results while Python checks the file. Reopening the same snapshot preserves the view and selection. Keyboard focus stays on the control you were using in the results. If a different snapshot removes the focused result control, focus moves to **Thermal current channel**. Focus stays on **Download JSON** or in the reading guide if you move there during the check.
 
 If **Cancel request** has focus when the check succeeds, focus moves to **Open recorded case** as the cancel button disappears.
@@ -225,6 +229,7 @@ These actions apply to the **Verify observation** and **Inspect evidence** forms
 - **Edit inputs.** Changing a value or the selected evidence type clears the current result and prompts a new check. Changing the evidence type keeps the JSON text. Switching workflows keeps each form's inputs, results and sequence view.
 - **Replace inputs with an example.** OrbiRig asks before replacing edits. Choose **Cancel** to keep them. Loading the same values keeps a completed result.
 - **Correct an error.** If a required field is blank, OrbiRig marks it before sending a request and moves keyboard focus to the first missing field. If the server rejects the data, use the error message to find the field or value to check.
+- **Choose another file.** If the browser rejects a file, focus stays on **Open JSON file** and the editor keeps its contents. Any result, request error or download shown refers to the current form inputs.
 - **Read a completed result.** OrbiRig leaves the result in place and makes the submit button unavailable until an input changes. Both `PASS` and `FAIL` complete a verification. Successful inspection of verified evidence includes its saved outcome.
 - **Cancel a request.** Choose **Cancel request** while OrbiRig is checking. The browser stops waiting, keeps your inputs and returns focus to the submit button. A late response from that request cannot replace your inputs or results.
 
