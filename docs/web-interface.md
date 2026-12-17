@@ -54,9 +54,9 @@ With the telemetry table focused, use the Left and Right arrow keys to scroll th
 
 The result header shows the profile, execution time, run ID and source of a completed run. It lists the number of telemetry deliveries separately from the verification outcome. After a simulated run completes, **Run simulation** stays unavailable for the same profile, because the bundled target would produce the same telemetry again.
 
-When a run or an opened file has been checked, the Lab moves keyboard focus to the result heading and brings it into view. A reopened result comes into view immediately so you can move straight back to the file controls by keyboard. For a new run, the page scrolls smoothly unless your browser asks for reduced motion. If you open help or switch workflows while the Lab is reading or checking the run, it leaves the page where it is.
+If you stay at the **Run simulation** or **Open evidence** controls while waiting, the Lab moves keyboard focus to the new result heading when it is ready. It brings a reopened result into view immediately. For a new simulation, it scrolls smoothly unless your browser asks for reduced motion.
 
-You can keep using the previous run while a simulation runs or the Lab checks a file. If the new result removes the focused control, the Lab moves keyboard focus to the new result heading. A control such as **Export evidence** keeps focus during replacement.
+You can inspect the previous run while you wait. If the replacement removes the focused result control or a focused **Compare with baseline** checkbox, the Lab focuses the new heading and brings it into view immediately. If you move to **Export evidence**, focus stays there when the result arrives. If you open help or switch workflows during the check, the Lab leaves the current view in place.
 
 A `FAIL` verdict means at least one requirement was violated. A check is `UNAVAILABLE` when the recorded rules cannot resolve it from the observations. If no check failed and at least one is unavailable, the verdict is `INCONCLUSIVE`. Collection errors and invalid telemetry appear as diagnostics with an empty verdict.
 

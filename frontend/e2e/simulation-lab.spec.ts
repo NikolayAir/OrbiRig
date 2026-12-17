@@ -1326,18 +1326,29 @@ test("does not scroll when the user moves elsewhere before the run finishes", as
   await expect(lab.getByRole("heading", { name: "Run result" })).not.toBeFocused();
 });
 
-for (const { source, moveToResult } of [
-  { source: "simulation", moveToResult: true },
-  { source: "file", moveToResult: true },
-  { source: "simulation", moveToResult: false },
+for (const { source, focus, motion } of [
+  { source: "simulation", focus: "requirement", motion: "reduce" },
+  { source: "simulation", focus: "requirement", motion: "no-preference" },
+  { source: "file", focus: "requirement", motion: "reduce" },
+  { source: "simulation", focus: "export", motion: "reduce" },
+  { source: "simulation", focus: "comparison", motion: "reduce" },
 ] as const) {
-  test(`keeps focus usable when a ${source} check replaces a run focused ${moveToResult ? "inside" : "outside"} its results`, async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" });
+  test(`keeps keyboard focus on run replacement from ${source} with focus on ${focus} (${motion})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
     await page.setViewportSize(source === "file" ? { width: 1280, height: 850 } : { width: 393, height: 640 });
     const lab = await openLab(page);
     const run = lab.getByRole("button", { name: "Run simulation" });
     await run.click();
     await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+
+    const profile = lab.getByLabel("Fault profile");
+    const compare = lab.getByRole("checkbox", { name: "Compare with baseline" });
+    if (focus === "comparison") {
+      // Returning to No fault removes the comparison control beside the file actions.
+      await profile.selectOption("payload_stuck_on");
+      await run.click();
+      await expect(compare).toBeVisible();
+    }
 
     const endpoint = source === "simulation" ? RUN_PATH : OPEN_PATH;
     let release!: () => void;
@@ -1349,9 +1360,21 @@ for (const { source, moveToResult } of [
       await route.fulfill({ response });
     });
     const exportButton = lab.getByRole("button", { name: "Export evidence" });
+    const restored = await lab.evaluateHandle(region => {
+      const position = { visible: false };
+      region.addEventListener("focusin", ({ target }) => {
+        if (!(target instanceof HTMLHeadingElement)) return;
+        // Measure after the Lab restores focus, before a smooth scroll can advance.
+        queueMicrotask(() => {
+          const { top, bottom } = target.getBoundingClientRect();
+          position.visible = top >= 0 && bottom <= innerHeight;
+        });
+      });
+      return position;
+    });
     try {
       if (source === "simulation") {
-        await lab.getByLabel("Fault profile").selectOption("payload_stuck_on");
+        await profile.selectOption(focus === "comparison" ? "none" : "payload_stuck_on");
         await run.click();
       } else {
         const saved = await page.request.post(RUN_PATH, {
@@ -1365,18 +1388,27 @@ for (const { source, moveToResult } of [
 
       await expect(lab.getByRole("status")).toHaveText(source === "simulation"
         ? "Running simulation." : "Checking saved run evidence.");
-      const target = moveToResult ? lab.getByRole("button", { name: /^PWR-002/ }) : exportButton;
+      const target = {
+        requirement: lab.getByRole("button", { name: /^PWR-002/ }),
+        export: exportButton,
+        comparison: compare,
+      }[focus];
       await target.scrollIntoViewIfNeeded();
       await target.focus();
       await expect(target).toBeFocused();
+      if (motion === "no-preference") {
+        await expect(lab.getByRole("heading", { name: "Run result" })).not.toBeInViewport();
+      }
     } finally {
       release();
     }
 
-    await expect(lab.getByRole("link", { name: "Verification FAIL" })).toBeVisible();
-    if (moveToResult) {
+    const verdict = focus === "comparison" ? "Verification PASS" : "Verification FAIL";
+    await expect(lab.getByRole("link", { name: verdict })).toBeVisible();
+    if (focus !== "export") {
       const heading = lab.getByRole("heading", { name: source === "file" ? "Reopened run" : "Run result" });
       await expect(heading).toBeFocused();
+      expect((await restored.jsonValue()).visible).toBe(true);
       await expect(heading).toBeInViewport({ ratio: 1 });
       await expect(heading).toHaveCSS("outline-style", "solid");
       const clearance = await heading.evaluate(node => {

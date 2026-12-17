@@ -108,12 +108,21 @@ export function SimulationLab({ active }: { active: boolean }) {
   const runCompleted = state.kind === "ready" && run?.source === "simulation"
     && completed !== null && completed.fault_profile === profile;
 
+  // The comparison toggle belongs to the displayed run but sits outside the
+  // result area. Either can be removed first when a new run replaces both.
+  const trackComparison = useCallback((toggle: HTMLInputElement | null) => {
+    if (!toggle) return;
+    return () => {
+      previousResultHadFocus.current ||= toggle === document.activeElement;
+    };
+  }, []);
+
   const trackResultArea = useCallback((area: HTMLDivElement | null) => {
     if (!area) return;
     resultArea.current = area;
     return () => {
       // Check just before replacement. The reader can move during the request.
-      previousResultHadFocus.current = area.contains(document.activeElement);
+      previousResultHadFocus.current ||= area.contains(document.activeElement);
       resultArea.current = null;
     };
   }, []);
@@ -270,7 +279,7 @@ export function SimulationLab({ active }: { active: boolean }) {
             )}
             {comparable && (
               <label className="lab-compare-toggle">
-                <input type="checkbox" checked={showBaseline}
+                <input ref={trackComparison} type="checkbox" checked={showBaseline}
                   onChange={event => setShowBaseline(event.currentTarget.checked)} />
                 <span>Compare with baseline</span>
               </label>
