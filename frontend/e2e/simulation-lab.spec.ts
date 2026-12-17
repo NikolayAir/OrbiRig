@@ -503,6 +503,63 @@ test("plots an isolated fresh energy reading before it is selected", async ({ pa
   await expect(plot.locator('circle[data-series="current"][cx="210"]')).toHaveCount(1);
 });
 
+test("keeps Simulation Lab time axes aligned and readable at enlarged text sizes", async ({ page }) => {
+  const lab = await openLab(page);
+  await lab.getByLabel("Fault profile").selectOption("stale_telemetry");
+  await lab.getByRole("button", { name: "Run simulation" }).click();
+  await expect(lab.getByRole("img", { name: /Telemetry age at delivery in s/ })).toBeVisible();
+  const plots = lab.locator(".lab-chart-grid");
+  const slider = lab.getByRole("slider", { name: "Simulation time" });
+
+  for (const { width, textSize, minutes } of [
+    { width: 320, textSize: 200, minutes: ["0", "30", "60"] },
+    { width: 320, textSize: 100, minutes: ["0", "15", "30", "45", "60"] },
+    { width: 1440, textSize: 100, minutes: ["0", "15", "30", "45", "60"] },
+  ]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.evaluate(size => {
+      document.documentElement.style.fontSize = `${size}%`;
+      document.documentElement.style.fontFamily = 'Verdana, "DejaVu Sans", sans-serif';
+    }, textSize);
+    const axes = await plots.evaluateAll(grids => grids.map(grid => {
+      const { left, right } = grid.querySelector("svg")!.getBoundingClientRect();
+      const labels = Array.from(grid.querySelectorAll(".lab-x-ticks span"))
+        .filter(label => getComputedStyle(label).visibility === "visible")
+        .map(label => {
+          const text = document.createRange();
+          text.selectNodeContents(label);
+          const bounds = text.getBoundingClientRect();
+          return { minute: label.textContent, left: bounds.left, right: bounds.right };
+        });
+      return { left, right, labels };
+    }));
+
+    expect(axes).toHaveLength(3);
+    for (const { left, right, labels } of axes) {
+      const layout = `${width} px at ${textSize}% text`;
+      // Measure the text itself: the grid cells can fit even when the labels overlap.
+      for (let index = 1; index < labels.length; index++) {
+        expect(labels[index].left - labels[index - 1].right, layout).toBeGreaterThanOrEqual(2);
+      }
+      expect(labels.map(label => label.minute), layout).toEqual(minutes);
+      expect(left, layout).toBeCloseTo(axes[0].left, 1);
+      expect(right, layout).toBeCloseTo(axes[0].right, 1);
+      const midpoint = labels.find(label => label.minute === "30")!;
+      expect((midpoint.left + midpoint.right) / 2, layout).toBeCloseTo((left + right) / 2, 0);
+    }
+
+    if (textSize === 200) {
+      // Removing a label must leave its time and all intervening delivery slots selectable.
+      const age = lab.getByRole("img", { name: /Telemetry age at delivery in s/ });
+      const { width: plotWidth, height: plotHeight } = (await age.boundingBox())!;
+      await age.click({ position: { x: plotWidth / 4, y: plotHeight / 2 } });
+      await expect(slider).toHaveValue("900");
+      await slider.press("ArrowRight");
+      await expect(slider).toHaveValue("960");
+    }
+  }
+});
+
 test("keeps requirement names and statuses readable with enlarged text", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 770 });
   const lab = await openLab(page);
