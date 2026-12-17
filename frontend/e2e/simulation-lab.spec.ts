@@ -16,8 +16,8 @@ async function openLab(page: Page) {
   return page.getByRole("region", { name: "Simulation Lab" });
 }
 
-function withDelayedDeliveries(evidence: Buffer, measurements: Record<number, number>) {
-  // Keep the measurements from the original run and let Python recompute the checks for their new delivery times.
+function withEditedDeliveries(evidence: Buffer, edits: Record<number, { copyFrom?: number; base_load_w?: number }>) {
+  // Python recomputes the checks for the edited observations before the browser opens the evidence.
   return execFileSync("python", ["-c", `
 from dataclasses import replace
 from json import load
@@ -27,13 +27,13 @@ from orbirig.simulation.evidence import deserialize_simulation_run, serialize_si
 case = load(stdin)
 original = deserialize_simulation_run(case["evidence"].encode("utf-8"))
 by_time = {sample.t_s: sample for sample in original.samples}
-samples = tuple(
-    replace(by_time[case["measurements"][str(sample.t_s)]], t_s=sample.t_s)
-    if str(sample.t_s) in case["measurements"] else sample
-    for sample in original.samples
-)
-stdout.buffer.write(serialize_simulation_run(replace(original, samples=samples)).encode("utf-8"))
-`], { cwd: "../src", input: JSON.stringify({ evidence: evidence.toString("utf8"), measurements }) });
+samples = []
+for sample in original.samples:
+    edit = case["edits"].get(str(sample.t_s), {})
+    source = by_time[edit.pop("copyFrom", sample.t_s)]
+    samples.append(replace(source, t_s=sample.t_s, **edit))
+stdout.buffer.write(serialize_simulation_run(replace(original, samples=tuple(samples))).encode("utf-8"))
+`], { cwd: "../src", input: JSON.stringify({ evidence: evidence.toString("utf8"), edits }) });
 }
 
 test("follows supporting readings, compares fault runs and reopens exported evidence", async ({ page }) => {
@@ -128,6 +128,8 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   const ageBars = lab.locator(".lab-series-bar");
   await expect(ageBars).toHaveCount(3);
   await expect(lab.locator('.lab-series-bar[data-over-limit="true"]')).toHaveCount(2);
+  const ageKey = lab.getByRole("list", { name: "Telemetry age at delivery series" });
+  await expect(ageKey.getByRole("listitem")).toHaveText(["Within the limit", "Above the limit", "60 s limit"]);
   await lab.getByText(/^Telemetry samples/).click();
   await expect(lab.getByText("Telemetry samples (61 deliveries, 3 stale)")).toBeVisible();
   await lab.getByRole("button", { name: "Show 43:00 in the plots" }).click();
@@ -482,7 +484,7 @@ test("plots an isolated fresh energy reading before it is selected", async ({ pa
     data: { scenario_id: "eps_eclipse", fault_profile: "payload_stuck_on" },
   });
   await expect(original).toBeOK();
-  const evidence = withDelayedDeliveries(await original.body(), { 1200: 1140, 1320: 1260 });
+  const evidence = withEditedDeliveries(await original.body(), { 1200: { copyFrom: 1140 }, 1320: { copyFrom: 1260 } });
   await lab.getByLabel("Run evidence file", { exact: true }).setInputFiles({
     name: "isolated-reading.json", mimeType: "application/json", buffer: evidence,
   });
@@ -514,7 +516,9 @@ test("shows measurement and delivery times for a first delayed reading", async (
   });
   await expect(original).toBeOK();
   // The 40:00 measurement is delivered again. The 41:00 measurement first arrives at 43:00.
-  const evidence = withDelayedDeliveries(await original.body(), { 2460: 2400, 2520: 2400, 2580: 2460 });
+  const evidence = withEditedDeliveries(await original.body(), {
+    2460: { copyFrom: 2400 }, 2520: { copyFrom: 2400 }, 2580: { copyFrom: 2460 },
+  });
   await lab.getByLabel("Run evidence file", { exact: true }).setInputFiles({
     name: "delayed-reading.json", mimeType: "application/json", buffer: evidence,
   });
@@ -546,19 +550,16 @@ test("shows measurement and delivery times for a first delayed reading", async (
 test("keeps Simulation Lab time axes aligned and readable at enlarged text sizes", async ({ page }) => {
   const lab = await openLab(page);
   await lab.getByLabel("Fault profile").selectOption("stale_telemetry");
+  const original = page.waitForResponse(reply => new URL(reply.url()).pathname === RUN_PATH);
   await lab.getByRole("button", { name: "Run simulation" }).click();
   await expect(lab.getByRole("img", { name: /Telemetry age at delivery in s/ })).toBeVisible();
   const plots = lab.locator(".lab-chart-grid");
   const slider = lab.getByRole("slider", { name: "Simulation time" });
 
-  for (const { width, textSize, minutes } of [
-    { width: 320, textSize: 200, minutes: ["0", "30", "60"] },
-    { width: 320, textSize: 100, minutes: ["0", "15", "30", "45", "60"] },
-    { width: 1440, textSize: 100, minutes: ["0", "15", "30", "45", "60"] },
-  ]) {
+  async function expectAxes(width: number, textSize: number, minutes: string[]) {
     await page.setViewportSize({ width, height: 800 });
     await page.evaluate(size => {
-      document.documentElement.style.fontSize = `${size}%`;
+      document.documentElement.style.fontSize = `calc(${size}% * var(--text-scale))`;
       document.documentElement.style.fontFamily = 'Verdana, "DejaVu Sans", sans-serif';
     }, textSize);
     const axes = await plots.evaluateAll(grids => grids.map(grid => {
@@ -584,20 +585,38 @@ test("keeps Simulation Lab time axes aligned and readable at enlarged text sizes
       expect(labels.map(label => label.minute), layout).toEqual(minutes);
       expect(left, layout).toBeCloseTo(axes[0].left, 1);
       expect(right, layout).toBeCloseTo(axes[0].right, 1);
-      const midpoint = labels.find(label => label.minute === "30")!;
-      expect((midpoint.left + midpoint.right) / 2, layout).toBeCloseTo((left + right) / 2, 0);
-    }
-
-    if (textSize === 200) {
-      // Removing a label must leave its time and all intervening delivery slots selectable.
-      const age = lab.getByRole("img", { name: /Telemetry age at delivery in s/ });
-      const { width: plotWidth, height: plotHeight } = (await age.boundingBox())!;
-      await age.click({ position: { x: plotWidth / 4, y: plotHeight / 2 } });
-      await expect(slider).toHaveValue("900");
-      await slider.press("ArrowRight");
-      await expect(slider).toHaveValue("960");
+      const midpoint = labels.find(label => label.minute === "30");
+      if (midpoint) {
+        expect((midpoint.left + midpoint.right) / 2, layout).toBeCloseTo((left + right) / 2, 0);
+      }
     }
   }
+
+  await expectAxes(320, 200, ["0", "30", "60"]);
+  // Removing a label must leave its time and all intervening delivery slots selectable.
+  const age = lab.getByRole("img", { name: /Telemetry age at delivery in s/ });
+  const { width: plotWidth, height: plotHeight } = (await age.boundingBox())!;
+  await age.click({ position: { x: plotWidth / 4, y: plotHeight / 2 } });
+  await expect(slider).toHaveValue("900");
+  await slider.press("ArrowRight");
+  await expect(slider).toHaveValue("960");
+
+  await expectAxes(320, 100, ["0", "15", "30", "45", "60"]);
+  await expectAxes(1440, 100, ["0", "15", "30", "45", "60"]);
+
+  // Evidence can preserve physically invalid readings. Wide value labels leave less room for the time axis.
+  const response = await original;
+  const evidence = withEditedDeliveries(await response.body(), { 600: { base_load_w: Number.MIN_SAFE_INTEGER } });
+  await lab.getByLabel("Run evidence file", { exact: true }).setInputFiles({
+    name: "wide-value-labels.json", mimeType: "application/json", buffer: evidence,
+  });
+  await expect(lab.getByRole("heading", { name: "Reopened run" })).toBeVisible();
+  await expectAxes(320, 200, ["0", "60"]);
+
+  const captions = lab.locator(".lab-chart h4, .lab-legend li, .lab-x-label");
+  expect(await captions.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+  await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+  expect(await captions.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
 });
 
 test("keeps requirement names and statuses readable with enlarged text", async ({ page }) => {
@@ -720,7 +739,7 @@ test("aligns state tracks, simultaneous events and replay markers across viewpor
   await expect(slider).toHaveValue("2400");
   await expect(timeline.locator(".lab-state-evidence")).toHaveCount(3);
   const axis = timeline.locator(".lab-state-axis");
-  await expect(axis.locator("span")).toHaveText(["00:00", "30:00", "60:00"]);
+  await expect(axis.locator("span:visible")).toHaveText(["00:00", "30:00", "60:00"]);
 
   const size = page.getByRole("combobox", { name: "Text size" });
   for (const textSize of ["small", "medium", "large"]) {
@@ -780,6 +799,28 @@ test("aligns state tracks, simultaneous events and replay markers across viewpor
     await safeMarker.click();
     await expect(slider).toHaveValue("2400");
   }
+
+  await page.addStyleTag({
+    content: ':root { font-family: Verdana, "DejaVu Sans", sans-serif; font-size: calc(200% * var(--text-scale)); }',
+  });
+  await page.setViewportSize({ width: 320, height: 800 });
+  for (const textSize of ["medium", "large"]) {
+    await size.selectOption(textSize);
+    const labels = await axis.locator("span:visible").evaluateAll(nodes => nodes.map(node => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const { left, right } = range.getBoundingClientRect();
+      return { time: node.textContent, left, right };
+    }));
+    expect(labels[0].time).toBe("00:00");
+    expect(labels.at(-1)?.time).toBe("60:00");
+    for (let index = 1; index < labels.length; index++) {
+      expect(labels[index].left - labels[index - 1].right, textSize).toBeGreaterThanOrEqual(2);
+    }
+  }
+  // The midpoint remains selectable even when its label no longer fits.
+  await tracks.first().click();
+  await expect(slider).toHaveValue("1800");
 });
 
 test("keeps delivery times visible while scrolling and seeks to a supporting row by keyboard", async ({ page }) => {

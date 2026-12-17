@@ -142,7 +142,7 @@ export function TelemetryChart({
     <figure className="lab-chart" aria-labelledby={titleId}>
       <figcaption className="lab-chart-caption">
         <h4 id={titleId}>
-          <OutlineIcon name={titleIcon} className="lab-section-icon" />{title} ({unit})
+          <OutlineIcon name={titleIcon} className="lab-section-icon" />{`${title} (${unit})`}
         </h4>
         <ul className="lab-legend" aria-label={`${title} series`}>
           {series.map(trace => (

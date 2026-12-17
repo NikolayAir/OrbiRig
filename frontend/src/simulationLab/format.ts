@@ -6,6 +6,8 @@ const JOULES_PER_TENTH_WH = BigInt(JOULES_PER_WH / 10);
 // A displayed quantity and its unit belong on the same line.
 const UNIT_SPACE = "\u00a0";
 
+export const formatS = (seconds: number) => `${NUMBER.format(seconds)}${UNIT_SPACE}s`;
+
 function roundMagnitude(numerator: bigint, denominator: bigint) {
   const magnitude = numerator < 0n ? -numerator : numerator;
   return (magnitude + denominator / 2n) / denominator;

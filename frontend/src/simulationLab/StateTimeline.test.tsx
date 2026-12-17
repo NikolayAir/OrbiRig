@@ -68,13 +68,13 @@ describe("State timeline", () => {
 });
 
 describe("Telemetry age plot", () => {
-  it("draws every delivery and marks only ages above the limit", () => {
+  it("draws bars for stale records and marks only ages above the limit", () => {
     const { container } = render(
       <TelemetryChart configuration={{ ...configuration, eclipse_start_s: 0, eclipse_end_s: 60 }}
         title="Telemetry age at delivery" titleIcon="clock" unit="s" description="Test." minimumCeiling={120}
-        series={[{ kind: "bars", label: "Measurement age", tone: "age", samples,
+        series={[{ kind: "bars", label: "Within the limit", tone: "age", samples,
           value: value => value.t_s - value.sampled_at_s }]}
-        reference={{ value: 60, label: "Age limit" }} selectedTime={0} heldTimes={[]} modeTimes={[]}
+        reference={{ value: 60, label: "60 s limit" }} selectedTime={0} heldTimes={[]} modeTimes={[]}
         evidenceTimes={[]} onSeek={() => undefined} />,
     );
     const bars = Array.from(container.querySelectorAll(".lab-series-bar"),

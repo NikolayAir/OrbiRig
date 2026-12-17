@@ -7,7 +7,7 @@ import {
   type RequirementResult,
   type TelemetrySample,
 } from "./contract";
-import { NUMBER, ageS, energyWh, isFresh, timeLabel, totalLoadW } from "./format";
+import { NUMBER, ageS, energyWh, formatS, isFresh, timeLabel, totalLoadW } from "./format";
 import { RequirementPanel } from "./RequirementPanel";
 import { UTC_TIME } from "./RunDetails";
 import { ScenarioParameters } from "./ScenarioParameters";
@@ -75,7 +75,7 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
   const legacySafeEntryNoticeId = useId();
   const slider = useRef<HTMLInputElement>(null);
   const { sample_period_s: intervalS, duration_s: durationS, safe_threshold_j: safeThresholdJ,
-    eclipse_start_s: eclipseStartS, eclipse_end_s: eclipseEndS } = run.configuration;
+    eclipse_start_s: eclipseStartS, eclipse_end_s: eclipseEndS, max_telemetry_age_s: ageLimitS } = run.configuration;
   const [time, setTime] = useState(durationS);
   const [playing, setPlaying] = useState(false);
   const [selectedCheck, setSelectedCheck] = useState<RequirementResult | null>(null);
@@ -251,10 +251,10 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
             description="Base load and payload bands add up to the total load. Use the simulation time slider for exact values." />
           {heldTimes.length > 0 && (
             <TelemetryChart {...chartProps} title="Telemetry age at delivery" titleIcon="clock" unit="s"
-              minimumCeiling={run.configuration.max_telemetry_age_s * 2}
-              series={[{ kind: "bars", label: "Measurement age", tone: "age", samples: run.samples, value: ageS }]}
-              reference={{ value: run.configuration.max_telemetry_age_s, label: "Age limit" }}
-              description={`Each bar shows how old the reading was when the record was reported. Bars above ${run.configuration.max_telemetry_age_s} s exceed the age limit.`} />
+              minimumCeiling={ageLimitS * 2}
+              series={[{ kind: "bars", label: "Within the limit", tone: "age", samples: run.samples, value: ageS }]}
+              reference={{ value: ageLimitS, label: `${formatS(ageLimitS)} limit` }}
+              description={`Each bar shows the age of a stale reading when reported. Ages above ${ageLimitS} s exceed the limit.`} />
           )}
         </div>
         <RequirementPanel run={run} headingId={requirementsId} selected={selectedCheck} onSelect={selectCheck}
