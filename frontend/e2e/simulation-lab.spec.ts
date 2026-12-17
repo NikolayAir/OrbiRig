@@ -1137,6 +1137,73 @@ test("does not scroll when the user moves elsewhere before the run finishes", as
   await expect(lab.getByRole("heading", { name: "Run result" })).not.toBeFocused();
 });
 
+for (const { source, moveToResult } of [
+  { source: "simulation", moveToResult: true },
+  { source: "file", moveToResult: true },
+  { source: "simulation", moveToResult: false },
+] as const) {
+  test(`keeps focus usable when a ${source} check replaces a run focused ${moveToResult ? "inside" : "outside"} its results`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize(source === "file" ? { width: 1280, height: 850 } : { width: 393, height: 640 });
+    const lab = await openLab(page);
+    const run = lab.getByRole("button", { name: "Run simulation" });
+    await run.click();
+    await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+
+    const endpoint = source === "simulation" ? RUN_PATH : OPEN_PATH;
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    // Let FastAPI check the new run while the reader can still use the old one.
+    await page.route(`**${endpoint}`, async route => {
+      const response = await route.fetch();
+      await held;
+      await route.fulfill({ response });
+    });
+    const exportButton = lab.getByRole("button", { name: "Export evidence" });
+    try {
+      if (source === "simulation") {
+        await lab.getByLabel("Fault profile").selectOption("payload_stuck_on");
+        await run.click();
+      } else {
+        const saved = await page.request.post(RUN_PATH, {
+          data: { scenario_id: "eps_eclipse", fault_profile: "payload_stuck_on" },
+        });
+        await expect(saved).toBeOK();
+        await lab.getByLabel("Run evidence file", { exact: true }).setInputFiles({
+          name: "run.json", mimeType: "application/json", buffer: await saved.body(),
+        });
+      }
+
+      await expect(lab.getByRole("status")).toHaveText(source === "simulation"
+        ? "Running simulation." : "Checking saved run evidence.");
+      const target = moveToResult ? lab.getByRole("button", { name: /^PWR-002/ }) : exportButton;
+      await target.scrollIntoViewIfNeeded();
+      await target.focus();
+      await expect(target).toBeFocused();
+    } finally {
+      release();
+    }
+
+    await expect(lab.getByRole("link", { name: "Verification FAIL" })).toBeVisible();
+    if (moveToResult) {
+      const heading = lab.getByRole("heading", { name: source === "file" ? "Reopened run" : "Run result" });
+      await expect(heading).toBeFocused();
+      await expect(heading).toBeInViewport({ ratio: 1 });
+      await expect(heading).toHaveCSS("outline-style", "solid");
+      const clearance = await heading.evaluate(node => {
+        const style = getComputedStyle(node);
+        const edge = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+        const bounds = node.getBoundingClientRect();
+        return Math.min(bounds.top, innerHeight - bounds.bottom) - edge;
+      });
+      expect(clearance).toBeGreaterThanOrEqual(0);
+    } else {
+      await expect(exportButton).toBeFocused();
+      await expect(exportButton).toBeInViewport({ ratio: 1 });
+    }
+  });
+}
+
 test("says the service is unreachable instead of reporting incompatible evidence", async ({ page }) => {
   const lab = await openLab(page);
   const run = lab.getByRole("button", { name: "Run simulation" });

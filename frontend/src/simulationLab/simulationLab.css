@@ -378,6 +378,10 @@
   scroll-margin-block-start: 1rem;
 }
 
+.lab-result-title h3 {
+  scroll-margin-block: 0.5rem;
+}
+
 .lab-check[aria-pressed="true"] {
   background: var(--selected-soft);
   border-color: var(--accent);

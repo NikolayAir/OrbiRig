@@ -859,6 +859,7 @@ describe("Simulation Lab result navigation", () => {
       ...scenario, fault_profile: "none", status: "collection_error", verdict: null, samples: [], checks: [],
       diagnostic: { code: "target_timed_out", message: "The target exceeded its deadline." },
     }, 502));
+    screen.getByRole("button", { name: "Run simulation" }).focus();
     run();
     const attempt = await screen.findByRole("heading", { name: "Run attempt" });
     await waitFor(() => expect(attempt).toHaveFocus());

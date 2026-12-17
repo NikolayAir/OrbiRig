@@ -1,4 +1,4 @@
-import { type SubmitEvent, useEffect, useId, useRef, useState } from "react";
+import { type SubmitEvent, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { downloadEvidence } from "../downloadEvidence";
 import { EvidenceFilePicker, useEvidenceFilePicker } from "../EvidenceFilePicker";
@@ -76,6 +76,7 @@ export function SimulationLab({ active }: { active: boolean }) {
   const runActions = useRef<HTMLDivElement>(null);
   const openActions = useRef<HTMLDivElement>(null);
   const resultArea = useRef<HTMLDivElement>(null);
+  const previousResultHadFocus = useRef(false);
   const errorAlert = useRef<HTMLParagraphElement>(null);
   // A run or file check that should bring its result into view when it finishes.
   const pendingScroll = useRef(false);
@@ -106,6 +107,28 @@ export function SimulationLab({ active }: { active: boolean }) {
   // The bundled target is deterministic: running the displayed profile again would repeat this result.
   const runCompleted = state.kind === "ready" && run?.source === "simulation"
     && completed !== null && completed.fault_profile === profile;
+
+  const trackResultArea = useCallback((area: HTMLDivElement | null) => {
+    if (!area) return;
+    resultArea.current = area;
+    return () => {
+      // Check just before replacement. The reader can move during the request.
+      previousResultHadFocus.current = area.contains(document.activeElement);
+      resultArea.current = null;
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    // The old control may survive a Strict Mode ref reattachment.
+    const lostFocus = previousResultHadFocus.current && document.activeElement === document.body;
+    previousResultHadFocus.current = false;
+    if (!active || !lostFocus) return;
+    const heading = resultArea.current?.querySelector<HTMLElement>("h3");
+    if (heading) {
+      pendingScroll.current = false;
+      focusAndScrollToResult(heading, heading, { block: "nearest", smooth: false });
+    }
+  }, [active, run?.view]);
 
   useEffect(() => {
     if (!active || fileRejected) {
@@ -263,14 +286,14 @@ export function SimulationLab({ active }: { active: boolean }) {
           {exportFailed && <p role="alert" className="lab-error lab-message">Could not prepare the JSON download.</p>}
         </>
       )}
-      {displayed && (
-        <div ref={resultArea} className="lab-result-area">
-          {completed && run && (
+      {displayed && run && (
+        <div key={run.view} ref={trackResultArea} className="lab-result-area">
+          {completed && (
             <>
               {showingPrevious && (
                 <p className="lab-muted lab-message">Showing the previous run.</p>
               )}
-              <Investigation key={run.view} run={completed} source={run.source}
+              <Investigation run={completed} source={run.source}
                 baseline={comparable && showBaseline ? baseline : null}
                 baselineHint={faultRun && !comparable
                   ? comparisonUnavailableHint(run, baseline)
@@ -278,7 +301,7 @@ export function SimulationLab({ active }: { active: boolean }) {
                 active={active && !loading} />
             </>
           )}
-          {active && run && displayed.status !== "completed" && (
+          {active && displayed.status !== "completed" && (
             <section className="lab-attempt" aria-labelledby={attemptHeadingId}>
               {showingPrevious && (
                 <p className="lab-muted lab-message">Showing the previous attempt.</p>
