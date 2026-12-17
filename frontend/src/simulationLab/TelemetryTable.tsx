@@ -36,7 +36,8 @@ export function TelemetryTable({ configuration, samples, selectedTime, evidenceT
         Telemetry samples ({samples.length} deliveries{stale > 0 ? `, ${stale} stale` : ""})
       </summary>
       <p className="lab-muted">
-        Each row is one delivery in the order received. A stale delivery carries a measurement taken earlier.
+        <strong>Delivered</strong> shows when the record was reported. <strong>Measured</strong> shows when the
+        reading was taken. <strong>Age (s)</strong> is the difference.
       </p>
       <div className="lab-table-scroll" role="region" aria-label="Telemetry deliveries" tabIndex={0}
         onKeyDown={scrollDeliveries}>

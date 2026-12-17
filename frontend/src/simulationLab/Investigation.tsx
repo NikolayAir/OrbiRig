@@ -254,7 +254,7 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
               minimumCeiling={run.configuration.max_telemetry_age_s * 2}
               series={[{ kind: "bars", label: "Measurement age", tone: "age", samples: run.samples, value: ageS }]}
               reference={{ value: run.configuration.max_telemetry_age_s, label: "Age limit" }}
-              description={`Each bar is the time from measurement to delivery. Deliveries above ${run.configuration.max_telemetry_age_s} s exceed the age limit.`} />
+              description={`Each bar shows how old the reading was when the record was reported. Bars above ${run.configuration.max_telemetry_age_s} s exceed the age limit.`} />
           )}
         </div>
         <RequirementPanel run={run} headingId={requirementsId} selected={selectedCheck} onSelect={selectCheck}

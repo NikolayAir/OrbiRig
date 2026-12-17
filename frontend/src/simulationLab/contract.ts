@@ -15,7 +15,7 @@ export const FAULT_PROFILES = {
   },
   stale_telemetry: {
     label: "Stale telemetry",
-    description: "Repeat the first reading taken in SAFE.",
+    description: "Report the first SAFE measurement three more times.",
   },
 } as const;
 

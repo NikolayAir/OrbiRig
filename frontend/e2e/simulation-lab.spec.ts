@@ -1004,7 +1004,7 @@ test("keeps the fault hint below its control in the two-column form", async ({ p
     for (const [value, description] of [
       ["none", "A passing run becomes the comparison baseline."],
       ["payload_stuck_on", "Payload draws power after SAFE entry."],
-      ["stale_telemetry", "Repeat the first reading taken in SAFE."],
+      ["stale_telemetry", "Report the first SAFE measurement three more times."],
     ]) {
       await profile.selectOption(value);
       await expect(profile).toHaveAccessibleDescription(description);
@@ -1059,11 +1059,11 @@ test("keeps Lab controls usable with enlarged text and exposes help by keyboard"
   await expect(labTab).toBeFocused();
   const guidance = page.getByRole("tabpanel", { name: "Simulation Lab" });
   await expect(guidance).toContainText("Run simulation for a normal run");
-  await expect(guidance).toContainText("Stale telemetry to repeat the first reading taken in SAFE.");
+  await expect(guidance).toContainText("Stale telemetry to report the first SAFE measurement again in the next three records.");
   await expect(guidance).toContainText("Open the verdict link to reach the requirement list.");
-  await expect(guidance).toContainText("Open Telemetry samples and choose a delivery time to move replay there.");
+  await expect(guidance).toContainText("Choose a time in the Delivered column to move replay there.");
   await expect(guidance).toContainText("Compare with baseline");
-  await expect(guidance).toContainText("its difference from the baseline is unavailable.");
+  await expect(guidance).toContainText("both runs have a measurement taken at the selected time.");
   await expect(guidance).toContainText("Cancel request stops the browser from waiting.");
   await expect(guidance).toContainText("Open evidence");
   const quickStart = guidance.getByRole("link", { name: /Simulation Lab quick start and diagrams/ });
