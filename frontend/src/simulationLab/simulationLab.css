@@ -841,12 +841,17 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-plot {
-  background: var(--soft);
+  /* WebKit can miss the centre of a marker on the SVG boundary. Extend the
+     click area past the axes without moving the plot or its labels. */
+  background: var(--soft) content-box;
   block-size: var(--lab-plot-height);
+  box-sizing: content-box;
   cursor: crosshair;
   display: block;
   inline-size: 100%;
+  margin: -4px;
   overflow: visible;
+  padding: 4px;
 }
 
 .lab-grid-line,
@@ -1407,6 +1412,16 @@ input.lab-scrubber[type="range"]:focus {
   .lab-x-label {
     grid-column: 1 / -1;
     text-wrap: balance;
+  }
+
+  /* The SVG narrows while the plot grows taller with the text. Keep the
+     fill visible inside the fixed-width outline and centre it on the reading. */
+  .lab-isolated-dot,
+  .lab-sample-dot {
+    paint-order: stroke;
+    transform-box: fill-box;
+    transform-origin: center;
+    transform: scale(2.5, 0.6);
   }
 
   .lab-run-controls {

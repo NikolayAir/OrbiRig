@@ -507,6 +507,87 @@ test("plots an isolated fresh energy reading before it is selected", async ({ pa
   await expect(plot.locator('circle[data-series="current"][cx="210"]')).toHaveCount(1);
 });
 
+test("selects isolated energy readings beside the baseline marker and at both plot edges", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  const lab = await openLab(page);
+  await page.addStyleTag({ content: ":root { font-size: 200%; }" });
+  await lab.getByRole("button", { name: "Run simulation" }).click();
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  const original = await page.request.post(RUN_PATH, {
+    data: { scenario_id: "eps_eclipse", fault_profile: "stale_telemetry" },
+  });
+  await expect(original).toBeOK();
+  const evidence = withEditedDeliveries(await original.body(), {
+    60: { copyFrom: 0 }, 2640: { copyFrom: 2400 }, 2760: { copyFrom: 2700 }, 3540: { copyFrom: 3480 },
+  });
+  await lab.getByLabel("Run evidence file", { exact: true }).setInputFiles({
+    name: "isolated-readings.json", mimeType: "application/json", buffer: evidence,
+  });
+  await expect(lab.getByRole("heading", { name: "Reopened run" })).toBeVisible();
+  await expect(lab.getByRole("checkbox", { name: "Compare with baseline" })).toBeChecked();
+  const slider = lab.getByRole("slider", { name: "Simulation time" });
+  const plot = lab.getByRole("img", { name: /Battery energy in Wh/ });
+
+  async function selectPoint(minute: number) {
+    // Click the centre even if the point overlaps another marker or the plot edge.
+    const point = plot.locator(`.lab-isolated-dot[data-series="current"][cx="${minute * 10}"]`);
+    await point.scrollIntoViewIfNeeded();
+    const box = (await point.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(slider).toHaveValue(String(minute * 60));
+  }
+
+  await selectPoint(45);
+  for (const [key, time] of [["ArrowLeft", "2640"], ["ArrowRight", "2760"]]) {
+    await slider.press(key);
+    await expect(slider).toHaveValue(time);
+    await expect(plot.locator('.lab-sample-dot[data-series="baseline"]')).toBeVisible();
+    await selectPoint(45);
+  }
+  await selectPoint(0);
+  await selectPoint(60);
+});
+
+async function clickPlotMinute(plot: Locator, minute: number, marker?: Locator) {
+  await plot.scrollIntoViewIfNeeded();
+  // The horizontal grid lines span the hour. The SVG extends beyond them to catch edge clicks.
+  const { x, y } = await plot.evaluate((svg, minute) => {
+    const grid = svg.querySelector(".lab-grid-line")!.getBoundingClientRect();
+    const bounds = svg.getBoundingClientRect();
+    return { x: grid.left + grid.width * minute / 60, y: bounds.top + bounds.height * 0.8 };
+  }, minute);
+  const dot = await marker?.boundingBox();
+  if (marker) expect(dot).not.toBeNull();
+  await plot.page().mouse.click(x, dot ? dot.y + dot.height / 2 : y);
+}
+
+test("selects neighbouring times beside selected markers on narrow plots", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 320, height: 800 });
+  const lab = await openLab(page);
+  await page.addStyleTag({ content: ":root { font-size: 200%; }" });
+  await lab.getByRole("button", { name: "Run simulation" }).click();
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  const slider = lab.getByRole("slider", { name: "Simulation time" });
+  for (const [name, series] of [
+    [/Battery energy in Wh/, "current"],
+    [/Generated and consumed power in W/, "load"],
+  ] as const) {
+    const plot = lab.getByRole("img", { name });
+    const marker = plot.locator(`.lab-sample-dot[data-series="${series}"]`);
+    for (const minute of [11, 13]) {
+      // Select 12:00 away from the marker, then click the marker itself.
+      await clickPlotMinute(plot, 12);
+      await expect(slider).toHaveValue("720");
+      await marker.click();
+      await expect(slider).toHaveValue("720");
+      // Click a neighbouring minute at the height of the selected marker.
+      await clickPlotMinute(plot, minute, marker);
+      await expect(slider).toHaveValue(String(minute * 60));
+    }
+  }
+});
+
 test("shows measurement and delivery times for a first delayed reading", async ({ page }) => {
   const lab = await openLab(page);
   await lab.getByRole("button", { name: "Run simulation" }).click();
@@ -563,7 +644,7 @@ test("keeps Simulation Lab time axes aligned and readable at enlarged text sizes
       document.documentElement.style.fontFamily = 'Verdana, "DejaVu Sans", sans-serif';
     }, textSize);
     const axes = await plots.evaluateAll(grids => grids.map(grid => {
-      const { left, right } = grid.querySelector("svg")!.getBoundingClientRect();
+      const { left, right } = grid.querySelector(".lab-grid-line")!.getBoundingClientRect();
       const labels = Array.from(grid.querySelectorAll(".lab-x-ticks span"))
         .filter(label => getComputedStyle(label).visibility === "visible")
         .map(label => {
@@ -595,8 +676,7 @@ test("keeps Simulation Lab time axes aligned and readable at enlarged text sizes
   await expectAxes(320, 200, ["0", "30", "60"]);
   // Removing a label must leave its time and all intervening delivery slots selectable.
   const age = lab.getByRole("img", { name: /Telemetry age at delivery in s/ });
-  const { width: plotWidth, height: plotHeight } = (await age.boundingBox())!;
-  await age.click({ position: { x: plotWidth / 4, y: plotHeight / 2 } });
+  await clickPlotMinute(age, 15);
   await expect(slider).toHaveValue("900");
   await slider.press("ArrowRight");
   await expect(slider).toHaveValue("960");
@@ -606,12 +686,33 @@ test("keeps Simulation Lab time axes aligned and readable at enlarged text sizes
 
   // Evidence can preserve physically invalid readings. Wide value labels leave less room for the time axis.
   const response = await original;
-  const evidence = withEditedDeliveries(await response.body(), { 600: { base_load_w: Number.MIN_SAFE_INTEGER } });
+  const evidence = withEditedDeliveries(await response.body(), {
+    600: { base_load_w: Number.MIN_SAFE_INTEGER },
+    1200: { copyFrom: 1140 }, 1320: { copyFrom: 1260 },
+  });
   await lab.getByLabel("Run evidence file", { exact: true }).setInputFiles({
     name: "wide-value-labels.json", mimeType: "application/json", buffer: evidence,
   });
   await expect(lab.getByRole("heading", { name: "Reopened run" })).toBeVisible();
   await expectAxes(320, 200, ["0", "60"]);
+
+  // The plot can be less than two CSS pixels wide per minute. A click on
+  // the isolated 21-minute reading must still select that reading.
+  const energy = lab.getByRole("img", { name: /Battery energy in Wh/ });
+  const point = energy.locator(".lab-isolated-dot");
+  await expect(point).toBeVisible();
+  // Measure the coloured mark without the surrounding outline.
+  const diameter = await point.evaluate((circle: SVGCircleElement) => {
+    const scale = circle.getScreenCTM()!;
+    return 2 * circle.r.baseVal.value * Math.min(scale.a, scale.d);
+  });
+  expect(diameter).toBeGreaterThanOrEqual(2);
+  await point.click();
+  await expect(slider).toHaveValue("1260");
+  await expect(lab.getByLabel("Telemetry measured at 21:00")).toContainText("39.5 Wh");
+  // The selected isolated point still needs its exact click target.
+  await energy.locator('.lab-sample-dot[data-series="current"]').click();
+  await expect(slider).toHaveValue("1260");
 
   const captions = lab.locator(".lab-chart h4, .lab-legend li, .lab-x-label");
   expect(await captions.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
