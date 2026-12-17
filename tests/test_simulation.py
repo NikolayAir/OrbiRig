@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
-from simulation_support import _eps_samples, _json_bytes, _stale, _telemetry
+from simulation_support import EPS_V1, _eps_samples, _json_bytes, _stale, _telemetry
 
 from orbirig.simulation.evidence import (
     DiagnosticCode,
@@ -219,9 +219,29 @@ def test_a_balanced_trace_without_eclipse_conditions_fails() -> None:
 def test_safe_before_reaching_the_threshold_violates_the_scenario() -> None:
     samples = _eps_samples()
     samples[1]["mode"] = "SAFE"
-    check = _verified(samples).checks[1]
+    run = _verified(samples)
+    check = run.checks[1]
     assert check.outcome == "FAIL"
-    assert check.evidence_times_s == (60,)
+    assert check.evidence_times_s == (0, 60)
+    original = evaluate_eps_requirements(run.samples, requirements_version=1)[1]
+    assert original.outcome == "FAIL"
+    assert original.evidence_times_s == (60,)
+
+
+@pytest.mark.parametrize(("gap_s", "outcome", "times", "verdict"), [
+    (60, "FAIL", (120, 180), "FAIL"),
+    (120, "UNAVAILABLE", (120,), "INCONCLUSIVE"),
+])
+def test_fresh_nominal_rules_out_a_threshold_crossing_in_an_earlier_gap(
+    gap_s: int, outcome: str, times: tuple[int, ...], verdict: str,
+) -> None:
+    old = deserialize_simulation_run((EPS_V1 / f"gap-{gap_s}s.json").read_bytes())
+    current = SimulationRun(RUN_ID, EXECUTED_AT, REQUEST, samples=old.samples)
+    assert current.checks[1].outcome == outcome
+    assert current.checks[1].evidence_times_s == times
+    assert current.verdict == verdict
+    assert current.checks[0] == old.checks[0]
+    assert current.checks[2:] == old.checks[2:]
 
 
 def test_safe_is_due_in_the_next_slot_at_the_exact_threshold() -> None:
@@ -375,6 +395,48 @@ def test_simulation_request_constructor_requires_a_typed_fault_profile() -> None
         SimulationRequest("eps_eclipse", cast(FaultProfile, "none"))
 
 
+@pytest.mark.parametrize("gap_s", [60, 120])
+def test_original_safe_entry_evidence_reopens_byte_for_byte(gap_s: int) -> None:
+    raw = (EPS_V1 / f"gap-{gap_s}s.json").read_bytes()
+    run = deserialize_simulation_run(raw)
+
+    assert run.verdict == "INCONCLUSIVE"
+    assert run.checks[1].outcome == "UNAVAILABLE"
+    assert run.checks[1].evidence_times_s == (gap_s,)
+    assert serialize_simulation_run(run).encode("utf-8") == raw
+
+
+@pytest.mark.parametrize("version", [True, 3])
+def test_direct_evaluation_and_diagnostics_reject_unsupported_versions(version: int) -> None:
+    with pytest.raises(ValueError, match="unsupported requirements_version"):
+        evaluate_eps_requirements(_verified().samples, requirements_version=version)
+    with pytest.raises(SimulationEvidenceError, match="unsupported requirements_version"):
+        SimulationRun(
+            RUN_ID, EXECUTED_AT, REQUEST, diagnostic=DiagnosticCode.TARGET_TIMED_OUT,
+            requirements_version=version,
+        )
+
+
+@pytest.mark.parametrize("version", [1, 2])
+@pytest.mark.parametrize("field", ["requirements_version", "outcome", "evidence_times_s", "verdict"])
+def test_replay_checks_saved_results_under_the_recorded_rules(version: int, field: str) -> None:
+    raw = (EPS_V1 / "gap-60s.json").read_bytes()
+    old = deserialize_simulation_run(raw)
+    current = SimulationRun(RUN_ID, EXECUTED_AT, REQUEST, samples=old.samples)
+    original = json.loads(raw)
+    revised = json.loads(serialize_simulation_run(current))
+    assert original["requirements_version"] == 1
+    assert revised["requirements_version"] == 2
+    assert deserialize_simulation_run(serialize_simulation_run(current).encode()) == current
+    document, other = (original, revised) if version == 1 else (revised, original)
+    if field in ("outcome", "evidence_times_s"):
+        document["checks"][1][field] = other["checks"][1][field]
+    else:
+        document[field] = other[field]
+    with pytest.raises(SimulationEvidenceError, match="disagree"):
+        deserialize_simulation_run(_json_bytes(document))
+
+
 def test_canonical_run_roundtrip_recomputes_results_independently_of_fault() -> None:
     observed_run = _verified(_eps_samples(stuck_payload=True))
     canonical = serialize_simulation_run(observed_run)
@@ -436,7 +498,8 @@ def test_run_evidence_accepts_the_byte_limit_and_rejects_larger_files() -> None:
 @pytest.mark.parametrize(
     "field,value",
     [
-        ("schema_version", True), ("requirements_version", 2), ("status", "pending"),
+        ("schema_version", True), ("requirements_version", 3), ("status", "pending"),
+        ("requirements_version", True), ("requirements_version", 2.0), ("requirements_version", "1"),
         ("verdict", "FAIL"), ("run_id", "edited-id"),
         ("executed_at", "2026-11-27T10:00:00+01:00"), ("document_type", "execution"),
         ("target", {"id": "orbirig_eps", "model_version": True, "telemetry_schema_version": 1}),
@@ -515,6 +578,10 @@ def test_unsuccessful_runs_roundtrip_without_fabricating_a_verdict(
     assert document["samples"] == document["checks"] == []
     assert document["verdict"] is None
     assert deserialize_simulation_run(raw) == run
+    assert document["requirements_version"] == 2
+    legacy = {**document, "requirements_version": 1}
+    reopened = deserialize_simulation_run(_json_bytes(legacy))
+    assert json.loads(serialize_simulation_run(reopened)) == legacy
 
     for field, value in [
         ("verdict", "FAIL"), ("samples", [{}]), ("checks", [{}]), ("diagnostic", None),

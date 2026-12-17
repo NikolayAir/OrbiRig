@@ -1,0 +1,624 @@
+{
+  "schema_version": 1,
+  "document_type": "simulation_run",
+  "run_id": "00000000-0000-4000-8000-000000000060",
+  "executed_at": "2026-12-17T00:00:00Z",
+  "scenario_id": "eps_eclipse",
+  "fault_profile": "none",
+  "configuration": {
+    "duration_s": 3600,
+    "sample_period_s": 60,
+    "eclipse_start_s": 600,
+    "eclipse_end_s": 3000,
+    "battery_capacity_j": 360000,
+    "initial_energy_j": 144000,
+    "safe_threshold_j": 108000,
+    "sunlight_solar_power_w": 60,
+    "nominal_base_load_w": 18,
+    "safe_base_load_w": 10,
+    "nominal_payload_power_w": 12,
+    "max_telemetry_age_s": 60
+  },
+  "target": {
+    "id": "orbirig_eps",
+    "model_version": 1,
+    "telemetry_schema_version": 1
+  },
+  "requirements_version": 1,
+  "status": "completed",
+  "verdict": "INCONCLUSIVE",
+  "samples": [
+    {
+      "t_s": 0,
+      "sampled_at_s": 0,
+      "battery_energy_j": 144000,
+      "solar_power_w": 60,
+      "base_load_w": 18,
+      "payload_power_w": 12,
+      "mode": "NOMINAL"
+    },
+    {
+      "t_s": 60,
+      "sampled_at_s": 0,
+      "battery_energy_j": 144000,
+      "solar_power_w": 60,
+      "base_load_w": 18,
+      "payload_power_w": 12,
+      "mode": "NOMINAL"
+    },
+    {
+      "t_s": 120,
+      "sampled_at_s": 120,
+      "battery_energy_j": 147600,
+      "solar_power_w": 60,
+      "base_load_w": 18,
+      "payload_power_w": 12,
+      "mode": "NOMINAL"
+    },
+    {
+      "t_s": 180,
+      "sampled_at_s": 180,
+      "battery_energy_j": 149400,
+      "solar_power_w": 60,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 240,
+      "sampled_at_s": 240,
+      "battery_energy_j": 152400,
+      "solar_power_w": 60,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 300,
+      "sampled_at_s": 300,
+      "battery_energy_j": 155400,
+      "solar_power_w": 60,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 360,
+      "sampled_at_s": 360,
+      "battery_energy_j": 158400,
+      "solar_power_w": 60,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 420,
+      "sampled_at_s": 420,
+      "battery_energy_j": 161400,
+      "solar_power_w": 60,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 480,
+      "sampled_at_s": 480,
+      "battery_energy_j": 164400,
+      "solar_power_w": 60,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 540,
+      "sampled_at_s": 540,
+      "battery_energy_j": 167400,
+      "solar_power_w": 60,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 600,
+      "sampled_at_s": 600,
+      "battery_energy_j": 170400,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 660,
+      "sampled_at_s": 660,
+      "battery_energy_j": 169800,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 720,
+      "sampled_at_s": 720,
+      "battery_energy_j": 169200,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 780,
+      "sampled_at_s": 780,
+      "battery_energy_j": 168600,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 840,
+      "sampled_at_s": 840,
+      "battery_energy_j": 168000,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 900,
+      "sampled_at_s": 900,
+      "battery_energy_j": 167400,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 960,
+      "sampled_at_s": 960,
+      "battery_energy_j": 166800,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 1020,
+      "sampled_at_s": 1020,
+      "battery_energy_j": 166200,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 1080,
+      "sampled_at_s": 1080,
+      "battery_energy_j": 165600,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 1140,
+      "sampled_at_s": 1140,
+      "battery_energy_j": 165000,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 1200,
+      "sampled_at_s": 1200,
+      "battery_energy_j": 164400,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 1260,
+      "sampled_at_s": 1260,
+      "battery_energy_j": 163800,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 1320,
+      "sampled_at_s": 1320,
+      "battery_energy_j": 163200,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 1380,
+      "sampled_at_s": 1380,
+      "battery_energy_j": 162600,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 1440,
+      "sampled_at_s": 1440,
+      "battery_energy_j": 162000,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 1500,
+      "sampled_at_s": 1500,
+      "battery_energy_j": 161400,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 1560,
+      "sampled_at_s": 1560,
+      "battery_energy_j": 160800,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 1620,
+      "sampled_at_s": 1620,
+      "battery_energy_j": 160200,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 1680,
+      "sampled_at_s": 1680,
+      "battery_energy_j": 159600,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 1740,
+      "sampled_at_s": 1740,
+      "battery_energy_j": 159000,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 1800,
+      "sampled_at_s": 1800,
+      "battery_energy_j": 158400,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 1860,
+      "sampled_at_s": 1860,
+      "battery_energy_j": 157800,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 1920,
+      "sampled_at_s": 1920,
+      "battery_energy_j": 157200,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 1980,
+      "sampled_at_s": 1980,
+      "battery_energy_j": 156600,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 2040,
+      "sampled_at_s": 2040,
+      "battery_energy_j": 156000,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 2100,
+      "sampled_at_s": 2100,
+      "battery_energy_j": 155400,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 2160,
+      "sampled_at_s": 2160,
+      "battery_energy_j": 154800,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 2220,
+      "sampled_at_s": 2220,
+      "battery_energy_j": 154200,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 2280,
+      "sampled_at_s": 2280,
+      "battery_energy_j": 153600,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 2340,
+      "sampled_at_s": 2340,
+      "battery_energy_j": 153000,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 2400,
+      "sampled_at_s": 2400,
+      "battery_energy_j": 152400,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 2460,
+      "sampled_at_s": 2460,
+      "battery_energy_j": 151800,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 2520,
+      "sampled_at_s": 2520,
+      "battery_energy_j": 151200,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 2580,
+      "sampled_at_s": 2580,
+      "battery_energy_j": 150600,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 2640,
+      "sampled_at_s": 2640,
+      "battery_energy_j": 150000,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 2700,
+      "sampled_at_s": 2700,
+      "battery_energy_j": 149400,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 2760,
+      "sampled_at_s": 2760,
+      "battery_energy_j": 148800,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 2820,
+      "sampled_at_s": 2820,
+      "battery_energy_j": 148200,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 2880,
+      "sampled_at_s": 2880,
+      "battery_energy_j": 147600,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 2940,
+      "sampled_at_s": 2940,
+      "battery_energy_j": 147000,
+      "solar_power_w": 0,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 3000,
+      "sampled_at_s": 3000,
+      "battery_energy_j": 146400,
+      "solar_power_w": 60,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 3060,
+      "sampled_at_s": 3060,
+      "battery_energy_j": 149400,
+      "solar_power_w": 60,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 3120,
+      "sampled_at_s": 3120,
+      "battery_energy_j": 152400,
+      "solar_power_w": 60,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 3180,
+      "sampled_at_s": 3180,
+      "battery_energy_j": 155400,
+      "solar_power_w": 60,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 3240,
+      "sampled_at_s": 3240,
+      "battery_energy_j": 158400,
+      "solar_power_w": 60,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 3300,
+      "sampled_at_s": 3300,
+      "battery_energy_j": 161400,
+      "solar_power_w": 60,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 3360,
+      "sampled_at_s": 3360,
+      "battery_energy_j": 164400,
+      "solar_power_w": 60,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 3420,
+      "sampled_at_s": 3420,
+      "battery_energy_j": 167400,
+      "solar_power_w": 60,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 3480,
+      "sampled_at_s": 3480,
+      "battery_energy_j": 170400,
+      "solar_power_w": 60,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 3540,
+      "sampled_at_s": 3540,
+      "battery_energy_j": 173400,
+      "solar_power_w": 60,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    },
+    {
+      "t_s": 3600,
+      "sampled_at_s": 3600,
+      "battery_energy_j": 176400,
+      "solar_power_w": 60,
+      "base_load_w": 10,
+      "payload_power_w": 0,
+      "mode": "SAFE"
+    }
+  ],
+  "checks": [
+    {
+      "requirement_id": "PWR-001",
+      "title": "Eclipse power and energy balance",
+      "outcome": "UNAVAILABLE",
+      "expected": "Stored energy starts at 144000 J, stays within 0 to 360000 J and follows the clamped interval power balance. Eclipse and sunlight deliver 0 W and 60 W of solar power. NOMINAL draws 18 W base and 12 W payload, and SAFE draws 10 W base.",
+      "actual": "Stale deliveries leave some powers, energies and intervals unobserved.",
+      "evidence_times_s": [
+        60
+      ]
+    },
+    {
+      "requirement_id": "PWR-002",
+      "title": "SAFE entry and latch",
+      "outcome": "UNAVAILABLE",
+      "expected": "Start in NOMINAL. Enter SAFE upon reaching 108000 J or lower or by the next sample. Once entered, SAFE remains latched.",
+      "actual": "Stale deliveries leave SAFE entry or latch persistence unobserved.",
+      "evidence_times_s": [
+        60
+      ]
+    },
+    {
+      "requirement_id": "PWR-003",
+      "title": "Telemetry age",
+      "outcome": "PASS",
+      "expected": "Every delivery has a measurement age of 60 s or less.",
+      "actual": "The maximum telemetry age was 60 s.",
+      "evidence_times_s": [
+        60
+      ]
+    },
+    {
+      "requirement_id": "PWR-004",
+      "title": "Payload shutdown in SAFE",
+      "outcome": "UNAVAILABLE",
+      "expected": "Every SAFE measurement reports 0 W of payload consumption.",
+      "actual": "Stale deliveries leave mode and payload consumption unobserved.",
+      "evidence_times_s": [
+        60
+      ]
+    }
+  ],
+  "diagnostic": null
+}

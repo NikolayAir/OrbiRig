@@ -19,7 +19,7 @@ const run: CompletedRun = {
     nominal_payload_power_w: 12, max_telemetry_age_s: 60,
   },
   target: { id: "orbirig_eps", model_version: 1, telemetry_schema_version: 1 },
-  requirements_version: 1,
+  requirements_version: 2,
   status: "completed",
   verdict: "FAIL",
   diagnostic: null,

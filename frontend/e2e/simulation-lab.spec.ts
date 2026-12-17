@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
@@ -31,6 +32,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
 
   await run.click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  await expect(lab.getByLabel("Displayed run")).toContainText("Requirements v2");
   await expect(lab.getByRole("heading", { name: "Battery energy (Wh)" })).toBeVisible();
   // Running the same deterministic profile again would only repeat the result.
   await expect(run).toHaveAttribute("aria-disabled", "true");
@@ -221,6 +223,50 @@ test("keeps the evidence buttons together when comparison needs its own row", as
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   }
+});
+
+test("rechecks the same SAFE entry under the rules recorded in each file", async ({ page }) => {
+  const lab = await openLab(page);
+  const original = await readFile(new URL("../../tests/fixtures/eps-v1/gap-60s.json", import.meta.url));
+  // Use the writer to prepare a separate current run with identical observations.
+  const current = execFileSync("python", ["-c", `
+from sys import stdin, stdout
+from orbirig.simulation.evidence import SimulationRun, deserialize_simulation_run, serialize_simulation_run
+old = deserialize_simulation_run(stdin.buffer.read())
+run = SimulationRun(old.run_id, old.executed_at, old.request, samples=old.samples)
+stdout.buffer.write(serialize_simulation_run(run).encode("utf-8"))
+`], { cwd: "../src", input: original });
+
+  const file = lab.getByLabel("Run evidence file");
+  const identity = lab.getByLabel("Displayed run");
+  const slider = lab.getByRole("slider", { name: "Simulation time" });
+  const evidence = lab.getByRole("group", { name: "PWR-002 evidence" });
+  const legacyNotice = "PWR-002 is unresolved. Requirements v1 could miss premature SAFE entry after a telemetry gap.";
+  await file.setInputFiles({ name: "original.json", mimeType: "application/json", buffer: original });
+  await expect(identity).toContainText("Requirements v1");
+  const legacyVerdict = lab.getByRole("link", { name: "Verification INCONCLUSIVE" });
+  await expect(legacyVerdict).toBeVisible();
+  await expect(legacyVerdict).toHaveAccessibleDescription(legacyNotice);
+  await expect(lab.getByText(legacyNotice, { exact: true })).toBeVisible();
+  await lab.getByRole("button", { name: /PWR-002.*UNAVAILABLE/ }).click();
+  await expect(slider).toHaveValue("60");
+  await expect(evidence.getByRole("button")).toHaveText(["Go to 01:00 (60 s)"]);
+  const download = page.waitForEvent("download");
+  await lab.getByRole("button", { name: "Export evidence" }).click();
+  const saved = await download;
+  expect(await readFile(await saved.path())).toEqual(original);
+
+  await file.setInputFiles({ name: "current.json", mimeType: "application/json", buffer: current });
+  await expect(identity).toContainText("Requirements v2");
+  const currentVerdict = lab.getByRole("link", { name: "Verification FAIL" });
+  await expect(currentVerdict).toBeVisible();
+  await expect(currentVerdict).toHaveAccessibleDescription("");
+  await expect(lab.getByText(legacyNotice, { exact: true })).toHaveCount(0);
+  await lab.getByRole("button", { name: /PWR-002.*FAIL/ }).click();
+  await expect(slider).toHaveValue("120");
+  await expect(evidence.getByRole("button")).toHaveText(["Go to 02:00 (120 s)", "Go to 03:00 (180 s)"]);
+  await evidence.getByRole("button", { name: "Go to 03:00 (180 s)" }).click();
+  await expect(slider).toHaveValue("180");
 });
 
 test("opens and exports a diagnostic by keyboard with enlarged text in both themes", async ({ page, browserName }) => {

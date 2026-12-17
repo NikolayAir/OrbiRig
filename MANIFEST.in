@@ -6,6 +6,8 @@ include scripts/run_allure.py
 # Extracted source archives must also contain these test support files.
 include tests/fixtures/subprocess_observation_peer.py
 include tests/fixtures/simulation-run-v1-results.json
+include tests/fixtures/eps-v1/*.json
+include tests/fixtures/eps-v1/README.md
 include tests/simulation_support.py
 include tests/conftest.py
 # Stateful integration tests also run the independent example target from the archive.

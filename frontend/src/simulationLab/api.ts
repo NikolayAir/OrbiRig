@@ -1,6 +1,8 @@
 import {
+  EPS_REQUIREMENTS_VERSION,
   EPS_SCENARIO_ID,
   FAULT_PROFILES,
+  isSupportedEpsRequirementsVersion,
   type FaultProfile,
   type RequirementResult,
   type RunEvidence,
@@ -26,7 +28,6 @@ const EPS_CONFIGURATION = {
 } satisfies ScenarioConfiguration;
 const EPS_TARGET_ID = "orbirig_eps";
 const EPS_TELEMETRY_SCHEMA_VERSION = 1;
-const EPS_REQUIREMENTS_VERSION = 1;
 const EPS_REQUIREMENT_IDS = ["PWR-001", "PWR-002", "PWR-003", "PWR-004"] as const;
 const COLLECTION_ERROR_CODES = new Set([
   "target_unavailable",
@@ -116,7 +117,7 @@ function isRunEvidence(value: unknown): value is RunEvidence {
     && isText(value.run_id) && isUtcTimestamp(value.executed_at)
     && isConfiguration(configuration) && isObject(target) && target.id === EPS_TARGET_ID
     && isPositiveInteger(target.model_version) && target.telemetry_schema_version === EPS_TELEMETRY_SCHEMA_VERSION
-    && value.requirements_version === EPS_REQUIREMENTS_VERSION)) return false;
+    && isSupportedEpsRequirementsVersion(value.requirements_version))) return false;
 
   if (value.status === "completed") {
     return value.diagnostic === null
@@ -158,7 +159,8 @@ async function requestSimulation(
       let isJson = true;
       try { evidence = JSON.parse(evidenceJson); } catch { isJson = false; }
       if (isRunEvidence(evidence)
-        && (inspecting || (evidence.fault_profile === profile
+        && (inspecting || (evidence.requirements_version === EPS_REQUIREMENTS_VERSION
+          && evidence.fault_profile === profile
           && (response.status === 200) === (evidence.status === "completed")))) {
         return { kind: "evidence", evidence, evidenceJson };
       }

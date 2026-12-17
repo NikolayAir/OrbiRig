@@ -30,7 +30,7 @@ Direct evaluation applies the same delivery-time validation as the telemetry rea
 | Requirement | Evaluation |
 | --- | --- |
 | PWR-001 | Check starting energy of 144,000 J, energy within 0–360,000 J and the clamped balance between consecutive fresh measurements. Check solar generation against the eclipse schedule, base load against mode, and payload power in NOMINAL. |
-| PWR-002 | Start in NOMINAL. Once energy reaches 108,000 J or lower, enter SAFE by the following slot and remain there. A fresh observation can establish a missed deadline, a premature entry or a return to NOMINAL. A threshold reached in the final NOMINAL slot leaves the deadline unobserved. |
+| PWR-002 | Start in NOMINAL. When energy reaches 108,000 J or lower, enter SAFE no later than the next scheduled delivery slot. SAFE must then remain latched. If energy first reaches the threshold in the final NOMINAL slot, the deadline falls outside the observed run. |
 | PWR-003 | Every delivery must have a measurement age of at most 60 s. |
 | PWR-004 | Every fresh SAFE measurement must report 0 W payload consumption. |
 
@@ -63,7 +63,7 @@ A run file is a UTF-8 JSON object. Its form and versions are specific to simulat
 | `scenario_id`, `fault_profile` | The configured scenario and fault. |
 | `configuration` | The scenario parameters that the checks applied. Integer timeline fields are `duration_s`, `sample_period_s`, `eclipse_start_s` and `eclipse_end_s`. Energy fields are `battery_capacity_j`, `initial_energy_j` and `safe_threshold_j`. Power fields are `sunlight_solar_power_w`, `nominal_base_load_w`, `safe_base_load_w` and `nominal_payload_power_w`; eclipse generation and SAFE payload consumption are 0 W. `max_telemetry_age_s` is the PWR-003 age limit. |
 | `target` | Object `{"id":"orbirig_eps","model_version":1,"telemetry_schema_version":1}`. |
-| `requirements_version` | Integer `1` for the independent requirements. |
+| `requirements_version` | Integer `2` for new runs. Inspection also supports version `1`. |
 | `status` | `"completed"`, `"collection_error"` or `"invalid_telemetry"`. |
 | `verdict` | `"PASS"`, `"FAIL"` or `"INCONCLUSIVE"` for a completed run. Unsuccessful attempts have `null`. |
 | `samples` | Ordered telemetry samples, or an empty array for an unsuccessful attempt. See the [target protocol](eps-simulator.md#process-interface) for sample fields. |
@@ -87,7 +87,30 @@ Run file versions are independent of the package version. When a released contra
 
 Reopening compares saved values with the reconstructed document. Stored check titles, descriptions, delivery references and diagnostic messages are part of that comparison. Even a wording edit can make a saved file fail validation. Supporting an older version requires reconstructing the document according to that version's contract.
 
+New runs use requirements version 2. Inspection keeps the version recorded in the file. Version 1 could leave PWR-002 unresolved after a gap even when later readings established premature SAFE entry. A version 1 verdict of `INCONCLUSIVE` can therefore be valid for the saved rules even if version 2 would report `FAIL` for the same observations.
+
+When fresh readings in adjacent slots establish premature entry, version 2 cites the first SAFE delivery and the NOMINAL delivery immediately before it. Version 1 cited only the SAFE delivery when it detected premature entry.
+
+Consider a run that starts above the threshold in NOMINAL. The first SAFE reading is at 180 s with 149,400 J.
+
+- If the 60 s delivery repeats an old measurement and a fresh NOMINAL reading at 120 s shows 147,600 J, a crossing at 60 s would have required SAFE by 120 s. Both fresh readings are above the threshold. Version 2 reports `FAIL` and cites 120 and 180 s.
+- If only the 120 s delivery is stale, the missing measurement could explain SAFE at 180 s. Both versions report `UNAVAILABLE` for PWR-002.
+
+The [original version 1 files](../tests/fixtures/eps-v1/README.md) preserve both examples.
+
 OrbiRig v0.12.0 is the first release with saved EPS run evidence. Early development builds wrote fewer `configuration` fields under schema version `1`. The reader requires the complete configuration above. Run the same bundled fault profile with a released version to produce a file with those fields.
+
+## Reproduce the PWR-002 regression test
+
+From the repository root, use a Python environment with the `test` extra installed. See the [development setup](../CONTRIBUTING.md#python-environment).
+
+```sh
+uv run --no-sync python -m pytest -q tests/test_eps_safe_entry.py --durations=1
+```
+
+The test enumerates 15,625 ways to observe the last six slots after a fresh NOMINAL history above the threshold. It hides subsets of readings from valid histories to derive the expected PWR-002 outcomes independently. For failures under version 2, it also checks that the cited readings establish the violation within that history.
+
+On macOS arm64 with Python 3.12.14, the enumeration took about 5.5 s with the default branch coverage and 0.6 s with `--no-cov`, as reported by pytest for the test call. At this cost, the test runs with the regular full pytest suite locally and in CI.
 
 ## HTTP
 

@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
-from simulation_support import _eps_samples, _json_bytes, _telemetry
+from simulation_support import EPS_V1, _eps_samples, _json_bytes, _telemetry
 
 from orbirig.simulation import __main__ as simulation_cli
 from orbirig.simulation import evidence, execution
@@ -22,6 +22,31 @@ from orbirig.simulation.telemetry import deserialize_eps_telemetry
 
 def _run_arguments(profile: str = "none") -> list[str]:
     return ["run", "--scenario", "eps_eclipse", "--fault", profile]
+
+
+def test_cli_preserves_the_saved_verdict_but_fails_a_new_premature_entry(
+    monkeypatch, capsysbinary, tmp_path,
+) -> None:
+    original = EPS_V1 / "gap-60s.json"
+    assert simulation_cli.main(["inspect", str(original)]) == 5
+    replay = capsysbinary.readouterr()
+    assert replay.out == original.read_bytes()
+    assert replay.err == b""
+
+    observations = json.loads(replay.out)["samples"]
+    monkeypatch.setattr(execution, "_collect_eps_output", lambda request: _json_bytes(_telemetry(observations)))
+    assert simulation_cli.main(_run_arguments()) == 1
+    captured = capsysbinary.readouterr()
+    assert captured.err == b""
+    current = json.loads(captured.out)
+    assert current["requirements_version"] == 2
+    assert current["verdict"] == current["checks"][1]["outcome"] == "FAIL"
+    assert current["checks"][1]["evidence_times_s"] == [120, 180]
+
+    saved = tmp_path / "current.json"
+    saved.write_bytes(captured.out)
+    assert simulation_cli.main(["inspect", str(saved)]) == 1
+    assert capsysbinary.readouterr().out == captured.out
 
 
 def _one_repeated_reading() -> list[dict[str, object]]:

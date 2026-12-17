@@ -72,6 +72,7 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
   const headingId = useId();
   const sliderId = useId();
   const requirementsId = useId();
+  const legacySafeEntryNoticeId = useId();
   const slider = useRef<HTMLInputElement>(null);
   const { sample_period_s: intervalS, duration_s: durationS, safe_threshold_j: safeThresholdJ,
     eclipse_start_s: eclipseStartS, eclipse_end_s: eclipseEndS } = run.configuration;
@@ -82,6 +83,8 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
   const sample = run.samples[time / intervalS];
   const baselineSample = comparison?.samples.find(value => value.t_s === time);
   const heldTimes = run.samples.filter(value => !isFresh(value)).map(value => value.t_s);
+  const showLegacySafeEntryNotice = run.requirements_version === 1 && heldTimes.length > 0
+    && run.checks.some(check => check.requirement_id === "PWR-002" && check.outcome === "UNAVAILABLE");
   const changes = measuredModeChanges(run.samples);
   const evidenceTimes = selectedCheck?.evidence_times_s ?? [];
   const energySeries: ChartSeries[] = [
@@ -149,7 +152,8 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
       <header className="lab-result-header">
         <div className="lab-result-title">
           <h3 id={headingId} tabIndex={-1}>{source === "saved" ? "Reopened run" : "Run result"}</h3>
-          <a className="lab-status lab-outcome-link" data-status={run.verdict} href={`#${requirementsId}`}>
+          <a className="lab-status lab-outcome-link" data-status={run.verdict} href={`#${requirementsId}`}
+            aria-describedby={showLegacySafeEntryNotice ? legacySafeEntryNoticeId : undefined}>
             <StatusIcon status={run.verdict} />Verification {run.verdict}
           </a>
         </div>
@@ -175,9 +179,14 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
           </div>
           <div>
             <dt><OutlineIcon name="list-checks" className="lab-meta-icon" />Verification</dt>
-            <dd>{verificationSummary(run.checks)}</dd>
+            <dd>Requirements v{run.requirements_version} · {verificationSummary(run.checks)}</dd>
           </div>
         </dl>
+        {showLegacySafeEntryNotice && (
+          <p id={legacySafeEntryNoticeId} className="lab-muted">
+            PWR-002 is unresolved. Requirements v1 could miss premature SAFE entry after a telemetry gap.
+          </p>
+        )}
         {baseline && (
           <p className="lab-baseline-note">
             <OutlineIcon name="comparison" className="lab-annotation-icon" />
