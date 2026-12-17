@@ -114,6 +114,12 @@ export function App() {
     setActiveWorkflow(workflow);
   }
 
+  function clearSubmissionAnnouncement() {
+    // The form still owns the previous inputs and their result. The picker
+    // announces its own error for the file that could not replace them.
+    feedback.setAnnouncement("");
+  }
+
   function verificationNeedsConfirmation(variant: ExampleVariant) {
     const example = verificationExample(scenarioId || DEFAULT_VERIFICATION_SCENARIO, variant);
     return (["executionId", "executedAt", "observationEvidence"] as const).some(field => wouldReplaceEditedValue(
@@ -429,6 +435,7 @@ export function App() {
             requiresConfirmation={verificationNeedsConfirmation}
             requiresFileConfirmation={observationNeedsConfirmation}
             onOpenFile={replaceObservationEvidence}
+            onFileReject={clearSubmissionAnnouncement}
             onInputChange={changeVerificationInput}
             onLoadExample={loadVerificationExample}
             onSubmit={verifyObservation}
@@ -450,6 +457,7 @@ export function App() {
             requiresConfirmation={variant => inspectionNeedsConfirmation(inspectionExample(evidenceType, variant) ?? "")}
             requiresFileConfirmation={inspectionNeedsConfirmation}
             onOpenFile={replaceInspectionEvidence}
+            onFileReject={clearSubmissionAnnouncement}
             onEvidenceTypeChange={selectEvidenceType}
             onEvidenceChange={changeInspectionEvidence}
             onLoadExample={loadInspectionExample}
