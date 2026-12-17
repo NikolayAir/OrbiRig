@@ -92,16 +92,15 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
         </p>
       ) : (
         <p className="lab-held-note">
-          <strong>Stale delivery.</strong> The delivery at {timeLabel(sample.t_s)} repeats the measurement taken
-          at <strong>{timeLabel(sample.sampled_at_s)}</strong>. Age {age} s at delivery,{" "}
-          {age > limitS ? `above the ${limitS} s limit` : `within the ${limitS} s limit`}. No new values were
-          observed at {timeLabel(sample.t_s)}.
+          <strong>Stale delivery.</strong> Measured at <strong>{timeLabel(sample.sampled_at_s)}</strong> and
+          delivered at {timeLabel(sample.t_s)}. Age {age} s at delivery,{" "}
+          {age > limitS ? `above the ${limitS} s limit` : `within the ${limitS} s limit`}.
         </p>
       )}
       <dl className="lab-metrics" data-state={fresh ? "fresh" : "stale"}
         aria-label={fresh
           ? `Telemetry measured at ${timeLabel(sample.t_s)}`
-          : `Repeated telemetry from ${timeLabel(sample.sampled_at_s)}, delivered at ${timeLabel(sample.t_s)}`}>
+          : `Stale telemetry measured at ${timeLabel(sample.sampled_at_s)}, delivered at ${timeLabel(sample.t_s)}`}>
         {metrics.map(metric => (
           <div key={metric.label}>
             <dt>
@@ -110,7 +109,7 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
             </dt>
             <dd className="lab-metric-value">
               {metric.value}
-              {!fresh && <span className="lab-metric-flag">Repeated</span>}
+              {!fresh && <span className="lab-metric-flag">Stale</span>}
             </dd>
             {metric.detail && <dd>{metric.detail}</dd>}
             {metric.baseline !== undefined && (

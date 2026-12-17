@@ -211,7 +211,7 @@ export function SimulationHelpContent() {
           After a fault run, use <strong>Compare with baseline</strong> to show or hide readings from a matching passing{" "}
           <strong>No fault</strong> run at the same delivery time. Both runs must use the same requirements version.
           To compare saved runs, open the matching baseline first, then reopen the fault run.
-          A stale delivery repeats an earlier measurement, so its difference from the baseline is unavailable.
+          A stale delivery carries a measurement taken earlier, so its difference from the baseline is unavailable.
         </li>
         <li>
           Choose <strong>Export evidence</strong> to save the run or its diagnostic as JSON. Use{" "}

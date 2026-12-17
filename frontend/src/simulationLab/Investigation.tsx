@@ -237,7 +237,7 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
               </li>
             ))}
             {heldTimes.length > 0 && (
-              <li><span className="lab-held-key" aria-hidden="true" />Stale deliveries (repeated measurements)</li>
+              <li><span className="lab-held-key" aria-hidden="true" />Stale deliveries</li>
             )}
             {evidenceTimes.length > 0 && <li><span className="lab-evidence-key" aria-hidden="true" />Supporting deliveries</li>}
           </ul>

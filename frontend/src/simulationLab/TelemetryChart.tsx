@@ -50,8 +50,8 @@ function yTicks(series: ChartProps["series"], minimumCeiling: number) {
   return Array.from({ length: last - first + 1 }, (_, index) => (first + index) * step);
 }
 
-// A fresh sample's power applies until the next delivery, including one that only
-// repeats an older measurement. Nothing is drawn for intervals that start with a repeat.
+// A fresh sample's power applies until the next delivery. Intervals that start
+// with a stale delivery have no fresh power reading to plot.
 function freshSegments(samples: readonly TelemetrySample[]) {
   const segments: { sample: TelemetrySample; end: number }[][] = [];
   let current: { sample: TelemetrySample; end: number }[] | null = null;

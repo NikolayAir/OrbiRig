@@ -21,8 +21,8 @@ interface StateTimelineProps {
 
 const NOT_OBSERVED = { state: "unobserved", label: "Not observed" };
 
-// Each measured state applies until the next delivery. An interval that begins with a
-// repeated measurement is not observed, so it is never filled with the earlier state.
+// Each fresh measurement applies until the next delivery. An interval that begins
+// with a stale delivery has no fresh state to show.
 function observedSegments(
   samples: readonly TelemetrySample[],
   classify: (sample: TelemetrySample) => { state: string; label: string },

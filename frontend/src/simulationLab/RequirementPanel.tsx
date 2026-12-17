@@ -26,7 +26,7 @@ const VERDICT_MEANING: Record<CompletedRun["verdict"], string> = {
 
 function describeDelivery(sample: TelemetrySample) {
   if (!isFresh(sample)) {
-    return `Stale: repeats ${timeLabel(sample.sampled_at_s)}, age ${ageS(sample)} s`;
+    return `Measured at ${timeLabel(sample.sampled_at_s)} · age ${ageS(sample)} s at delivery`;
   }
   return `${sample.mode} · ${formatWh(sample.battery_energy_j)} · solar ${sample.solar_power_w} W · `
     + `load ${totalLoadW(sample)} W (payload ${sample.payload_power_w} W)`;

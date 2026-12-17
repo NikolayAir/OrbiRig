@@ -46,8 +46,8 @@ describe("Requirement panel", () => {
 
     const deliveries = within(details).getByRole("list", { name: "Supporting deliveries" });
     expect(within(deliveries).getAllByRole("listitem").map(item => item.textContent)).toEqual([
-      "Go to 02:00 (120 s)Stale: repeats 01:00, age 60 s",
-      "Go to 03:00 (180 s)Stale: repeats 01:00, age 120 s",
+      "Go to 02:00 (120 s)Measured at 01:00 · age 60 s at delivery",
+      "Go to 03:00 (180 s)Measured at 01:00 · age 120 s at delivery",
     ]);
     fireEvent.click(within(deliveries).getByRole("button", { name: "Go to 03:00 (180 s)" }));
     expect(onShowDelivery).toHaveBeenCalledWith(180);

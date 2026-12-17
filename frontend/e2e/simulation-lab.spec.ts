@@ -146,7 +146,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await expect(freshness).toContainText("Selecting this requirement moves replay to its first supporting delivery at 42:00.");
   await expect(lab.getByText(/Age 180 s at delivery/)).toBeVisible();
   await expect(lab.getByText("Baseline 29.5 Wh · difference unavailable", { exact: true })).toBeVisible();
-  await expect(lab.getByLabel("Repeated telemetry from 40:00, delivered at 43:00")).toBeVisible();
+  await expect(lab.getByLabel("Stale telemetry measured at 40:00, delivered at 43:00")).toBeVisible();
 
   const actionButtons = actions.getByRole("button");
   await expect(actionButtons).toHaveText(["Open evidence", "Export evidence"]);
@@ -501,6 +501,44 @@ test("plots an isolated fresh energy reading before it is selected", async ({ pa
   await expect(lab.getByLabel("Telemetry measured at 21:00")).toContainText("39.5 Wh");
   await expect(isolated).toHaveCount(0);
   await expect(plot.locator('circle[data-series="current"][cx="210"]')).toHaveCount(1);
+});
+
+test("shows measurement and delivery times for a first delayed reading", async ({ page }) => {
+  const lab = await openLab(page);
+  await lab.getByRole("button", { name: "Run simulation" }).click();
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  const original = await page.request.post(RUN_PATH, {
+    data: { scenario_id: "eps_eclipse", fault_profile: "payload_stuck_on" },
+  });
+  await expect(original).toBeOK();
+  // The 40:00 measurement is delivered again. The 41:00 measurement first arrives at 43:00.
+  const evidence = withDelayedDeliveries(await original.body(), { 2460: 2400, 2520: 2400, 2580: 2460 });
+  await lab.getByLabel("Run evidence file", { exact: true }).setInputFiles({
+    name: "delayed-reading.json", mimeType: "application/json", buffer: evidence,
+  });
+  await expect(lab.getByRole("heading", { name: "Reopened run" })).toBeVisible();
+  await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).click();
+  const details = lab.getByRole("group", { name: "PWR-003 evidence" });
+  const delayedLabel = "Go to 43:00 (2,580 s)";
+  const delivery = (name: string) => details.getByRole("listitem").filter({ has: page.getByRole("button", { name }) });
+  await expect(delivery(delayedLabel))
+    .toContainText("Measured at 41:00 · age 120 s at delivery");
+  await expect(delivery("Go to 42:00 (2,520 s)"))
+    .toContainText("Measured at 40:00 · age 120 s at delivery");
+
+  await details.getByRole("button", { name: delayedLabel }).click();
+  const slider = lab.getByRole("slider", { name: "Simulation time" });
+  await expect(slider).toBeFocused();
+  await expect(slider).toHaveValue("2580");
+  const summary = lab.getByLabel("Stale telemetry measured at 41:00, delivered at 43:00", { exact: true });
+  await expect(summary.getByText("Stale", { exact: true })).toHaveCount(5);
+  await expect(summary).toContainText("Baseline 29.5 Wh · difference unavailable");
+  await lab.getByText(/^Telemetry samples/).click();
+  const selected = lab.locator('tr[aria-current="true"]');
+  await expect(selected.getByRole("button", { name: "Show 43:00 in the plots" })).toBeVisible();
+  await expect(selected.getByRole("cell").nth(0)).toHaveText("41:00");
+  await expect(selected.getByRole("cell").nth(1)).toHaveText("120");
+  await expect(selected.getByRole("cell").nth(2)).toHaveText("Stale, over age limit");
 });
 
 test("keeps Simulation Lab time axes aligned and readable at enlarged text sizes", async ({ page }) => {

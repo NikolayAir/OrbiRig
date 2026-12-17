@@ -42,7 +42,7 @@ describe("Telemetry summary", () => {
     expect(metric("Net power").getByText("Charging")).toBeVisible();
     expect(metric("Net power").getByText("Baseline +50 W · Δ −12 W")).toBeVisible();
     expect(metric("Solar generation").getByText("Baseline 60 W · no difference")).toBeVisible();
-    expect(screen.queryByText("Repeated")).toBeNull();
+    expect(screen.queryByText("Stale", { exact: true })).toBeNull();
     for (const label of ["Battery energy", "Operating mode", "Solar generation", "Total load", "Net power"]) {
       const icon = screen.getByText(label, { selector: "dt" }).querySelector("svg");
       expect(icon).toHaveAttribute("aria-hidden", "true");
@@ -103,26 +103,25 @@ describe("Telemetry summary", () => {
     expect(metric("Net power").getByText("Baseline +50 W · Δ −52 W")).toBeVisible();
   });
 
-  it("marks a repeated measurement and withholds differences from a later baseline", () => {
-    const repeated = { ...stuck, t_s: 2_520, sampled_at_s: 2_400, battery_energy_j: 108_000, solar_power_w: 0,
+  it("marks an earlier measurement as stale and withholds differences from a later baseline", () => {
+    const stale = { ...stuck, t_s: 2_520, sampled_at_s: 2_400, battery_energy_j: 108_000, solar_power_w: 0,
       payload_power_w: 0 };
     const baseline = { ...nominal, t_s: 2_520, sampled_at_s: 2_520, battery_energy_j: 106_800, solar_power_w: 0 };
-    render(<TelemetrySummary sample={repeated} baselineSample={baseline} configuration={configuration} />);
+    render(<TelemetrySummary sample={stale} baselineSample={baseline} configuration={configuration} />);
 
-    expect(screen.getByText(/repeats the measurement taken at/)).toHaveTextContent(
-      "Stale delivery. The delivery at 42:00 repeats the measurement taken at 40:00. "
-      + "Age 120 s at delivery, above the 60 s limit. No new values were observed at 42:00.",
+    expect(screen.getByText(/and delivered at 42:00/)).toHaveTextContent(
+      "Stale delivery. Measured at 40:00 and delivered at 42:00. Age 120 s at delivery, above the 60 s limit.",
     );
-    const values = screen.getByLabelText("Repeated telemetry from 40:00, delivered at 42:00");
-    expect(within(values).getAllByText("Repeated")).toHaveLength(5);
+    const values = screen.getByLabelText("Stale telemetry measured at 40:00, delivered at 42:00");
+    expect(within(values).getAllByText("Stale", { exact: true })).toHaveLength(5);
     expect(metric("Battery energy").getByText("Baseline 29.7 Wh · difference unavailable")).toBeVisible();
     expect(screen.queryByText(/Δ/)).toBeNull();
   });
 
-  it("states whether a repeated measurement is still within the age limit", () => {
-    const repeated = { ...stuck, t_s: 2_460, sampled_at_s: 2_400 };
-    render(<TelemetrySummary sample={repeated} baselineSample={undefined} configuration={configuration} />);
-    expect(screen.getByText(/repeats the measurement/)).toHaveTextContent("Age 60 s at delivery, within the 60 s limit.");
+  it("states whether a stale delivery is still within the age limit", () => {
+    const stale = { ...stuck, t_s: 2_460, sampled_at_s: 2_400 };
+    render(<TelemetrySummary sample={stale} baselineSample={undefined} configuration={configuration} />);
+    expect(screen.getByText(/and delivered at 41:00/)).toHaveTextContent("Age 60 s at delivery, within the 60 s limit.");
     expect(screen.queryByText(/Baseline/)).toBeNull();
   });
 });

@@ -21,7 +21,7 @@ Use **Fault profile** to choose a normal run or a problem for the simulator to r
 1. Select **No fault** and choose **Run simulation** to see a passing baseline.
 2. Select **Payload stuck on** to keep the spacecraft's payload equipment drawing power after SAFE entry. Select **Stale telemetry** to make later deliveries repeat the first reading taken in SAFE. Choose **Run simulation** again.
 3. Use the verdict link to open the requirement list. Select a check to see its acceptance criterion, the observed values and what the outcome means. If the check cites readings, the Lab moves to the earliest supporting delivery. The plots, state timeline and telemetry table highlight every supporting delivery.
-4. Use the **Simulation time** slider, the arrow buttons or **Play replay** to follow the run, or click a plot to move to the nearest delivery. If a delivery repeats an earlier measurement, the Lab shows when it was taken and how old it was at delivery, and the plots leave a gap.
+4. Use the **Simulation time** slider, the arrow buttons or **Play replay** to follow the run, or click a plot to move to the nearest delivery. If a delivery carries an earlier measurement, the Lab shows when it was taken and how old it was at delivery. The plots leave a gap at the delivery time.
 5. After a fault run, **Compare with baseline** shows or hides the baseline readings at the selected delivery time. While comparison is on, the battery plot shows baseline energy and the power plot shows baseline total load. The result names the baseline's source, UTC execution time and run ID. The Lab keeps the latest passing **No fault** run on the current page. Comparison requires matching scenario settings, model and requirements version.
 6. Choose **Export evidence** to download the JSON exactly as the server returned it. The file name includes the fault profile and the first eight characters of the run ID. A collection error or invalid telemetry can be exported with its diagnostic.
 7. Choose **Open evidence** and select a JSON file from Simulation Lab or the CLI. Use UTF-8 without a byte-order mark (BOM) and a file size of up to 128 KiB. Python validates the file and recalculates completed run checks under the recorded rules. **Reopened run** shows the fault profile, UTC time and requirements version for a completed run.
@@ -36,7 +36,7 @@ If the browser rejects a file before sending it, the file error replaces the pre
 
 Switching away from Simulation Lab cancels an unfinished local file read. A request already submitted to the server can still complete.
 
-For the selected time, the telemetry summary shows battery energy in Wh with the exact joule value and percentage of capacity, the operating mode, solar generation, total load split into base load and payload, and net power. In the power plot, the base load and payload bands add up to the total load line. A stale delivery repeats an earlier measurement: the Lab shows its age, marks its values as repeated, leaves a gap in the plots and does not calculate baseline differences from it. **Scenario parameters** lists the timeline, battery values, power levels and telemetry age limit recorded in the run evidence.
+For the selected time, the telemetry summary shows battery energy in Wh with the exact joule value and percentage of capacity, the operating mode, solar generation, total load split into base load and payload, and net power. In the power plot, the base load and payload bands add up to the total load line. The Lab marks values from an earlier measurement as stale and calculates baseline differences only when both measurements were taken at the selected time. The bundled **Stale telemetry** profile repeats the first reading taken in SAFE. **Scenario parameters** lists the timeline, battery values, power levels and telemetry age limit recorded in the run evidence.
 
 A fresh energy reading with no fresh neighbour appears as a point at its recorded time and value. The graph leaves the gaps on either side open. Small energy differences from the baseline that would round to 0.0 Wh are shown in joules. When space is tight, the plots show fewer time labels on their shared scale. Every delivery time remains selectable.
 
@@ -58,7 +58,7 @@ The Lab keeps the last result when you switch workflows. Selecting a different *
 
 If the Lab cannot reach the simulation service, it shows a connection message and keeps the previous result available while you try again.
 
-![Simulation Lab replay at 42:00, showing a passing baseline, the failed telemetry age check and the table with both repeated-delivery statuses](images/orbirig-simulation-lab.png)
+![Simulation Lab replay at 42:00, showing a passing baseline, the failed telemetry age check and the table with both stale delivery statuses](images/orbirig-simulation-lab.png)
 
 *At 41:00, the repeated measurement is 60 s old and meets the age limit. At 42:00, the same measurement is 120 s old and the table marks it as over the limit.*
 
