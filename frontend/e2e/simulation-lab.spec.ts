@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { visibleTextContrast } from "./contrast-support";
+import { holdNextFileRead } from "./file-read-support";
 import { wordsSplitAcrossLines } from "./text-layout-support";
 
 const RUN_PATH = "/api/simulation/eps/run";
@@ -208,22 +209,40 @@ test("replaces old run feedback when the browser rejects a file", async ({ page 
   await expect(status).toBeEmpty();
   await expect(alert).toContainText("Showing the previous run.");
   await expect(open).toBeFocused();
+  await expect(open).toBeInViewport({ ratio: 1 });
   expect(inspections).toBe(0);
 
+  const reading = lab.getByRole("button", { name: "Opening file…", exact: true });
+  const finishFirstRead = await holdNextFileRead(page);
   await choose(Buffer.from("{}"));
+  await expect(reading).toBeFocused();
+  expect(inspections).toBe(0);
+  await finishFirstRead();
   await expect(alert).toContainText("The server could not validate this run evidence.");
+
+  const finishRetryRead = await holdNextFileRead(page);
   await choose(Buffer.from([0xc3, 0x28]));
+  await expect(reading).toBeFocused();
+  await expect(alert).toHaveCount(0);
+  await expect(status).toBeEmpty();
+  const exportButton = lab.getByRole("button", { name: "Export evidence" });
+  await exportButton.focus();
+  await expect(exportButton).toBeInViewport({ ratio: 1 });
+  const scrollY = await page.evaluate(() => window.scrollY);
+
+  await finishRetryRead();
   await expect(alert.filter({ hasText: "not valid UTF-8" })).toBeVisible();
   await expect(alert).toHaveCount(1);
   await expect(alert).toContainText("The file was not sent for checking.");
   await expect(status).toBeEmpty();
-  await expect(open).toBeFocused();
-  await expect(open).toBeInViewport({ ratio: 1 });
+  await expect(exportButton).toBeFocused();
+  await expect(exportButton).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
   expect(inspections).toBe(1);
 
   const downloaded = page.waitForEvent("download");
-  await lab.getByRole("button", { name: "Export evidence" }).press("Enter");
+  await exportButton.press("Enter");
   expect(await readFile(await (await downloaded).path())).toEqual(original);
 
   const faultRun = await page.request.post(RUN_PATH, {
