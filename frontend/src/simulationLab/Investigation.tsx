@@ -175,9 +175,15 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
           </div>
           <div>
             <dt><OutlineIcon name="list-checks" className="lab-meta-icon" />Verification</dt>
-            <dd>{verificationSummary(run.checks)}</dd>
+            <dd>Requirements v{run.requirements_version} · {verificationSummary(run.checks)}</dd>
           </div>
         </dl>
+        {run.requirements_version === 1 && heldTimes.length > 0 && run.checks.some(check =>
+          check.requirement_id === "PWR-002" && check.outcome === "UNAVAILABLE") && (
+          <p className="lab-muted">
+            This run was rechecked with requirements v1. After a gap in telemetry, those rules could miss an early SAFE entry.
+          </p>
+        )}
         {baseline && (
           <p className="lab-baseline-note">
             <OutlineIcon name="comparison" className="lab-annotation-icon" />

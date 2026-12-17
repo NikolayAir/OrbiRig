@@ -24,7 +24,9 @@ Use **Fault profile** to choose a normal run or a problem for the simulator to r
 4. Use the **Simulation time** slider, the arrow buttons or **Play replay** to follow the run, or click a plot to move to the nearest delivery. If a delivery repeats an earlier measurement, the Lab shows when it was taken and how old it was at delivery, and the plots leave a gap.
 5. After a fault run, **Compare with baseline** shows or hides the baseline readings at the selected delivery time. While comparison is on, the battery plot shows baseline energy and the power plot shows baseline total load. The result names the baseline's source, UTC execution time and run ID. The Lab keeps the latest passing **No fault** run on the current page and compares runs with matching scenario settings, model and requirements.
 6. Choose **Export evidence** to download the JSON exactly as the server returned it. The file name includes the fault profile and the first eight characters of the run ID. A collection error or invalid telemetry can be exported with its diagnostic.
-7. Choose **Open evidence** and select a JSON file from Simulation Lab or the CLI. Use UTF-8 without a byte-order mark (BOM) and a file size of up to 128 KiB. Python validates the file and recalculates completed run checks. **Reopened run** shows the recorded fault profile and UTC time. Replay uses the saved readings. Open a passing **No fault** run to use it as the baseline for later comparisons.
+7. Choose **Open evidence** and select a JSON file from Simulation Lab or the CLI. Use UTF-8 without a byte-order mark (BOM) and a file size of up to 128 KiB. Python validates the file and rechecks the saved readings under the recorded rules. **Reopened run** shows the fault profile, UTC time and requirements version for a completed run. A passing **No fault** run can serve as a baseline for runs with the same requirements version.
+
+New runs use **Requirements v2**. When you reopen a version 1 run, the Lab flags an unresolved PWR-002 check with gaps in telemetry. [Version 1 could miss premature SAFE entry](simulation-verification.md#version-compatibility) even when later readings established a violation.
 
 On narrow screens, **Open evidence** and **Export evidence** share a row when there is room. At larger text sizes the labels can wrap, and **Compare with baseline** can appear below the file actions.
 
@@ -42,7 +44,7 @@ The result header shows the profile, execution time, run ID and source of a comp
 
 When a run or an opened file has been checked, the Lab moves keyboard focus to the result heading and brings it into view. A reopened result comes into view immediately so you can move straight back to the file controls by keyboard. For a new run, the page scrolls smoothly unless your browser asks for reduced motion. If you move away from the request controls, open help or switch workflows while the Lab is reading or checking the run, it leaves the page where it is.
 
-A `FAIL` verdict means at least one requirement was violated. A check is `UNAVAILABLE` when the required observations are missing. If no check failed and at least one is unavailable, the verdict is `INCONCLUSIVE`. Collection errors and invalid telemetry appear as diagnostics with an empty verdict.
+A `FAIL` verdict means at least one requirement was violated. A check is `UNAVAILABLE` when the recorded rules cannot resolve it from the observations. If no check failed and at least one is unavailable, the verdict is `INCONCLUSIVE`. Collection errors and invalid telemetry appear as diagnostics with an empty verdict.
 
 The Lab keeps the last result when you switch workflows. Selecting a different **Fault profile** leaves the previous result visible with the name of the profile that produced it. Choose **Run simulation** to use the new selection. Export a run to keep it after closing or reloading the page.
 

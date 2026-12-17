@@ -14,7 +14,7 @@ interface RequirementPanelProps {
 const OUTCOME_MEANING: Record<RequirementResult["outcome"], string> = {
   PASS: "The telemetry meets this criterion.",
   FAIL: "The telemetry contradicts this criterion.",
-  UNAVAILABLE: "The telemetry does not contain the observations needed to decide this criterion. UNAVAILABLE "
+  UNAVAILABLE: "The recorded rules could not decide this criterion from the telemetry. UNAVAILABLE "
     + "shows neither correct nor incorrect behaviour of the simulated spacecraft.",
 };
 

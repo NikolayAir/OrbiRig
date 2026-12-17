@@ -214,13 +214,13 @@ export function SimulationHelpContent() {
         </li>
         <li>
           Choose <strong>Export evidence</strong> to save the run or its diagnostic as JSON. Use{" "}
-          <strong>Open evidence</strong> to recheck a saved file and replay the readings of a completed run.
+          <strong>Open evidence</strong> to recheck a saved file under its recorded rules and replay the readings of a completed run.
           Keep the file to reopen the run after closing the page.
         </li>
       </ol>
       <p>
         <strong>PASS</strong> means the readings meet every requirement. <strong>FAIL</strong> means a requirement was
-        violated. When the available telemetry leaves one or more checks unresolved and there is no observed violation,
+        violated. When the recorded rules leave one or more checks unresolved and none fail,
         the verdict is <strong>INCONCLUSIVE</strong>.
         Collection errors and invalid telemetry have no verification verdict.
       </p>

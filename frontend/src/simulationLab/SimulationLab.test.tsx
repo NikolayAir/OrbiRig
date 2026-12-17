@@ -308,6 +308,29 @@ describe("Simulation Lab response handling", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("did not return compatible run evidence");
   });
 
+  it("only compares a reopened v1 baseline with a run checked under v1", async () => {
+    const saved = { ...baseline, requirements_version: 1 };
+    const previousFault = { ...faultRun, requirements_version: 1 };
+    showLab()
+      .mockResolvedValueOnce(response(saved))
+      .mockResolvedValueOnce(response(faultRun))
+      .mockResolvedValueOnce(response(previousFault));
+
+    openSavedRun(JSON.stringify(saved));
+    await screen.findByRole("link", { name: "Verification PASS" });
+    expect(screen.getByLabelText("Displayed run")).toHaveTextContent("Requirements v1");
+    fireEvent.change(screen.getByLabelText("Fault profile"), { target: { value: "payload_stuck_on" } });
+    run();
+    await screen.findByRole("link", { name: "Verification FAIL" });
+    expect(screen.getByLabelText("Displayed run")).toHaveTextContent("Requirements v2");
+    expect(screen.queryByRole("checkbox", { name: "Compare with baseline" })).toBeNull();
+    expect(screen.getByText(/different scenario configuration, model or requirements version/)).toBeVisible();
+
+    openSavedRun(JSON.stringify(previousFault));
+    expect(await screen.findByRole("checkbox", { name: "Compare with baseline" })).toBeChecked();
+    expect(screen.getByLabelText("Displayed run")).toHaveTextContent("Requirements v1");
+  });
+
   it("keeps comparison unavailable with different model versions", async () => {
     showLab()
       .mockResolvedValueOnce(response(baseline))
