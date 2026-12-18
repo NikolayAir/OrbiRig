@@ -1061,7 +1061,7 @@ test("keeps keyboard focus on Open JSON while rechecking an investigation", asyn
   await expect(open).toBeFocused();
 });
 
-async function openEditedCase(page: Page, scenario: "angles" | "events" | "late start") {
+async function openEditedCase(page: Page, scenario: "angles" | "events" | "late start" | "gaps") {
   const { panel } = await openCase(page);
   // Change only the observations. Python supplies the resulting checks and coverage.
   const buffer = execFileSync("python", ["-c", `
@@ -1085,6 +1085,11 @@ elif argv[1] == "events":
     case = replace(case, events=tuple(row for row in case.events if row not in omitted))
 elif argv[1] == "late start":
     case = replace(case, currents=tuple(row for row in case.currents if row[0] >= utc("00:43:20.434")))
+else:
+    start, end = utc("00:39:00"), utc("00:53:00")
+    def omit(rows):
+        return tuple(row for row in rows if not start <= row[0] < end)
+    case = replace(case, currents=omit(case.currents), angles=omit(case.angles))
 stdout.buffer.write(write_investigation(case))
 `, scenario], { cwd: "../src" });
   await panel.getByLabel("Investigation file", { exact: true }).setInputFiles({
@@ -1138,6 +1143,31 @@ for (const viaComparison of [false, true]) {
     await expect(cursor).toHaveAttribute("datetime", time);
   });
 }
+
+test("shows recorded eclipse entries across gaps on both plots", async ({ page }) => {
+  const panel = await openEditedCase(page, "gaps");
+  await panel.getByRole("button", { name: /^Investigate eclipse 1/ }).click();
+  for (const theme of ["day", "night", "forced"]) {
+    if (theme === "forced") await page.emulateMedia({ forcedColors: "active" });
+    else await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+    for (const name of [/current chart in amperes/, /angles in degrees/]) {
+      const plot = panel.getByRole("img", { name });
+      for (const [phase, seconds] of [["penumbra", 600], ["umbra", 622]] as const) {
+        const edge = plot.locator(`rect.mars-gap ~ line.mars-${phase}`);
+        await expect(edge).toHaveCount(1);
+        const position = await edge.evaluate(line => {
+          const svg = (line as SVGLineElement).ownerSVGElement!;
+          return Number(line.getAttribute("x1")) / svg.viewBox.baseVal.width;
+        });
+        expect(position).toBeCloseTo(seconds * 1000 / FIRST_ECLIPSE_SPAN_MS, 6);
+        await expect(edge).not.toHaveCSS("stroke", "none");
+      }
+      for (const trace of await plot.locator(".mars-trace").all()) {
+        expect((await trace.getAttribute("d"))?.match(/M/g)?.length).toBeGreaterThanOrEqual(2);
+      }
+    }
+  }
+});
 
 function investigationWithout(records: "commands" | "events") {
   // Python recomputes the evidence after removing records from the source snapshot.

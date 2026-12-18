@@ -126,6 +126,21 @@ export function TelemetryPlots({ investigation, domain, channelIndex, currentBou
     ];
   }
 
+  function boundariesInGaps(gaps: readonly Span[]) {
+    // Gap fills obscure the phase bands. Restore only recorded edges, never
+    // the clipped ends of a band at the limits of the visible time range.
+    function edges(span: Span, phase: string) {
+      return span.map(time => {
+        if (time < start || time >= end || !gaps.some(([a, b]) => a <= time && time <= b)) return null;
+        return <line key={phase + time} className={phase} x1={x(time)} x2={x(time)} y1={0} y2={HEIGHT} />;
+      });
+    }
+    return eclipses.map(eclipse => [
+      edges(eclipse.penumbra_ms, "mars-penumbra"),
+      eclipse.umbra_ms.map(span => edges(span, "mars-umbra")),
+    ]);
+  }
+
   function seek(event: MouseEvent<SVGSVGElement>, track: TimelineTrack) {
     const transform = event.currentTarget.getScreenCTM();
     if (!transform) return;
@@ -248,6 +263,7 @@ export function TelemetryPlots({ investigation, domain, channelIndex, currentBou
             role="img" aria-label={channel + " current chart in amperes"} onClick={event => seek(event, "current")}>
             {eclipses.flatMap(eclipse => eclipseBands(eclipse))}
             {coverage.current_gaps_ms.map(gap => spanRect(gap, "mars-gap", "c" + gap[0]))}
+            {boundariesInGaps(coverage.current_gaps_ms)}
             {timeGrid(HEIGHT)}
             {valueGrid(currentPlot.axis)}
             <path className="mars-trace" d={currentPlot.path} />
@@ -265,6 +281,7 @@ export function TelemetryPlots({ investigation, domain, channelIndex, currentBou
             role="img" aria-label="Solar panel and spacecraft-axis angles in degrees" onClick={event => seek(event, "angle")}>
             {eclipses.flatMap(eclipse => eclipseBands(eclipse))}
             {coverage.angle_gaps_ms.map(gap => spanRect(gap, "mars-gap", "a" + gap[0]))}
+            {boundariesInGaps(coverage.angle_gaps_ms)}
             {timeGrid(HEIGHT)}
             {valueGrid(anglePlot.axis)}
             {anglePlot.paths.map((path, index) => <path key={ANGLES[index]} className={"mars-trace mars-angle-" + index} d={path} />)}
