@@ -170,7 +170,7 @@ describe("MarsInvestigation", () => {
     });
 
     fireEvent.click(screen.getByRole("button", { name: /^Investigate eclipse 1 / }));
-    fireEvent.click(screen.getByRole("button", { name: "Show supporting angles" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show supporting axis angles" }));
     expect(screen.getByRole("button", { name: /^Eclipse 1 / })).toHaveAttribute("aria-pressed", "true");
     const source = within(screen.getByRole("region", { name: "Source records" }));
     expect(source.getByRole("time")).toHaveAttribute("datetime", "2009-04-15T00:32:00.000Z");
@@ -656,15 +656,43 @@ describe("MarsInvestigation", () => {
     expect(records.getByText("No solar-angle measurement within 30 s.")).toBeVisible();
   });
 
-  it("offers solar-angle navigation when the saved observations have no current samples", async () => {
+  it("keeps the first displayed solar angle when opening an eclipse without current samples", async () => {
     const example = investigation(false);
     example.snapshot.currents = [];
+    // The retained context includes an angle from the previous UTC day.
+    example.snapshot.angles.unshift([DAY_MS - 10_000, 89, 0, 90, 90]);
     await openCase(example);
     await openDayTimeline();
     expect(screen.queryByRole("slider", { name: "Current sample" })).not.toBeInTheDocument();
     expect(screen.getByRole("slider", { name: "Solar-angle sample" })).toHaveAttribute(
       "aria-valuetext", "2009-04-15 00:42:00.000 UTC",
     );
+    fireEvent.click(screen.getByRole("button", { name: /^Eclipse 1 / }));
+    const source = screen.getByRole("region", { name: "Source records" });
+    expect(within(source).getByRole("time")).toHaveAttribute("datetime", "2009-04-15T00:42:00.000Z");
+  });
+
+  it("draws penumbra entry and exit at the two ends of a current gap", async () => {
+    const example = investigation(false);
+    const [start, end] = example.results.eclipses[0].penumbra_ms;
+    example.snapshot.currents.push([end, 0.2, 0.3, 0.4]);
+    await openCase({
+      ...example,
+      results: {
+        ...example.results,
+        coverage: { ...example.results.coverage, current_gaps_ms: [[start, end]] },
+      },
+    });
+    await openDayTimeline();
+    const plot = screen.getByRole("img", { name: /current chart in amperes/ });
+    const gap = plot.querySelector("rect.mars-gap")!;
+    const left = Number(gap.getAttribute("x"));
+    const right = left + Number(gap.getAttribute("width"));
+    const edges = plot.querySelectorAll("rect.mars-gap ~ line.mars-penumbra");
+    expect(edges).toHaveLength(2);
+    expect(Number(edges[0].getAttribute("x1"))).toBe(left);
+    // Reconstructing the right edge from the gap width can introduce rounding error.
+    expect(Number(edges[1].getAttribute("x1"))).toBeCloseTo(right, 8);
   });
 
   it("can inspect the only angle sample when it shares the selected event time", async () => {

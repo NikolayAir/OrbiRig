@@ -246,15 +246,17 @@ export function TelemetryHelpContent() {
     <>
       <ol>
         <li>
-          In <strong>Telemetry investigation</strong>, choose <strong>Open recorded case</strong> to load the
-          Mars Express observations for 15 April 2009 UTC.
+          In <strong>Telemetry investigation</strong>, choose <strong>Open recorded case</strong>.
+          The bundled Mars Express case shows electrical currents in three thermal power lines around
+          four eclipses on 15 April 2009 UTC.
         </li>
         <li>
-          Choose a <strong>Thermal current channel</strong>. In <strong>Comparison</strong>, read the means and sample
-          counts for that channel. <strong>Before entry</strong> and <strong>After exit</strong> refer to the
-          penumbra boundaries. <strong>Full shadow</strong> covers umbra. Coverage describes each window across the
-          three channels. The <strong>Show more digits</strong> option displays the means supplied by Python
-          without the table’s usual rounding. The extra digits do not indicate measurement accuracy.
+          Choose a <strong>Thermal current channel</strong>. <strong>Comparison</strong> shows its mean current
+          and sample count for each window.
+          {" "}<strong>Before entry</strong> and <strong>After exit</strong> refer to the
+          penumbra boundaries. <strong>Full shadow</strong> covers umbra. Coverage spans all three channels.
+          {" "}<strong>Show more digits</strong> displays the means from Python without the table’s usual rounding.
+          Extra digits do not indicate measurement accuracy.
         </li>
         <li>
           Select a numbered eclipse button to see the boundaries, plots and statistics for that eclipse.
@@ -267,9 +269,8 @@ export function TelemetryHelpContent() {
           {" "}Use <strong>Browse samples</strong> to choose current readings or solar angles.{" "}
           <strong>Previous</strong>, <strong>Next</strong> and the slider’s arrow keys step through that series.
           A sample may contain a missing reading. A matched angle shows its own timestamp and its offset
-          from the current sample. Choose a phase boundary or <strong>Show supporting angles</strong> to reach
-          the original record.
-          {" "}Select a time on a pointing track to see all intervals that cover it.
+          from the current sample. Choose a phase boundary to see the original event record.
+          Select a time on a pointing track to see all intervals that cover it.
         </li>
         <li>
           In <strong>Recorded operations</strong>, choose <strong>Pointing</strong>, <strong>Commands</strong> or{" "}
@@ -284,11 +285,17 @@ export function TelemetryHelpContent() {
       </ol>
       <p>
         <strong>How to read this</strong> explains the readings, eclipse phases and recorded operations.
-        {" "}The interval from penumbra entry to penumbra exit includes any time in full shadow.{" "}
-        <strong>Recorded data checks</strong> shows whether the retained eclipse markers and the spacecraft-axis
-        angles for the UTC day are internally consistent.
+        The interval from penumbra entry to exit includes any time in full shadow.
+      </p>
+      <p>
+        In <strong>Recorded data checks</strong>, the eclipse check uses all retained eclipse markers.
+        The spacecraft-axis check covers the UTC day. <strong>Show supporting axis angles</strong> opens the record
+        behind that check. If panel angles are missing or out of range, use the separate button for each finding
+        to open the first affected record.
         {" "}<strong>Insufficient context</strong> means missing records or values leave a check unresolved.
-        {" "}<strong>Snapshot identity</strong> in <strong>Source and licence</strong> reports whether the
+      </p>
+      <p>
+        <strong>Snapshot identity</strong> in <strong>Source and licence</strong> reports whether the
         observations match the bundled excerpt. The same section gives the archive’s LTDATA daily eclipse duration
         and the total duration calculated from complete EVTF Mars penumbra intervals within the UTC day.
       </p>

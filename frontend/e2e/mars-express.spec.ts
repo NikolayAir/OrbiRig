@@ -1061,6 +1061,118 @@ test("keeps keyboard focus on Open JSON while rechecking an investigation", asyn
   await expect(open).toBeFocused();
 });
 
+async function openEditedCase(page: Page, scenario: "angles" | "events" | "late start" | "gaps") {
+  const { panel } = await openCase(page);
+  // Change only the observations. Python supplies the resulting checks and coverage.
+  const buffer = execFileSync("python", ["-c", `
+from dataclasses import replace
+from datetime import datetime
+from sys import argv, stdout
+from orbirig.mars_express.dataset import load_bundled_snapshot
+from orbirig.mars_express.evidence import write_investigation
+
+def utc(clock):
+    return round(datetime.fromisoformat(f"2009-04-15T{clock}Z").timestamp() * 1000)
+
+case = load_bundled_snapshot()
+if argv[1] == "angles":
+    panel = {utc("21:44:11"): None, utc("21:45:11"): 180.00001, utc("21:46:11"): 181}
+    case = replace(case, angles=tuple(
+        (t, (panel.get(t, values[0]), *values[1:])) for t, values in case.angles
+    ))
+elif argv[1] == "events":
+    omitted = {(utc("00:43:19"), "MAR_UMBRA_START"), (utc("22:03:57"), "MAR_UMBRA_END")}
+    case = replace(case, events=tuple(row for row in case.events if row not in omitted))
+elif argv[1] == "late start":
+    case = replace(case, currents=tuple(row for row in case.currents if row[0] >= utc("00:43:20.434")))
+else:
+    start, end = utc("00:39:00"), utc("00:53:00")
+    def omit(rows):
+        return tuple(row for row in rows if not start <= row[0] < end)
+    case = replace(case, currents=omit(case.currents), angles=omit(case.angles))
+stdout.buffer.write(write_investigation(case))
+`, scenario], { cwd: "../src" });
+  await panel.getByLabel("Investigation file", { exact: true }).setInputFiles({
+    name: "edited.json", mimeType: "application/json", buffer,
+  });
+  await expect(panel.getByRole("status", { name: "Investigation status" })).toHaveText("Investigation evidence rechecked.");
+  return panel;
+}
+
+test("links panel and axis checks to their own observations", async ({ page }) => {
+  const panel = await openEditedCase(page, "angles");
+  for (const [label, time, value] of [
+    ["Show first missing panel angle", "21:44:11", "Panel unavailable"],
+    ["Show first out-of-range panel angle", "21:45:11", "Panel 180.00001°"],
+    ["Show supporting axis angles", "00:00:11", "X 21.5°"],
+  ]) {
+    await panel.getByRole("button", { name: label }).press("Enter");
+    await expectRevealedSource(panel, `2009-04-15 ${time}.000 UTC`);
+    await expect(panel.getByText(value, { exact: true })).toBeVisible();
+  }
+});
+
+test("links missing boundaries to the retained eclipse markers", async ({ page }) => {
+  const panel = await openEditedCase(page, "events");
+  for (const [missing, marker, time] of [
+    ["start", "MAR_UMBRA_END", "01:22:50"],
+    ["end", "MAR_UMBRA_START", "21:24:57"],
+  ]) {
+    const issue = panel.locator(".mars-check-issues li").filter({ hasText: `Missing ${missing} marker` });
+    await issue.getByRole("button", { name: new RegExp(marker) }).press("Enter");
+    await expectRevealedSource(panel, `2009-04-15 ${time}.000 UTC`);
+  }
+});
+
+test("selects the reading nearest the midpoint on opening and switching eclipses", async ({ page }) => {
+  const panel = await openEditedCase(page, "late start");
+  await panel.getByRole("button", { name: /^Investigate eclipse 1/ }).click();
+  const cursor = panel.locator(".mars-cursor-time time");
+  await expect(cursor).toHaveAttribute("datetime", "2009-04-15T01:03:04.439Z");
+
+  await panel.getByRole("button", { name: /^Eclipse 2/ }).click();
+  await expect(cursor).toHaveAttribute("datetime", "2009-04-15T07:56:56.437Z");
+});
+
+for (const viaComparison of [false, true]) {
+  const via = viaComparison ? "Comparison" : "Day timeline";
+  test(`keeps the first displayed day reading when opening an eclipse via ${via}`, async ({ page }) => {
+    const panel = await openEditedCase(page, "late start");
+    await openDayTimeline(panel);
+    const cursor = panel.locator(".mars-cursor-time time");
+    const time = "2009-04-15T00:43:20.434Z";
+    await expect(cursor).toHaveAttribute("datetime", time);
+    if (viaComparison) await panel.getByRole("button", { name: "Comparison", exact: true }).click();
+    await panel.getByRole("button", { name: viaComparison ? /^Investigate eclipse 1/ : /^Eclipse 1/ }).click();
+    await expect(cursor).toHaveAttribute("datetime", time);
+  });
+}
+
+test("shows recorded eclipse entries across gaps on both plots", async ({ page }) => {
+  const panel = await openEditedCase(page, "gaps");
+  await panel.getByRole("button", { name: /^Investigate eclipse 1/ }).click();
+  for (const theme of ["day", "night", "forced"]) {
+    if (theme === "forced") await page.emulateMedia({ forcedColors: "active" });
+    else await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+    for (const name of [/current chart in amperes/, /angles in degrees/]) {
+      const plot = panel.getByRole("img", { name });
+      for (const [phase, seconds] of [["penumbra", 600], ["umbra", 622]] as const) {
+        const edge = plot.locator(`rect.mars-gap ~ line.mars-${phase}`);
+        await expect(edge).toHaveCount(1);
+        const position = await edge.evaluate(line => {
+          const svg = (line as SVGLineElement).ownerSVGElement!;
+          return Number(line.getAttribute("x1")) / svg.viewBox.baseVal.width;
+        });
+        expect(position).toBeCloseTo(seconds * 1000 / FIRST_ECLIPSE_SPAN_MS, 6);
+        await expect(edge).not.toHaveCSS("stroke", "none");
+      }
+      for (const trace of await plot.locator(".mars-trace").all()) {
+        expect((await trace.getAttribute("d"))?.match(/M/g)?.length).toBeGreaterThanOrEqual(2);
+      }
+    }
+  }
+});
+
 function investigationWithout(records: "commands" | "events") {
   // Python recomputes the evidence after removing records from the source snapshot.
   return execFileSync("python", ["-c", `
@@ -1379,7 +1491,7 @@ test("follows eclipse markers and geometry findings to their source records", as
   await expect(angleCheck).toBeFocused();
   await expect(angleCheck).toBeInViewport();
   await expect(panel.getByRole("button", { name: /^Eclipse 1/ })).toHaveAttribute("aria-pressed", "true");
-  await panel.getByRole("button", { name: "Show supporting angles" }).press("Enter");
+  await panel.getByRole("button", { name: "Show supporting axis angles" }).press("Enter");
   await expect(panel.getByRole("button", { name: "Day timeline" })).toHaveAttribute("aria-pressed", "true");
   await expectRevealedSource(panel, "2009-04-15 00:00:11.000 UTC");
   await expect(source.getByText("X 21.5°", { exact: true })).toBeVisible();
@@ -1751,7 +1863,7 @@ test("brings a supporting record into view when widening an eclipse to the full 
   await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
   await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
   await panel.getByRole("button", { name: /^Investigate eclipse 1/ }).click();
-  await panel.getByRole("button", { name: "Show supporting angles" }).press("Enter");
+  await panel.getByRole("button", { name: "Show supporting axis angles" }).press("Enter");
 
   await expect(panel.getByRole("button", { name: "Day timeline" })).toHaveAttribute("aria-pressed", "true");
   await expect(panel.getByRole("group", { name: "Synchronised timeline in UTC" })).toBeVisible();
@@ -1768,7 +1880,7 @@ test("brings a supporting record into view when widening an eclipse to the full 
 
   await page.setViewportSize({ width: 320, height: 400 });
   await panel.getByRole("button", { name: /^Eclipse 1/ }).click();
-  await panel.getByRole("button", { name: "Show supporting angles" }).press("Enter");
+  await panel.getByRole("button", { name: "Show supporting axis angles" }).press("Enter");
   // On a very short viewport, show the selected record before the controls.
   await expect(heading).toBeFocused();
   await expect(heading).toBeInViewport({ ratio: 1 });

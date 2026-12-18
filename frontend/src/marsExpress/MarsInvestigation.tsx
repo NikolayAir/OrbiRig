@@ -136,7 +136,7 @@ export function MarsInvestigation({ active }: { active: boolean }) {
       {active && <>
         {!current && <>
           <div className="workflow-heading"><h2>Telemetry investigation</h2></div>
-          <p className="mars-intro">Compare archived Mars Express current readings around eclipses and inspect the records behind the data checks.</p>
+          <p className="mars-intro">View electrical currents around eclipses in archived engineering telemetry from ESA’s Mars Express orbiter.</p>
         </>}
         <div className="form-actions mars-open-controls" ref={actions}>
           {current && <h2>Mars Express</h2>}

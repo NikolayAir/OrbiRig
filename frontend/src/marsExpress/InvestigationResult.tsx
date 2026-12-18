@@ -142,6 +142,13 @@ function viewDomain(eclipse: Eclipse | undefined, document: Investigation): Span
   return [eclipse.penumbra_ms[0] - margin, eclipse.penumbra_ms[1] + margin];
 }
 
+function firstDayReading(snapshot: Investigation["snapshot"]): SourceSelection | undefined {
+  const current = snapshot.currents.find(([time]) => inView(time, snapshot.window_ms));
+  if (current) return { kind: "current", time: current[0] };
+  const angle = snapshot.angles.find(([time]) => inView(time, snapshot.window_ms));
+  return angle && { kind: "angle", time: angle[0] };
+}
+
 export function InvestigationResult({ document, ref, guideTrigger, onOpenGuide }: {
   document: Investigation;
   ref: Ref<HTMLDivElement>;
@@ -152,7 +159,9 @@ export function InvestigationResult({ document, ref, guideTrigger, onOpenGuide }
   const [view, setView] = useState<"comparison" | "day" | number>(eclipses.length ? "comparison" : "day");
   const [channelIndex, setChannelIndex] = useState(0);
   const [preferredTrack, setPreferredTrack] = useState<MeasurementTrack>("current");
-  const [picked, setPicked] = useState<SourceSelection | null>(null);
+  // Comparison has no initial reading. Opening an eclipse there uses its midpoint,
+  // while a reading already shown on the day timeline remains selected.
+  const [selection, setSelection] = useState(() => eclipses.length ? undefined : firstDayReading(snapshot));
   const [showMoreDigits, setShowMoreDigits] = useState(false);
   const checksHeadingId = useId();
   const plotsHeadingId = useId();
@@ -172,8 +181,6 @@ export function InvestigationResult({ document, ref, guideTrigger, onOpenGuide }
   const domain = useMemo(() => viewDomain(eclipse, document), [eclipse, document]);
   const currents = useMemo(() => snapshot.currents.filter(([time]) => inView(time, domain)), [domain, snapshot.currents]);
   const angles = useMemo(() => snapshot.angles.filter(([time]) => inView(time, domain)), [domain, snapshot.angles]);
-  const selection = picked ?? (currents[0] ? { kind: "current" as const, time: currents[0][0] }
-    : angles[0] && { kind: "angle" as const, time: angles[0][0] });
 
   useLayoutEffect(() => {
     // Opening a row replaces the table, including the button that held focus.
@@ -204,7 +211,12 @@ export function InvestigationResult({ document, ref, guideTrigger, onOpenGuide }
       }) ?? heading;
     }
     focusAndScrollToResult(target, heading, { smooth: false });
-  }, [picked]);
+  }, [selection]);
+
+  function showDay() {
+    if (!selection) setSelection(firstDayReading(snapshot));
+    setView("day");
+  }
 
   function showEclipse(index: number) {
     if (view === index) return;
@@ -212,20 +224,21 @@ export function InvestigationResult({ document, ref, guideTrigger, onOpenGuide }
     setView(index);
     const selected = eclipses[index];
     const range = viewDomain(selected, document);
-    if (picked && inView(picked.time, range)) return;
+    if (selection && inView(selection.time, range)) return;
     const interval = selected.umbra_ms[0] ?? selected.penumbra_ms;
     const samples = preferredTrack === "current" ? snapshot.currents : snapshot.angles;
     const sample = nearestRow(samples, (interval[0] + interval[1]) / 2, range);
     if (sample) {
-      setPicked({ kind: preferredTrack, time: sample[0] });
+      setSelection({ kind: preferredTrack, time: sample[0] });
       return;
     }
 
-    // Keep the first available record when the view expands back to the full day.
+    // Select the first sample of the other series in this eclipse view
+    // so it stays selected when the reader returns to Day timeline.
     const kind = preferredTrack === "current" ? "angle" : "current";
     const rows = kind === "angle" ? snapshot.angles : snapshot.currents;
     const fallback = rows.find(([time]) => inView(time, range));
-    setPicked(fallback ? { kind, time: fallback[0] } : null);
+    setSelection(fallback ? { kind, time: fallback[0] } : undefined);
   }
 
   function backToComparison() {
@@ -237,7 +250,7 @@ export function InvestigationResult({ document, ref, guideTrigger, onOpenGuide }
   function showSource(target: SourceSelection, reveal = false) {
     revealNextRecord.current = reveal;
     if (view === "comparison" || !inView(target.time, domain)) setView("day");
-    setPicked(target);
+    setSelection(target);
   }
 
   function inspectEvent(index: number) {
@@ -257,7 +270,7 @@ export function InvestigationResult({ document, ref, guideTrigger, onOpenGuide }
           <button ref={comparisonButton} type="button" className="secondary-action" aria-pressed={view === "comparison"}
             onClick={() => setView("comparison")}><OutlineIcon name="table" /> Comparison</button>
           <button type="button" className="secondary-action" aria-pressed={view === "day"}
-            onClick={() => setView("day")}><OutlineIcon name="clock" /> Day timeline</button>
+            onClick={showDay}><OutlineIcon name="clock" /> Day timeline</button>
         </div>
         {view !== "comparison" && <div className="mars-eclipse-choices">
           {eclipses.map((item, index) => (

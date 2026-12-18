@@ -124,7 +124,7 @@ On wide screens, **Source records** sits beside the plots. On smaller screens th
 - **Shared timestamps** — If a sample in the active series shares a timestamp with another record, **Source records** offers an action to inspect the sample at that time. The step buttons still move to the previous or next timestamp.
 - **Matched angles** — The record shows the angle timestamp and the signed offset from the current sample. A positive offset means the angle was recorded later. **Source records** also says when there is no match within the alignment window.
 
-Choose a phase boundary or **Show supporting angles** to move focus to **Source records**. From **Comparison**, links to source records open **Day timeline**. When you are viewing an eclipse, these links open **Day timeline** only if the record falls outside the plotted range. This range includes ten minutes before and after the eclipse. On a short screen, **Previous** and **Next** stay in view when they fit above the timestamp.
+Choose a phase boundary or **Show supporting axis angles** to move focus to **Source records**. From **Comparison**, links to source records open **Day timeline**. When you are viewing an eclipse, these links open **Day timeline** only if the record falls outside the plotted range. This range includes ten minutes before and after the eclipse. On a short screen, **Previous** and **Next** stay in view when they fit above the timestamp.
 
 ### Find nearby operations
 
@@ -147,7 +147,7 @@ The operations plot gives overlapping pointing intervals separate tracks labelle
 **Eclipse records** and **Axis angles** link to **Recorded data checks**. The angle check covers the UTC day. The eclipse check uses all retained events, including records from outside the day.
 
 - **Insufficient context** means missing records or values leave a check unresolved. **Inconsistent** means the records contradict the check’s rules.
-- The angle details give separate counts for observations with a spacecraft-axis angle outside 0–180° and those that fail the geometry check.
+- The angle details give separate counts for observations with a spacecraft-axis angle outside 0–180° and those that fail the geometry check. Missing panel angles and panel angles outside 0–180° each have a separate link to the first affected record. These panel readings do not determine the spacecraft-axis check result.
 - **Show the first current sample after the gap** opens the source row at the end of the gap. A missing measurement in the selected channel appears as **Unavailable**.
 
 These checks describe the archived records. **Verify observation** and **Simulation Lab** check behaviour against requirements for simplified scenarios. See the [Mars Express analysis guide](mars-express.md#analyse-the-recorded-eclipses) for the recorded data checks.

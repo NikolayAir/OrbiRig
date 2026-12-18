@@ -1,12 +1,20 @@
 # Recorded Mars Express telemetry
 
-The recorded case covers 15 April 2009 UTC from the European Space Agency's
-[Mars Express Power Challenge dataset, version 1.0.0](https://doi.org/10.5281/zenodo.6327379).
-It includes measured currents for NPWD2372, NPWD2721 and NPWD2771 in amperes,
-solar aspect angles in degrees, eclipse events, pointing intervals and command
-entries. The source command identifiers are preserved. The published channel
-hierarchy places NPWD2372 in AEXT and the other two lines in BEXT in
-[Figure 6.1 of Osojnik's dissertation](https://kt.ijs.si/wp-content/uploads/2021/11/phd_aljaz_osojnik.pdf#page=127).
+The European Space Agency's [Mars Express orbiter](https://www.esa.int/articles/about-us/directorates/science/mars-express/mars-express-orbiter-instruments)
+carries instruments that study the surface, subsurface and atmosphere of Mars.
+OrbiRig uses archived engineering telemetry from the spacecraft. The bundled
+case covers four eclipses on 15 April 2009 UTC.
+
+ESA's [Mars Express Power Challenge dataset, version 1.0.0](https://doi.org/10.5281/zenodo.6327379)
+contains electrical current measurements for [33 thermal power lines](https://kelvins.esa.int/mars-express-power-challenge/data/).
+The bundled case includes readings in amperes (A) from three of these lines.
+These readings alone cannot establish the spacecraft's total power consumption
+or the battery's state of charge.
+
+[Figure 6.1 of Osojnik's dissertation](https://kt.ijs.si/wp-content/uploads/2021/11/phd_aljaz_osojnik.pdf#page=127)
+groups NPWD2372 under AEXT and both NPWD2721 and NPWD2771 under BEXT.
+The excerpt also includes solar aspect angles in degrees, eclipse events,
+pointing intervals and command entries with their original identifiers.
 
 When you first open an investigation, the browser shows **Comparison** if the
 observations include a complete Mars penumbra interval. Otherwise, it shows
@@ -62,8 +70,8 @@ generated JSON and checksum match the bundled files byte for byte.
 
 ## Analyse the recorded eclipses
 
-`analyse(snapshot)` in `orbirig.mars_express.analysis` compares current
-readings around the four Mars eclipses. It pairs the EVTF start and end
+`analyse(snapshot)` in `orbirig.mars_express.analysis` compares electrical
+currents around Mars eclipses in the snapshot. It pairs the EVTF start and end
 records for the partial shadow (penumbra) and full shadow (umbra) of each
 body in source order. A full-shadow interval must fit between the paired
 penumbra boundaries of the same body. The time from penumbra entry to exit
@@ -71,8 +79,8 @@ includes any full shadow within those boundaries. An incomplete pair leaves
 insufficient context. Repeated starts and contradictory boundaries are
 reported as inconsistencies.
 
-ESA describes the LTDATA eclipse duration as a daily total in the
-[dataset field guide](https://kelvins.esa.int/mars-express-power-challenge/data/#context-data).
+ESA describes the LTDATA eclipse duration as a daily total under **Context data**
+in the [dataset field guide](https://kelvins.esa.int/mars-express-power-challenge/data/).
 On 15 April 2009, LTDATA records 40 minutes 4 seconds. The four complete Mars
 penumbrae in EVTF total 159 minutes 16 seconds within the UTC day. The first
 EVTF interval has the same duration as the LTDATA value. The reason for the
@@ -100,8 +108,11 @@ The squared cosines of the three spacecraft-axis angles (`sx`, `sy` and
 `sz`) sum to one for a consistent Sun direction. Rounding each angle to the
 nearest hundredth of a degree can change its squared cosine by at most
 0.005 degrees expressed in radians. The check allows about 0.000262 for the
-three angles combined. The panel-normal angle (`sa`) has a separate range
-diagnostic.
+three angles combined.
+
+The analysis reports missing panel-normal angles (`sa`) and values outside
+0–180° separately. Neither affects the spacecraft-axis check. For each
+reported problem, **Recorded data checks** links to the first affected record.
 
 Each current reading within the UTC day is matched to the nearest solar-angle
 record with at least one measured angle, within 30 seconds in either direction.

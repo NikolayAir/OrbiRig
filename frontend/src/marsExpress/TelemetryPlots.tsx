@@ -3,7 +3,7 @@ import { Fragment, type MouseEvent, type ReactNode, useId, useLayoutEffect, useM
 import type { Eclipse, Investigation, Pointing, Sample, Span } from "./api";
 import { utcTimeForDay, utcTimestamp } from "./format";
 import { sampleBounds, timeTickLabel, utcTicks, valueAxis } from "./timelineAxes";
-import type { TimelineTrack } from "./timelineSelection";
+import { inView, type TimelineTrack } from "./timelineSelection";
 
 const WIDTH = 800;
 const HEIGHT = 110;
@@ -126,6 +126,22 @@ export function TelemetryPlots({ investigation, domain, channelIndex, currentBou
     ];
   }
 
+  function boundariesInGaps(gaps: readonly Span[]) {
+    // Gap fills obscure the phase bands. Restore only recorded edges, never
+    // the clipped ends of a band at the limits of the visible time range.
+    // The gap outline covers both endpoints even though those samples are selectable.
+    function edges(span: Span, phase: string) {
+      return span.map(time => {
+        if (!inView(time, domain) || !gaps.some(([a, b]) => a <= time && time <= b)) return null;
+        return <line key={phase + time} className={phase} x1={x(time)} x2={x(time)} y1={0} y2={HEIGHT} />;
+      });
+    }
+    return eclipses.map(eclipse => [
+      edges(eclipse.penumbra_ms, "mars-penumbra"),
+      eclipse.umbra_ms.map(span => edges(span, "mars-umbra")),
+    ]);
+  }
+
   function seek(event: MouseEvent<SVGSVGElement>, track: TimelineTrack) {
     const transform = event.currentTarget.getScreenCTM();
     if (!transform) return;
@@ -146,12 +162,12 @@ export function TelemetryPlots({ investigation, domain, channelIndex, currentBou
   }
 
   function cursor(height = HEIGHT) {
-    if (cursorTime === null || cursorTime < start || cursorTime >= end) return null;
+    if (cursorTime === null || !inView(cursorTime, domain)) return null;
     return <line className="mars-cursor" x1={x(cursorTime)} x2={x(cursorTime)} y1="0" y2={height} />;
   }
 
   function eventMarks(events: Investigation["snapshot"]["events"]) {
-    return events.filter(([time]) => start <= time && time < end)
+    return events.filter(([time]) => inView(time, domain))
       .map(([time]) => "M" + x(time).toFixed(2) + " 3v12").join("");
   }
 
@@ -248,6 +264,7 @@ export function TelemetryPlots({ investigation, domain, channelIndex, currentBou
             role="img" aria-label={channel + " current chart in amperes"} onClick={event => seek(event, "current")}>
             {eclipses.flatMap(eclipse => eclipseBands(eclipse))}
             {coverage.current_gaps_ms.map(gap => spanRect(gap, "mars-gap", "c" + gap[0]))}
+            {boundariesInGaps(coverage.current_gaps_ms)}
             {timeGrid(HEIGHT)}
             {valueGrid(currentPlot.axis)}
             <path className="mars-trace" d={currentPlot.path} />
@@ -265,6 +282,7 @@ export function TelemetryPlots({ investigation, domain, channelIndex, currentBou
             role="img" aria-label="Solar panel and spacecraft-axis angles in degrees" onClick={event => seek(event, "angle")}>
             {eclipses.flatMap(eclipse => eclipseBands(eclipse))}
             {coverage.angle_gaps_ms.map(gap => spanRect(gap, "mars-gap", "a" + gap[0]))}
+            {boundariesInGaps(coverage.angle_gaps_ms)}
             {timeGrid(HEIGHT)}
             {valueGrid(anglePlot.axis)}
             {anglePlot.paths.map((path, index) => <path key={ANGLES[index]} className={"mars-trace mars-angle-" + index} d={path} />)}

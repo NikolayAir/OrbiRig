@@ -76,9 +76,10 @@ function Readings({ document, selection, channelIndex }: {
       </>}
       {angle && <>
         <dt>Solar aspect angles</dt>
+        {/* Rounding a source value such as 180.00001° would hide the range violation. */}
         <dd>{["Panel", "X", "Y", "Z"].map((axis, index) => (
           <span className="mars-angle-value" key={axis}>{axis} {angle[index + 1] == null
-            ? "unavailable" : numberText(angle[index + 1], 4) + "°"}</span>
+            ? "unavailable" : `${angle[index + 1]}°`}</span>
         ))}</dd>
       </>}
       {eclipse >= 0 && <>
