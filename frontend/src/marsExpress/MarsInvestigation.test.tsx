@@ -689,7 +689,10 @@ describe("MarsInvestigation", () => {
     const left = Number(gap.getAttribute("x"));
     const right = left + Number(gap.getAttribute("width"));
     const edges = plot.querySelectorAll("rect.mars-gap ~ line.mars-penumbra");
-    expect(Array.from(edges, edge => Number(edge.getAttribute("x1")))).toEqual([left, right]);
+    expect(edges).toHaveLength(2);
+    expect(Number(edges[0].getAttribute("x1"))).toBe(left);
+    // Reconstructing the right edge from the gap width can introduce rounding error.
+    expect(Number(edges[1].getAttribute("x1"))).toBeCloseTo(right, 8);
   });
 
   it("can inspect the only angle sample when it shares the selected event time", async () => {

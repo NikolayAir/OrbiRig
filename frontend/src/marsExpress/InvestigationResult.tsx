@@ -233,7 +233,8 @@ export function InvestigationResult({ document, ref, guideTrigger, onOpenGuide }
       return;
     }
 
-    // Keep the first available record when the view expands back to the full day.
+    // Select the first sample of the other series in this eclipse view
+    // so it stays selected when the reader returns to Day timeline.
     const kind = preferredTrack === "current" ? "angle" : "current";
     const rows = kind === "angle" ? snapshot.angles : snapshot.currents;
     const fallback = rows.find(([time]) => inView(time, range));

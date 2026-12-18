@@ -3,7 +3,7 @@ import { Fragment, type MouseEvent, type ReactNode, useId, useLayoutEffect, useM
 import type { Eclipse, Investigation, Pointing, Sample, Span } from "./api";
 import { utcTimeForDay, utcTimestamp } from "./format";
 import { sampleBounds, timeTickLabel, utcTicks, valueAxis } from "./timelineAxes";
-import type { TimelineTrack } from "./timelineSelection";
+import { inView, type TimelineTrack } from "./timelineSelection";
 
 const WIDTH = 800;
 const HEIGHT = 110;
@@ -132,7 +132,7 @@ export function TelemetryPlots({ investigation, domain, channelIndex, currentBou
     // The gap outline covers both endpoints even though those samples are selectable.
     function edges(span: Span, phase: string) {
       return span.map(time => {
-        if (time < start || time >= end || !gaps.some(([a, b]) => a <= time && time <= b)) return null;
+        if (!inView(time, domain) || !gaps.some(([a, b]) => a <= time && time <= b)) return null;
         return <line key={phase + time} className={phase} x1={x(time)} x2={x(time)} y1={0} y2={HEIGHT} />;
       });
     }
@@ -162,12 +162,12 @@ export function TelemetryPlots({ investigation, domain, channelIndex, currentBou
   }
 
   function cursor(height = HEIGHT) {
-    if (cursorTime === null || cursorTime < start || cursorTime >= end) return null;
+    if (cursorTime === null || !inView(cursorTime, domain)) return null;
     return <line className="mars-cursor" x1={x(cursorTime)} x2={x(cursorTime)} y1="0" y2={height} />;
   }
 
   function eventMarks(events: Investigation["snapshot"]["events"]) {
-    return events.filter(([time]) => start <= time && time < end)
+    return events.filter(([time]) => inView(time, domain))
       .map(([time]) => "M" + x(time).toFixed(2) + " 3v12").join("");
   }
 
