@@ -1061,7 +1061,7 @@ test("keeps keyboard focus on Open JSON while rechecking an investigation", asyn
   await expect(open).toBeFocused();
 });
 
-async function openEditedCase(page: Page, scenario: "angles" | "events") {
+async function openEditedCase(page: Page, scenario: "angles" | "events" | "late start") {
   const { panel } = await openCase(page);
   // Change only the observations. Python supplies the resulting checks and coverage.
   const buffer = execFileSync("python", ["-c", `
@@ -1083,6 +1083,8 @@ if argv[1] == "angles":
 elif argv[1] == "events":
     omitted = {(utc("00:43:19"), "MAR_UMBRA_START"), (utc("22:03:57"), "MAR_UMBRA_END")}
     case = replace(case, events=tuple(row for row in case.events if row not in omitted))
+elif argv[1] == "late start":
+    case = replace(case, currents=tuple(row for row in case.currents if row[0] >= utc("00:43:20.434")))
 stdout.buffer.write(write_investigation(case))
 `, scenario], { cwd: "../src" });
   await panel.getByLabel("Investigation file", { exact: true }).setInputFiles({
@@ -1116,6 +1118,26 @@ test("links missing boundaries to the retained eclipse markers", async ({ page }
     await expectRevealedSource(panel, `2009-04-15 ${time}.000 UTC`);
   }
 });
+
+test("uses the eclipse midpoint before the reader opens the day timeline", async ({ page }) => {
+  const panel = await openEditedCase(page, "late start");
+  await panel.getByRole("button", { name: /^Investigate eclipse 1/ }).click();
+  await expect(panel.locator(".mars-cursor-time time")).toHaveAttribute("datetime", "2009-04-15T01:03:04.439Z");
+});
+
+for (const viaComparison of [false, true]) {
+  const via = viaComparison ? "Comparison" : "Day timeline";
+  test(`keeps the first displayed day reading when opening an eclipse via ${via}`, async ({ page }) => {
+    const panel = await openEditedCase(page, "late start");
+    await openDayTimeline(panel);
+    const cursor = panel.locator(".mars-cursor-time time");
+    const time = "2009-04-15T00:43:20.434Z";
+    await expect(cursor).toHaveAttribute("datetime", time);
+    if (viaComparison) await panel.getByRole("button", { name: "Comparison", exact: true }).click();
+    await panel.getByRole("button", { name: viaComparison ? /^Investigate eclipse 1/ : /^Eclipse 1/ }).click();
+    await expect(cursor).toHaveAttribute("datetime", time);
+  });
+}
 
 function investigationWithout(records: "commands" | "events") {
   // Python recomputes the evidence after removing records from the source snapshot.
