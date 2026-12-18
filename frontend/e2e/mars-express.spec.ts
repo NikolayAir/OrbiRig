@@ -1076,7 +1076,7 @@ def utc(clock):
 
 case = load_bundled_snapshot()
 if argv[1] == "angles":
-    panel = {utc("21:44:11"): None, utc("21:45:11"): 181}
+    panel = {utc("21:44:11"): None, utc("21:45:11"): 180.00001, utc("21:46:11"): 181}
     case = replace(case, angles=tuple(
         (t, (panel.get(t, values[0]), *values[1:])) for t, values in case.angles
     ))
@@ -1103,7 +1103,7 @@ test("links panel and axis checks to their own observations", async ({ page }) =
   const panel = await openEditedCase(page, "angles");
   for (const [label, time, value] of [
     ["Show first missing panel angle", "21:44:11", "Panel unavailable"],
-    ["Show first out-of-range panel angle", "21:45:11", "Panel 181°"],
+    ["Show first out-of-range panel angle", "21:45:11", "Panel 180.00001°"],
     ["Show supporting axis angles", "00:00:11", "X 21.5°"],
   ]) {
     await panel.getByRole("button", { name: label }).press("Enter");
