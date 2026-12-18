@@ -16,13 +16,15 @@ On narrow screens, **Open JSON file** appears as a folder icon beside the JSON f
 
 Open **Simulation Lab** to check how a simplified spacecraft uses power during an eclipse. The simulator reports the power the spacecraft produces and consumes, the energy stored in its battery and whether it is in normal operation (`NOMINAL`) or a protective mode (`SAFE`).
 
+Each telemetry record has two times on the simulation clock. The delivery time is when the record was reported. The measurement time is when the reading was taken.
+
 Use **Fault profile** to choose a normal run or a problem for the simulator to reproduce. New runs use **Requirements v2** for every fault profile.
 
 1. Select **No fault** and choose **Run simulation** to see a passing baseline.
-2. Select **Payload stuck on** to keep the spacecraft's payload equipment drawing power after SAFE entry. Select **Stale telemetry** to make later deliveries repeat the first reading taken in SAFE. Choose **Run simulation** again.
-3. Use the verdict link to open the requirement list. Select a check to see its acceptance criterion, the observed values and what the outcome means. If the check cites readings, the Lab moves to the earliest supporting delivery. The plots, state timeline and telemetry table highlight every supporting delivery.
-4. Use the **Simulation time** slider, the arrow buttons or **Play replay** to follow the run, or click a plot to move to the nearest delivery. If a delivery repeats an earlier measurement, the Lab shows when it was taken and how old it was at delivery, and the plots leave a gap.
-5. After a fault run, **Compare with baseline** shows or hides the baseline readings at the selected delivery time. While comparison is on, the battery plot shows baseline energy and the power plot shows baseline total load. The result names the baseline's source, UTC execution time and run ID. The Lab keeps the latest passing **No fault** run on the current page. Comparison requires matching scenario settings, model and requirements version.
+2. Select **Payload stuck on** to keep the spacecraft's payload equipment drawing power after SAFE entry. Select **Stale telemetry** to report the first SAFE measurement again in the next three records. Choose **Run simulation** again.
+3. Use the verdict link to open the requirement list. Select a check to see its acceptance criterion, the observed values and what the outcome means. If the check cites readings, the Lab moves to the earliest cited delivery time. The plots, state timeline and telemetry table highlight those times.
+4. Move through the run with the **Simulation time** slider, the arrow buttons or **Play replay**. Click an isolated energy point to select its reading. Clicking elsewhere on a plot selects the nearest delivery time.
+5. After a fault run, **Compare with baseline** shows or hides the baseline readings at the selected delivery time. While comparison is on, the battery plot shows baseline energy and the power plot shows baseline total load. The Lab keeps the latest passing **No fault** run on the current page. Comparison requires matching scenario settings, model and requirements version.
 6. Choose **Export evidence** to download the JSON exactly as the server returned it. The file name includes the fault profile and the first eight characters of the run ID. A collection error or invalid telemetry can be exported with its diagnostic.
 7. Choose **Open evidence** and select a JSON file from Simulation Lab or the CLI. Use UTF-8 without a byte-order mark (BOM) and a file size of up to 128 KiB. Python validates the file and recalculates completed run checks under the recorded rules. **Reopened run** shows the fault profile, UTC time and requirements version for a completed run.
 
@@ -36,17 +38,27 @@ If the browser rejects a file before sending it, the file error replaces the pre
 
 Switching away from Simulation Lab cancels an unfinished local file read. A request already submitted to the server can still complete.
 
-For the selected time, the telemetry summary shows battery energy in Wh with the exact joule value and percentage of capacity, the operating mode, solar generation, total load split into base load and payload, and net power. In the power plot, the base load and payload bands add up to the total load line. A stale delivery repeats an earlier measurement: the Lab shows its age, marks its values as repeated, leaves a gap in the plots and does not calculate baseline differences from it. **Scenario parameters** lists the timeline, battery values, power levels and telemetry age limit recorded in the run evidence.
+For the selected time, the telemetry summary shows battery energy in Wh with the exact joule value and percentage of capacity, the operating mode, solar generation, total load split into base load and payload, and net power. In the power plot, the base load and payload bands add up to the total load line. **Scenario parameters** lists the timeline, battery values, power levels and telemetry age limit recorded in the run evidence.
 
-Small energy differences from the baseline that would round to 0.0 Wh are shown in joules.
+When the measurement time precedes the delivery time, the Lab marks the record as **Stale**. The summary shows when the reading was taken and how old it was when reported. The Lab plots the age of each stale record against the 60 s limit. It hides the age plot when every reading is fresh. The Lab calculates baseline differences only when both runs have a fresh measurement at the selected time.
 
-The state timeline shows illumination from the scenario and the operating mode and payload power from fresh measurements. The payload track shows **Off** at zero power and displays any other recorded value. Intervals that begin with a stale delivery appear as not observed. When a run contains stale deliveries, a telemetry age plot shows each delivery's measurement age against the limit. **Telemetry samples** lists every delivery with its measurement time, age, status and values. Choosing a delivery time moves the replay there.
+The battery curve breaks at each stale record. The power plot shows only intervals that start with a fresh reading. In **Stale telemetry**, the power measured at 40:00 applies until 41:00. The plot then shows a gap until the next fresh reading at 44:00.
+
+**Net power** shows solar generation minus total load. The battery can remain at full capacity during a power surplus or at zero during a deficit. The final record shows power and stored energy at its measurement time. If the record is stale, those values come from an earlier reading.
+
+The battery plot shows a single point for a fresh energy reading with no adjacent fresh reading. The Lab shows energy differences that would round to 0.0 Wh in joules. When space is tight, the plots show fewer time labels on their shared scale. Every delivery time remains selectable.
+
+The state timeline shows illumination from the scenario and the operating mode and payload power from fresh measurements. The payload track shows **Off** at zero power and displays any other recorded value. The mode and payload tracks mark intervals that begin with a stale record as **Not observed**.
+
+**Telemetry samples** lists the delivery and measurement times, age, status and values for each record. Choose a time in the **Delivered** column to move replay there.
 
 With the telemetry table focused, use the Left and Right arrow keys to scroll through its columns. The headings stay visible when you scroll down. On wider layouts, the **Delivered** column stays visible as you scroll across the values.
 
-The result header shows the profile, execution time, run ID and source of a completed run. It lists the number of telemetry deliveries separately from the verification outcome. After a simulated run completes, **Run simulation** stays unavailable for the same profile, because the bundled target would produce the same telemetry again.
+The result header shows the selected run's source, UTC execution time and the first eight characters of its run ID. When you compare runs, it shows these details for the baseline too. The fault profile and number of telemetry records appear separately from the verification outcome. After a simulated run completes, **Run simulation** stays unavailable for the same profile, because the bundled target would produce the same telemetry again.
 
-When a run or an opened file has been checked, the Lab moves keyboard focus to the result heading and brings it into view. A reopened result comes into view immediately so you can move straight back to the file controls by keyboard. For a new run, the page scrolls smoothly unless your browser asks for reduced motion. If you move away from the request controls, open help or switch workflows while the Lab is reading or checking the run, it leaves the page where it is.
+If you stay at the **Run simulation** or **Open evidence** controls while waiting, the Lab moves keyboard focus to the new result heading when it is ready. It brings a reopened result into view immediately. For a new simulation, it scrolls smoothly unless your browser asks for reduced motion.
+
+You can inspect the previous run while you wait. If the replacement removes the focused result control or a focused **Compare with baseline** checkbox, the Lab focuses the new heading and brings it into view immediately. When **Export evidence** or **Compare with baseline** retains focus, the Lab brings its outline into view if the control was visible before the response. It respects your reading position if you scrolled away from that control, opened help or switched workflows during the check.
 
 A `FAIL` verdict means at least one requirement was violated. A check is `UNAVAILABLE` when the recorded rules cannot resolve it from the observations. If no check failed and at least one is unavailable, the verdict is `INCONCLUSIVE`. Collection errors and invalid telemetry appear as diagnostics with an empty verdict.
 
@@ -56,7 +68,7 @@ The Lab keeps the last result when you switch workflows. Selecting a different *
 
 If the Lab cannot reach the simulation service, it shows a connection message and keeps the previous result available while you try again.
 
-![Simulation Lab replay at 42:00, showing a passing baseline, the failed telemetry age check and the table with both repeated-delivery statuses](images/orbirig-simulation-lab.png)
+![Simulation Lab replay at 42:00, showing a passing baseline, the failed telemetry age check and the table with both stale delivery statuses](images/orbirig-simulation-lab.png)
 
 *At 41:00, the repeated measurement is 60 s old and meets the age limit. At 42:00, the same measurement is 120 s old and the table marks it as over the limit.*
 

@@ -37,7 +37,7 @@ const WIDTH = 600;
 const HEIGHT = 150;
 
 function yTicks(series: ChartProps["series"], minimumCeiling: number) {
-  // Age bars include deliveries that repeat an earlier measurement.
+  // Age bars include stale deliveries.
   const values = series.flatMap(trace => trace.samples.filter(sample => trace.kind === "bars" || isFresh(sample))
     .map(trace.value));
   const low = Math.min(0, ...values);
@@ -50,8 +50,8 @@ function yTicks(series: ChartProps["series"], minimumCeiling: number) {
   return Array.from({ length: last - first + 1 }, (_, index) => (first + index) * step);
 }
 
-// A fresh sample's power applies until the next delivery, including one that only
-// repeats an older measurement. Nothing is drawn for intervals that start with a repeat.
+// A fresh sample's power applies until the next delivery. Intervals that start
+// with a stale delivery have no fresh power reading to plot.
 function freshSegments(samples: readonly TelemetrySample[]) {
   const segments: { sample: TelemetrySample; end: number }[][] = [];
   let current: { sample: TelemetrySample; end: number }[] | null = null;
@@ -81,7 +81,7 @@ function linePath(series: LineSeries, x: (time: number) => number, y: (value: nu
     if (isFresh(sample)) {
       path += `${previousWasFresh ? "L" : "M"} ${x(sample.t_s)} ${y(series.value(sample))} `;
     }
-    // Do not connect an energy curve across a repeated measurement.
+    // Do not connect an energy curve across a stale delivery.
     previousWasFresh = isFresh(sample);
   }
   return path;
@@ -121,6 +121,9 @@ export function TelemetryChart({
   const bands = series.filter(trace => trace.kind === "band");
   const bars = series.filter(trace => trace.kind === "bars");
   const lines = series.filter(trace => trace.kind === "line");
+  const isolatedReadings = lines.filter(line => !line.stepped).flatMap(line =>
+    freshSegments(line.samples).filter(segment => segment.length === 1)
+      .map(([{ sample }]) => ({ line, sample })));
   const barWidth = x(intervalS) * 0.45;
 
   function slot(time: number) {
@@ -130,10 +133,18 @@ export function TelemetryChart({
     return { x: left, width: right - left, height: HEIGHT };
   }
 
+  function seekFromPoint(event: MouseEvent<SVGCircleElement>, time: number) {
+    // On a narrow plot the rounded pointer coordinate can fall in an adjacent slot.
+    event.stopPropagation();
+    onSeek(time);
+  }
+
   function seekFromPlot(event: MouseEvent<SVGSVGElement>) {
-    const rect = event.currentTarget.getBoundingClientRect();
-    if (!rect.width) return;
-    const fraction = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    // Map the click to the SVG time axis, excluding the padding around edge markers.
+    const transform = event.currentTarget.getScreenCTM();
+    if (!transform?.a) return;
+    const position = (event.clientX - transform.e) / transform.a;
+    const fraction = Math.max(0, Math.min(1, position / WIDTH));
     const index = Math.round(fraction * durationS / intervalS);
     onSeek(index * intervalS);
   }
@@ -142,7 +153,7 @@ export function TelemetryChart({
     <figure className="lab-chart" aria-labelledby={titleId}>
       <figcaption className="lab-chart-caption">
         <h4 id={titleId}>
-          <OutlineIcon name={titleIcon} className="lab-section-icon" />{title} ({unit})
+          <OutlineIcon name={titleIcon} className="lab-section-icon" />{`${title} (${unit})`}
         </h4>
         <ul className="lab-legend" aria-label={`${title} series`}>
           {series.map(trace => (
@@ -216,13 +227,25 @@ export function TelemetryChart({
           ))}
           <line className="lab-cursor-line"
             x1={x(selectedTime)} x2={x(selectedTime)} y1={0} y2={HEIGHT} />
+          {/* Isolated readings remain explicit click targets after selection.
+              Other selected markers use the plot's time axis for neighbouring times. */}
           {lines.map(line => {
             const sample = line.samples[selectedIndex];
+            const isolated = isolatedReadings.some(reading =>
+              reading.line === line && reading.sample.t_s === selectedTime);
             return isFresh(sample) && (
               <circle key={line.tone} data-series={line.tone} className="lab-sample-dot"
-                cx={x(selectedTime)} cy={y(line.value(sample))} r={4} />
+                cx={x(selectedTime)} cy={y(line.value(sample))} r={4}
+                onClick={isolated ? event => seekFromPoint(event, selectedTime) : undefined} />
             );
           })}
+          {/* A single reading has no line segment. Draw its point last so a nearby
+              baseline marker cannot intercept the click on a narrow plot. */}
+          {isolatedReadings.map(({ line, sample }) => sample.t_s !== selectedTime && (
+            <circle key={`${line.tone}-${sample.t_s}`} data-series={line.tone} className="lab-isolated-dot"
+              cx={x(sample.t_s)} cy={y(line.value(sample))} r={3}
+              onClick={event => seekFromPoint(event, sample.t_s)} />
+          ))}
         </svg>
         <div className="lab-x-ticks" aria-hidden="true">
           {timeTicks.map(time => <span key={time}>{time / 60}</span>)}

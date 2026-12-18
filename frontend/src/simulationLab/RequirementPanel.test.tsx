@@ -30,6 +30,16 @@ const run = {
 afterEach(cleanup);
 
 describe("Requirement panel", () => {
+  it("keeps units with values in the displayed criterion and observation", () => {
+    render(<RequirementPanel run={run} headingId="requirements" selected={failed} onSelect={() => undefined}
+      onShowDelivery={() => undefined} />);
+
+    const details = within(screen.getByRole("group", { name: "PWR-003 evidence" }));
+    expect(details.getByText(failed.expected).textContent).toContain("60\u00a0s");
+    expect(details.getByText(failed.actual).textContent).toContain("120\u00a0s");
+    expect(failed.actual).toBe("The maximum telemetry age was 120 s.");
+  });
+
   it("explains an unavailable result without treating it as a pass or a failure", () => {
     const onShowDelivery = vi.fn();
     render(<RequirementPanel run={run} headingId="requirements" selected={unavailable} onSelect={() => undefined}
@@ -40,16 +50,16 @@ describe("Requirement panel", () => {
     expect(value("Acceptance criterion")).toHaveTextContent("Every SAFE measurement reports 0 W of payload consumption.");
     expect(value("Observed")).toHaveTextContent("Stale deliveries leave mode and payload consumption unobserved.");
     expect(value("Outcome")).toHaveTextContent(
-      "UNAVAILABLE shows neither correct nor incorrect behaviour of the simulated spacecraft.",
+      "Under the recorded rules, these readings neither confirm nor rule out a violation.",
     );
-    expect(within(details).getByText(/moves replay to its first supporting delivery at 02:00/)).toBeVisible();
+    expect(within(details).getByText(/moves replay to the earliest report time \(02:00\)/)).toBeVisible();
 
-    const deliveries = within(details).getByRole("list", { name: "Supporting deliveries" });
+    const deliveries = within(details).getByRole("list", { name: "Supporting telemetry records" });
     expect(within(deliveries).getAllByRole("listitem").map(item => item.textContent)).toEqual([
-      "Go to 02:00 (120 s)Stale: repeats 01:00, age 60 s",
-      "Go to 03:00 (180 s)Stale: repeats 01:00, age 120 s",
+      "Go to 02:00 (120\u00a0s)Measured at 01:00 · reported 60\u00a0s later",
+      "Go to 03:00 (180\u00a0s)Measured at 01:00 · reported 120\u00a0s later",
     ]);
-    fireEvent.click(within(deliveries).getByRole("button", { name: "Go to 03:00 (180 s)" }));
+    fireEvent.click(within(deliveries).getByRole("button", { name: "Go to 03:00 (180\u00a0s)" }));
     expect(onShowDelivery).toHaveBeenCalledWith(180);
   });
 
@@ -58,8 +68,8 @@ describe("Requirement panel", () => {
     render(<RequirementPanel run={run} headingId="requirements" selected={null} onSelect={onSelect}
       onShowDelivery={() => undefined} />);
 
-    expect(screen.getByText(/At least one requirement failed/)).toHaveTextContent(
-      "FAIL At least one requirement failed, so the run fails even if others are unavailable.",
+    expect(screen.getByText(/One failed requirement/)).toHaveTextContent(
+      "FAIL One failed requirement is enough for the run to fail.",
     );
     fireEvent.click(screen.getByRole("button", { name: /PWR-003.*FAIL/ }));
     expect(onSelect).toHaveBeenCalledWith(failed);

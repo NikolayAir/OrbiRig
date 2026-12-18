@@ -16,6 +16,26 @@ async function openLab(page: Page) {
   return page.getByRole("region", { name: "Simulation Lab" });
 }
 
+function withEditedDeliveries(evidence: Buffer, edits: Record<number, { copyFrom?: number; base_load_w?: number }>) {
+  // Python recomputes the checks for the edited observations before the browser opens the evidence.
+  return execFileSync("python", ["-c", `
+from dataclasses import replace
+from json import load
+from sys import stdin, stdout
+from orbirig.simulation.evidence import deserialize_simulation_run, serialize_simulation_run
+
+case = load(stdin)
+original = deserialize_simulation_run(case["evidence"].encode("utf-8"))
+by_time = {sample.t_s: sample for sample in original.samples}
+samples = []
+for sample in original.samples:
+    edit = case["edits"].get(str(sample.t_s), {})
+    source = by_time[edit.pop("copyFrom", sample.t_s)]
+    samples.append(replace(source, t_s=sample.t_s, **edit))
+stdout.buffer.write(serialize_simulation_run(replace(original, samples=tuple(samples))).encode("utf-8"))
+`], { cwd: "../src", input: JSON.stringify({ evidence: evidence.toString("utf8"), edits }) });
+}
+
 test("follows supporting readings, compares fault runs and reopens exported evidence", async ({ page }) => {
   const lab = await openLab(page);
   const timings = lab.getByRole("slider", { name: "Simulation time" });
@@ -46,6 +66,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   const summary = lab.locator(".lab-metrics");
   await expect(summary).toContainText("36.7 Wh");
   await expect(summary).toContainText("132,000 J · 36.7% of capacity");
+  await expect(summary.getByText("Power surplus", { exact: true })).toBeVisible();
   await lab.getByText("Scenario parameters").click();
   await expect(lab.getByRole("heading", { name: "Telemetry age at delivery (s)" })).toHaveCount(0);
   await expect(lab.locator(".lab-parameter-list").getByText("60 min", { exact: true })).toBeVisible();
@@ -63,6 +84,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await expect(timings).toHaveValue("2400");
   await expect(summary).toContainText("Base 10 W + payload 12 W");
   await expect(summary).toContainText("Baseline 10 W (payload 0 W) · Δ +12 W");
+  await expect(summary.getByText("Power deficit", { exact: true })).toBeVisible();
   const compare = actions.getByRole("checkbox", { name: "Compare with baseline" });
   const baselineLine = lab.getByRole("img", { name: /Battery energy in Wh/ }).locator('path[data-series="baseline"]');
   await expect(compare).toBeChecked();
@@ -98,7 +120,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await lab.getByRole("button", { name: /PWR-001.*UNAVAILABLE/ }).click();
   await expect(timings).toHaveValue("2460");
   await expect(lab.getByRole("group", { name: "PWR-001 evidence" })).toContainText(
-    "UNAVAILABLE shows neither correct nor incorrect behaviour of the simulated spacecraft.",
+    "Under the recorded rules, these readings neither confirm nor rule out a violation.",
   );
   await expect(lab.getByText(/^Operating mode \(observed\)/)).toHaveText(
     "Operating mode (observed): NOMINAL 00:00–40:00, SAFE 40:00–41:00, Not observed 41:00–44:00, SAFE 44:00–60:00.",
@@ -106,15 +128,20 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   const ageBars = lab.locator(".lab-series-bar");
   await expect(ageBars).toHaveCount(3);
   await expect(lab.locator('.lab-series-bar[data-over-limit="true"]')).toHaveCount(2);
+  const ageKey = lab.getByRole("list", { name: "Telemetry age at delivery series" });
+  await expect(ageKey.getByRole("listitem")).toHaveText(["Within the limit", "Above the limit", "60 s limit"]);
+  // The next fresh reading is at 44:00, but the power interval still ends at 41:00.
+  await timings.press("ArrowLeft");
+  await expect(lab.getByText("Measured and reported at 40:00. Net power applies until 41:00.")).toBeVisible();
   await lab.getByText(/^Telemetry samples/).click();
-  await expect(lab.getByText("Telemetry samples (61 deliveries, 3 stale)")).toBeVisible();
+  await expect(lab.getByText("Telemetry samples (61 records, 3 stale)")).toBeVisible();
   await lab.getByRole("button", { name: "Show 43:00 in the plots" }).click();
   await expect(timings).toHaveValue("2580");
   await expect(lab.locator('tr[aria-current="true"]')).toContainText("Stale, over age limit");
   await lab.getByText(/^Telemetry samples/).click();
   await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).click();
   await expect(timings).toHaveValue("2520");
-  await expect(lab.getByText(/Age 120 s at delivery, above the 60 s limit/)).toBeVisible();
+  await expect(lab.getByText("Age 120 s, above the 60 s limit")).toBeVisible();
   await expect(lab.getByText("Baseline 29.7 Wh · difference unavailable", { exact: true })).toBeVisible();
   const freshness = lab.getByRole("group", { name: "PWR-003 evidence" });
   await expect(freshness).toContainText("Every delivery has a measurement age of 60 s or less.");
@@ -123,10 +150,12 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await freshness.getByRole("button", { name: "Go to 43:00 (2,580 s)" }).click();
   await expect(timings).toBeFocused();
   await expect(timings).toHaveValue("2580");
-  await expect(freshness).toContainText("Selecting this requirement moves replay to its first supporting delivery at 42:00.");
-  await expect(lab.getByText(/Age 180 s at delivery/)).toBeVisible();
+  await expect(freshness).toContainText(
+    "Selecting this check highlights its supporting records and moves replay to the earliest report time (42:00).",
+  );
+  await expect(lab.getByText("Age 180 s, above the 60 s limit")).toBeVisible();
   await expect(lab.getByText("Baseline 29.5 Wh · difference unavailable", { exact: true })).toBeVisible();
-  await expect(lab.getByLabel("Repeated telemetry from 40:00, delivered at 43:00")).toBeVisible();
+  await expect(lab.getByLabel("Stale telemetry measured at 40:00, delivered at 43:00")).toBeVisible();
 
   const actionButtons = actions.getByRole("button");
   await expect(actionButtons).toHaveText(["Open evidence", "Export evidence"]);
@@ -164,7 +193,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await expect(identity.locator(".lab-run-reference")).toHaveText(`Run ${staleRun.run_id.slice(0, 8)}`);
   await expect(identity.locator(".lab-run-reference")).toHaveCSS("display", "block");
   await expect(identity).toContainText("Opened from a file and rechecked");
-  await expect(identity).toContainText("Completed with 61 telemetry deliveries");
+  await expect(identity).toContainText("Completed · 61 telemetry records");
   await lab.getByRole("button", { name: "Play replay" }).click();
   await expect(timings).not.toHaveValue("3600");
   await expect(timings).not.toHaveValue("0");
@@ -452,6 +481,260 @@ test("replays recorded EPS measurements on the simulation timeline", async ({ pa
   await lab.getByRole("button", { name: "Pause replay" }).click();
 });
 
+test("plots an isolated fresh energy reading before it is selected", async ({ page }) => {
+  const lab = await openLab(page);
+  await lab.getByRole("button", { name: "Run simulation" }).click();
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  const original = await page.request.post(RUN_PATH, {
+    data: { scenario_id: "eps_eclipse", fault_profile: "payload_stuck_on" },
+  });
+  await expect(original).toBeOK();
+  const evidence = withEditedDeliveries(await original.body(), { 1200: { copyFrom: 1140 }, 1320: { copyFrom: 1260 } });
+  await lab.getByLabel("Run evidence file", { exact: true }).setInputFiles({
+    name: "isolated-reading.json", mimeType: "application/json", buffer: evidence,
+  });
+  await expect(lab.getByRole("heading", { name: "Reopened run" })).toBeVisible();
+  await expect(lab.getByRole("checkbox", { name: "Compare with baseline" })).toBeChecked();
+  const slider = lab.getByRole("slider", { name: "Simulation time" });
+  await expect(slider).toHaveValue("3600");
+  const plot = lab.getByRole("img", { name: /Battery energy in Wh/ });
+  const isolated = plot.locator('.lab-isolated-dot[data-series="current"]');
+  await expect(isolated).toHaveCount(1);
+  await expect(isolated).toBeVisible();
+  await expect(isolated).toHaveAttribute("cx", "210");
+  await expect(isolated).toHaveAttribute("cy", "31.5");
+  await expect(plot.locator('path[data-series="baseline"]')).toBeVisible();
+
+  await isolated.click();
+  await expect(slider).toHaveValue("1260");
+  await expect(lab.getByLabel("Telemetry measured at 21:00")).toContainText("39.5 Wh");
+  await expect(isolated).toHaveCount(0);
+  await expect(plot.locator('circle[data-series="current"][cx="210"]')).toHaveCount(1);
+});
+
+test("selects isolated energy readings beside the baseline marker and at both plot edges", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  const lab = await openLab(page);
+  await page.addStyleTag({ content: ":root { font-size: 200%; }" });
+  await lab.getByRole("button", { name: "Run simulation" }).click();
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  const original = await page.request.post(RUN_PATH, {
+    data: { scenario_id: "eps_eclipse", fault_profile: "stale_telemetry" },
+  });
+  await expect(original).toBeOK();
+  const evidence = withEditedDeliveries(await original.body(), {
+    60: { copyFrom: 0 }, 2640: { copyFrom: 2400 }, 2760: { copyFrom: 2700 }, 3540: { copyFrom: 3480 },
+  });
+  await lab.getByLabel("Run evidence file", { exact: true }).setInputFiles({
+    name: "isolated-readings.json", mimeType: "application/json", buffer: evidence,
+  });
+  await expect(lab.getByRole("heading", { name: "Reopened run" })).toBeVisible();
+  await expect(lab.getByRole("checkbox", { name: "Compare with baseline" })).toBeChecked();
+  const slider = lab.getByRole("slider", { name: "Simulation time" });
+  const plot = lab.getByRole("img", { name: /Battery energy in Wh/ });
+
+  async function selectPoint(minute: number) {
+    // Click the centre even if the point overlaps another marker or the plot edge.
+    const point = plot.locator(`.lab-isolated-dot[data-series="current"][cx="${minute * 10}"]`);
+    await point.scrollIntoViewIfNeeded();
+    const box = (await point.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(slider).toHaveValue(String(minute * 60));
+  }
+
+  await selectPoint(45);
+  for (const [key, time] of [["ArrowLeft", "2640"], ["ArrowRight", "2760"]]) {
+    await slider.press(key);
+    await expect(slider).toHaveValue(time);
+    await expect(plot.locator('.lab-sample-dot[data-series="baseline"]')).toBeVisible();
+    await selectPoint(45);
+  }
+  await selectPoint(0);
+  await selectPoint(60);
+});
+
+async function clickPlotMinute(plot: Locator, minute: number, marker?: Locator) {
+  await plot.scrollIntoViewIfNeeded();
+  // The horizontal grid lines span the hour. The SVG extends beyond them to catch edge clicks.
+  const { x, y } = await plot.evaluate((svg, minute) => {
+    const grid = svg.querySelector(".lab-grid-line")!.getBoundingClientRect();
+    const bounds = svg.getBoundingClientRect();
+    return { x: grid.left + grid.width * minute / 60, y: bounds.top + bounds.height * 0.8 };
+  }, minute);
+  const dot = await marker?.boundingBox();
+  if (marker) expect(dot).not.toBeNull();
+  await plot.page().mouse.click(x, dot ? dot.y + dot.height / 2 : y);
+}
+
+test("selects neighbouring times beside selected markers on narrow plots", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 320, height: 800 });
+  const lab = await openLab(page);
+  await page.addStyleTag({ content: ":root { font-size: 200%; }" });
+  await lab.getByRole("button", { name: "Run simulation" }).click();
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  const slider = lab.getByRole("slider", { name: "Simulation time" });
+  for (const [name, series] of [
+    [/Battery energy in Wh/, "current"],
+    [/Generated and consumed power in W/, "load"],
+  ] as const) {
+    const plot = lab.getByRole("img", { name });
+    const marker = plot.locator(`.lab-sample-dot[data-series="${series}"]`);
+    for (const minute of [11, 13]) {
+      // Select 12:00 away from the marker, then click the marker itself.
+      await clickPlotMinute(plot, 12);
+      await expect(slider).toHaveValue("720");
+      await marker.click();
+      await expect(slider).toHaveValue("720");
+      // Click a neighbouring minute at the height of the selected marker.
+      await clickPlotMinute(plot, minute, marker);
+      await expect(slider).toHaveValue(String(minute * 60));
+    }
+  }
+});
+
+test("shows measurement and delivery times for a first delayed reading and a stale final record", async ({ page }) => {
+  const lab = await openLab(page);
+  await lab.getByRole("button", { name: "Run simulation" }).click();
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  const original = await page.request.post(RUN_PATH, {
+    data: { scenario_id: "eps_eclipse", fault_profile: "payload_stuck_on" },
+  });
+  await expect(original).toBeOK();
+  // The 40:00 measurement is delivered again. The 41:00 measurement first arrives at 43:00.
+  const evidence = withEditedDeliveries(await original.body(), {
+    2460: { copyFrom: 2400 }, 2520: { copyFrom: 2400 }, 2580: { copyFrom: 2460 },
+    3600: { copyFrom: 3540 },
+  });
+  await lab.getByLabel("Run evidence file", { exact: true }).setInputFiles({
+    name: "delayed-reading.json", mimeType: "application/json", buffer: evidence,
+  });
+  await expect(lab.getByRole("heading", { name: "Reopened run" })).toBeVisible();
+  // At 59:00 the stuck payload leaves 94,800 J + 540 s × 38 W = 115,320 J.
+  const final = lab.getByLabel("Stale telemetry measured at 59:00, delivered at 60:00", { exact: true });
+  await expect(lab.locator(".lab-held-note")).toHaveText(
+    "Stale reading. Measured at 59:00 and reported at 60:00. Age 60 s, within the 60 s limit.",
+  );
+  await expect(final.getByText("Stale", { exact: true })).toHaveCount(5);
+  await expect(final).toContainText("115,320 J");
+  await expect(final.locator(".lab-metric-value")).toContainText(["32.0 Wh", "+38 W"]);
+
+  await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).click();
+  const details = lab.getByRole("group", { name: "PWR-003 evidence" });
+  const delayedLabel = "Go to 43:00 (2,580 s)";
+  const delivery = (name: string) => details.getByRole("listitem").filter({ has: page.getByRole("button", { name }) });
+  await expect(delivery(delayedLabel))
+    .toContainText("Measured at 41:00 · reported 120 s later");
+  await expect(delivery("Go to 42:00 (2,520 s)"))
+    .toContainText("Measured at 40:00 · reported 120 s later");
+
+  await details.getByRole("button", { name: delayedLabel }).click();
+  const slider = lab.getByRole("slider", { name: "Simulation time" });
+  await expect(slider).toBeFocused();
+  await expect(slider).toHaveValue("2580");
+  const summary = lab.getByLabel("Stale telemetry measured at 41:00, delivered at 43:00", { exact: true });
+  await expect(summary.getByText("Stale", { exact: true })).toHaveCount(5);
+  await expect(summary).toContainText("Baseline 29.5 Wh · difference unavailable");
+  await lab.getByText(/^Telemetry samples/).click();
+  const selected = lab.locator('tr[aria-current="true"]');
+  await expect(selected.getByRole("button", { name: "Show 43:00 in the plots" })).toBeVisible();
+  await expect(selected.getByRole("cell").nth(0)).toHaveText("41:00");
+  await expect(selected.getByRole("cell").nth(1)).toHaveText("120");
+  await expect(selected.getByRole("cell").nth(2)).toHaveText("Stale, over age limit");
+});
+
+test("keeps Simulation Lab time axes aligned and readable at enlarged text sizes", async ({ page }) => {
+  const lab = await openLab(page);
+  await lab.getByLabel("Fault profile").selectOption("stale_telemetry");
+  const original = page.waitForResponse(reply => new URL(reply.url()).pathname === RUN_PATH);
+  await lab.getByRole("button", { name: "Run simulation" }).click();
+  await expect(lab.getByRole("img", { name: /Telemetry age at delivery in s/ })).toBeVisible();
+  const plots = lab.locator(".lab-chart-grid");
+  const slider = lab.getByRole("slider", { name: "Simulation time" });
+
+  async function expectAxes(width: number, textSize: number, minutes: string[]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.evaluate(size => {
+      document.documentElement.style.fontSize = `calc(${size}% * var(--text-scale))`;
+      document.documentElement.style.fontFamily = 'Verdana, "DejaVu Sans", sans-serif';
+    }, textSize);
+    const axes = await plots.evaluateAll(grids => grids.map(grid => {
+      const { left, right } = grid.querySelector(".lab-grid-line")!.getBoundingClientRect();
+      const labels = Array.from(grid.querySelectorAll(".lab-x-ticks span"))
+        .filter(label => getComputedStyle(label).visibility === "visible")
+        .map(label => {
+          const text = document.createRange();
+          text.selectNodeContents(label);
+          const bounds = text.getBoundingClientRect();
+          return { minute: label.textContent, left: bounds.left, right: bounds.right };
+        });
+      return { left, right, labels };
+    }));
+
+    expect(axes).toHaveLength(3);
+    for (const { left, right, labels } of axes) {
+      const layout = `${width} px at ${textSize}% text`;
+      // Measure the text itself: the grid cells can fit even when the labels overlap.
+      for (let index = 1; index < labels.length; index++) {
+        expect(labels[index].left - labels[index - 1].right, layout).toBeGreaterThanOrEqual(2);
+      }
+      expect(labels.map(label => label.minute), layout).toEqual(minutes);
+      expect(left, layout).toBeCloseTo(axes[0].left, 1);
+      expect(right, layout).toBeCloseTo(axes[0].right, 1);
+      const midpoint = labels.find(label => label.minute === "30");
+      if (midpoint) {
+        expect((midpoint.left + midpoint.right) / 2, layout).toBeCloseTo((left + right) / 2, 0);
+      }
+    }
+  }
+
+  await expectAxes(320, 200, ["0", "30", "60"]);
+  // Removing a label must leave its time and all intervening delivery slots selectable.
+  const age = lab.getByRole("img", { name: /Telemetry age at delivery in s/ });
+  await clickPlotMinute(age, 15);
+  await expect(slider).toHaveValue("900");
+  await slider.press("ArrowRight");
+  await expect(slider).toHaveValue("960");
+
+  await expectAxes(320, 100, ["0", "15", "30", "45", "60"]);
+  await expectAxes(1440, 100, ["0", "15", "30", "45", "60"]);
+
+  // Evidence can preserve physically invalid readings. Wide value labels leave less room for the time axis.
+  const response = await original;
+  const evidence = withEditedDeliveries(await response.body(), {
+    600: { base_load_w: Number.MIN_SAFE_INTEGER },
+    1200: { copyFrom: 1140 }, 1320: { copyFrom: 1260 },
+  });
+  await lab.getByLabel("Run evidence file", { exact: true }).setInputFiles({
+    name: "wide-value-labels.json", mimeType: "application/json", buffer: evidence,
+  });
+  await expect(lab.getByRole("heading", { name: "Reopened run" })).toBeVisible();
+  await expectAxes(320, 200, ["0", "60"]);
+
+  // The plot can be less than two CSS pixels wide per minute. A click on
+  // the isolated 21-minute reading must still select that reading.
+  const energy = lab.getByRole("img", { name: /Battery energy in Wh/ });
+  const point = energy.locator(".lab-isolated-dot");
+  await expect(point).toBeVisible();
+  // Measure the coloured mark without the surrounding outline.
+  const diameter = await point.evaluate((circle: SVGCircleElement) => {
+    const scale = circle.getScreenCTM()!;
+    return 2 * circle.r.baseVal.value * Math.min(scale.a, scale.d);
+  });
+  expect(diameter).toBeGreaterThanOrEqual(2);
+  await point.click();
+  await expect(slider).toHaveValue("1260");
+  await expect(lab.getByLabel("Telemetry measured at 21:00")).toContainText("39.5 Wh");
+  // The selected isolated point still needs its exact click target.
+  await energy.locator('.lab-sample-dot[data-series="current"]').click();
+  await expect(slider).toHaveValue("1260");
+
+  const captions = lab.locator(".lab-chart h4, .lab-legend li, .lab-x-label");
+  expect(await captions.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+  await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+  expect(await captions.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+});
+
 test("keeps requirement names and statuses readable with enlarged text", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 770 });
   const lab = await openLab(page);
@@ -572,7 +855,7 @@ test("aligns state tracks, simultaneous events and replay markers across viewpor
   await expect(slider).toHaveValue("2400");
   await expect(timeline.locator(".lab-state-evidence")).toHaveCount(3);
   const axis = timeline.locator(".lab-state-axis");
-  await expect(axis.locator("span")).toHaveText(["00:00", "30:00", "60:00"]);
+  await expect(axis.locator("span:visible")).toHaveText(["00:00", "30:00", "60:00"]);
 
   const size = page.getByRole("combobox", { name: "Text size" });
   for (const textSize of ["small", "medium", "large"]) {
@@ -632,6 +915,28 @@ test("aligns state tracks, simultaneous events and replay markers across viewpor
     await safeMarker.click();
     await expect(slider).toHaveValue("2400");
   }
+
+  await page.addStyleTag({
+    content: ':root { font-family: Verdana, "DejaVu Sans", sans-serif; font-size: calc(200% * var(--text-scale)); }',
+  });
+  await page.setViewportSize({ width: 320, height: 800 });
+  for (const textSize of ["medium", "large"]) {
+    await size.selectOption(textSize);
+    const labels = await axis.locator("span:visible").evaluateAll(nodes => nodes.map(node => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const { left, right } = range.getBoundingClientRect();
+      return { time: node.textContent, left, right };
+    }));
+    expect(labels[0].time).toBe("00:00");
+    expect(labels.at(-1)?.time).toBe("60:00");
+    for (let index = 1; index < labels.length; index++) {
+      expect(labels[index].left - labels[index - 1].right, textSize).toBeGreaterThanOrEqual(2);
+    }
+  }
+  // The midpoint remains selectable even when its label no longer fits.
+  await tracks.first().click();
+  await expect(slider).toHaveValue("1800");
 });
 
 test("keeps delivery times visible while scrolling and seeks to a supporting row by keyboard", async ({ page }) => {
@@ -856,7 +1161,7 @@ test("keeps the fault hint below its control in the two-column form", async ({ p
     for (const [value, description] of [
       ["none", "A passing run becomes the comparison baseline."],
       ["payload_stuck_on", "Payload draws power after SAFE entry."],
-      ["stale_telemetry", "Repeat the first reading taken in SAFE."],
+      ["stale_telemetry", "Report the first SAFE measurement three more times."],
     ]) {
       await profile.selectOption(value);
       await expect(profile).toHaveAccessibleDescription(description);
@@ -911,11 +1216,11 @@ test("keeps Lab controls usable with enlarged text and exposes help by keyboard"
   await expect(labTab).toBeFocused();
   const guidance = page.getByRole("tabpanel", { name: "Simulation Lab" });
   await expect(guidance).toContainText("Run simulation for a normal run");
-  await expect(guidance).toContainText("Stale telemetry to repeat the first reading taken in SAFE.");
+  await expect(guidance).toContainText("Stale telemetry to report the first SAFE measurement again in the next three records.");
   await expect(guidance).toContainText("Open the verdict link to reach the requirement list.");
-  await expect(guidance).toContainText("Open Telemetry samples and choose a delivery time to move replay there.");
+  await expect(guidance).toContainText("Choose a time in the Delivered column to move replay there.");
   await expect(guidance).toContainText("Compare with baseline");
-  await expect(guidance).toContainText("its difference from the baseline is unavailable.");
+  await expect(guidance).toContainText("both runs have a measurement taken at the selected time.");
   await expect(guidance).toContainText("Cancel request stops the browser from waiting.");
   await expect(guidance).toContainText("Open evidence");
   const quickStart = guidance.getByRole("link", { name: /Simulation Lab quick start and diagrams/ });
@@ -1047,6 +1352,38 @@ for (const { width, parameterColumns } of [
   });
 }
 
+test("keeps focus on Fault profile when the progress controls appear", async ({ page }) => {
+  const lab = await openLab(page);
+  const profile = lab.getByLabel("Fault profile");
+  const run = lab.getByRole("button", { name: "Run simulation" });
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route(`**${RUN_PATH}`, async route => {
+    const response = await route.fetch();
+    await held;
+    await route.fulfill({ response });
+  });
+
+  // Keep the 500 ms progress timer from racing keyboard navigation on slower machines.
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 60_000));
+  try {
+    await run.press("Enter");
+    await page.keyboard.press("Shift+Tab");
+    await expect(profile).toBeFocused();
+    await page.clock.fastForward(500);
+    await expect(lab.getByRole("button", { name: "Cancel request" })).toBeVisible();
+    await expect(profile).toBeFocused();
+    await profile.selectOption("payload_stuck_on");
+  } finally {
+    release();
+    await page.clock.resume();
+  }
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  await expect(profile).toBeFocused();
+  await expect(lab.locator(".lab-pending-note")).toContainText("Showing No fault. Run Payload stuck on");
+});
+
 test("shows Cancel request only for a run that is still pending", async ({ page }) => {
   const lab = await openLab(page);
   const run = lab.getByRole("button", { name: /^(Run simulation|Running…)$/ });
@@ -1135,6 +1472,269 @@ test("does not scroll when the user moves elsewhere before the run finishes", as
   expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
   await expect(theme).toBeFocused();
   await expect(lab.getByRole("heading", { name: "Run result" })).not.toBeFocused();
+});
+
+async function expectFocusOutlineInView(indicator: Locator) {
+  await expect(indicator).toBeInViewport({ ratio: 1 });
+  await expect(indicator).toHaveCSS("outline-style", "solid");
+  await expect(indicator).not.toHaveCSS("outline-width", "0px");
+  const clearance = await indicator.evaluate(node => {
+    const style = getComputedStyle(node);
+    const edge = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+    const bounds = node.getBoundingClientRect();
+    return Math.min(bounds.top, innerHeight - bounds.bottom, bounds.left, innerWidth - bounds.right) - edge;
+  });
+  expect(clearance).toBeGreaterThanOrEqual(0);
+}
+
+for (const { source, focus, motion, enlarged } of [
+  { source: "simulation", focus: "requirement", motion: "reduce", enlarged: false },
+  { source: "simulation", focus: "requirement", motion: "no-preference", enlarged: false },
+  { source: "file", focus: "requirement", motion: "reduce", enlarged: false },
+  { source: "simulation", focus: "export", motion: "reduce", enlarged: false },
+  { source: "simulation", focus: "export", motion: "no-preference", enlarged: true },
+  { source: "simulation", focus: "retained comparison", motion: "reduce", enlarged: true },
+  { source: "file", focus: "export", motion: "reduce", enlarged: true },
+  { source: "file", focus: "retained comparison", motion: "reduce", enlarged: true },
+  { source: "simulation", focus: "comparison", motion: "reduce", enlarged: false },
+] as const) {
+  test(`keeps keyboard focus on run replacement from ${source} with focus on ${focus} (${motion})`, async ({ page, browserName }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    const viewport = source === "file" ? { width: 1280, height: 850 } : { width: 393, height: 640 };
+    await page.setViewportSize(enlarged ? { width: 320, height: 400 } : viewport);
+    const lab = await openLab(page);
+    if (enlarged) await page.addStyleTag({ content: ":root { font-size: 200%; }" });
+    const run = lab.getByRole("button", { name: "Run simulation" });
+    await run.click();
+    await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+
+    const profile = lab.getByLabel("Fault profile");
+    const compare = lab.getByRole("checkbox", { name: "Compare with baseline" });
+    if (focus === "comparison" || focus === "retained comparison") {
+      // Another fault keeps the checkbox. Returning to No fault removes it.
+      await profile.selectOption("stale_telemetry");
+      await run.click();
+      await expect(compare).toBeVisible();
+    }
+
+    const endpoint = source === "simulation" ? RUN_PATH : OPEN_PATH;
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    // Let FastAPI check the new run while the reader can still use the old one.
+    await page.route(`**${endpoint}`, async route => {
+      const response = await route.fetch();
+      await held;
+      await route.fulfill({ response });
+    });
+    const exportButton = lab.getByRole("button", { name: "Export evidence" });
+    const restored = await lab.evaluateHandle(region => {
+      const position = { visible: false };
+      region.addEventListener("focusin", ({ target }) => {
+        if (!(target instanceof HTMLHeadingElement)) return;
+        // Measure after the Lab restores focus, before a smooth scroll can advance.
+        queueMicrotask(() => {
+          const { top, bottom } = target.getBoundingClientRect();
+          position.visible = top >= 0 && bottom <= innerHeight;
+        });
+      });
+      return position;
+    });
+    const retained = focus === "export" || focus === "retained comparison";
+    const indicator = focus === "retained comparison" ? lab.locator(".lab-compare-toggle") : exportButton;
+    try {
+      if (source === "simulation") {
+        await profile.selectOption(focus === "comparison" ? "none" : "payload_stuck_on");
+        await run.click();
+      } else {
+        const saved = await page.request.post(RUN_PATH, {
+          data: { scenario_id: "eps_eclipse", fault_profile: "payload_stuck_on" },
+        });
+        await expect(saved).toBeOK();
+        await lab.getByLabel("Run evidence file", { exact: true }).setInputFiles({
+          name: "run.json", mimeType: "application/json", buffer: await saved.body(),
+        });
+      }
+
+      await expect(lab.getByRole("status")).toHaveText(source === "simulation"
+        ? "Running simulation." : "Checking saved run evidence.");
+      if (retained) {
+        const cancel = lab.getByRole("button", { name: "Cancel request" });
+        await expect(cancel).toBeVisible();
+        // Enter the evidence controls by keyboard so the focus outline is visible.
+        const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+        await cancel.press(tab);
+        if (focus === "retained comparison") await page.keyboard.press(tab);
+        await expect(focus === "export" ? exportButton : compare).toBeFocused();
+        if (enlarged) await indicator.evaluate(node => node.scrollIntoView({ block: "center" }));
+      } else {
+        const target = focus === "comparison" ? compare : lab.getByRole("button", { name: /^PWR-002/ });
+        await target.scrollIntoViewIfNeeded();
+        await target.focus();
+        await expect(target).toBeFocused();
+      }
+      if (retained) await expect(indicator).toBeInViewport({ ratio: 1 });
+      if (motion === "no-preference" && !retained) {
+        await expect(lab.getByRole("heading", { name: "Run result" })).not.toBeInViewport();
+      }
+    } finally {
+      release();
+    }
+
+    const verdict = focus === "comparison" ? "Verification PASS" : "Verification FAIL";
+    // Both fault profiles fail. The verdict alone cannot identify the replacement.
+    await expect(lab.getByLabel("Displayed run")).toContainText(
+      focus === "comparison" ? "No fault" : "Payload stuck on",
+    );
+    await expect(lab.getByRole("link", { name: verdict })).toBeVisible();
+    const heading = lab.getByRole("heading", { name: source === "file" ? "Reopened run" : "Run result" });
+    if (retained) {
+      await expect(focus === "export" ? exportButton : compare).toBeFocused();
+    } else {
+      await expect(heading).toBeFocused();
+      expect((await restored.jsonValue()).visible).toBe(true);
+    }
+    await expectFocusOutlineInView(retained ? indicator : heading);
+  });
+}
+
+for (const source of ["simulation", "file"] as const) {
+  for (const focus of ["export", "comparison"] as const) {
+    test(`keeps the focused ${focus} control in view after a failed ${source} request`, async ({ page, browserName }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.setViewportSize({ width: 320, height: 400 });
+      const lab = await openLab(page);
+      await page.addStyleTag({ content: ":root { font-size: 200%; }" });
+      const run = lab.getByRole("button", { name: "Run simulation" });
+      const profile = lab.getByLabel("Fault profile");
+      await run.click();
+      await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+      const compare = lab.getByRole("checkbox", { name: "Compare with baseline" });
+      if (focus === "comparison") {
+        await profile.selectOption("stale_telemetry");
+        await run.click();
+        await expect(compare).toBeVisible();
+      }
+      const displayed = lab.getByLabel("Displayed run");
+      const previousIdentity = await displayed.innerText();
+      const time = lab.getByRole("slider", { name: "Simulation time" });
+      await time.press("ArrowLeft");
+      await expect(time).toHaveValue("3540");
+
+      const target = focus === "export" ? lab.getByRole("button", { name: "Export evidence" }) : compare;
+      const indicator = focus === "export" ? target : lab.locator(".lab-compare-toggle");
+      let release!: () => void;
+      const held = new Promise<void>(resolve => { release = resolve; });
+      await page.route(`**${source === "simulation" ? RUN_PATH : OPEN_PATH}`, async route => {
+        if (source === "simulation") {
+          await held;
+          await route.abort("connectionrefused");
+        } else {
+          // FastAPI rejects invalid JSON. Hold the response while the reader uses the old run.
+          const response = await route.fetch();
+          expect(response.status()).toBe(422);
+          await held;
+          await route.fulfill({ response });
+        }
+      });
+
+      const cancel = lab.getByRole("button", { name: "Cancel request" });
+      try {
+        if (source === "simulation") {
+          await profile.selectOption("payload_stuck_on");
+          await run.click();
+        } else {
+          await lab.getByLabel("Run evidence file", { exact: true }).setInputFiles({
+            name: "invalid.json", mimeType: "application/json", buffer: Buffer.from("{bad json", "utf8"),
+          });
+        }
+        await expect(cancel).toBeVisible();
+        const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+        await cancel.press(tab);
+        if (focus === "comparison") await page.keyboard.press(tab);
+        await expect(target).toBeFocused();
+        // Expose the layout shift when the progress controls above the focused action disappear.
+        await indicator.evaluate(node => node.scrollIntoView({ block: "start", behavior: "instant" }));
+        await expectFocusOutlineInView(indicator);
+      } finally {
+        release();
+      }
+
+      await expect(lab.getByRole("alert")).toContainText(
+        source === "simulation" ? "The simulation service could not be reached." : "The server could not validate this run evidence.",
+      );
+      await expect(cancel).toHaveCount(0);
+      await expect(displayed).toHaveText(previousIdentity, { useInnerText: true });
+      await expect(time).toHaveValue("3540");
+      await expect(target).toBeFocused();
+      await expectFocusOutlineInView(indicator);
+    });
+  }
+}
+
+test.describe("zoomed run replacement", () => {
+  test.skip(({ browserName }) => browserName !== "chromium", "Pinch zoom emulation uses Chromium's DevTools Protocol.");
+  test.use({ viewport: { width: 393, height: 640 }, isMobile: true, hasTouch: true });
+
+  test("keeps the panned position when the focused evidence button is outside the visible viewport", async ({ page, context }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const lab = await openLab(page);
+    const run = lab.getByRole("button", { name: "Run simulation" });
+    await run.click();
+    await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+    await lab.getByLabel("Fault profile").selectOption("payload_stuck_on");
+
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route(`**${RUN_PATH}`, async route => {
+      const response = await route.fetch();
+      await held;
+      await route.fulfill({ response });
+    });
+    const button = lab.getByRole("button", { name: "Export evidence" });
+    const position = () => button.evaluate(async node => {
+      // Include any layout or viewport adjustment triggered by the response or the pan.
+      await new Promise<void>(resolve => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      });
+      const { bottom } = node.getBoundingClientRect();
+      const { offsetTop, pageTop, pageLeft } = window.visualViewport!;
+      return { bottom, offsetTop, pageTop, pageLeft };
+    });
+    let before: Awaited<ReturnType<typeof position>>;
+    try {
+      await run.click();
+      const cancel = lab.getByRole("button", { name: "Cancel request" });
+      await expect(cancel).toBeVisible();
+      await cancel.press("Tab");
+      await expect(button).toBeFocused();
+      const session = await context.newCDPSession(page);
+      await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
+      await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(2);
+      await button.evaluate(node => {
+        window.scrollBy({ top: node.getBoundingClientRect().top - 50, behavior: "instant" });
+      });
+      // Pan past the button while it still intersects the layout viewport.
+      await page.mouse.move(90, 200);
+      await page.mouse.wheel(0, 320);
+      await expect.poll(async () => {
+        const { bottom, offsetTop } = await position();
+        return bottom > 0 && bottom < offsetTop;
+      }).toBe(true);
+      await expect(button).toBeFocused();
+      before = await position();
+      expect(before.bottom).toBeGreaterThan(0);
+      expect(before.bottom).toBeLessThan(before.offsetTop);
+    } finally {
+      release();
+    }
+
+    await expect(lab.getByLabel("Displayed run")).toContainText("Payload stuck on");
+    await expect(button).toBeFocused();
+    const after = await position();
+    expect(after.bottom).toBeLessThan(after.offsetTop);
+    expect(after.pageTop).toBe(before.pageTop);
+    expect(after.pageLeft).toBe(before.pageLeft);
+  });
 });
 
 test("says the service is unreachable instead of reporting incompatible evidence", async ({ page }) => {

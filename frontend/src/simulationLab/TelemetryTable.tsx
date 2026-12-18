@@ -33,10 +33,11 @@ export function TelemetryTable({ configuration, samples, selectedTime, evidenceT
     <details className="lab-parameters lab-telemetry-table">
       <summary onClick={revealOpenedDisclosure}>
         <OutlineIcon name="table" className="lab-section-icon" />
-        Telemetry samples ({samples.length} deliveries{stale > 0 ? `, ${stale} stale` : ""})
+        Telemetry samples ({samples.length} records{stale > 0 ? `, ${stale} stale` : ""})
       </summary>
       <p className="lab-muted">
-        Each row is one delivery in the order received. A stale row repeats the values measured at an earlier time.
+        <strong>Delivered</strong> = report time · <strong>Measured</strong> = sampling time ·{" "}
+        <strong>Age (s)</strong> = Delivered − Measured
       </p>
       <div className="lab-table-scroll" role="region" aria-label="Telemetry deliveries" tabIndex={0}
         onKeyDown={scrollDeliveries}>

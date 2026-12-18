@@ -17,7 +17,7 @@ The independent EPS target produces deterministic measurements for the simplifie
 
 The target starts in NOMINAL with the specified initial energy. At each later sample it carries forward energy from the preceding interval and enters SAFE if energy is at or below the threshold. SAFE remains latched through the final sample, including after charging raises energy above the threshold.
 
-Solar and load values at time `t` apply on the interval `[t, t + 60)`. The battery update uses those values to compute the next sample's energy.
+At the start of each 60 s interval, the simulator uses the solar power and loads at time `t` to compute stored energy at `t + 60`. These power values apply over `[t, t + 60)`. The final reading at 3,600 s has no following interval.
 
 ```text
 E(t + 60) = clamp(E(t) + 60 * (P_solar(t) - P_base(t) - P_payload(t)), 0, 360000)
@@ -38,15 +38,15 @@ The model is a simplified, deterministic test target, not a high-fidelity or fli
 - The battery is an ideal energy store with no charge or discharge losses, voltage, current, temperature or ageing. State of charge is stored energy divided by the fixed capacity.
 - Eclipse is a fixed interval with an instant change between 0 W and 60 W. There is no orbit geometry, penumbra, attitude or degradation in solar generation.
 - Generation and loads are constant within each 60 s interval. Mode and payload changes, including SAFE entry, happen only at sample times, so the threshold is compared with the energy sampled at those times.
-- Telemetry carries integer values. The stale telemetry fault repeats a complete earlier measurement; it does not model partial, corrupted or out-of-order delivery.
+- Telemetry uses integer values. The stale telemetry fault reports a complete earlier measurement again. It does not model partial, corrupted or out-of-order delivery.
 
 ## Fault profiles
 
 | Profile | Effect |
 | --- | --- |
-| `none` | Each delivery carries the current measurement. The payload switches off on entering SAFE. |
+| `none` | The simulator takes and reports a measurement at each scheduled time. The payload switches off on entering SAFE. |
 | `payload_stuck_on` | The payload continues drawing 12 W in SAFE. The energy balance includes this load, so energy at the end of eclipse is 94,800 J. |
-| `stale_telemetry` | Deliveries at 2,460, 2,520 and 2,580 s repeat the complete first SAFE measurement from 2,400 s. Their measurement ages are 60, 120 and 180 s. Physical energy follows the baseline during replay. A fresh measurement at 2,640 s reports 105,600 J. |
+| `stale_telemetry` | The records at 2,460, 2,520 and 2,580 s repeat the complete first SAFE measurement from 2,400 s. Their measurement ages are 60, 120 and 180 s. The simulator continues to update stored energy as in the no-fault run. A fresh measurement at 2,640 s reports 105,600 J. |
 
 ## Process interface
 
@@ -66,8 +66,8 @@ The response has exactly three fields. `telemetry_format_version` is the integer
 
 | Sample field | Meaning |
 | --- | --- |
-| `t_s` | Integer delivery time in seconds from the start of the simulation. |
-| `sampled_at_s` | Integer measurement time in seconds from the same origin. |
+| `t_s` | Delivery time, when the simulator reports the record, in whole seconds from the start of the simulation. |
+| `sampled_at_s` | Measurement time, when the simulator takes the reading, in whole seconds from the same origin. |
 | `battery_energy_j` | Integer stored energy at measurement time in joules. |
 | `solar_power_w` | Integer solar power at measurement time in watts. |
 | `base_load_w` | Integer base consumption at measurement time in watts. |

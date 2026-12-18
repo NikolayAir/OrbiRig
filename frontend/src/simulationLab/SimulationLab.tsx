@@ -1,4 +1,4 @@
-import { type SubmitEvent, useEffect, useId, useRef, useState } from "react";
+import { type SubmitEvent, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { downloadEvidence } from "../downloadEvidence";
 import { EvidenceFilePicker, useEvidenceFilePicker } from "../EvidenceFilePicker";
@@ -69,13 +69,17 @@ export function SimulationLab({ active }: { active: boolean }) {
   const attemptHeadingId = useId();
   const runStatusId = useId();
   const [profile, setProfile] = useState<FaultProfile>("none");
+  const [profileFocused, setProfileFocused] = useState(false);
   const [showBaseline, setShowBaseline] = useState(true);
   const [exportFailed, setExportFailed] = useState(false);
   const runButton = useRef<HTMLButtonElement>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
   const runActions = useRef<HTMLDivElement>(null);
   const openActions = useRef<HTMLDivElement>(null);
+  const evidenceActions = useRef<HTMLDivElement>(null);
+  const visibleAction = useRef<HTMLElement | null>(null);
   const resultArea = useRef<HTMLDivElement>(null);
+  const previousResultHadFocus = useRef(false);
   const errorAlert = useRef<HTMLParagraphElement>(null);
   // A run or file check that should bring its result into view when it finishes.
   const pendingScroll = useRef(false);
@@ -94,6 +98,9 @@ export function SimulationLab({ active }: { active: boolean }) {
   const controlsLocked = loading || readingFile;
   // Prevent a second operation immediately. Progress feedback can wait.
   const busy = useDelayedFlag(controlsLocked, BUSY_INDICATOR_DELAY_MS);
+  // Disabling a focused select drops focus to the page body. The pending
+  // request already has its own profile, so edits apply to the next run.
+  const lockProfile = busy && !profileFocused;
   const slowRequest = loading && busy;
   const showingPrevious = showRequestFeedback && (slowRequest || state.kind === "error" || state.kind === "cancelled");
   const displayed = run?.evidence;
@@ -106,6 +113,47 @@ export function SimulationLab({ active }: { active: boolean }) {
   // The bundled target is deterministic: running the displayed profile again would repeat this result.
   const runCompleted = state.kind === "ready" && run?.source === "simulation"
     && completed !== null && completed.fault_profile === profile;
+
+  // The comparison toggle belongs to the displayed run but sits outside the
+  // result area. Either can be removed first when a new run replaces both.
+  const trackComparison = useCallback((toggle: HTMLInputElement | null) => {
+    if (!toggle) return;
+    return () => {
+      previousResultHadFocus.current ||= toggle === document.activeElement;
+    };
+  }, []);
+
+  const trackResultArea = useCallback((area: HTMLDivElement | null) => {
+    if (!area) return;
+    resultArea.current = area;
+    return () => {
+      // Check just before replacement. The reader can move during the request.
+      previousResultHadFocus.current ||= area.contains(document.activeElement);
+      resultArea.current = null;
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    const action = visibleAction.current;
+    visibleAction.current = null;
+    // The old control may survive a Strict Mode ref reattachment.
+    const lostFocus = previousResultHadFocus.current && document.activeElement === document.body;
+    previousResultHadFocus.current = false;
+    if (active && action?.contains(document.activeElement)) {
+      // Removing progress messages can move the focused action above the viewport.
+      action.scrollIntoView({ block: "nearest", behavior: "instant" });
+    }
+    if (!active || !lostFocus) return;
+    const heading = resultArea.current?.querySelector<HTMLElement>("h3");
+    if (heading) {
+      pendingScroll.current = false;
+      focusAndScrollToResult(heading, heading, { block: "nearest", smooth: false });
+    }
+  }, [active, run?.view, state.kind]);
+
+  useEffect(() => {
+    if (!active) setProfileFocused(false);
+  }, [active]);
 
   useEffect(() => {
     if (!active || fileRejected) {
@@ -138,7 +186,26 @@ export function SimulationLab({ active }: { active: boolean }) {
     const selectedProfile = profile;
     void request.run({ kind: "loading", operation: source, run, baseline }, async signal => {
       const result = await execute(signal);
-      if (!signal.aborted && document.activeElement === cancelButton.current) runButton.current?.focus();
+      if (signal.aborted) return null;
+      if (document.activeElement === cancelButton.current) runButton.current?.focus();
+      // The checkbox outline surrounds its label. Leave the page alone if
+      // the reader has already scrolled away from the focused control.
+      const action = evidenceActions.current?.querySelector<HTMLElement>(
+        ":scope > button:focus, .lab-compare-toggle:focus-within",
+      );
+      if (action) {
+        const { top, bottom, left, right } = action.getBoundingClientRect();
+        // Pinch zoom and panning can hide part of the layout viewport.
+        const viewport = window.visualViewport;
+        const areaTop = viewport?.offsetTop ?? 0;
+        const areaLeft = viewport?.offsetLeft ?? 0;
+        const areaBottom = areaTop + (viewport?.height ?? window.innerHeight);
+        const areaRight = areaLeft + (viewport?.width ?? window.innerWidth);
+        if (bottom > areaTop && top < areaBottom && right > areaLeft && left < areaRight) {
+          visibleAction.current = action;
+        }
+      }
+
       if (result.kind === "error") return { ...result, run, baseline };
 
       const { evidence } = result;
@@ -203,7 +270,8 @@ export function SimulationLab({ active }: { active: boolean }) {
             </p>
             <label className="lab-field">
               <strong>Fault profile</strong>
-              <select name="fault_profile" value={profile} aria-describedby={faultHintId} disabled={busy}
+              <select name="fault_profile" value={profile} aria-describedby={faultHintId} disabled={lockProfile}
+                onFocus={() => setProfileFocused(true)} onBlur={() => setProfileFocused(false)}
                 onChange={event => setProfile(event.currentTarget.value as FaultProfile)}>
                 {Object.entries(FAULT_PROFILES).map(([value, fault]) => (
                   <option key={value} value={value}>{fault.label}</option>
@@ -235,7 +303,7 @@ export function SimulationLab({ active }: { active: boolean }) {
               <strong>{FAULT_PROFILES[profile].label}</strong> to update the result.
             </p>
           )}
-          <div className="lab-evidence-actions" role="group" aria-label="Run evidence">
+          <div ref={evidenceActions} className="lab-evidence-actions" role="group" aria-label="Run evidence">
             <EvidenceFilePicker picker={picker} fieldLabel="run evidence" disabled={loading} actionRef={openActions}
               openLabel="Open evidence" fileLabel="Run evidence file" openedMessage=""
               rejectionContext={fileRejectionContext} />
@@ -247,7 +315,7 @@ export function SimulationLab({ active }: { active: boolean }) {
             )}
             {comparable && (
               <label className="lab-compare-toggle">
-                <input type="checkbox" checked={showBaseline}
+                <input ref={trackComparison} type="checkbox" checked={showBaseline}
                   onChange={event => setShowBaseline(event.currentTarget.checked)} />
                 <span>Compare with baseline</span>
               </label>
@@ -263,14 +331,14 @@ export function SimulationLab({ active }: { active: boolean }) {
           {exportFailed && <p role="alert" className="lab-error lab-message">Could not prepare the JSON download.</p>}
         </>
       )}
-      {displayed && (
-        <div ref={resultArea} className="lab-result-area">
-          {completed && run && (
+      {displayed && run && (
+        <div key={run.view} ref={trackResultArea} className="lab-result-area">
+          {completed && (
             <>
               {showingPrevious && (
                 <p className="lab-muted lab-message">Showing the previous run.</p>
               )}
-              <Investigation key={run.view} run={completed} source={run.source}
+              <Investigation run={completed} source={run.source}
                 baseline={comparable && showBaseline ? baseline : null}
                 baselineHint={faultRun && !comparable
                   ? comparisonUnavailableHint(run, baseline)
@@ -278,7 +346,7 @@ export function SimulationLab({ active }: { active: boolean }) {
                 active={active && !loading} />
             </>
           )}
-          {active && run && displayed.status !== "completed" && (
+          {active && displayed.status !== "completed" && (
             <section className="lab-attempt" aria-labelledby={attemptHeadingId}>
               {showingPrevious && (
                 <p className="lab-muted lab-message">Showing the previous attempt.</p>

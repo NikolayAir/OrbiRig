@@ -1,7 +1,7 @@
 import { OutlineIcon, type OutlineIconName } from "../OutlineIcon";
 import type { ScenarioConfiguration, TelemetrySample } from "./contract";
 import {
-  ageS, formatEnergyDifference, formatJ, formatPercent, formatSigned, formatW, formatWh, isFresh,
+  ageS, formatEnergyDifference, formatJ, formatPercent, formatS, formatSigned, formatW, formatWh, isFresh,
   netPowerW, timeLabel, totalLoadW,
 } from "./format";
 
@@ -21,9 +21,10 @@ interface Metric {
   difference?: { value: bigint; text: string };
 }
 
-function netDirection(netW: bigint) {
-  if (netW > 0n) return "Charging";
-  return netW < 0n ? "Discharging" : "Balanced";
+function powerBalanceLabel(netW: bigint) {
+  // A positive balance can leave stored energy unchanged at full capacity.
+  if (netW > 0n) return "Power surplus";
+  return netW < 0n ? "Power deficit" : "Balanced";
 }
 
 function powerDifference(value: bigint) {
@@ -77,7 +78,7 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
       label: "Net power",
       icon: "lightning",
       value: formatSigned(net, "W"),
-      detail: netDirection(net),
+      detail: powerBalanceLabel(net),
       baseline: base && formatSigned(netPowerW(base), "W"),
       difference: base && powerDifference(net - netPowerW(base)),
     },
@@ -87,21 +88,22 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
     <>
       {fresh ? (
         <p className="lab-sample-status">
-          Measured and delivered at {timeLabel(sample.t_s)}.{" "}
-          {sample.t_s === configuration.duration_s ? "Final sample of this run." : "Net power applies until the next sample."}
+          Measured and reported at {timeLabel(sample.t_s)}.{" "}
+          {sample.t_s === configuration.duration_s
+            ? "Final record of this run."
+            : `Net power applies until ${timeLabel(sample.t_s + configuration.sample_period_s)}.`}
         </p>
       ) : (
         <p className="lab-held-note">
-          <strong>Stale delivery.</strong> The delivery at {timeLabel(sample.t_s)} repeats the measurement taken
-          at <strong>{timeLabel(sample.sampled_at_s)}</strong>. Age {age} s at delivery,{" "}
-          {age > limitS ? `above the ${limitS} s limit` : `within the ${limitS} s limit`}. No new values were
-          observed at {timeLabel(sample.t_s)}.
+          <strong>Stale reading.</strong> Measured at <strong>{timeLabel(sample.sampled_at_s)}</strong> and
+          reported at {timeLabel(sample.t_s)}. Age {formatS(age)},{" "}
+          {age > limitS ? "above" : "within"} the {formatS(limitS)} limit.
         </p>
       )}
       <dl className="lab-metrics" data-state={fresh ? "fresh" : "stale"}
         aria-label={fresh
           ? `Telemetry measured at ${timeLabel(sample.t_s)}`
-          : `Repeated telemetry from ${timeLabel(sample.sampled_at_s)}, delivered at ${timeLabel(sample.t_s)}`}>
+          : `Stale telemetry measured at ${timeLabel(sample.sampled_at_s)}, delivered at ${timeLabel(sample.t_s)}`}>
         {metrics.map(metric => (
           <div key={metric.label}>
             <dt>
@@ -110,7 +112,7 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
             </dt>
             <dd className="lab-metric-value">
               {metric.value}
-              {!fresh && <span className="lab-metric-flag">Repeated</span>}
+              {!fresh && <span className="lab-metric-flag">Stale</span>}
             </dd>
             {metric.detail && <dd>{metric.detail}</dd>}
             {metric.baseline !== undefined && (

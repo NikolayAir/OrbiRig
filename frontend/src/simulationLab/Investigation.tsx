@@ -7,7 +7,7 @@ import {
   type RequirementResult,
   type TelemetrySample,
 } from "./contract";
-import { NUMBER, ageS, energyWh, isFresh, timeLabel, totalLoadW } from "./format";
+import { NUMBER, ageS, energyWh, formatS, isFresh, timeLabel, totalLoadW } from "./format";
 import { RequirementPanel } from "./RequirementPanel";
 import { UTC_TIME } from "./RunDetails";
 import { ScenarioParameters } from "./ScenarioParameters";
@@ -60,7 +60,7 @@ function verificationSummary(checks: readonly RequirementResult[]) {
   if (passed === total) return `${passed} of ${total} requirements passed.`;
   const parts = [
     failed && `${failed} of ${total} failed`,
-    unavailable && `${unavailable} could not be decided from the telemetry`,
+    unavailable && `${unavailable} unavailable`,
     passed && `${passed} passed`,
   ].filter(Boolean);
   return `${parts.join(", ")}.`.replace(/^./, first => first.toUpperCase());
@@ -75,7 +75,7 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
   const legacySafeEntryNoticeId = useId();
   const slider = useRef<HTMLInputElement>(null);
   const { sample_period_s: intervalS, duration_s: durationS, safe_threshold_j: safeThresholdJ,
-    eclipse_start_s: eclipseStartS, eclipse_end_s: eclipseEndS } = run.configuration;
+    eclipse_start_s: eclipseStartS, eclipse_end_s: eclipseEndS, max_telemetry_age_s: ageLimitS } = run.configuration;
   const [time, setTime] = useState(durationS);
   const [playing, setPlaying] = useState(false);
   const [selectedCheck, setSelectedCheck] = useState<RequirementResult | null>(null);
@@ -169,13 +169,13 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
           <div>
             <dt><OutlineIcon name="clock" className="lab-meta-icon" />Executed</dt>
             <dd>
-              <time dateTime={run.executed_at}>{UTC_TIME.format(new Date(run.executed_at))} UTC</time>
+              <time dateTime={run.executed_at}>{UTC_TIME.format(new Date(run.executed_at))}&nbsp;UTC</time>
               <span className="lab-run-reference">Run <span className="lab-run-id">{shortRunId(run.run_id)}</span></span>
             </dd>
           </div>
           <div>
             <dt><OutlineIcon name="activity" className="lab-meta-icon" />Simulation</dt>
-            <dd>Completed with {run.samples.length} telemetry deliveries</dd>
+            <dd>Completed · {run.samples.length}&nbsp;telemetry records</dd>
           </div>
           <div>
             <dt><OutlineIcon name="list-checks" className="lab-meta-icon" />Verification</dt>
@@ -192,7 +192,7 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
             <OutlineIcon name="comparison" className="lab-annotation-icon" />
             Compared with the No fault baseline executed at{" "}
             <time dateTime={baseline.evidence.executed_at}>
-              {UTC_TIME.format(new Date(baseline.evidence.executed_at))} UTC
+              {UTC_TIME.format(new Date(baseline.evidence.executed_at))}&nbsp;UTC
             </time>{" "}
             (run <span className="lab-run-id">{shortRunId(baseline.evidence.run_id)}</span>,{" "}
             {baseline.source === "saved" ? "opened from a file and rechecked" : "from this session"}).
@@ -237,24 +237,24 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
               </li>
             ))}
             {heldTimes.length > 0 && (
-              <li><span className="lab-held-key" aria-hidden="true" />Stale deliveries (repeated measurements)</li>
+              <li><span className="lab-held-key" aria-hidden="true" />Stale records</li>
             )}
-            {evidenceTimes.length > 0 && <li><span className="lab-evidence-key" aria-hidden="true" />Supporting deliveries</li>}
+            {evidenceTimes.length > 0 && <li><span className="lab-evidence-key" aria-hidden="true" />Supporting records</li>}
           </ul>
           <StateTimeline configuration={run.configuration} samples={run.samples} selectedTime={time}
             evidenceTimes={evidenceTimes} onSeek={seek} />
           <TelemetryChart {...chartProps} title="Battery energy" titleIcon="battery" unit="Wh" minimumCeiling={50}
             series={energySeries} reference={{ value: energyWh(safeThresholdJ), label: "SAFE threshold" }}
-            description="Gaps mark deliveries without a new measurement. Use the simulation time slider for exact values." />
+            description="Gaps mark stale records. Isolated fresh readings appear as points. Use the Simulation time slider for energy in joules." />
           <TelemetryChart {...chartProps} title="Generated and consumed power" titleIcon="chart-combined" unit="W"
             minimumCeiling={60} series={powerSeries}
-            description="Base load and payload bands add up to the total load. Use the simulation time slider for exact values." />
+            description="Base load and payload bands add up to the total load. Use the Simulation time slider for values in watts." />
           {heldTimes.length > 0 && (
             <TelemetryChart {...chartProps} title="Telemetry age at delivery" titleIcon="clock" unit="s"
-              minimumCeiling={run.configuration.max_telemetry_age_s * 2}
-              series={[{ kind: "bars", label: "Measurement age", tone: "age", samples: run.samples, value: ageS }]}
-              reference={{ value: run.configuration.max_telemetry_age_s, label: "Age limit" }}
-              description={`Each bar is the time from measurement to delivery. Deliveries above ${run.configuration.max_telemetry_age_s} s exceed the age limit.`} />
+              minimumCeiling={ageLimitS * 2}
+              series={[{ kind: "bars", label: "Within the limit", tone: "age", samples: run.samples, value: ageS }]}
+              reference={{ value: ageLimitS, label: `${formatS(ageLimitS)} limit` }}
+              description={`Each bar shows the age of a stale reading when reported. Ages above ${ageLimitS} s exceed the limit.`} />
           )}
         </div>
         <RequirementPanel run={run} headingId={requirementsId} selected={selectedCheck} onSelect={selectCheck}

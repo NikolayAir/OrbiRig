@@ -116,7 +116,7 @@ test.describe("touch disclosure", () => {
     await page.addStyleTag({ content: ":root { font-size: 200%; }" });
     const summary = lab.locator("summary").filter({ hasText: /^Telemetry samples/ });
     const section = summary.locator("..");
-    const intro = section.getByText(/^Each row is one delivery/);
+    const intro = section.getByRole("paragraph");
     await placeNearBottom(summary);
     await summary.tap();
 
@@ -127,11 +127,13 @@ test.describe("touch disclosure", () => {
     await expect.poll(() => intro.evaluate(node => {
       const text = document.createRange();
       text.selectNodeContents(node);
-      return [...text.getClientRects()]
-        .slice(0, 2)
-        .filter(line => line.top >= 0 && line.bottom <= document.documentElement.clientHeight)
-        .length;
-    })).toBe(2);
+      // Bold column names can produce several rectangles on the same line.
+      const fragments = [...text.getClientRects()].filter(rect => rect.width > 0);
+      const first = fragments[0];
+      if (!first || first.top < 0) return false;
+      const second = fragments.find(rect => rect.top >= first.bottom);
+      return second !== undefined && second.bottom <= document.documentElement.clientHeight;
+    })).toBe(true);
     expect(await section.evaluate(node => node.getBoundingClientRect().height))
       .toBeGreaterThan(400);
     await expect(lab.getByRole("slider", { name: "Simulation time" })).toHaveValue("3600");

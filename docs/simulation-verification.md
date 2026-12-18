@@ -23,7 +23,7 @@ The collector starts a five-second deadline before launching the bundled target.
 
 The scenario defines the expectations. The selected fault is recorded as provenance. Valid telemetry supplies all 61 delivery slots in order. Time and measurement fields must be exact integers. Powers and energy must be exact JSON integers within ±(2⁵³ − 1). This permits physically incorrect values as observations for verification. Missing deliveries or malformed telemetry produce an invalid-telemetry attempt.
 
-The checks for power, energy and mode use measurements taken in their delivery slots. A repeated measurement can meet the age limit while leaving the physical state at its delivery time unknown.
+The checks for power, energy and mode use fresh measurements, taken and reported in the same delivery slot. A stale measurement can meet the age limit while leaving the simulated state at its delivery time unknown.
 
 Direct evaluation applies the same delivery-time validation as the telemetry reader. The reader accepts documents up to 64 KiB.
 

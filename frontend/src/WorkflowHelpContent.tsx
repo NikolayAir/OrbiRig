@@ -194,24 +194,27 @@ export function SimulationHelpContent() {
         </li>
         <li>
           Choose <strong>Payload stuck on</strong> to keep the payload drawing power in SAFE or{" "}
-          <strong>Stale telemetry</strong> to repeat the first reading taken in SAFE. Then run again.
+          <strong>Stale telemetry</strong> to report the first SAFE measurement again in the next three records.
+          Then run again.
         </li>
         <li>
           Open the verdict link to reach the requirement list. Select a requirement to see its acceptance criterion
-          and the observed values. If the check cites deliveries, replay moves to the earliest one.
-          Each <strong>Go to</strong> button sets <strong>Simulation time</strong> to the listed delivery time
-          and moves keyboard focus to the slider.
+          and the observed values. If the check cites telemetry records, replay moves to the earliest cited time.
+          Each <strong>Go to</strong> button selects the time when the record was reported and moves keyboard focus
+          to the <strong>Simulation time</strong> slider.
         </li>
         <li>
           Move <strong>Simulation time</strong> or choose <strong>Play replay</strong> to follow the readings.
-          Open <strong>Telemetry samples</strong> and choose a delivery time to move replay there.
+          In <strong>Telemetry samples</strong>, <strong>Delivered</strong> shows when the record was reported
+          and <strong>Measured</strong> shows when the reading was taken. Choose a time in the{" "}
+          <strong>Delivered</strong> column to move replay there.
           With the table focused, use the Left and Right arrow keys to scroll through its columns.
         </li>
         <li>
           After a fault run, use <strong>Compare with baseline</strong> to show or hide readings from a matching passing{" "}
-          <strong>No fault</strong> run at the same delivery time. Both runs must use the same requirements version.
+          <strong>No fault</strong> run at the selected time. Both runs must use the same requirements version.
           To compare saved runs, open the matching baseline first, then reopen the fault run.
-          A stale delivery repeats an earlier measurement, so its difference from the baseline is unavailable.
+          The Lab shows a difference only when both runs have a measurement taken at the selected time.
         </li>
         <li>
           Choose <strong>Export evidence</strong> to save the run or its diagnostic as JSON. Use{" "}

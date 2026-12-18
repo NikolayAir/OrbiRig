@@ -47,6 +47,7 @@
 }
 
 .lab-compare-toggle {
+  scroll-margin-block: 0.375rem;
   align-items: center;
   border: 1px solid var(--control-line);
   border-radius: 0.375rem;
@@ -257,6 +258,7 @@
 .lab-run-identity dd {
   color: var(--heading);
   margin: 0.1rem 0 0;
+  text-wrap: pretty;
 }
 
 .lab-run-reference {
@@ -356,6 +358,11 @@
   margin: 0;
 }
 
+.lab-check-heading strong {
+  flex: 1 1 10rem;
+  text-wrap: balance;
+}
+
 .lab-requirements > .lab-check-hint .lab-status {
   margin-inline-end: 0.3rem;
 }
@@ -376,6 +383,10 @@
 .lab-result-area,
 .lab-error[role="alert"] {
   scroll-margin-block-start: 1rem;
+}
+
+.lab-result-title h3 {
+  scroll-margin-block: 0.5rem;
 }
 
 .lab-check[aria-pressed="true"] {
@@ -485,6 +496,7 @@ input.lab-scrubber[type="range"]:focus {
   color: var(--muted);
   font-size: 0.8rem;
   margin: 0;
+  text-wrap: pretty;
 }
 
 .lab-metrics .lab-metric-value {
@@ -503,7 +515,7 @@ input.lab-scrubber[type="range"]:focus {
   padding-block-start: 0.25rem;
 }
 
-/* A repeated measurement keeps its values readable but must not look like a new observation. */
+/* Keep stale values readable and distinguish them from measurements taken at delivery time. */
 .lab-metrics[data-state="stale"] > div {
   background: transparent;
   border-style: dashed;
@@ -563,6 +575,11 @@ input.lab-scrubber[type="range"]:focus {
   font-size: 0.875rem;
   margin: 0.25rem 0 0.6rem;
   max-inline-size: 80ch;
+}
+
+.lab-telemetry-table > p {
+  max-inline-size: none;
+  text-wrap: balance;
 }
 
 .lab-parameter-list {
@@ -737,6 +754,10 @@ input.lab-scrubber[type="range"]:focus {
   margin-block-end: 0.85rem;
 }
 
+.lab-chart h4 {
+  text-wrap: balance;
+}
+
 .lab-legend-line {
   border-block-start: 2px var(--legend-pattern, solid) var(--series-colour, var(--accent));
   display: inline-block;
@@ -802,6 +823,27 @@ input.lab-scrubber[type="range"]:focus {
   gap: 0.15rem 0.45rem;
 }
 
+@supports (grid-template-columns: subgrid) {
+  /* Use the widest value axis for all plots so equal times line up. */
+  .lab-plots {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: 0.45rem;
+  }
+
+  .lab-plots > *,
+  .lab-chart-caption,
+  .lab-chart-grid {
+    grid-column: 1 / -1;
+  }
+
+  .lab-chart:has(> .lab-chart-grid),
+  .lab-chart-grid {
+    display: grid;
+    grid-template-columns: subgrid;
+  }
+}
+
 .lab-y-ticks {
   align-items: end;
   display: flex;
@@ -812,12 +854,17 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-plot {
-  background: var(--soft);
+  /* WebKit can miss the centre of a marker on the SVG boundary. Extend the
+     click area past the axes without moving the plot or its labels. */
+  background: var(--soft) content-box;
   block-size: var(--lab-plot-height);
+  box-sizing: content-box;
   cursor: crosshair;
   display: block;
   inline-size: 100%;
+  margin: -4px;
   overflow: visible;
+  padding: 4px;
 }
 
 .lab-grid-line,
@@ -825,6 +872,7 @@ input.lab-scrubber[type="range"]:focus {
 .lab-reference-line,
 .lab-cursor-line,
 .lab-series-line,
+.lab-isolated-dot,
 .lab-sample-dot {
   vector-effect: non-scaling-stroke;
 }
@@ -856,6 +904,7 @@ input.lab-scrubber[type="range"]:focus {
   stroke-width: 2.4;
 }
 
+.lab-isolated-dot,
 .lab-sample-dot {
   fill: var(--series-colour, var(--accent));
   stroke: var(--surface);
@@ -984,20 +1033,20 @@ input.lab-scrubber[type="range"]:focus {
 
 .lab-state-axis {
   color: var(--muted);
-  display: grid;
+  container: lab-state-axis / inline-size;
+  display: flex;
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
   grid-column: -2 / -1;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  justify-content: space-between;
   white-space: nowrap;
 }
 
-.lab-state-axis > :nth-child(2) {
-  text-align: center;
-}
-
-.lab-state-axis > :last-child {
-  text-align: end;
+/* Allow five character widths per mm:ss label before showing the midpoint. */
+@container lab-state-axis (max-width: 15ch) {
+  .lab-state-axis > :nth-child(2) {
+    display: none;
+  }
 }
 
 .lab-series-bar {
@@ -1120,6 +1169,7 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-x-ticks {
+  container: lab-time-axis / inline-size;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr)) 0px;
 }
@@ -1135,6 +1185,20 @@ input.lab-scrubber[type="range"]:focus {
 
 .lab-x-ticks span:last-child {
   justify-self: end;
+}
+
+/* Hide the quarter labels when the end labels need more room. Keep their grid positions. */
+@container lab-time-axis (max-width: 9em) {
+  .lab-x-ticks span:nth-child(even) {
+    visibility: hidden;
+  }
+}
+
+/* Wide value labels can leave room only for the start and end times. */
+@container lab-time-axis (max-width: 4.5em) {
+  .lab-x-ticks span:nth-child(3) {
+    visibility: hidden;
+  }
 }
 
 .lab-x-label {
@@ -1197,6 +1261,7 @@ input.lab-scrubber[type="range"]:focus {
 
 .lab-check strong {
   font-size: 0.9rem;
+  text-wrap: balance;
 }
 
 .lab-check .lab-status {
@@ -1209,6 +1274,7 @@ input.lab-scrubber[type="range"]:focus {
   border-radius: 0.5rem;
   display: grid;
   gap: 0.55rem;
+  grid-template-columns: minmax(0, 1fr);
   padding: 0.65rem;
 }
 
@@ -1228,6 +1294,7 @@ input.lab-scrubber[type="range"]:focus {
 .lab-check-details dd,
 .lab-check-hint {
   margin: 0;
+  text-wrap: pretty;
 }
 
 .lab-check-hint {
@@ -1357,6 +1424,22 @@ input.lab-scrubber[type="range"]:focus {
 
 /* Give readings the full row and reduce padding when space is tight. */
 @container (max-width: 16rem) {
+  /* Wide value labels can leave less than a word's width below the time axis. */
+  .lab-x-label {
+    grid-column: 1 / -1;
+    text-wrap: balance;
+  }
+
+  /* The SVG narrows while the plot grows taller with the text. Keep the
+     fill visible inside the fixed-width outline and centre it on the reading. */
+  .lab-isolated-dot,
+  .lab-sample-dot {
+    paint-order: stroke;
+    transform-box: fill-box;
+    transform-origin: center;
+    transform: scale(2.5, 0.6);
+  }
+
   .lab-run-controls {
     padding-inline: 0.375rem;
   }
@@ -1464,8 +1547,12 @@ input.lab-scrubber[type="range"]:focus {
   }
 }
 
-/* The longest label needs more room in the tightest layouts. */
+/* Give the charts the same width as the requirements in the tightest layouts. */
 @container (max-width: 5rem) {
+  .lab-plots {
+    margin-inline: -0.25rem;
+  }
+
   :is(.lab-check, .lab-check-heading) .lab-status[data-status="UNAVAILABLE"] {
     font-size: 0.675rem;
   }
@@ -1482,6 +1569,7 @@ input.lab-scrubber[type="range"]:focus {
     stroke: GrayText;
   }
 
+  .lab-isolated-dot,
   .lab-sample-dot,
   .lab-evidence-band,
   .lab-eclipse-band,
