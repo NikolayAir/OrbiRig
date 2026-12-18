@@ -1352,6 +1352,38 @@ for (const { width, parameterColumns } of [
   });
 }
 
+test("keeps focus on Fault profile when the progress controls appear", async ({ page }) => {
+  const lab = await openLab(page);
+  const profile = lab.getByLabel("Fault profile");
+  const run = lab.getByRole("button", { name: "Run simulation" });
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route(`**${RUN_PATH}`, async route => {
+    const response = await route.fetch();
+    await held;
+    await route.fulfill({ response });
+  });
+
+  // Keep the 500 ms progress timer from racing keyboard navigation on slower machines.
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 60_000));
+  try {
+    await run.press("Enter");
+    await page.keyboard.press("Shift+Tab");
+    await expect(profile).toBeFocused();
+    await page.clock.fastForward(500);
+    await expect(lab.getByRole("button", { name: "Cancel request" })).toBeVisible();
+    await expect(profile).toBeFocused();
+    await profile.selectOption("payload_stuck_on");
+  } finally {
+    release();
+    await page.clock.resume();
+  }
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  await expect(profile).toBeFocused();
+  await expect(lab.locator(".lab-pending-note")).toContainText("Showing No fault. Run Payload stuck on");
+});
+
 test("shows Cancel request only for a run that is still pending", async ({ page }) => {
   const lab = await openLab(page);
   const run = lab.getByRole("button", { name: /^(Run simulation|Running…)$/ });

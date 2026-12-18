@@ -69,6 +69,7 @@ export function SimulationLab({ active }: { active: boolean }) {
   const attemptHeadingId = useId();
   const runStatusId = useId();
   const [profile, setProfile] = useState<FaultProfile>("none");
+  const [profileFocused, setProfileFocused] = useState(false);
   const [showBaseline, setShowBaseline] = useState(true);
   const [exportFailed, setExportFailed] = useState(false);
   const runButton = useRef<HTMLButtonElement>(null);
@@ -95,6 +96,9 @@ export function SimulationLab({ active }: { active: boolean }) {
   const controlsLocked = loading || readingFile;
   // Prevent a second operation immediately. Progress feedback can wait.
   const busy = useDelayedFlag(controlsLocked, BUSY_INDICATOR_DELAY_MS);
+  // Disabling a focused select drops focus to the page body. The pending
+  // request already has its own profile, so edits apply to the next run.
+  const lockProfile = busy && !profileFocused;
   const slowRequest = loading && busy;
   const showingPrevious = showRequestFeedback && (slowRequest || state.kind === "error" || state.kind === "cancelled");
   const displayed = run?.evidence;
@@ -138,6 +142,10 @@ export function SimulationLab({ active }: { active: boolean }) {
       focusAndScrollToResult(heading, heading, { block: "nearest", smooth: false });
     }
   }, [active, run?.view]);
+
+  useEffect(() => {
+    if (!active) setProfileFocused(false);
+  }, [active]);
 
   useEffect(() => {
     if (!active || fileRejected) {
@@ -235,7 +243,8 @@ export function SimulationLab({ active }: { active: boolean }) {
             </p>
             <label className="lab-field">
               <strong>Fault profile</strong>
-              <select name="fault_profile" value={profile} aria-describedby={faultHintId} disabled={busy}
+              <select name="fault_profile" value={profile} aria-describedby={faultHintId} disabled={lockProfile}
+                onFocus={() => setProfileFocused(true)} onBlur={() => setProfileFocused(false)}
                 onChange={event => setProfile(event.currentTarget.value as FaultProfile)}>
                 {Object.entries(FAULT_PROFILES).map(([value, fault]) => (
                   <option key={value} value={value}>{fault.label}</option>
