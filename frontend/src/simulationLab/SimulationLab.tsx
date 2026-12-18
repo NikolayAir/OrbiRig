@@ -76,6 +76,8 @@ export function SimulationLab({ active }: { active: boolean }) {
   const cancelButton = useRef<HTMLButtonElement>(null);
   const runActions = useRef<HTMLDivElement>(null);
   const openActions = useRef<HTMLDivElement>(null);
+  const evidenceActions = useRef<HTMLDivElement>(null);
+  const visibleAction = useRef<HTMLElement | null>(null);
   const resultArea = useRef<HTMLDivElement>(null);
   const previousResultHadFocus = useRef(false);
   const errorAlert = useRef<HTMLParagraphElement>(null);
@@ -132,16 +134,22 @@ export function SimulationLab({ active }: { active: boolean }) {
   }, []);
 
   useLayoutEffect(() => {
+    const action = visibleAction.current;
+    visibleAction.current = null;
     // The old control may survive a Strict Mode ref reattachment.
     const lostFocus = previousResultHadFocus.current && document.activeElement === document.body;
     previousResultHadFocus.current = false;
+    if (active && action?.contains(document.activeElement)) {
+      // Removing progress messages can move the focused action above the viewport.
+      action.scrollIntoView({ block: "nearest", behavior: "instant" });
+    }
     if (!active || !lostFocus) return;
     const heading = resultArea.current?.querySelector<HTMLElement>("h3");
     if (heading) {
       pendingScroll.current = false;
       focusAndScrollToResult(heading, heading, { block: "nearest", smooth: false });
     }
-  }, [active, run?.view]);
+  }, [active, run?.view, state.kind]);
 
   useEffect(() => {
     if (!active) setProfileFocused(false);
@@ -178,7 +186,26 @@ export function SimulationLab({ active }: { active: boolean }) {
     const selectedProfile = profile;
     void request.run({ kind: "loading", operation: source, run, baseline }, async signal => {
       const result = await execute(signal);
-      if (!signal.aborted && document.activeElement === cancelButton.current) runButton.current?.focus();
+      if (signal.aborted) return null;
+      if (document.activeElement === cancelButton.current) runButton.current?.focus();
+      // The checkbox outline surrounds its label. Leave the page alone if
+      // the reader has already scrolled away from the focused control.
+      const action = evidenceActions.current?.querySelector<HTMLElement>(
+        ":scope > button:focus, .lab-compare-toggle:focus-within",
+      );
+      if (action) {
+        const { top, bottom, left, right } = action.getBoundingClientRect();
+        // Pinch zoom and panning can hide part of the layout viewport.
+        const viewport = window.visualViewport;
+        const areaTop = viewport?.offsetTop ?? 0;
+        const areaLeft = viewport?.offsetLeft ?? 0;
+        const areaBottom = areaTop + (viewport?.height ?? window.innerHeight);
+        const areaRight = areaLeft + (viewport?.width ?? window.innerWidth);
+        if (bottom > areaTop && top < areaBottom && right > areaLeft && left < areaRight) {
+          visibleAction.current = action;
+        }
+      }
+
       if (result.kind === "error") return { ...result, run, baseline };
 
       const { evidence } = result;
@@ -276,7 +303,7 @@ export function SimulationLab({ active }: { active: boolean }) {
               <strong>{FAULT_PROFILES[profile].label}</strong> to update the result.
             </p>
           )}
-          <div className="lab-evidence-actions" role="group" aria-label="Run evidence">
+          <div ref={evidenceActions} className="lab-evidence-actions" role="group" aria-label="Run evidence">
             <EvidenceFilePicker picker={picker} fieldLabel="run evidence" disabled={loading} actionRef={openActions}
               openLabel="Open evidence" fileLabel="Run evidence file" openedMessage=""
               rejectionContext={fileRejectionContext} />

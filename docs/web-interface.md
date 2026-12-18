@@ -58,7 +58,7 @@ The result header shows the selected run's source, UTC execution time and the fi
 
 If you stay at the **Run simulation** or **Open evidence** controls while waiting, the Lab moves keyboard focus to the new result heading when it is ready. It brings a reopened result into view immediately. For a new simulation, it scrolls smoothly unless your browser asks for reduced motion.
 
-You can inspect the previous run while you wait. If the replacement removes the focused result control or a focused **Compare with baseline** checkbox, the Lab focuses the new heading and brings it into view immediately. If you move to **Export evidence**, focus stays there when the result arrives. If you open help or switch workflows during the check, the Lab leaves the current view in place.
+You can inspect the previous run while you wait. If the replacement removes the focused result control or a focused **Compare with baseline** checkbox, the Lab focuses the new heading and brings it into view immediately. When **Export evidence** or **Compare with baseline** retains focus, the Lab brings its outline into view if the control was visible before the response. It respects your reading position if you scrolled away from that control, opened help or switched workflows during the check.
 
 A `FAIL` verdict means at least one requirement was violated. A check is `UNAVAILABLE` when the recorded rules cannot resolve it from the observations. If no check failed and at least one is unavailable, the verdict is `INCONCLUSIVE`. Collection errors and invalid telemetry appear as diagnostics with an empty verdict.
 

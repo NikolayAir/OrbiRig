@@ -47,6 +47,7 @@
 }
 
 .lab-compare-toggle {
+  scroll-margin-block: 0.375rem;
   align-items: center;
   border: 1px solid var(--control-line);
   border-radius: 0.375rem;

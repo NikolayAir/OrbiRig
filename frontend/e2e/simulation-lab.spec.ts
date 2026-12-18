@@ -1474,26 +1474,45 @@ test("does not scroll when the user moves elsewhere before the run finishes", as
   await expect(lab.getByRole("heading", { name: "Run result" })).not.toBeFocused();
 });
 
-for (const { source, focus, motion } of [
-  { source: "simulation", focus: "requirement", motion: "reduce" },
-  { source: "simulation", focus: "requirement", motion: "no-preference" },
-  { source: "file", focus: "requirement", motion: "reduce" },
-  { source: "simulation", focus: "export", motion: "reduce" },
-  { source: "simulation", focus: "comparison", motion: "reduce" },
+async function expectFocusOutlineInView(indicator: Locator) {
+  await expect(indicator).toBeInViewport({ ratio: 1 });
+  await expect(indicator).toHaveCSS("outline-style", "solid");
+  await expect(indicator).not.toHaveCSS("outline-width", "0px");
+  const clearance = await indicator.evaluate(node => {
+    const style = getComputedStyle(node);
+    const edge = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+    const bounds = node.getBoundingClientRect();
+    return Math.min(bounds.top, innerHeight - bounds.bottom, bounds.left, innerWidth - bounds.right) - edge;
+  });
+  expect(clearance).toBeGreaterThanOrEqual(0);
+}
+
+for (const { source, focus, motion, enlarged } of [
+  { source: "simulation", focus: "requirement", motion: "reduce", enlarged: false },
+  { source: "simulation", focus: "requirement", motion: "no-preference", enlarged: false },
+  { source: "file", focus: "requirement", motion: "reduce", enlarged: false },
+  { source: "simulation", focus: "export", motion: "reduce", enlarged: false },
+  { source: "simulation", focus: "export", motion: "no-preference", enlarged: true },
+  { source: "simulation", focus: "retained comparison", motion: "reduce", enlarged: true },
+  { source: "file", focus: "export", motion: "reduce", enlarged: true },
+  { source: "file", focus: "retained comparison", motion: "reduce", enlarged: true },
+  { source: "simulation", focus: "comparison", motion: "reduce", enlarged: false },
 ] as const) {
-  test(`keeps keyboard focus on run replacement from ${source} with focus on ${focus} (${motion})`, async ({ page }) => {
+  test(`keeps keyboard focus on run replacement from ${source} with focus on ${focus} (${motion})`, async ({ page, browserName }) => {
     await page.emulateMedia({ reducedMotion: motion });
-    await page.setViewportSize(source === "file" ? { width: 1280, height: 850 } : { width: 393, height: 640 });
+    const viewport = source === "file" ? { width: 1280, height: 850 } : { width: 393, height: 640 };
+    await page.setViewportSize(enlarged ? { width: 320, height: 400 } : viewport);
     const lab = await openLab(page);
+    if (enlarged) await page.addStyleTag({ content: ":root { font-size: 200%; }" });
     const run = lab.getByRole("button", { name: "Run simulation" });
     await run.click();
     await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
 
     const profile = lab.getByLabel("Fault profile");
     const compare = lab.getByRole("checkbox", { name: "Compare with baseline" });
-    if (focus === "comparison") {
-      // Returning to No fault removes the comparison control beside the file actions.
-      await profile.selectOption("payload_stuck_on");
+    if (focus === "comparison" || focus === "retained comparison") {
+      // Another fault keeps the checkbox. Returning to No fault removes it.
+      await profile.selectOption("stale_telemetry");
       await run.click();
       await expect(compare).toBeVisible();
     }
@@ -1520,6 +1539,8 @@ for (const { source, focus, motion } of [
       });
       return position;
     });
+    const retained = focus === "export" || focus === "retained comparison";
+    const indicator = focus === "retained comparison" ? lab.locator(".lab-compare-toggle") : exportButton;
     try {
       if (source === "simulation") {
         await profile.selectOption(focus === "comparison" ? "none" : "payload_stuck_on");
@@ -1536,15 +1557,23 @@ for (const { source, focus, motion } of [
 
       await expect(lab.getByRole("status")).toHaveText(source === "simulation"
         ? "Running simulation." : "Checking saved run evidence.");
-      const target = {
-        requirement: lab.getByRole("button", { name: /^PWR-002/ }),
-        export: exportButton,
-        comparison: compare,
-      }[focus];
-      await target.scrollIntoViewIfNeeded();
-      await target.focus();
-      await expect(target).toBeFocused();
-      if (motion === "no-preference") {
+      if (retained) {
+        const cancel = lab.getByRole("button", { name: "Cancel request" });
+        await expect(cancel).toBeVisible();
+        // Enter the evidence controls by keyboard so the focus outline is visible.
+        const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+        await cancel.press(tab);
+        if (focus === "retained comparison") await page.keyboard.press(tab);
+        await expect(focus === "export" ? exportButton : compare).toBeFocused();
+        if (enlarged) await indicator.evaluate(node => node.scrollIntoView({ block: "center" }));
+      } else {
+        const target = focus === "comparison" ? compare : lab.getByRole("button", { name: /^PWR-002/ });
+        await target.scrollIntoViewIfNeeded();
+        await target.focus();
+        await expect(target).toBeFocused();
+      }
+      if (retained) await expect(indicator).toBeInViewport({ ratio: 1 });
+      if (motion === "no-preference" && !retained) {
         await expect(lab.getByRole("heading", { name: "Run result" })).not.toBeInViewport();
       }
     } finally {
@@ -1552,26 +1581,161 @@ for (const { source, focus, motion } of [
     }
 
     const verdict = focus === "comparison" ? "Verification PASS" : "Verification FAIL";
+    // Both fault profiles fail. The verdict alone cannot identify the replacement.
+    await expect(lab.getByLabel("Displayed run")).toContainText(
+      focus === "comparison" ? "No fault" : "Payload stuck on",
+    );
     await expect(lab.getByRole("link", { name: verdict })).toBeVisible();
-    if (focus !== "export") {
-      const heading = lab.getByRole("heading", { name: source === "file" ? "Reopened run" : "Run result" });
+    const heading = lab.getByRole("heading", { name: source === "file" ? "Reopened run" : "Run result" });
+    if (retained) {
+      await expect(focus === "export" ? exportButton : compare).toBeFocused();
+    } else {
       await expect(heading).toBeFocused();
       expect((await restored.jsonValue()).visible).toBe(true);
-      await expect(heading).toBeInViewport({ ratio: 1 });
-      await expect(heading).toHaveCSS("outline-style", "solid");
-      const clearance = await heading.evaluate(node => {
-        const style = getComputedStyle(node);
-        const edge = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
-        const bounds = node.getBoundingClientRect();
-        return Math.min(bounds.top, innerHeight - bounds.bottom) - edge;
-      });
-      expect(clearance).toBeGreaterThanOrEqual(0);
-    } else {
-      await expect(exportButton).toBeFocused();
-      await expect(exportButton).toBeInViewport({ ratio: 1 });
     }
+    await expectFocusOutlineInView(retained ? indicator : heading);
   });
 }
+
+for (const source of ["simulation", "file"] as const) {
+  for (const focus of ["export", "comparison"] as const) {
+    test(`keeps the focused ${focus} control in view after a failed ${source} request`, async ({ page, browserName }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.setViewportSize({ width: 320, height: 400 });
+      const lab = await openLab(page);
+      await page.addStyleTag({ content: ":root { font-size: 200%; }" });
+      const run = lab.getByRole("button", { name: "Run simulation" });
+      const profile = lab.getByLabel("Fault profile");
+      await run.click();
+      await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+      const compare = lab.getByRole("checkbox", { name: "Compare with baseline" });
+      if (focus === "comparison") {
+        await profile.selectOption("stale_telemetry");
+        await run.click();
+        await expect(compare).toBeVisible();
+      }
+      const displayed = lab.getByLabel("Displayed run");
+      const previousIdentity = await displayed.innerText();
+      const time = lab.getByRole("slider", { name: "Simulation time" });
+      await time.press("ArrowLeft");
+      await expect(time).toHaveValue("3540");
+
+      const target = focus === "export" ? lab.getByRole("button", { name: "Export evidence" }) : compare;
+      const indicator = focus === "export" ? target : lab.locator(".lab-compare-toggle");
+      let release!: () => void;
+      const held = new Promise<void>(resolve => { release = resolve; });
+      await page.route(`**${source === "simulation" ? RUN_PATH : OPEN_PATH}`, async route => {
+        if (source === "simulation") {
+          await held;
+          await route.abort("connectionrefused");
+        } else {
+          // FastAPI rejects invalid JSON. Hold the response while the reader uses the old run.
+          const response = await route.fetch();
+          expect(response.status()).toBe(422);
+          await held;
+          await route.fulfill({ response });
+        }
+      });
+
+      const cancel = lab.getByRole("button", { name: "Cancel request" });
+      try {
+        if (source === "simulation") {
+          await profile.selectOption("payload_stuck_on");
+          await run.click();
+        } else {
+          await lab.getByLabel("Run evidence file", { exact: true }).setInputFiles({
+            name: "invalid.json", mimeType: "application/json", buffer: Buffer.from("{bad json", "utf8"),
+          });
+        }
+        await expect(cancel).toBeVisible();
+        const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+        await cancel.press(tab);
+        if (focus === "comparison") await page.keyboard.press(tab);
+        await expect(target).toBeFocused();
+        // Expose the layout shift when the progress controls above the focused action disappear.
+        await indicator.evaluate(node => node.scrollIntoView({ block: "start", behavior: "instant" }));
+        await expectFocusOutlineInView(indicator);
+      } finally {
+        release();
+      }
+
+      await expect(lab.getByRole("alert")).toContainText(
+        source === "simulation" ? "The simulation service could not be reached." : "The server could not validate this run evidence.",
+      );
+      await expect(cancel).toHaveCount(0);
+      await expect(displayed).toHaveText(previousIdentity, { useInnerText: true });
+      await expect(time).toHaveValue("3540");
+      await expect(target).toBeFocused();
+      await expectFocusOutlineInView(indicator);
+    });
+  }
+}
+
+test.describe("zoomed run replacement", () => {
+  test.skip(({ browserName }) => browserName !== "chromium", "Pinch zoom emulation uses Chromium's DevTools Protocol.");
+  test.use({ viewport: { width: 393, height: 640 }, isMobile: true, hasTouch: true });
+
+  test("keeps the panned position when the focused evidence button is outside the visible viewport", async ({ page, context }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const lab = await openLab(page);
+    const run = lab.getByRole("button", { name: "Run simulation" });
+    await run.click();
+    await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+    await lab.getByLabel("Fault profile").selectOption("payload_stuck_on");
+
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route(`**${RUN_PATH}`, async route => {
+      const response = await route.fetch();
+      await held;
+      await route.fulfill({ response });
+    });
+    const button = lab.getByRole("button", { name: "Export evidence" });
+    const position = () => button.evaluate(async node => {
+      // Include any layout or viewport adjustment triggered by the response or the pan.
+      await new Promise<void>(resolve => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      });
+      const { bottom } = node.getBoundingClientRect();
+      const { offsetTop, pageTop, pageLeft } = window.visualViewport!;
+      return { bottom, offsetTop, pageTop, pageLeft };
+    });
+    let before: Awaited<ReturnType<typeof position>>;
+    try {
+      await run.click();
+      const cancel = lab.getByRole("button", { name: "Cancel request" });
+      await expect(cancel).toBeVisible();
+      await cancel.press("Tab");
+      await expect(button).toBeFocused();
+      const session = await context.newCDPSession(page);
+      await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
+      await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(2);
+      await button.evaluate(node => {
+        window.scrollBy({ top: node.getBoundingClientRect().top - 50, behavior: "instant" });
+      });
+      // Pan past the button while it still intersects the layout viewport.
+      await page.mouse.move(90, 200);
+      await page.mouse.wheel(0, 320);
+      await expect.poll(async () => {
+        const { bottom, offsetTop } = await position();
+        return bottom > 0 && bottom < offsetTop;
+      }).toBe(true);
+      await expect(button).toBeFocused();
+      before = await position();
+      expect(before.bottom).toBeGreaterThan(0);
+      expect(before.bottom).toBeLessThan(before.offsetTop);
+    } finally {
+      release();
+    }
+
+    await expect(lab.getByLabel("Displayed run")).toContainText("Payload stuck on");
+    await expect(button).toBeFocused();
+    const after = await position();
+    expect(after.bottom).toBeLessThan(after.offsetTop);
+    expect(after.pageTop).toBe(before.pageTop);
+    expect(after.pageLeft).toBe(before.pageLeft);
+  });
+});
 
 test("says the service is unreachable instead of reporting incompatible evidence", async ({ page }) => {
   const lab = await openLab(page);
