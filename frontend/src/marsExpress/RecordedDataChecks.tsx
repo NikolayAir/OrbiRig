@@ -13,8 +13,8 @@ const ISSUE_LABELS: Record<string, string> = {
   repeated_start: "Repeated start",
   unexpected_end: "Unexpected end",
   nonpositive_duration: "Phase duration is zero or negative",
-  starting_boundary_missing: "Start is outside the available event context",
-  ending_boundary_missing: "End is outside the available event context",
+  starting_boundary_missing: "Missing start marker",
+  ending_boundary_missing: "Missing end marker",
   enclosing_penumbra_missing: "Incomplete penumbra context",
   umbra_outside_penumbra: "Umbra lies outside its penumbra",
 };
@@ -51,7 +51,7 @@ export function RecordedDataChecks({ document, headingId, onShowSource, onInspec
   const supportingAngleTime = geometry.supported_at_ms;
   const axesOutOfRange = geometry.out_of_range_ms.length;
   const axesInconsistent = geometry.inconsistent_ms.length;
-  const panelProblems = geometry.panel_out_of_range_ms.length + geometry.panel_missing_ms.length;
+  const { panel_missing_ms: missingPanel, panel_out_of_range_ms: outOfRangePanel } = geometry;
   const dayGaps = coverage.current_gaps_ms.filter(
     ([start, end]) => start < snapshot.window_ms[1] && end > snapshot.window_ms[0],
   );
@@ -86,11 +86,24 @@ export function RecordedDataChecks({ document, headingId, onShowSource, onInspec
             <p>Incomplete axis observations · {numberText(geometry.missing_ms.length)}</p>}
           {axesOutOfRange > 0 && <p>Axis observations with an angle outside 0–180° · {numberText(axesOutOfRange)}</p>}
           {axesInconsistent > 0 && <p>Axis observations that fail the geometry check · {numberText(axesInconsistent)}</p>}
-          {panelProblems > 0 && <p>{panelProblems} panel angles missing or outside 0–180°.</p>}
           {supportingAngleTime !== null && <button type="button" className="mars-text-button"
             onClick={() => onShowSource({ kind: "angle", time: supportingAngleTime }, true)}>
-            Show supporting angles
+            Show supporting axis angles
           </button>}
+          {missingPanel.length > 0 && <p>
+            Missing panel angles · {numberText(missingPanel.length)}{" "}
+            <button type="button" className="mars-text-button"
+              onClick={() => onShowSource({ kind: "angle", time: missingPanel[0] }, true)}>
+              Show first missing panel angle
+            </button>
+          </p>}
+          {outOfRangePanel.length > 0 && <p>
+            Panel angles outside 0–180° · {numberText(outOfRangePanel.length)}{" "}
+            <button type="button" className="mars-text-button"
+              onClick={() => onShowSource({ kind: "angle", time: outOfRangePanel[0] }, true)}>
+              Show first out-of-range panel angle
+            </button>
+          </p>}
         </div>
       </div>
       <p className="mars-note">{numberText(coverage.matched_current_rows)} of{" "}

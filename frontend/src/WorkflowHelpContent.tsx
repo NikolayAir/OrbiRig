@@ -267,7 +267,7 @@ export function TelemetryHelpContent() {
           {" "}Use <strong>Browse samples</strong> to choose current readings or solar angles.{" "}
           <strong>Previous</strong>, <strong>Next</strong> and the slider’s arrow keys step through that series.
           A sample may contain a missing reading. A matched angle shows its own timestamp and its offset
-          from the current sample. Choose a phase boundary or <strong>Show supporting angles</strong> to reach
+          from the current sample. Choose a phase boundary or <strong>Show supporting axis angles</strong> to reach
           the original record.
           {" "}Select a time on a pointing track to see all intervals that cover it.
         </li>

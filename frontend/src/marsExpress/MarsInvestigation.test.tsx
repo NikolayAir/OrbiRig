@@ -170,7 +170,7 @@ describe("MarsInvestigation", () => {
     });
 
     fireEvent.click(screen.getByRole("button", { name: /^Investigate eclipse 1 / }));
-    fireEvent.click(screen.getByRole("button", { name: "Show supporting angles" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show supporting axis angles" }));
     expect(screen.getByRole("button", { name: /^Eclipse 1 / })).toHaveAttribute("aria-pressed", "true");
     const source = within(screen.getByRole("region", { name: "Source records" }));
     expect(source.getByRole("time")).toHaveAttribute("datetime", "2009-04-15T00:32:00.000Z");
