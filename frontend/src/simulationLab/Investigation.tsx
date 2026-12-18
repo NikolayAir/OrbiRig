@@ -245,10 +245,10 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
             evidenceTimes={evidenceTimes} onSeek={seek} />
           <TelemetryChart {...chartProps} title="Battery energy" titleIcon="battery" unit="Wh" minimumCeiling={50}
             series={energySeries} reference={{ value: energyWh(safeThresholdJ), label: "SAFE threshold" }}
-            description="Gaps mark stale deliveries. Isolated fresh readings appear as points. Use the simulation time slider for exact values." />
+            description="Gaps mark stale records. Isolated fresh readings appear as points. Use the Simulation time slider for energy in joules." />
           <TelemetryChart {...chartProps} title="Generated and consumed power" titleIcon="chart-combined" unit="W"
             minimumCeiling={60} series={powerSeries}
-            description="Base load and payload bands add up to the total load. Use the simulation time slider for exact values." />
+            description="Base load and payload bands add up to the total load. Use the Simulation time slider for values in watts." />
           {heldTimes.length > 0 && (
             <TelemetryChart {...chartProps} title="Telemetry age at delivery" titleIcon="clock" unit="s"
               minimumCeiling={ageLimitS * 2}

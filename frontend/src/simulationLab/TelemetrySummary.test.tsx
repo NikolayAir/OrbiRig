@@ -29,7 +29,7 @@ describe("Telemetry summary", () => {
   it("shows energy in Wh with the complete power balance and baseline differences", () => {
     render(<TelemetrySummary sample={stuck} baselineSample={nominal} configuration={configuration} />);
 
-    expect(screen.getByText("Measured and delivered at 50:00. Net power applies until the next sample.")).toBeVisible();
+    expect(screen.getByText("Measured and reported at 50:00. Net power applies until 51:00.")).toBeVisible();
     expect(screen.getByLabelText("Telemetry measured at 50:00")).toBeVisible();
     expect(metric("Battery energy").getByText("26.3 Wh")).toBeVisible();
     expect(metric("Battery energy").getByText("94,800 J · 26.3% of capacity")).toBeVisible();
@@ -71,7 +71,7 @@ describe("Telemetry summary", () => {
     const last = { ...nominal, t_s: time, sampled_at_s: time, battery_energy_j: 132_000 };
     render(<TelemetrySummary sample={last} baselineSample={undefined} configuration={configuration} />);
 
-    expect(screen.getByText("Measured and delivered at 60:00. Final sample of this run.")).toBeVisible();
+    expect(screen.getByText("Measured and reported at 60:00. Final record of this run.")).toBeVisible();
     expect(metric("Battery energy").getByText("36.7 Wh", { exact: true })).toBeVisible();
     expect(metric("Net power").getByText("+50 W", { exact: true })).toBeVisible();
     expect(metric("Net power").getByText("Power surplus", { exact: true })).toBeVisible();
@@ -155,20 +155,20 @@ describe("Scenario parameters", () => {
     }} />);
     const parameter = (label: string) => screen.getByText(label, { selector: "dt" }).nextElementSibling;
 
-    expect(parameter("Duration")).toHaveTextContent("40 min 2,400 s · one delivery every 30 s (81 deliveries)");
+    expect(parameter("Duration")).toHaveTextContent("40 min 2,400 s · 81 telemetry records, one every 30 s");
     expect(parameter("Eclipse")).toHaveTextContent("10:00–30:00 600–1,800 s · 0 W solar generation");
     expect(parameter("Solar generation in sunlight")).toHaveTextContent("48 W");
     expect(parameter("Battery capacity")).toHaveTextContent("50.0 Wh 180,000 J");
     expect(parameter("Initial energy")).toHaveTextContent("25.0 Wh 90,000 J · 50.0% of capacity");
     expect(parameter("SAFE threshold")).toHaveTextContent(
-      "20.0 Wh 72,000 J · 40.0% of capacity. Once a sample shows energy at or below this threshold, "
-      + "SAFE must begin by the next sample and remain latched.",
+      "20.0 Wh 72,000 J · 40.0% of capacity. Once energy falls to this level or below, "
+      + "SAFE must start within 30 s and remain active.",
     );
     expect(parameter("NOMINAL load")).toHaveTextContent("25 W Base 16 W and payload 9 W");
     expect(parameter("SAFE load")).toHaveTextContent(
       "8 W Base 8 W with the payload off. In a no-fault run, entering SAFE sheds the 9 W payload and 8 W of base load.",
     );
-    expect(parameter("Telemetry age limit")).toHaveTextContent("95 s From measurement to delivery");
+    expect(parameter("Telemetry age limit")).toHaveTextContent("95 s Time between measurement and report");
     expect(screen.getByText("Model assumptions and limitations", { selector: "h4" })).toBeInTheDocument();
     expect(screen.getByText(/The battery has no losses/)).toHaveTextContent(
       "The battery has no losses, power stays constant within each 30 s interval and modes change only at sample times. "

@@ -130,6 +130,9 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await expect(lab.locator('.lab-series-bar[data-over-limit="true"]')).toHaveCount(2);
   const ageKey = lab.getByRole("list", { name: "Telemetry age at delivery series" });
   await expect(ageKey.getByRole("listitem")).toHaveText(["Within the limit", "Above the limit", "60 s limit"]);
+  // The next fresh reading is at 44:00, but the power interval still ends at 41:00.
+  await timings.press("ArrowLeft");
+  await expect(lab.getByText("Measured and reported at 40:00. Net power applies until 41:00.")).toBeVisible();
   await lab.getByText(/^Telemetry samples/).click();
   await expect(lab.getByText("Telemetry samples (61 records, 3 stale)")).toBeVisible();
   await lab.getByRole("button", { name: "Show 43:00 in the plots" }).click();
@@ -590,7 +593,7 @@ test("selects neighbouring times beside selected markers on narrow plots", async
   }
 });
 
-test("shows measurement and delivery times for a first delayed reading", async ({ page }) => {
+test("shows measurement and delivery times for a first delayed reading and a stale final record", async ({ page }) => {
   const lab = await openLab(page);
   await lab.getByRole("button", { name: "Run simulation" }).click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
@@ -601,11 +604,21 @@ test("shows measurement and delivery times for a first delayed reading", async (
   // The 40:00 measurement is delivered again. The 41:00 measurement first arrives at 43:00.
   const evidence = withEditedDeliveries(await original.body(), {
     2460: { copyFrom: 2400 }, 2520: { copyFrom: 2400 }, 2580: { copyFrom: 2460 },
+    3600: { copyFrom: 3540 },
   });
   await lab.getByLabel("Run evidence file", { exact: true }).setInputFiles({
     name: "delayed-reading.json", mimeType: "application/json", buffer: evidence,
   });
   await expect(lab.getByRole("heading", { name: "Reopened run" })).toBeVisible();
+  // At 59:00 the stuck payload leaves 94,800 J + 540 s × 38 W = 115,320 J.
+  const final = lab.getByLabel("Stale telemetry measured at 59:00, delivered at 60:00", { exact: true });
+  await expect(lab.locator(".lab-held-note")).toHaveText(
+    "Stale reading. Measured at 59:00 and reported at 60:00. Age 60 s, within the 60 s limit.",
+  );
+  await expect(final.getByText("Stale", { exact: true })).toHaveCount(5);
+  await expect(final).toContainText("115,320 J");
+  await expect(final.locator(".lab-metric-value")).toContainText(["32.0 Wh", "+38 W"]);
+
   await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).click();
   const details = lab.getByRole("group", { name: "PWR-003 evidence" });
   const delayedLabel = "Go to 43:00 (2,580 s)";

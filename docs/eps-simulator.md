@@ -17,7 +17,7 @@ The independent EPS target produces deterministic measurements for the simplifie
 
 The target starts in NOMINAL with the specified initial energy. At each later sample it carries forward energy from the preceding interval and enters SAFE if energy is at or below the threshold. SAFE remains latched through the final sample, including after charging raises energy above the threshold.
 
-Solar and load values at time `t` apply on the interval `[t, t + 60)`. The battery update uses those values to compute the next sample's energy.
+At the start of each 60 s interval, the simulator uses the solar power and loads at time `t` to compute stored energy at `t + 60`. These power values apply over `[t, t + 60)`. The final reading at 3,600 s has no following interval.
 
 ```text
 E(t + 60) = clamp(E(t) + 60 * (P_solar(t) - P_base(t) - P_payload(t)), 0, 360000)
@@ -46,7 +46,7 @@ The model is a simplified, deterministic test target, not a high-fidelity or fli
 | --- | --- |
 | `none` | The simulator takes and reports a measurement at each scheduled time. The payload switches off on entering SAFE. |
 | `payload_stuck_on` | The payload continues drawing 12 W in SAFE. The energy balance includes this load, so energy at the end of eclipse is 94,800 J. |
-| `stale_telemetry` | Deliveries at 2,460, 2,520 and 2,580 s repeat the complete first SAFE measurement from 2,400 s. Their measurement ages are 60, 120 and 180 s. Physical energy follows the baseline during replay. A fresh measurement at 2,640 s reports 105,600 J. |
+| `stale_telemetry` | The records at 2,460, 2,520 and 2,580 s repeat the complete first SAFE measurement from 2,400 s. Their measurement ages are 60, 120 and 180 s. The simulator continues to update stored energy as in the no-fault run. A fresh measurement at 2,640 s reports 105,600 J. |
 
 ## Process interface
 

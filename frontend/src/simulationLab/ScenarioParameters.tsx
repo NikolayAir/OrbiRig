@@ -14,7 +14,7 @@ export function ScenarioParameters({ configuration }: { configuration: ScenarioC
   const parameters: { label: string; icon: OutlineIconName; value: string; detail?: string }[] = [
     {
       label: "Duration", icon: "timer", value: `${NUMBER.format(durationS / 60)}\u00a0min`,
-      detail: `${formatS(durationS)} · one delivery every ${formatS(periodS)} (${durationS / periodS + 1} deliveries)`,
+      detail: `${formatS(durationS)} · ${durationS / periodS + 1} telemetry records, one every ${formatS(periodS)}`,
     },
     {
       label: "Eclipse", icon: "eclipse", value: `${timeLabel(eclipseStartS)}–${timeLabel(eclipseEndS)}`,
@@ -29,7 +29,7 @@ export function ScenarioParameters({ configuration }: { configuration: ScenarioC
     {
       label: "SAFE threshold", icon: "shield", value: formatWh(thresholdJ),
       detail: `${formatJ(thresholdJ)} · ${formatPercent(thresholdJ, capacityJ)} of capacity. `
-        + "Once a sample shows energy at or below this threshold, SAFE must begin by the next sample and remain latched.",
+        + `Once energy falls to this level or below, SAFE must start within ${formatS(periodS)} and remain active.`,
     },
     {
       label: "NOMINAL load", icon: "plug", value: formatW(nominalBaseW + payloadW),
@@ -42,7 +42,7 @@ export function ScenarioParameters({ configuration }: { configuration: ScenarioC
         + (shedBaseW > 0 ? ` and ${formatW(shedBaseW)} of base load.` : "."),
     },
     {
-      label: "Telemetry age limit", icon: "clock", value: formatS(maxAgeS), detail: "From measurement to delivery",
+      label: "Telemetry age limit", icon: "clock", value: formatS(maxAgeS), detail: "Time between measurement and report",
     },
   ];
 

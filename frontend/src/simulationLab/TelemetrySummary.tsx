@@ -88,8 +88,10 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
     <>
       {fresh ? (
         <p className="lab-sample-status">
-          Measured and delivered at {timeLabel(sample.t_s)}.{" "}
-          {sample.t_s === configuration.duration_s ? "Final sample of this run." : "Net power applies until the next sample."}
+          Measured and reported at {timeLabel(sample.t_s)}.{" "}
+          {sample.t_s === configuration.duration_s
+            ? "Final record of this run."
+            : `Net power applies until ${timeLabel(sample.t_s + configuration.sample_period_s)}.`}
         </p>
       ) : (
         <p className="lab-held-note">
