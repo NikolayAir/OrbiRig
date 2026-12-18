@@ -1124,10 +1124,14 @@ test("links missing boundaries to the retained eclipse markers", async ({ page }
   }
 });
 
-test("uses the eclipse midpoint before the reader opens the day timeline", async ({ page }) => {
+test("selects the reading nearest the midpoint on opening and switching eclipses", async ({ page }) => {
   const panel = await openEditedCase(page, "late start");
   await panel.getByRole("button", { name: /^Investigate eclipse 1/ }).click();
-  await expect(panel.locator(".mars-cursor-time time")).toHaveAttribute("datetime", "2009-04-15T01:03:04.439Z");
+  const cursor = panel.locator(".mars-cursor-time time");
+  await expect(cursor).toHaveAttribute("datetime", "2009-04-15T01:03:04.439Z");
+
+  await panel.getByRole("button", { name: /^Eclipse 2/ }).click();
+  await expect(cursor).toHaveAttribute("datetime", "2009-04-15T07:56:56.437Z");
 });
 
 for (const viaComparison of [false, true]) {

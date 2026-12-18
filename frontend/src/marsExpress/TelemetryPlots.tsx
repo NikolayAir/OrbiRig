@@ -129,6 +129,7 @@ export function TelemetryPlots({ investigation, domain, channelIndex, currentBou
   function boundariesInGaps(gaps: readonly Span[]) {
     // Gap fills obscure the phase bands. Restore only recorded edges, never
     // the clipped ends of a band at the limits of the visible time range.
+    // The gap outline covers both endpoints even though those samples are selectable.
     function edges(span: Span, phase: string) {
       return span.map(time => {
         if (time < start || time >= end || !gaps.some(([a, b]) => a <= time && time <= b)) return null;
