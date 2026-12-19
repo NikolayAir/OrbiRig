@@ -98,6 +98,25 @@ def _raw(state_file: Path, command: bytes = SAFE_COMMAND, *, fail_after_commit: 
     )
 
 
+@pytest.mark.parametrize(("arguments", "diagnostic"), [
+    ([], b"the following arguments are required: --state-file"),
+    (["--state-file"], b"argument --state-file: expected one argument"),
+], ids=["missing-option", "missing-path"])
+def test_missing_state_file_argument_is_rejected(state_file, arguments, diagnostic):
+    before = state_file.read_bytes()
+
+    completed = subprocess.run(
+        [sys.executable, "-I", "-S", str(TARGET), *arguments],
+        cwd=state_file.parent, input=SAFE_COMMAND, capture_output=True, timeout=5.0, check=False,
+    )
+
+    assert completed.returncode == 2, completed.stderr.decode("utf-8", errors="replace")
+    assert completed.stdout == b""
+    assert diagnostic in completed.stderr
+    assert state_file.read_bytes() == before
+    assert set(state_file.parent.iterdir()) == {state_file}
+
+
 @pytest.mark.parametrize("option_count", [2, 3], ids=["two-options", "three-options"])
 @pytest.mark.parametrize("same_path", [False, True], ids=["different-paths", "same-path"])
 @pytest.mark.parametrize("first_equals", [False, True], ids=["first-separate", "first-equals"])
