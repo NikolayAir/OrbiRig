@@ -57,6 +57,14 @@ def state_file(tmp_path):
     return path
 
 
+@pytest.fixture
+def two_state_files(state_file, tmp_path):
+    # Exercise filenames with spaces and '=' in both --state-file forms.
+    other = tmp_path / "other state=2.json"
+    other.write_bytes(b'{"operating_mode":"NOMINAL"}\n')
+    return state_file, other
+
+
 def _argv(state_file: Path, *, stale: bool = False, fail_after_commit: bool = False) -> list[str]:
     # Run the real target without project import paths or installed site packages.
     # It must handle commands using only Python's standard library.
@@ -82,6 +90,82 @@ def _raw(state_file: Path, command: bytes = SAFE_COMMAND, *, fail_after_commit: 
         _argv(state_file, fail_after_commit=fail_after_commit),
         input=command, capture_output=True, timeout=5.0, check=False,
     )
+
+
+@pytest.mark.parametrize("same_path", [False, True], ids=["different-paths", "same-path"])
+@pytest.mark.parametrize("first_equals", [False, True], ids=["first-separate", "first-equals"])
+@pytest.mark.parametrize("second_equals", [False, True], ids=["second-separate", "second-equals"])
+def test_repeated_state_file_options_preserve_both_files(
+    two_state_files, same_path, first_equals, second_equals,
+):
+    first, other = two_state_files
+    second = first if same_path else other
+    first_args = [f"--state-file={first}"] if first_equals else ["--state-file", str(first)]
+    second_args = [f"--state-file={second}"] if second_equals else ["--state-file", str(second)]
+    before = tuple(path.read_bytes() for path in two_state_files)
+
+    completed = subprocess.run(
+        [sys.executable, "-I", "-S", str(TARGET), *first_args, *second_args],
+        input=SAFE_COMMAND, capture_output=True, timeout=5.0, check=False,
+    )
+
+    assert completed.returncode == 2
+    assert completed.stdout == b""
+    assert b"--state-file may only be specified once" in completed.stderr
+    assert tuple(path.read_bytes() for path in two_state_files) == before
+    assert set(first.parent.iterdir()) == set(two_state_files)
+
+
+@pytest.mark.parametrize("equals", [False, True], ids=["separate", "equals"])
+def test_single_state_file_option_updates_only_the_selected_file(two_state_files, equals):
+    first, other = two_state_files
+    before = first.read_bytes()
+    arguments = [f"--state-file={other}"] if equals else ["--state-file", str(other)]
+
+    completed = subprocess.run(
+        [sys.executable, "-I", "-S", str(TARGET), *arguments],
+        input=SAFE_COMMAND, capture_output=True, timeout=5.0, check=False,
+    )
+
+    assert completed.returncode == 0
+    assert completed.stderr == b""
+    assert json.loads(completed.stdout) == {
+        "evidence_format_version": 1,
+        "command": {"command_type": "SET_OPERATING_MODE", "target_mode": "SAFE"},
+        "pre_state": {"operating_mode": "NOMINAL"},
+        "acknowledgement": {"accepted": True},
+        "post_state": {"operating_mode": "SAFE"},
+        "telemetry": {"operating_mode": "SAFE"},
+    }
+    assert json.loads(other.read_bytes()) == {"operating_mode": "SAFE"}
+    assert first.read_bytes() == before
+    assert set(first.parent.iterdir()) == set(two_state_files)
+
+
+def test_repeated_state_file_options_are_rejected_before_reading_input(
+    two_state_files, monkeypatch, capsysbinary,
+):
+    first, other = two_state_files
+    main = runpy.run_path(str(TARGET))["main"]
+
+    def forbidden_access(*_args):
+        pytest.fail("repeated --state-file options must be rejected before reading input or accessing state")
+
+    with monkeypatch.context() as process:
+        process.setattr(sys, "argv", [
+            str(TARGET), "--state-file", str(first), "--fail-after-commit",
+            f"--state-file={other}", "--stale-telemetry",
+        ])
+        process.setattr(sys, "stdin", SimpleNamespace(buffer=SimpleNamespace(read=forbidden_access)))
+        process.setitem(main.__globals__, "_read_mode", forbidden_access)
+        process.setitem(main.__globals__, "_save_mode", forbidden_access)
+        with pytest.raises(SystemExit) as exit_error:
+            main()
+
+    assert exit_error.value.code == 2
+    captured = capsysbinary.readouterr()
+    assert captured.out == b""
+    assert b"--state-file may only be specified once" in captured.err
 
 
 def test_separate_processes_preserve_state_and_produce_a_continuous_passing_sequence(state_file, allure_report):

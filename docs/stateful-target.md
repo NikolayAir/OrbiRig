@@ -145,6 +145,8 @@ After a collection error, use a separate check to learn the target's state. This
 
 ## State and failure boundaries
 
+When running a command, pass exactly one `--state-file` option, using `--state-file PATH` or `--state-file=PATH`. If the option occurs more than once, even with the same path, the target reports the repeated option on standard error and exits with code `2` before reading standard input or accessing a state file. It leaves standard output empty and each existing state file unchanged.
+
 Use a separate regular state file with exactly 1 hard link for each independent target or test session. Commands within that session must share the same file and run sequentially, with only 1 caller at a time. Missing files, symbolic links, hard-linked aliases, directories, malformed JSON, repeated field names, unsupported modes and invalid commands are errors; the target does not create or repair state automatically. It writes diagnostics to stderr and exits with code `2`, without an observation. The collector reports `ObservationCollectionError`, rather than a verification outcome.
 
 The target validates the command and state before writing. Rejected commands leave the file unchanged. To save an accepted change, the target writes a temporary file in the same directory and calls `os.replace` to replace the state file. On a filesystem that supports atomic replacement, a reader sees either the original file or the complete new file. Use a trusted directory and run one target process at a time. Check the saved state separately after a [subprocess collection error](python.md#collect-from-a-separate-program). The caller is responsible for recovery after power loss.
