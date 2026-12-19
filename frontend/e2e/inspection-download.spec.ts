@@ -89,51 +89,64 @@ for (const width of [1440, 320]) {
     await inspect(page, "verified-execution-sequence", source);
     await expect(page.getByText("Sequence outcome: PASS", { exact: true })).toBeVisible();
 
-    async function checkPair(fields: Locator) {
+    async function checkExecutionIdPair(fields: Locator) {
+      await expect(fields).toHaveCount(ids.length);
+      for (const field of await fields.all()) {
+        await expect(field).toBeVisible();
+      }
       // Text assertions alone cannot detect spaces collapsed by the browser.
       const measurements = await fields.evaluateAll(elements => elements.map(element => {
         const range = document.createRange();
         range.selectNodeContents(element);
         const fragments = Array.from(range.getClientRects());
-        const bounds = element.closest("dd")!.getBoundingClientRect();
+        const field = element.closest("dd");
+        if (!field) throw new Error("Execution ID has no containing <dd> for the bounds check.");
+        const bounds = field.getBoundingClientRect();
         const box = range.getBoundingClientRect();
-        const text = element.firstChild!;
-        const spacesHaveWidth = Array.from(text.textContent!.matchAll(/ /g)).every(match => {
-          range.setStart(text, match.index);
-          range.setEnd(text, match.index + 1);
-          return range.getBoundingClientRect().width > 0;
-        });
+        const spaceWidths: number[] = [];
+        const textNodes = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        for (let node = textNodes.nextNode(); node; node = textNodes.nextNode()) {
+          for (const { index } of (node.textContent ?? "").matchAll(/ /g)) {
+            range.setStart(node, index);
+            range.setEnd(node, index + 1);
+            spaceWidths.push(range.getBoundingClientRect().width);
+          }
+        }
         return {
           id: element.textContent,
           left: box.left,
           right: box.right,
           width: box.width,
-          spacesHaveWidth,
+          spaceWidths,
           // A single line can contain several text fragments.
           wrapped: fragments.some(rect => rect.top >= fragments[0].bottom),
           fits: fragments.every(rect => rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1),
         };
       }));
       expect(measurements.map(field => field.id)).toEqual(ids);
-      expect(measurements.map(field => field.spacesHaveWidth)).toEqual([true, true]);
-      if (width === 320) {
-        for (const field of measurements) {
+      for (const [index, field] of measurements.entries()) {
+        const expectedSpaceCount = ids[index].split(" ").length - 1;
+        expect(field.spaceWidths, `Measured spaces in ID ${index + 1}`).toHaveLength(expectedSpaceCount);
+        expect(field.spaceWidths.length).toBeGreaterThan(0);
+        expect(Math.min(...field.spaceWidths), `Width of the narrowest space in ID ${index + 1}`).toBeGreaterThan(0);
+        if (width === 320) {
           expect(field).toMatchObject({ wrapped: true, fits: true });
         }
-      } else {
+      }
+      if (width !== 320) {
         expect(measurements[1].width).toBeGreaterThan(measurements[0].width);
       }
       return measurements;
     }
 
-    await checkPair(page.locator(".sequence-member-identity .execution-id"));
+    await checkExecutionIdPair(page.locator(".sequence-member-identity .execution-id"));
     for (const member of [1, 2]) {
       await page.getByRole("button", { name: `Show details for member ${member}`, exact: true }).click();
     }
-    await checkPair(page.locator(".execution-summary-fields .execution-id"));
+    await checkExecutionIdPair(page.locator(".execution-summary-fields .execution-id"));
     await page.getByRole("button", { name: /^Show details for continuity check 1,/ }).click();
     const boundary = page.locator(".continuity-boundary-fields");
-    const [previous, next] = await checkPair(boundary.locator(".execution-id"));
+    const [previous, next] = await checkExecutionIdPair(boundary.locator(".execution-id"));
     const arrow = boundary.getByText("→");
     await expect(arrow).toBeVisible();
     if (width === 1440) {

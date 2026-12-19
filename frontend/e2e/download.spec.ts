@@ -221,29 +221,36 @@ test("a passing result downloads as evidence that Inspect evidence reopens uncha
 test("execution ID spacing survives verification, export and inspection", async ({ page }) => {
   const id = "  run  7  ";
   await verify(page, id, "nominal_to_safe_mode", observationFile("accepted.json"));
-  async function checkSpaces() {
+  async function checkDisplayedIdSpacing() {
     const field = resultRegion(page).locator(".execution-id");
+    await expect(field).toBeVisible();
     expect(await field.textContent()).toBe(id);
-    // Each space must occupy room, including those at the edges of the ID.
+    // Measure spaces at the edges of the ID and across its text nodes.
     const widths = await field.evaluate(element => {
-      const text = element.firstChild!;
       const range = document.createRange();
-      return Array.from(text.textContent!.matchAll(/ /g), match => {
-        range.setStart(text, match.index);
-        range.setEnd(text, match.index + 1);
-        return range.getBoundingClientRect().width;
-      });
+      const spaceWidths: number[] = [];
+      const textNodes = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let node = textNodes.nextNode(); node; node = textNodes.nextNode()) {
+        for (const { index } of (node.textContent ?? "").matchAll(/ /g)) {
+          range.setStart(node, index);
+          range.setEnd(node, index + 1);
+          spaceWidths.push(range.getBoundingClientRect().width);
+        }
+      }
+      return spaceWidths;
     });
-    expect(Math.min(...widths)).toBeGreaterThan(0);
+    expect(widths).toHaveLength(id.split(" ").length - 1);
+    expect(widths.length).toBeGreaterThan(0);
+    expect(Math.min(...widths), "Width of the narrowest space in the ID").toBeGreaterThan(0);
   }
-  await checkSpaces();
+  await checkDisplayedIdSpacing();
 
   const downloading = page.waitForEvent("download");
   await downloadButton(page).click();
   const file = await savedFile(await downloading);
   expect(JSON.parse(file.toString("utf8")).execution.execution_id).toBe(id);
   await reopen(page, file);
-  await checkSpaces();
+  await checkDisplayedIdSpacing();
 });
 
 test("downloads valid FAIL evidence for state and telemetry mismatches", async ({ page }) => {
