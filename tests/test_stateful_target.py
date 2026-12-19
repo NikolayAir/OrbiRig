@@ -142,14 +142,20 @@ def test_single_state_file_option_updates_only_the_selected_file(two_state_files
     assert set(first.parent.iterdir()) == set(two_state_files)
 
 
-def test_repeated_state_file_options_are_rejected_before_reading_input(
+def test_repeated_state_file_options_are_rejected_before_input_or_state_access(
     two_state_files, monkeypatch, capsysbinary,
 ):
     first, other = two_state_files
     main = runpy.run_path(str(TARGET))["main"]
+    original_open = Path.open
 
-    def forbidden_access(*_args):
+    def forbidden_access(*_args, **_kwargs):
         pytest.fail("repeated --state-file options must be rejected before reading input or accessing state")
+
+    def open_unless_state_file(path, *args, **kwargs):
+        if path in two_state_files:
+            forbidden_access()
+        return original_open(path, *args, **kwargs)
 
     with monkeypatch.context() as process:
         process.setattr(sys, "argv", [
@@ -159,6 +165,8 @@ def test_repeated_state_file_options_are_rejected_before_reading_input(
         process.setattr(sys, "stdin", SimpleNamespace(buffer=SimpleNamespace(read=forbidden_access)))
         process.setitem(main.__globals__, "_read_mode", forbidden_access)
         process.setitem(main.__globals__, "_save_mode", forbidden_access)
+        # Catch direct access to either state file through pathlib.
+        process.setattr(Path, "open", open_unless_state_file)
         with pytest.raises(SystemExit) as exit_error:
             main()
 

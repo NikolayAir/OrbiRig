@@ -145,7 +145,7 @@ After a collection error, use a separate check to learn the target's state. This
 
 ## State and failure boundaries
 
-When running a command, pass exactly one `--state-file` option, using `--state-file PATH` or `--state-file=PATH`. If the option occurs more than once, even with the same path, the target reports the repeated option on standard error and exits with code `2` before reading standard input or accessing a state file. It leaves standard output empty and each existing state file unchanged.
+For each command, start the target with exactly one `--state-file` option, using `--state-file PATH` or `--state-file=PATH`. If the option occurs more than once, even with the same path, the target reports the repeated option on standard error and exits with code `2` before reading standard input or accessing a state file. It leaves standard output empty and each existing state file unchanged.
 
 Use a separate regular state file with exactly 1 hard link for each independent target or test session. Commands within that session must share the same file and run sequentially, with only 1 caller at a time. Missing files, symbolic links, hard-linked aliases, directories, malformed JSON, repeated field names, unsupported modes and invalid commands are errors; the target does not create or repair state automatically. It writes diagnostics to stderr and exits with code `2`, without an observation. The collector reports `ObservationCollectionError`, rather than a verification outcome.
 
