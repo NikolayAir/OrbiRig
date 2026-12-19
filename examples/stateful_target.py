@@ -86,9 +86,11 @@ def main() -> int:
         description="Handle 1 operating-mode command using an existing state file.",
         allow_abbrev=False,
     )
+    # Keep every occurrence so a later path cannot silently replace the first.
     parser.add_argument(
-        "--state-file", type=Path, required=True,
-        help="path to an existing JSON state file containing operating_mode",
+        "--state-file", dest="state_files", metavar="PATH", type=Path,
+        action="append", required=True,
+        help="path to an existing JSON state file containing operating_mode (specify once)",
     )
     parser.add_argument(
         "--stale-telemetry", action="store_true",
@@ -99,12 +101,15 @@ def main() -> int:
         help="exit with status 3 after saving an accepted change, without an observation; ignored on rejection",
     )
     arguments = parser.parse_args()
+    if len(arguments.state_files) != 1:
+        parser.error("--state-file may only be specified once")
+    state_file = arguments.state_files[0]
 
     try:
         # Validate the complete command and existing state before writing anything.
         # A missing state file is an error, rather than an implicit reset.
         command = _read_command(sys.stdin.buffer.read())
-        pre_mode = _read_mode(arguments.state_file)
+        pre_mode = _read_mode(state_file)
         accepted = command["target_mode"] != pre_mode
         post_mode = command["target_mode"] if accepted else pre_mode
         telemetry_mode = pre_mode if arguments.stale_telemetry else post_mode
@@ -118,7 +123,7 @@ def main() -> int:
         }
         response = (json.dumps(observation) + "\n").encode("utf-8")
         if accepted:
-            _save_mode(arguments.state_file, post_mode)
+            _save_mode(state_file, post_mode)
     except (OSError, ValueError) as exc:
         print(f"stateful target: {exc}", file=sys.stderr)
         return 2
