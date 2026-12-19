@@ -69,6 +69,60 @@ async function enlargeNightText(page: Page) {
   await expect(page.locator("html")).toHaveCSS("font-size", "36px");
 }
 
+for (const width of [1440, 320]) {
+  test(`execution ID spacing survives sequence inspection and download at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    if (width === 320) await enlargeNightText(page);
+    await page.getByRole("button", { name: "Show Inspect evidence", exact: true }).click();
+    await page.getByRole("radio", { name: "Verified execution sequence" }).check();
+
+    const suffix = width === 320 ? "x".repeat(80) : "";
+    const ids = [` run 7${suffix} `, ` run  7${suffix} `];
+    const example = readFileSync(new URL("../../docs/examples/verified-sequence.json", import.meta.url), "utf8");
+    const source = Buffer.from(example.replaceAll("example-001", ids[0]).replaceAll("example-002", ids[1]));
+    await openEvidenceFile(page, "sequence.json", source);
+    await inspect(page, "verified-execution-sequence", source);
+    await expect(page.getByText("Sequence outcome: PASS", { exact: true })).toBeVisible();
+
+    async function checkPair(fields: Locator) {
+      // Text assertions alone cannot detect spaces collapsed by the browser.
+      const readings = await fields.evaluateAll(elements => elements.map(element => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const lines = Array.from(range.getClientRects());
+        const bounds = element.closest("dd")!.getBoundingClientRect();
+        return {
+          id: element.textContent,
+          width: range.getBoundingClientRect().width,
+          wrapped: lines.length > 1,
+          fits: lines.every(line => line.left >= bounds.left - 1 && line.right <= bounds.right + 1),
+        };
+      }));
+      expect(readings.map(reading => reading.id)).toEqual(ids);
+      if (width === 320) {
+        expect(readings.every(reading => reading.wrapped && reading.fits)).toBe(true);
+      } else {
+        expect(readings[1].width).toBeGreaterThan(readings[0].width);
+      }
+    }
+
+    await checkPair(page.locator(".sequence-member-identity .execution-id"));
+    for (const member of [1, 2]) {
+      await page.getByRole("button", { name: `Show details for member ${member}`, exact: true }).click();
+    }
+    await checkPair(page.locator(".execution-summary-fields .execution-id"));
+    await page.getByRole("button", { name: /^Show details for continuity check 1,/ }).click();
+    await checkPair(page.locator(".continuity-boundary-fields .execution-id"));
+    await expect(page.locator(".continuity-boundary-fields").getByText("→")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    const saved = await downloadFile(page, "orbirig-verified-execution-sequence.json",
+      () => page.getByRole("button", { name: DOWNLOAD, exact: true }).click());
+    expect(saved.equals(source)).toBe(true);
+  });
+}
+
 for (const [type, endpoint, heading, example, outcome, width] of [
   ["Observation", "observation", "Observation details", "Standard example", null, 390],
   ["Verified execution", "verified-execution", "Verified execution", "Standard example", "Verification outcome: PASS", 1440],

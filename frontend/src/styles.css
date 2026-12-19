@@ -2209,6 +2209,10 @@ dd {
   overflow-wrap: anywhere;
 }
 
+.execution-id {
+  white-space: break-spaces;
+}
+
 .continuity-boundary-fields dd {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-variant-numeric: tabular-nums;

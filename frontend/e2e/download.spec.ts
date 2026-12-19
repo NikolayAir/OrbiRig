@@ -218,6 +218,34 @@ test("a passing result downloads as evidence that Inspect evidence reopens uncha
   expect(apiRequests[1]).toContain("/api/inspect/verified-execution");
 });
 
+test("execution ID spacing survives verification, export and inspection", async ({ page }) => {
+  const id = "  run  7  ";
+  await verify(page, id, "nominal_to_safe_mode", observationFile("accepted.json"));
+  async function checkSpaces() {
+    const field = resultRegion(page).locator(".execution-id");
+    expect(await field.textContent()).toBe(id);
+    // Each space must occupy room, including those at the edges of the ID.
+    const widths = await field.evaluate(element => {
+      const text = element.firstChild!;
+      const range = document.createRange();
+      return Array.from(text.textContent!.matchAll(/ /g), match => {
+        range.setStart(text, match.index);
+        range.setEnd(text, match.index + 1);
+        return range.getBoundingClientRect().width;
+      });
+    });
+    expect(Math.min(...widths)).toBeGreaterThan(0);
+  }
+  await checkSpaces();
+
+  const downloading = page.waitForEvent("download");
+  await downloadButton(page).click();
+  const file = await savedFile(await downloading);
+  expect(JSON.parse(file.toString("utf8")).execution.execution_id).toBe(id);
+  await reopen(page, file);
+  await checkSpaces();
+});
+
 test("downloads valid FAIL evidence for state and telemetry mismatches", async ({ page }) => {
   await verify(page, "run/001: Δ*?", "nominal_to_safe_mode", observationFile("mixed-results.json"));
   await expect(resultRegion(page).getByText("Verification outcome: FAIL")).toBeVisible();

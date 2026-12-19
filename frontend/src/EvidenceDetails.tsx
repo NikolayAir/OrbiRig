@@ -80,7 +80,7 @@ function VerifiedExecutionFields({
           <Subheading>Execution summary</Subheading>
           <dl className="execution-summary-fields">
             <dt>Execution ID</dt>
-            <dd>{record.execution.execution_id}</dd>
+            <dd className="execution-id">{record.execution.execution_id}</dd>
             <dt>Execution time (UTC)</dt>
             <dd>{record.execution.executed_at}</dd>
             <dt>Scenario</dt>
@@ -369,7 +369,7 @@ export function VerifiedExecutionSequenceDetails({
                 </div>
                 {!expanded && (
                   <dl className="sequence-member-identity">
-                    <div><dt>Execution ID</dt><dd>{record.execution.execution_id}</dd></div>
+                    <div><dt>Execution ID</dt><dd className="execution-id">{record.execution.execution_id}</dd></div>
                     <div><dt>Scenario</dt><dd>{scenarioLabel}</dd></div>
                   </dl>
                 )}
@@ -468,10 +468,10 @@ function ContinuityBoundaryDetails({
               <dt>Connected executions</dt>
               <dd>
                 <span className="visually-hidden">Previous execution ID: </span>
-                {result.previous_execution_id}
+                <span className="execution-id">{result.previous_execution_id}</span>
                 <span aria-hidden="true"> → </span>
                 <span className="visually-hidden">Next execution ID: </span>
-                {result.next_execution_id}
+                <span className="execution-id">{result.next_execution_id}</span>
               </dd>
             </div>
             <div>
