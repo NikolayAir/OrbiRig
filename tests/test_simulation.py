@@ -406,6 +406,35 @@ def test_original_safe_entry_evidence_reopens_byte_for_byte(gap_s: int) -> None:
     assert serialize_simulation_run(run).encode("utf-8") == raw
 
 
+@pytest.mark.parametrize("version", [1, 2])
+@pytest.mark.parametrize("diagnostic", [
+    None, DiagnosticCode.TARGET_TIMED_OUT, DiagnosticCode.INVALID_TELEMETRY,
+])
+def test_run_timestamp_requires_one_unicode_scalar_as_separator(
+    version: int, diagnostic: DiagnosticCode | None,
+) -> None:
+    if diagnostic is None:
+        original = deserialize_simulation_run((EPS_V1 / "gap-60s.json").read_bytes())
+        run = replace(original, requirements_version=version)
+        assert run.verdict == ("INCONCLUSIVE" if version == 1 else "FAIL")
+    else:
+        run = SimulationRun(
+            RUN_ID, EXECUTED_AT, REQUEST, diagnostic=diagnostic, requirements_version=version,
+        )
+
+    canonical = serialize_simulation_run(run)
+    document = json.loads(canonical)
+    timestamp = document["executed_at"]
+    document["executed_at"] = timestamp.replace("T", "🚀")
+    reopened = deserialize_simulation_run(_json_bytes(document))
+    assert serialize_simulation_run(reopened) == canonical
+
+    for separator in ("\ud800", "\udfff"):
+        document["executed_at"] = timestamp.replace("T", separator)
+        with pytest.raises(SimulationEvidenceError, match="simulation-run inputs are invalid"):
+            deserialize_simulation_run(_json_bytes(document))
+
+
 @pytest.mark.parametrize("version", [True, 3])
 def test_direct_evaluation_and_diagnostics_reject_unsupported_versions(version: int) -> None:
     with pytest.raises(ValueError, match="unsupported requirements_version"):

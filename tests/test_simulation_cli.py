@@ -159,6 +159,21 @@ def test_cli_reports_errors_reading_saved_evidence(tmp_path, capsysbinary, raw, 
     assert b"Traceback" not in captured.err
 
 
+@pytest.mark.parametrize("separator", ["\ud800", "\udfff"])
+def test_inspect_rejects_an_unpaired_surrogate_in_the_timestamp(
+    saved_baseline, capsysbinary, separator,
+) -> None:
+    record = json.loads(saved_baseline.read_bytes())
+    record["executed_at"] = f"2026-11-27{separator}10:00:00Z"
+    saved_baseline.write_bytes(_json_bytes(record))
+
+    assert simulation_cli.main(["inspect", str(saved_baseline)]) == 2
+    captured = capsysbinary.readouterr()
+    assert captured.out == b""
+    assert b"invalid run evidence" in captured.err
+    assert b"Traceback" not in captured.err
+
+
 def test_cli_rejects_a_verdict_that_disagrees_with_saved_readings(saved_baseline, capsysbinary) -> None:
     record = json.loads(saved_baseline.read_bytes())
     assert record["verdict"] == "PASS"

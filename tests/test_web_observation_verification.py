@@ -527,6 +527,7 @@ def test_non_utc_execution_timestamp_has_stable_error_category() -> None:
 
 @pytest.mark.parametrize(("timestamp", "expected"), [
     ("2026-08-15 12:00:00-0000", "2026-08-15T12:00:00Z"),
+    ("2026-08-15🚀12:00:00Z", "2026-08-15T12:00:00Z"),
     ("2026W336T120000+00:00:00.0000000", "2026-08-15T12:00:00Z"),
     ("2026-08-15T12:00:00.000001Z", "2026-08-15T12:00:00.000001Z"),
     ("2026-08-15T12:00:00,1234560Z", "2026-08-15T12:00:00.123456Z"),
@@ -564,6 +565,8 @@ def test_unsupported_timestamp_is_invalid_metadata_without_verification(timestam
 
 
 @pytest.mark.parametrize(("timestamp", "message"), [
+    ("2026-08-15\ud80012:00:00Z", "timestamp separator must not be an unpaired surrogate"),
+    ("2026-08-15\udfff12:00:00Z", "timestamp separator must not be an unpaired surrogate"),
     (
         "2026-08-15T12:00:00.1234567Z",
         (
@@ -582,7 +585,12 @@ def test_unsupported_timestamp_is_invalid_metadata_without_verification(timestam
     ("2026-02-30T12:00:00Z", "timestamp must be a valid UTC date and time"),
 ])
 def test_invalid_timestamp_reports_the_controlled_reason(timestamp, message):
-    response = _post(_verification_request(executed_at=timestamp))
+    # Send unpaired surrogates as JSON escapes in a valid UTF-8 request.
+    response = CLIENT.post(
+        ENDPOINT,
+        content=json.dumps(_verification_request(executed_at=timestamp)),
+        headers={"Content-Type": "application/json"},
+    )
 
     assert response.status_code == 422
     assert response.json() == {
