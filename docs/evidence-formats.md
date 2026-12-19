@@ -94,14 +94,14 @@ Fractional seconds must be exactly representable in microseconds. Digits after t
 The following lossless input forms are also accepted:
 
 - Compact calendar dates and ISO week dates.
-- A single Unicode scalar value, such as a space or `🚀`, in place of `T`. In JSON, the paired escapes `\ud83d\ude80` represent the same single character as `🚀`.
+- A single Unicode scalar value, such as a space or `🚀`, in place of `T`. Scalar values are Unicode code points outside the surrogate range U+D800–U+DFFF. In JSON, the paired escapes `\ud83d\ude80` represent the same single character as `🚀`.
 - Compact times, omitted minutes or seconds, and a decimal comma.
 - Zero offsets with either sign, with hours alone or with minutes and optional seconds, with or without colons. Fractional offset digits must all be zero.
 - Fractions after hours or minutes only when all their digits are zero.
 
 Serialised timestamps use `Z` and at most 6 fractional digits. Timestamps that would lose precision, non-zero offsets and unsupported forms are rejected across supported Python versions.
 
-**Compatibility in v0.14.0** — Earlier versions could accept an unpaired surrogate such as `\ud800` or `\udfff` between the date and time in `executed_at`. OrbiRig now rejects affected execution records, sequences and saved EPS runs. A file downloaded from **Inspect evidence** can still contain the original escape because the download preserves the submitted bytes. OrbiRig’s evidence writers always use `T` and never produce the affected form.
+**Compatibility in v0.14.0** — Earlier versions could accept an unpaired surrogate such as `\ud800` or `\udfff` between the date and time in `executed_at`. OrbiRig now rejects affected execution records, sequences and saved EPS runs. Files downloaded from **Inspect evidence** before v0.14.0 may contain the original escape because inspection downloads preserve the submitted bytes. OrbiRig’s evidence writers always use `T` and never produce the affected form.
 
 ## Verified sequence evidence
 
