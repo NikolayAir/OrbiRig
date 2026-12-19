@@ -9,6 +9,7 @@ import sys
 from datetime import UTC, datetime
 from io import BytesIO, StringIO
 from pathlib import Path
+from textwrap import dedent
 from types import SimpleNamespace
 
 import pytest
@@ -57,6 +58,19 @@ def state_file(tmp_path):
     return path
 
 
+@pytest.fixture
+def two_state_files(state_file, tmp_path):
+    # Exercise filenames with spaces and '=' in both --state-file forms.
+    other = tmp_path / "other state=2.json"
+    other.write_bytes(b'{"operating_mode":"NOMINAL"}\n')
+    # An old modification time makes a premature touch visible even on file systems
+    # with coarse timestamps.
+    saved_at = datetime(2000, 1, 1, tzinfo=UTC).timestamp()
+    for path in (state_file, other):
+        os.utime(path, (saved_at, saved_at))
+    return state_file, other
+
+
 def _argv(state_file: Path, *, stale: bool = False, fail_after_commit: bool = False) -> list[str]:
     # Run the real target without project import paths or installed site packages.
     # It must handle commands using only Python's standard library.
@@ -82,6 +96,192 @@ def _raw(state_file: Path, command: bytes = SAFE_COMMAND, *, fail_after_commit: 
         _argv(state_file, fail_after_commit=fail_after_commit),
         input=command, capture_output=True, timeout=5.0, check=False,
     )
+
+
+@pytest.mark.parametrize(("arguments", "diagnostic"), [
+    ([], b"the following arguments are required: --state-file"),
+    (["--state-file"], b"argument --state-file: expected one argument"),
+], ids=["missing-option", "missing-path"])
+def test_missing_state_file_argument_is_rejected(state_file, arguments, diagnostic):
+    before = state_file.read_bytes()
+
+    completed = subprocess.run(
+        [sys.executable, "-I", "-S", str(TARGET), *arguments],
+        cwd=state_file.parent, input=SAFE_COMMAND, capture_output=True, timeout=5.0, check=False,
+    )
+
+    assert completed.returncode == 2, completed.stderr.decode("utf-8", errors="replace")
+    assert completed.stdout == b""
+    assert diagnostic in completed.stderr
+    assert state_file.read_bytes() == before
+    assert set(state_file.parent.iterdir()) == {state_file}
+
+
+@pytest.mark.parametrize("option_count", [2, 3], ids=["two-options", "three-options"])
+@pytest.mark.parametrize("same_path", [False, True], ids=["different-paths", "same-path"])
+@pytest.mark.parametrize("first_equals", [False, True], ids=["first-separate", "first-equals"])
+@pytest.mark.parametrize("second_equals", [False, True], ids=["second-separate", "second-equals"])
+def test_repeated_state_file_options_preserve_both_files(
+    two_state_files, option_count, same_path, first_equals, second_equals,
+):
+    first, other = two_state_files
+    second = first if same_path else other
+    first_args = [f"--state-file={first}"] if first_equals else ["--state-file", str(first)]
+    second_args = [f"--state-file={second}"] if second_equals else ["--state-file", str(second)]
+    arguments = first_args + second_args * (option_count - 1)
+    before = tuple(path.read_bytes() for path in two_state_files)
+    before_status = tuple(path.stat() for path in two_state_files)
+
+    completed = subprocess.run(
+        [sys.executable, "-I", "-S", str(TARGET), *arguments],
+        input=SAFE_COMMAND, capture_output=True, timeout=5.0, check=False,
+    )
+
+    assert completed.returncode == 2
+    assert completed.stdout == b""
+    assert b"--state-file may only be specified once" in completed.stderr
+    assert tuple(path.read_bytes() for path in two_state_files) == before
+    assert set(first.parent.iterdir()) == set(two_state_files)
+    # Identical bytes can conceal an atomic replacement or a change to the modification time.
+    for path, original in zip(two_state_files, before_status, strict=True):
+        status = path.stat()
+        assert status.st_ino == original.st_ino, f"{path} was replaced"
+        assert status.st_mtime_ns == original.st_mtime_ns, f"{path} modification time changed"
+
+
+def test_repeated_option_takes_precedence_over_missing_state_files(tmp_path):
+    completed = subprocess.run(
+        [*_argv(tmp_path / "first.json"), "--state-file", str(tmp_path / "second.json")],
+        input=SAFE_COMMAND, capture_output=True, timeout=5.0, check=False,
+    )
+
+    assert completed.returncode == 2
+    assert completed.stdout == b""
+    assert b"--state-file may only be specified once" in completed.stderr
+    assert not any(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("equals", [False, True], ids=["separate", "equals"])
+def test_single_state_file_option_updates_only_the_selected_file(two_state_files, equals):
+    first, other = two_state_files
+    before = first.read_bytes()
+    before_status = first.stat()
+    arguments = [f"--state-file={other}"] if equals else ["--state-file", str(other)]
+
+    completed = subprocess.run(
+        [sys.executable, "-I", "-S", str(TARGET), *arguments],
+        input=SAFE_COMMAND, capture_output=True, timeout=5.0, check=False,
+    )
+
+    assert completed.returncode == 0
+    assert completed.stderr == b""
+    assert json.loads(completed.stdout) == {
+        "evidence_format_version": 1,
+        "command": {"command_type": "SET_OPERATING_MODE", "target_mode": "SAFE"},
+        "pre_state": {"operating_mode": "NOMINAL"},
+        "acknowledgement": {"accepted": True},
+        "post_state": {"operating_mode": "SAFE"},
+        "telemetry": {"operating_mode": "SAFE"},
+    }
+    assert json.loads(other.read_bytes()) == {"operating_mode": "SAFE"}
+    assert first.read_bytes() == before
+    assert set(first.parent.iterdir()) == set(two_state_files)
+    status = first.stat()
+    assert status.st_ino == before_status.st_ino
+    assert status.st_mtime_ns == before_status.st_mtime_ns
+
+
+@pytest.mark.parametrize("option_count", [2, 3], ids=["two-options", "three-options"])
+@pytest.mark.parametrize("same_path", [False, True], ids=["different-paths", "same-path"])
+def test_repeated_state_file_options_are_rejected_before_input_or_state_access(
+    two_state_files, option_count, same_path,
+):
+    first, other = two_state_files
+    second = first if same_path else other
+    repeated_args = [f"--state-file={second}"] * (option_count - 1)
+    # Audit hooks last for the interpreter's lifetime. Keep the hook and stat
+    # wrappers isolated in the child process.
+    guarded_target = dedent("""\
+        import os
+        import runpy
+        import sys
+        from pathlib import Path
+
+        target, first, other, action, *arguments = sys.argv[1:]
+
+        def normalise_path(path):
+            # Compare names without resolving them through the filesystem.
+            return os.path.normcase(os.path.abspath(os.fsdecode(path)))
+
+        state_files = {normalise_path(path) for path in (first, other)}
+
+        def check_state_file_access(operation, path):
+            if isinstance(path, (str, bytes, os.PathLike)):
+                normalised = normalise_path(path)
+                if normalised in state_files:
+                    raise AssertionError(f"attempted {operation} on state file {normalised}")
+
+        def check_file_open(event, args):
+            if event == "open":
+                check_state_file_access("open", args[0])
+
+        def guard_stat(operation, original):
+            def checked(path, *args, **kwargs):
+                check_state_file_access(operation, path)
+                return original(path, *args, **kwargs)
+            return checked
+
+        sys.addaudithook(check_file_open)
+        # Metadata lookups do not emit an open audit event.
+        os.stat = guard_stat("stat", os.stat)
+        os.lstat = guard_stat("lstat", os.lstat)
+
+        if action == "run":
+            sys.argv = [target, *arguments]
+            runpy.run_path(target, run_name="__main__")
+        elif action == "open":
+            with open(Path(arguments[0]), "rb"):
+                pass
+        elif action == "stat":
+            os.stat(Path(arguments[0]))
+        elif action == "lstat":
+            os.lstat(Path(arguments[0]))
+        else:
+            raise ValueError(f"unknown control operation: {action}")
+        """)
+    argv = [
+        sys.executable, "-I", "-S", "-c", guarded_target,
+        str(TARGET), str(first), str(other),
+    ]
+
+    # Keep the write end open without sending a command. A premature read would block.
+    read_fd, write_fd = os.pipe()
+    with os.fdopen(read_fd, "rb") as stdin, os.fdopen(write_fd, "wb"):
+        try:
+            completed = subprocess.run(
+                [
+                    *argv, "run", "--state-file", str(first), "--fail-after-commit",
+                    *repeated_args, "--stale-telemetry",
+                ],
+                stdin=stdin, capture_output=True, timeout=5.0, check=False,
+            )
+        except subprocess.TimeoutExpired:
+            pytest.fail("the target did not reject repeated --state-file options while standard input was open")
+
+    assert completed.returncode == 2, completed.stderr.decode("utf-8", errors="replace")
+    assert completed.stdout == b""
+    assert b"--state-file may only be specified once" in completed.stderr
+
+    # A normal command calls lstat before opening the file, so check each guard directly.
+    for state_file in two_state_files:
+        for operation in ("open", "stat", "lstat"):
+            control = subprocess.run(
+                [*argv, operation, str(state_file)],
+                stdin=subprocess.DEVNULL, capture_output=True, timeout=5.0, check=False,
+            )
+            assert control.returncode == 1, control.stderr.decode("utf-8", errors="replace")
+            diagnostic = f"AssertionError: attempted {operation} on state file".encode("ascii")
+            assert diagnostic in control.stderr
 
 
 def test_separate_processes_preserve_state_and_produce_a_continuous_passing_sequence(state_file, allure_report):
