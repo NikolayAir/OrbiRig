@@ -65,6 +65,19 @@ def test_lossless_utc_forms_preserve_explicit_time_values(timestamp, expected):
     assert parsed.tzinfo is UTC
 
 
+def test_surrogate_code_points_are_invalid_timestamp_separators():
+    # One test keeps the report compact while checking the entire surrogate range.
+    expected = "timestamp separator must not be an unpaired surrogate"
+    for code_point in range(0xD800, 0xE000):
+        timestamp = f"2026-08-15{chr(code_point)}12:00:00Z"
+        try:
+            parse_utc_timestamp(timestamp)
+        except InvalidExecutionMetadataError as exc:
+            assert str(exc) == expected, f"U+{code_point:04X}"
+        else:
+            pytest.fail(f"accepted surrogate U+{code_point:04X} as a timestamp separator")
+
+
 @pytest.mark.parametrize("timestamp", [
     "2026-08-15T12:00:00.1234567Z",
     "2026-08-15T12:00:00,0000001Z",
@@ -106,6 +119,7 @@ def test_lossless_utc_forms_preserve_explicit_time_values(timestamp, expected):
     "2026-08-15T12:00:00Z\n",
     "2026-08-15T12:00:00Z ",
     "2026-08-15TT12:00:00Z",
+    "2026-08-15🚀🚀12:00:00Z",
     "2026-08-15\ud80012:00:00Z",
     "20260815\udbff120000Z",
     "2026-W33-6\udc0012:00:00Z",

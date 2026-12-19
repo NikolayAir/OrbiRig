@@ -374,6 +374,7 @@ def test_lossless_timestamp_forms_preserve_the_recorded_time(timestamp, expected
     "timestamp",
     [
         "not-a-timestamp",
+        "2026-08-15🚀🚀12:00:00Z",
         "2026-08-15\ud80012:00:00Z",
         "2026-08-15\udfff12:00:00Z",
         "2026-08-15T12:00:00",
