@@ -68,8 +68,24 @@ export function ScenarioParameters({ configuration }: { configuration: ScenarioC
       <div className="lab-model-notes">
         <h4><OutlineIcon name="info" className="lab-parameter-icon" />Model assumptions and limitations</h4>
         <p className="lab-muted">
-          The battery has no losses, power stays constant within each {formatS(periodS)} interval and modes change only
-          at sample times. It is not a high-fidelity or flight power model.
+          <strong>Solar generation</strong> switches instantly from {formatW(sunlightW)} to {formatW(0)} and back
+          at the fixed eclipse times. The model omits partial shadow and orbital geometry.
+          Power is constant within each interval. Modes change only at sample times.
+        </p>
+        <p className="lab-muted">
+          <strong>Net power</strong> in watts (W) is solar generation minus total load. A surplus (positive net power)
+          adds energy up to battery capacity. A deficit (negative net power) reduces stored energy to a minimum
+          of zero. When generation matches the load, net power is zero and stored energy is unchanged.
+        </p>
+        <p className="lab-muted">
+          <strong>Battery energy</strong> in watt‑hours (Wh) and joules (J) reflects earlier intervals.
+          Net power at measurement time determines the change over the next {formatS(periodS)}.
+          A stale record reports an earlier measurement. No interval follows the final record.
+        </p>
+        <p className="lab-muted">
+          <strong>Model limits.</strong> The battery is ideal and lossless. At zero stored energy, the model still
+          applies the selected loads without simulating the effects of insufficient power.
+          This simplified model is not for flight use.
         </p>
       </div>
     </details>
