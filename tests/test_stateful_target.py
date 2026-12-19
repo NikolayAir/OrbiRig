@@ -199,29 +199,58 @@ def test_repeated_state_file_options_are_rejected_before_input_or_state_access(
     first, other = two_state_files
     second = first if same_path else other
     repeated_args = [f"--state-file={second}"] * (option_count - 1)
-    # Audit hooks last for the interpreter's lifetime, so install one in the child process.
-    audited_target = dedent("""\
+    # Audit hooks last for the interpreter's lifetime. Keep the hook and stat
+    # wrappers isolated in the child process.
+    guarded_target = dedent("""\
         import os
         import runpy
         import sys
+        from pathlib import Path
 
-        target, first, other, *arguments = sys.argv[1:]
-        state_files = {
-            os.path.normcase(os.path.abspath(path)) for path in (first, other)
-        }
+        target, first, other, action, *arguments = sys.argv[1:]
+
+        def normalise_path(path):
+            # Compare names without resolving them through the filesystem.
+            return os.path.normcase(os.path.abspath(os.fsdecode(path)))
+
+        state_files = {normalise_path(path) for path in (first, other)}
+
+        def check_state_file_access(operation, path):
+            if isinstance(path, (str, bytes, os.PathLike)):
+                normalised = normalise_path(path)
+                if normalised in state_files:
+                    raise AssertionError(f"attempted {operation} on state file {normalised}")
 
         def check_file_open(event, args):
-            if event == "open" and isinstance(args[0], (str, bytes)):
-                path = os.path.normcase(os.path.abspath(os.fsdecode(args[0])))
-                if path in state_files:
-                    raise AssertionError(f"attempted to open state file {path}")
+            if event == "open":
+                check_state_file_access("open", args[0])
+
+        def guard_stat(operation, original):
+            def checked(path, *args, **kwargs):
+                check_state_file_access(operation, path)
+                return original(path, *args, **kwargs)
+            return checked
 
         sys.addaudithook(check_file_open)
-        sys.argv = [target, *arguments]
-        runpy.run_path(target, run_name="__main__")
+        # Metadata lookups do not emit an open audit event.
+        os.stat = guard_stat("stat", os.stat)
+        os.lstat = guard_stat("lstat", os.lstat)
+
+        if action == "run":
+            sys.argv = [target, *arguments]
+            runpy.run_path(target, run_name="__main__")
+        elif action == "open":
+            with open(Path(arguments[0]), "rb"):
+                pass
+        elif action == "stat":
+            os.stat(Path(arguments[0]))
+        elif action == "lstat":
+            os.lstat(Path(arguments[0]))
+        else:
+            raise ValueError(f"unknown control operation: {action}")
         """)
     argv = [
-        sys.executable, "-I", "-S", "-c", audited_target,
+        sys.executable, "-I", "-S", "-c", guarded_target,
         str(TARGET), str(first), str(other),
     ]
 
@@ -231,7 +260,7 @@ def test_repeated_state_file_options_are_rejected_before_input_or_state_access(
         try:
             completed = subprocess.run(
                 [
-                    *argv, "--state-file", str(first), "--fail-after-commit",
+                    *argv, "run", "--state-file", str(first), "--fail-after-commit",
                     *repeated_args, "--stale-telemetry",
                 ],
                 stdin=stdin, capture_output=True, timeout=5.0, check=False,
@@ -243,14 +272,16 @@ def test_repeated_state_file_options_are_rejected_before_input_or_state_access(
     assert completed.stdout == b""
     assert b"--state-file may only be specified once" in completed.stderr
 
-    # Prove that the hook detects an actual open of each state file.
+    # A normal command calls lstat before opening the file, so check each guard directly.
     for state_file in two_state_files:
-        control = subprocess.run(
-            [*argv, "--state-file", str(state_file)],
-            input=SAFE_COMMAND, capture_output=True, timeout=5.0, check=False,
-        )
-        assert control.returncode == 1, control.stderr.decode("utf-8", errors="replace")
-        assert b"AssertionError: attempted to open state file" in control.stderr
+        for operation in ("open", "stat", "lstat"):
+            control = subprocess.run(
+                [*argv, operation, str(state_file)],
+                stdin=subprocess.DEVNULL, capture_output=True, timeout=5.0, check=False,
+            )
+            assert control.returncode == 1, control.stderr.decode("utf-8", errors="replace")
+            diagnostic = f"AssertionError: attempted {operation} on state file".encode("ascii")
+            assert diagnostic in control.stderr
 
 
 def test_separate_processes_preserve_state_and_produce_a_continuous_passing_sequence(state_file, allure_report):
