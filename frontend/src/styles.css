@@ -2212,6 +2212,7 @@ dd {
 .execution-id {
   /* Keep right-to-left IDs on their own side of the continuity arrow. */
   unicode-bidi: isolate;
+  /* Wrap runs of spaces, including spaces at line ends. */
   white-space: break-spaces;
 }
 

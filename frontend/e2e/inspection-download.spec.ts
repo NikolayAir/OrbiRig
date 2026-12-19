@@ -78,7 +78,8 @@ for (const width of [1440, 320]) {
     await page.getByRole("button", { name: "Show Inspect evidence", exact: true }).click();
     await page.getByRole("radio", { name: "Verified execution sequence" }).check();
 
-    const suffix = "x".repeat(80);
+    // Both a run of spaces and an unbroken word must fit a narrow field.
+    const suffix = " ".repeat(24) + "x".repeat(80);
     const ids = width === 320
       ? [` run 7${suffix} `, ` run  7${suffix} `]
       : [" בדיקה א ", " בדיקה  א "];
@@ -96,17 +97,25 @@ for (const width of [1440, 320]) {
         const fragments = Array.from(range.getClientRects());
         const bounds = element.closest("dd")!.getBoundingClientRect();
         const box = range.getBoundingClientRect();
+        const text = element.firstChild!;
+        const spacesHaveWidth = Array.from(text.textContent!.matchAll(/ /g)).every(match => {
+          range.setStart(text, match.index);
+          range.setEnd(text, match.index + 1);
+          return range.getBoundingClientRect().width > 0;
+        });
         return {
           id: element.textContent,
           left: box.left,
           right: box.right,
           width: box.width,
+          spacesHaveWidth,
           // A single line can contain several text fragments.
           wrapped: fragments.some(rect => rect.top >= fragments[0].bottom),
           fits: fragments.every(rect => rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1),
         };
       }));
       expect(measurements.map(field => field.id)).toEqual(ids);
+      expect(measurements.map(field => field.spacesHaveWidth)).toEqual([true, true]);
       if (width === 320) {
         for (const field of measurements) {
           expect(field).toMatchObject({ wrapped: true, fits: true });
