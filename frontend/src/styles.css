@@ -2209,6 +2209,13 @@ dd {
   overflow-wrap: anywhere;
 }
 
+.execution-id {
+  /* Keep right-to-left IDs on their own side of the continuity arrow. */
+  unicode-bidi: isolate;
+  /* Wrap runs of spaces, including spaces at line ends. */
+  white-space: break-spaces;
+}
+
 .continuity-boundary-fields dd {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-variant-numeric: tabular-nums;

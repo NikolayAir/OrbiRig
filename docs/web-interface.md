@@ -232,6 +232,8 @@ The sequence outcome and counts of records and continuity checks marked `FAIL` c
 
 Use **Show failures and related records** to see failed records and both records in a failed continuity check. Use **Show details** on a record or continuity check to see its values. You can keep several details open to compare them.
 
+Under **Connected executions**, the arrow points from the previous execution ID to the next. Leading, trailing and repeated spaces are part of each ID. If a line break makes the spacing hard to see, check `previous_execution_id` and `next_execution_id` in **Evidence JSON**.
+
 Changing the page or filter closes the open details. Changing the filter also takes you to the first page. Starting another inspection clears the filter and returns to the first page.
 
 ## Inputs and results

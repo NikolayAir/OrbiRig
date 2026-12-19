@@ -69,6 +69,101 @@ async function enlargeNightText(page: Page) {
   await expect(page.locator("html")).toHaveCSS("font-size", "36px");
 }
 
+for (const width of [1440, 320]) {
+  test(`sequence inspection preserves execution ID spacing and order at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    if (width === 320) await enlargeNightText(page);
+    await page.getByRole("button", { name: "Show Inspect evidence", exact: true }).click();
+    await page.getByRole("radio", { name: "Verified execution sequence" }).check();
+
+    // Both a run of spaces and an unbroken word must fit a narrow field.
+    const suffix = " ".repeat(24) + "x".repeat(80);
+    const ids = width === 320
+      ? [` run 7${suffix} `, ` run  7${suffix} `]
+      : [" בדיקה א ", " בדיקה  א "];
+    const example = readFileSync(new URL("../../docs/examples/verified-sequence.json", import.meta.url), "utf8");
+    const source = Buffer.from(example.replaceAll("example-001", ids[0]).replaceAll("example-002", ids[1]));
+    await openEvidenceFile(page, "sequence.json", source);
+    await inspect(page, "verified-execution-sequence", source);
+    await expect(page.getByText("Sequence outcome: PASS", { exact: true })).toBeVisible();
+
+    async function checkExecutionIdPair(fields: Locator) {
+      await expect(fields).toHaveCount(ids.length);
+      for (const field of await fields.all()) {
+        await expect(field).toBeVisible();
+      }
+      // Text assertions alone cannot detect spaces collapsed by the browser.
+      const measurements = await fields.evaluateAll(elements => elements.map(element => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const fragments = Array.from(range.getClientRects());
+        const field = element.closest("dd");
+        if (!field) throw new Error("Execution ID has no containing <dd> for the bounds check.");
+        const bounds = field.getBoundingClientRect();
+        const box = range.getBoundingClientRect();
+        const spaceWidths: number[] = [];
+        const textNodes = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        for (let node = textNodes.nextNode(); node; node = textNodes.nextNode()) {
+          for (const { index } of (node.textContent ?? "").matchAll(/ /g)) {
+            range.setStart(node, index);
+            range.setEnd(node, index + 1);
+            spaceWidths.push(range.getBoundingClientRect().width);
+          }
+        }
+        return {
+          id: element.textContent,
+          left: box.left,
+          right: box.right,
+          width: box.width,
+          spaceWidths,
+          // A single line can contain several text fragments.
+          wrapped: fragments.some(rect => rect.top >= fragments[0].bottom),
+          fits: fragments.every(rect => rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1),
+        };
+      }));
+      expect(measurements.map(field => field.id)).toEqual(ids);
+      for (const [index, field] of measurements.entries()) {
+        const expectedSpaceCount = ids[index].split(" ").length - 1;
+        expect(field.spaceWidths, `Measured spaces in ID ${index + 1}`).toHaveLength(expectedSpaceCount);
+        expect(field.spaceWidths.length).toBeGreaterThan(0);
+        expect(Math.min(...field.spaceWidths), `Width of the narrowest space in ID ${index + 1}`).toBeGreaterThan(0);
+        if (width === 320) {
+          expect(field).toMatchObject({ wrapped: true, fits: true });
+        }
+      }
+      if (width !== 320) {
+        expect(measurements[1].width).toBeGreaterThan(measurements[0].width);
+      }
+      return measurements;
+    }
+
+    await checkExecutionIdPair(page.locator(".sequence-member-identity .execution-id"));
+    for (const member of [1, 2]) {
+      await page.getByRole("button", { name: `Show details for member ${member}`, exact: true }).click();
+    }
+    await checkExecutionIdPair(page.locator(".execution-summary-fields .execution-id"));
+    await page.getByRole("button", { name: /^Show details for continuity check 1,/ }).click();
+    const boundary = page.locator(".continuity-boundary-fields");
+    const [previous, next] = await checkExecutionIdPair(boundary.locator(".execution-id"));
+    const arrow = boundary.getByText("→");
+    await expect(arrow).toBeVisible();
+    if (width === 1440) {
+      const centre = await arrow.evaluate(element => {
+        const box = element.getBoundingClientRect();
+        return box.left + box.width / 2;
+      });
+      expect(previous.right).toBeLessThan(centre);
+      expect(next.left).toBeGreaterThan(centre);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    const saved = await downloadFile(page, "orbirig-verified-execution-sequence.json",
+      () => page.getByRole("button", { name: DOWNLOAD, exact: true }).click());
+    expect(saved.equals(source)).toBe(true);
+  });
+}
+
 for (const [type, endpoint, heading, example, outcome, width] of [
   ["Observation", "observation", "Observation details", "Standard example", null, 390],
   ["Verified execution", "verified-execution", "Verified execution", "Standard example", "Verification outcome: PASS", 1440],
