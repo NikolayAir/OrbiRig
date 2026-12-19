@@ -63,6 +63,11 @@ def two_state_files(state_file, tmp_path):
     # Exercise filenames with spaces and '=' in both --state-file forms.
     other = tmp_path / "other state=2.json"
     other.write_bytes(b'{"operating_mode":"NOMINAL"}\n')
+    # An old modification time makes a premature touch visible even on file systems
+    # with coarse timestamps.
+    saved_at = datetime(2000, 1, 1, tzinfo=UTC).timestamp()
+    for path in (state_file, other):
+        os.utime(path, (saved_at, saved_at))
     return state_file, other
 
 
@@ -93,20 +98,23 @@ def _raw(state_file: Path, command: bytes = SAFE_COMMAND, *, fail_after_commit: 
     )
 
 
+@pytest.mark.parametrize("option_count", [2, 3], ids=["two-options", "three-options"])
 @pytest.mark.parametrize("same_path", [False, True], ids=["different-paths", "same-path"])
 @pytest.mark.parametrize("first_equals", [False, True], ids=["first-separate", "first-equals"])
 @pytest.mark.parametrize("second_equals", [False, True], ids=["second-separate", "second-equals"])
 def test_repeated_state_file_options_preserve_both_files(
-    two_state_files, same_path, first_equals, second_equals,
+    two_state_files, option_count, same_path, first_equals, second_equals,
 ):
     first, other = two_state_files
     second = first if same_path else other
     first_args = [f"--state-file={first}"] if first_equals else ["--state-file", str(first)]
     second_args = [f"--state-file={second}"] if second_equals else ["--state-file", str(second)]
+    arguments = first_args + second_args * (option_count - 1)
     before = tuple(path.read_bytes() for path in two_state_files)
+    before_status = tuple(path.stat() for path in two_state_files)
 
     completed = subprocess.run(
-        [sys.executable, "-I", "-S", str(TARGET), *first_args, *second_args],
+        [sys.executable, "-I", "-S", str(TARGET), *arguments],
         input=SAFE_COMMAND, capture_output=True, timeout=5.0, check=False,
     )
 
@@ -115,6 +123,11 @@ def test_repeated_state_file_options_preserve_both_files(
     assert b"--state-file may only be specified once" in completed.stderr
     assert tuple(path.read_bytes() for path in two_state_files) == before
     assert set(first.parent.iterdir()) == set(two_state_files)
+    # Identical bytes can conceal an atomic replacement or a change to the modification time.
+    for path, original in zip(two_state_files, before_status, strict=True):
+        status = path.stat()
+        assert status.st_ino == original.st_ino, f"{path} was replaced"
+        assert status.st_mtime_ns == original.st_mtime_ns, f"{path} modification time changed"
 
 
 def test_repeated_option_takes_precedence_over_missing_state_files(tmp_path):
@@ -133,6 +146,7 @@ def test_repeated_option_takes_precedence_over_missing_state_files(tmp_path):
 def test_single_state_file_option_updates_only_the_selected_file(two_state_files, equals):
     first, other = two_state_files
     before = first.read_bytes()
+    before_status = first.stat()
     arguments = [f"--state-file={other}"] if equals else ["--state-file", str(other)]
 
     completed = subprocess.run(
@@ -153,10 +167,19 @@ def test_single_state_file_option_updates_only_the_selected_file(two_state_files
     assert json.loads(other.read_bytes()) == {"operating_mode": "SAFE"}
     assert first.read_bytes() == before
     assert set(first.parent.iterdir()) == set(two_state_files)
+    status = first.stat()
+    assert status.st_ino == before_status.st_ino
+    assert status.st_mtime_ns == before_status.st_mtime_ns
 
 
-def test_repeated_state_file_options_are_rejected_before_input_or_state_access(two_state_files):
+@pytest.mark.parametrize("option_count", [2, 3], ids=["two-options", "three-options"])
+@pytest.mark.parametrize("same_path", [False, True], ids=["different-paths", "same-path"])
+def test_repeated_state_file_options_are_rejected_before_input_or_state_access(
+    two_state_files, option_count, same_path,
+):
     first, other = two_state_files
+    second = first if same_path else other
+    repeated_args = [f"--state-file={second}"] * (option_count - 1)
     # Audit hooks last for the interpreter's lifetime, so install one in the child process.
     audited_target = dedent("""\
         import os
@@ -190,7 +213,7 @@ def test_repeated_state_file_options_are_rejected_before_input_or_state_access(t
             completed = subprocess.run(
                 [
                     *argv, "--state-file", str(first), "--fail-after-commit",
-                    f"--state-file={other}", "--stale-telemetry",
+                    *repeated_args, "--stale-telemetry",
                 ],
                 stdin=stdin, capture_output=True, timeout=5.0, check=False,
             )
