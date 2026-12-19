@@ -70,7 +70,7 @@ async function enlargeNightText(page: Page) {
 }
 
 for (const width of [1440, 320]) {
-  test(`execution ID spacing survives sequence inspection and download at ${width}px`, async ({ page }) => {
+  test(`sequence inspection preserves execution ID spacing and order at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
@@ -78,8 +78,10 @@ for (const width of [1440, 320]) {
     await page.getByRole("button", { name: "Show Inspect evidence", exact: true }).click();
     await page.getByRole("radio", { name: "Verified execution sequence" }).check();
 
-    const suffix = width === 320 ? "x".repeat(80) : "";
-    const ids = [` run 7${suffix} `, ` run  7${suffix} `];
+    const suffix = "x".repeat(80);
+    const ids = width === 320
+      ? [` run 7${suffix} `, ` run  7${suffix} `]
+      : [" בדיקה א ", " בדיקה  א "];
     const example = readFileSync(new URL("../../docs/examples/verified-sequence.json", import.meta.url), "utf8");
     const source = Buffer.from(example.replaceAll("example-001", ids[0]).replaceAll("example-002", ids[1]));
     await openEvidenceFile(page, "sequence.json", source);
@@ -88,24 +90,31 @@ for (const width of [1440, 320]) {
 
     async function checkPair(fields: Locator) {
       // Text assertions alone cannot detect spaces collapsed by the browser.
-      const readings = await fields.evaluateAll(elements => elements.map(element => {
+      const measurements = await fields.evaluateAll(elements => elements.map(element => {
         const range = document.createRange();
         range.selectNodeContents(element);
-        const lines = Array.from(range.getClientRects());
+        const fragments = Array.from(range.getClientRects());
         const bounds = element.closest("dd")!.getBoundingClientRect();
+        const box = range.getBoundingClientRect();
         return {
           id: element.textContent,
-          width: range.getBoundingClientRect().width,
-          wrapped: lines.length > 1,
-          fits: lines.every(line => line.left >= bounds.left - 1 && line.right <= bounds.right + 1),
+          left: box.left,
+          right: box.right,
+          width: box.width,
+          // A single line can contain several text fragments.
+          wrapped: fragments.some(rect => rect.top >= fragments[0].bottom),
+          fits: fragments.every(rect => rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1),
         };
       }));
-      expect(readings.map(reading => reading.id)).toEqual(ids);
+      expect(measurements.map(field => field.id)).toEqual(ids);
       if (width === 320) {
-        expect(readings.every(reading => reading.wrapped && reading.fits)).toBe(true);
+        for (const field of measurements) {
+          expect(field).toMatchObject({ wrapped: true, fits: true });
+        }
       } else {
-        expect(readings[1].width).toBeGreaterThan(readings[0].width);
+        expect(measurements[1].width).toBeGreaterThan(measurements[0].width);
       }
+      return measurements;
     }
 
     await checkPair(page.locator(".sequence-member-identity .execution-id"));
@@ -114,8 +123,18 @@ for (const width of [1440, 320]) {
     }
     await checkPair(page.locator(".execution-summary-fields .execution-id"));
     await page.getByRole("button", { name: /^Show details for continuity check 1,/ }).click();
-    await checkPair(page.locator(".continuity-boundary-fields .execution-id"));
-    await expect(page.locator(".continuity-boundary-fields").getByText("→")).toBeVisible();
+    const boundary = page.locator(".continuity-boundary-fields");
+    const [previous, next] = await checkPair(boundary.locator(".execution-id"));
+    const arrow = boundary.getByText("→");
+    await expect(arrow).toBeVisible();
+    if (width === 1440) {
+      const centre = await arrow.evaluate(element => {
+        const box = element.getBoundingClientRect();
+        return box.left + box.width / 2;
+      });
+      expect(previous.right).toBeLessThan(centre);
+      expect(next.left).toBeGreaterThan(centre);
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     const saved = await downloadFile(page, "orbirig-verified-execution-sequence.json",
       () => page.getByRole("button", { name: DOWNLOAD, exact: true }).click());
