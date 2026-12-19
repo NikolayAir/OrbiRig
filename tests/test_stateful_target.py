@@ -9,6 +9,7 @@ import sys
 from datetime import UTC, datetime
 from io import BytesIO, StringIO
 from pathlib import Path
+from textwrap import dedent
 from types import SimpleNamespace
 
 import pytest
@@ -116,6 +117,18 @@ def test_repeated_state_file_options_preserve_both_files(
     assert set(first.parent.iterdir()) == set(two_state_files)
 
 
+def test_repeated_option_takes_precedence_over_missing_state_files(tmp_path):
+    completed = subprocess.run(
+        [*_argv(tmp_path / "first.json"), "--state-file", str(tmp_path / "second.json")],
+        input=SAFE_COMMAND, capture_output=True, timeout=5.0, check=False,
+    )
+
+    assert completed.returncode == 2
+    assert completed.stdout == b""
+    assert b"--state-file may only be specified once" in completed.stderr
+    assert not any(tmp_path.iterdir())
+
+
 @pytest.mark.parametrize("equals", [False, True], ids=["separate", "equals"])
 def test_single_state_file_option_updates_only_the_selected_file(two_state_files, equals):
     first, other = two_state_files
@@ -142,38 +155,60 @@ def test_single_state_file_option_updates_only_the_selected_file(two_state_files
     assert set(first.parent.iterdir()) == set(two_state_files)
 
 
-def test_repeated_state_file_options_are_rejected_before_input_or_state_access(
-    two_state_files, monkeypatch, capsysbinary,
-):
+def test_repeated_state_file_options_are_rejected_before_input_or_state_access(two_state_files):
     first, other = two_state_files
-    main = runpy.run_path(str(TARGET))["main"]
-    original_open = Path.open
+    # Audit hooks last for the interpreter's lifetime, so install one in the child process.
+    audited_target = dedent("""\
+        import os
+        import runpy
+        import sys
 
-    def forbidden_access(*_args, **_kwargs):
-        pytest.fail("repeated --state-file options must be rejected before reading input or accessing state")
+        target, first, other, *arguments = sys.argv[1:]
+        state_files = {
+            os.path.normcase(os.path.abspath(path)) for path in (first, other)
+        }
 
-    def open_unless_state_file(path, *args, **kwargs):
-        if path in two_state_files:
-            forbidden_access()
-        return original_open(path, *args, **kwargs)
+        def check_file_open(event, args):
+            if event == "open" and isinstance(args[0], (str, bytes)):
+                path = os.path.normcase(os.path.abspath(os.fsdecode(args[0])))
+                if path in state_files:
+                    raise AssertionError(f"attempted to open state file {path}")
 
-    with monkeypatch.context() as process:
-        process.setattr(sys, "argv", [
-            str(TARGET), "--state-file", str(first), "--fail-after-commit",
-            f"--state-file={other}", "--stale-telemetry",
-        ])
-        process.setattr(sys, "stdin", SimpleNamespace(buffer=SimpleNamespace(read=forbidden_access)))
-        process.setitem(main.__globals__, "_read_mode", forbidden_access)
-        process.setitem(main.__globals__, "_save_mode", forbidden_access)
-        # Catch direct access to either state file through pathlib.
-        process.setattr(Path, "open", open_unless_state_file)
-        with pytest.raises(SystemExit) as exit_error:
-            main()
+        sys.addaudithook(check_file_open)
+        sys.argv = [target, *arguments]
+        runpy.run_path(target, run_name="__main__")
+        """)
+    argv = [
+        sys.executable, "-I", "-S", "-c", audited_target,
+        str(TARGET), str(first), str(other),
+    ]
 
-    assert exit_error.value.code == 2
-    captured = capsysbinary.readouterr()
-    assert captured.out == b""
-    assert b"--state-file may only be specified once" in captured.err
+    # Keep the write end open without sending a command. A premature read would block.
+    read_fd, write_fd = os.pipe()
+    with os.fdopen(read_fd, "rb") as stdin, os.fdopen(write_fd, "wb"):
+        try:
+            completed = subprocess.run(
+                [
+                    *argv, "--state-file", str(first), "--fail-after-commit",
+                    f"--state-file={other}", "--stale-telemetry",
+                ],
+                stdin=stdin, capture_output=True, timeout=5.0, check=False,
+            )
+        except subprocess.TimeoutExpired:
+            pytest.fail("the target did not reject repeated --state-file options while standard input was open")
+
+    assert completed.returncode == 2, completed.stderr.decode("utf-8", errors="replace")
+    assert completed.stdout == b""
+    assert b"--state-file may only be specified once" in completed.stderr
+
+    # Prove that the hook detects an actual open of each state file.
+    for state_file in two_state_files:
+        control = subprocess.run(
+            [*argv, "--state-file", str(state_file)],
+            input=SAFE_COMMAND, capture_output=True, timeout=5.0, check=False,
+        )
+        assert control.returncode == 1, control.stderr.decode("utf-8", errors="replace")
+        assert b"AssertionError: attempted to open state file" in control.stderr
 
 
 def test_separate_processes_preserve_state_and_produce_a_continuous_passing_sequence(state_file, allure_report):
