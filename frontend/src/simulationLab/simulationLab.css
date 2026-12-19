@@ -1547,8 +1547,14 @@ input.lab-scrubber[type="range"]:focus {
   }
 }
 
-/* Give the charts the same width as the requirements in the tightest layouts. */
 @container (max-width: 5rem) {
+  /* Use the panel padding so enlarged words such as “assumptions” fit. */
+  .lab-parameters:has(> .lab-model-notes) {
+    margin-inline: -1.25rem;
+    padding-inline: 0.125rem;
+  }
+
+  /* Give the charts the same width as the requirements in the tightest layouts. */
   .lab-plots {
     margin-inline: -0.25rem;
   }

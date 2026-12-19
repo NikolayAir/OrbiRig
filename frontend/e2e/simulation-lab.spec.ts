@@ -735,7 +735,7 @@ test("keeps Simulation Lab time axes aligned and readable at enlarged text sizes
   expect(await captions.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
 });
 
-test("keeps requirement names and statuses readable with enlarged text", async ({ page }) => {
+test("keeps model notes, requirement names and statuses readable with enlarged text", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 770 });
   const lab = await openLab(page);
   await page.addStyleTag({
@@ -801,6 +801,8 @@ test("keeps requirement names and statuses readable with enlarged text", async (
   const intro = lab.locator(".lab-description");
   const actionLabels = lab.getByRole("group", { name: "Run evidence" }).locator("button > span, label > span");
   const resultLabels = lab.locator(".lab-run-identity dt, .lab-parameter-list dt, .lab-metrics dt, .lab-state-label");
+  const modelNotes = lab.locator(".lab-model-notes");
+  await expect(modelNotes).toBeVisible();
 
   for (const size of sizes) {
     await textSize.selectOption(size);
@@ -810,7 +812,7 @@ test("keeps requirement names and statuses readable with enlarged text", async (
     await expectRequirementStatus("PWR-003", "FAIL");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 
-    const readable = title.or(intro).or(run).or(actionLabels).or(resultLabels);
+    const readable = title.or(intro).or(run).or(actionLabels).or(resultLabels).or(modelNotes);
     expect(await readable.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
   }
 
