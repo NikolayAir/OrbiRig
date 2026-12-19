@@ -153,6 +153,24 @@ def test_valid_fail_evidence_is_presented_as_valid_evidence() -> None:
     }
 
 
+@pytest.mark.parametrize("ensure_ascii", [True, False], ids=["escaped-pair", "literal"])
+def test_non_bmp_timestamp_separator_preserves_fail_evidence(ensure_ascii):
+    document = _fail_document()
+    execution = document["execution"]
+    assert isinstance(execution, dict)
+    execution["executed_at"] = "2026-08-17🚀10:15:30Z"
+
+    response = CLIENT.post(
+        ENDPOINT,
+        content=json.dumps(document, ensure_ascii=ensure_ascii),
+        headers={"Content-Type": "text/plain; charset=utf-8"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["execution"]["executed_at"] == "2026-08-17T10:15:30Z"
+    assert response.json()["outcome"] == "FAIL"
+
+
 def test_submitted_text_reaches_verified_execution_deserialiser_unchanged(
     monkeypatch,
 ) -> None:
@@ -201,6 +219,8 @@ def test_malformed_or_structurally_invalid_evidence_is_rejected(
 
 
 @pytest.mark.parametrize("timestamp", [
+    "2026-08-17\ud80010:15:30Z",
+    "2026-08-17\udfff10:15:30Z",
     "2026-08-17T10:15:30.1234567Z",
     "2026-08-17T10:15:30+00:00:00.5",
     "2026-08-17T10:15:30-00:00:00.0000001",
@@ -219,6 +239,8 @@ def test_invalid_timestamp_is_invalid_evidence(timestamp):
     )
 
     assert response.status_code == 422
+    assert set(response.json()) == {"detail"}
+    assert "execution.executed_at" in response.json()["detail"]
     assert response.json()["detail"].startswith("verified execution evidence is invalid. ")
 
 

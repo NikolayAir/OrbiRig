@@ -218,6 +218,8 @@ def test_invalid_sequence_evidence_is_rejected() -> None:
 
 
 @pytest.mark.parametrize("timestamp", [
+    "2026-08-17\ud80010:15:30Z",
+    "2026-08-17\udfff10:15:30Z",
     "2026-08-17T10:15:30.1234567Z",
     "2026-08-17T10:15:30+00:00:00.5",
     "2026-08-17T10:15:30-00:00:00.0000001",
@@ -230,6 +232,8 @@ def test_invalid_member_timestamp_is_invalid_sequence_evidence(timestamp):
     response = _post_evidence(json.dumps(document))
 
     assert response.status_code == 422
+    assert set(response.json()) == {"detail"}
+    assert "records[1].execution.executed_at" in response.json()["detail"]
     assert response.json()["detail"].startswith("verified execution sequence evidence is invalid. ")
 
 

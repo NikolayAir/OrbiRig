@@ -466,6 +466,7 @@ def test_timestamp_values_do_not_change_persisted_order(
 
 
 @pytest.mark.parametrize(("timestamp", "expected"), [
+    ("2026-08-15🚀12:00:00Z", LATER),
     ("2026-W33-6T12:00:00,9999990-0000", LATER.replace(microsecond=999999)),
     ("2026-W33-120000.5Z", datetime(2026, 8, 10, 12, 0, 0, 500000, tzinfo=UTC)),
     ("2026-W33-230000,1234560Z", datetime(2026, 8, 10, 23, 0, 0, 123456, tzinfo=UTC)),
@@ -492,6 +493,8 @@ def test_lossless_timestamp_forms_preserve_member_values_and_supplied_order(
 
 @pytest.mark.parametrize("member_index", [0, 1])
 @pytest.mark.parametrize("timestamp", [
+    "2026-08-15\ud80012:00:00Z",
+    "2026-08-15\udfff12:00:00Z",
     "2026-08-15T12:00:00.1234567Z",
     "2026-08-15T12:00:00+00:00:00.5",
     "2026-08-15T12:00:00-00:00:00.0000001",

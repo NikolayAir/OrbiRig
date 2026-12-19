@@ -347,6 +347,7 @@ def test_unicode_execution_id_is_preserved(ensure_ascii):
 
 @pytest.mark.parametrize(("timestamp", "expected"), [
     ("2026-08-15 12:00:00+0000", EXECUTED_AT),
+    ("2026-08-15🚀12:00:00Z", EXECUTED_AT),
     ("20260815T120000-00:00", EXECUTED_AT),
     ("2026-W33-6T12:00:00+00:00:00", EXECUTED_AT),
     ("2026-08-15T12:00:00+00:00:00.0000000", EXECUTED_AT),
@@ -373,6 +374,9 @@ def test_lossless_timestamp_forms_preserve_the_recorded_time(timestamp, expected
     "timestamp",
     [
         "not-a-timestamp",
+        "2026-08-15🚀🚀12:00:00Z",
+        "2026-08-15\ud80012:00:00Z",
+        "2026-08-15\udfff12:00:00Z",
         "2026-08-15T12:00:00",
         "2026-08-15T14:00:00+02:00",
         "2026-08-15T12:00:00.1234567Z",

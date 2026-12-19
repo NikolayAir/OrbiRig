@@ -50,7 +50,8 @@ class ScenarioCommandMismatchError(ValueError):
 # suffix is recognised only before a separator other than an ASCII digit.
 _UTC_TIMESTAMP = re.compile(
     r"(?P<local>(?:[0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{8}|"
-    r"[0-9]{4}-W[0-9]{2}(?:-[1-7](?![0-9]))?|[0-9]{4}W[0-9]{2}[1-7]?)."
+    r"[0-9]{4}-W[0-9]{2}(?:-[1-7](?![0-9]))?|[0-9]{4}W[0-9]{2}[1-7]?)"
+    r"(?P<separator>.)"
     r"(?P<clock>(?:[01][0-9]|2[0-3])"
     r"(?::[0-5][0-9](?::[0-5][0-9])?|[0-5][0-9](?:[0-5][0-9])?)?)"
     r"(?:[.,](?P<fraction>[0-9]+))?)"
@@ -66,6 +67,13 @@ def parse_utc_timestamp(value: str) -> datetime:
     if match is None:
         raise InvalidExecutionMetadataError(
             "timestamp must be ISO 8601 with a zero UTC offset and hours 00–23",
+        )
+
+    # fromisoformat can accept a lone surrogate here. JSON decoding has
+    # already combined any valid pair into a single Unicode scalar value.
+    if 0xD800 <= ord(match["separator"]) <= 0xDFFF:
+        raise InvalidExecutionMetadataError(
+            "timestamp separator must not be an unpaired surrogate",
         )
 
     local = match["local"]

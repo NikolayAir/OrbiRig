@@ -1,6 +1,7 @@
 """Exercise the HTTP interface for eclipse simulation and run evidence."""
 
 import asyncio
+import json
 from datetime import UTC, datetime
 from functools import partial
 from threading import Event
@@ -345,6 +346,20 @@ def test_http_runs_the_bundled_target_and_reopens_its_evidence(
             allure_report.attach_json("Inconsistent evidence response", forged.content)
             assert forged.status_code == 422
             assert forged.json()["detail"]["code"] == "invalid_evidence"
+
+
+@pytest.mark.parametrize("separator", ["\ud800", "\udfff"])
+def test_http_rejects_an_unpaired_surrogate_in_the_run_timestamp(separator: str) -> None:
+    document = json.loads((EPS_V1 / "gap-60s.json").read_bytes())
+    document["executed_at"] = document["executed_at"].replace("T", separator)
+    with TestClient(app) as client:
+        response = client.post(
+            INSPECT_ENDPOINT, content=_json_bytes(document), headers={"Content-Type": "application/json"},
+        )
+
+    assert response.status_code == 422
+    assert set(response.json()) == {"detail"}
+    assert response.json()["detail"]["code"] == "invalid_evidence"
 
 
 @pytest.mark.parametrize("status,raw", [
