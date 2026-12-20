@@ -455,7 +455,7 @@ test.describe("panned comparison", () => {
         const difference = lab.locator(".lab-metric-baseline").first();
         await expect(difference).toHaveText("Baseline 29.7 Wh · difference unavailable");
         for (const reading of [lab.locator(".lab-held-note"), difference]) {
-          // The status block spans the page, but its text fits the visual viewport.
+          // Check the text itself, including every line of the stale reading notice.
           const visible = await reading.evaluate(el => {
             const view = window.visualViewport!;
             const range = document.createRange();

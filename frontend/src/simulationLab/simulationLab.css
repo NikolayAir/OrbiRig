@@ -458,6 +458,8 @@ input.lab-scrubber[type="range"]:focus {
 
 .lab-held-note {
   margin: 0 0 0.55rem;
+  max-inline-size: 64ch;
+  text-wrap: balance;
 }
 
 .lab-metrics {
