@@ -121,7 +121,7 @@
   border: 1px solid var(--line);
   border-radius: 0.5rem;
   color: var(--selected-ink);
-  padding: 0.55rem 0.75rem;
+  padding: 0.3rem 0.75rem;
 }
 
 .lab-error {
@@ -445,7 +445,7 @@ input.lab-scrubber[type="range"] {
   background: transparent;
   border: 0;
   display: block;
-  margin: 0.1rem 0 0.35rem;
+  margin: max(8px, 0.5rem) 0;
   min-block-size: var(--touch-target);
   padding: 0;
 }
@@ -457,8 +457,8 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-held-note {
-  margin: 0 0 0.55rem;
-  max-inline-size: 64ch;
+  font-size: 0.875rem;
+  margin: 0 0 0.45rem;
   text-wrap: balance;
 }
 

@@ -416,7 +416,7 @@ describe("Simulation Lab response handling", () => {
     run();
     await screen.findByRole("link", { name: "Verification FAIL" });
     expect(screen.getByRole("checkbox", { name: "Compare with baseline" })).toBeChecked();
-    expect(screen.getByText("Baseline 40.0 Wh, no difference", { exact: true })).toBeVisible();
+    expect(within(screen.getByText(/^Baseline 40\.0 Wh/)).getByText("no difference")).toBeVisible();
   });
 
   it("uses a newer passing no-fault simulation in place of a reopened baseline", async () => {
@@ -441,7 +441,7 @@ describe("Simulation Lab response handling", () => {
     run();
     await screen.findByRole("link", { name: "Verification FAIL" });
     expect(within(screen.getByText("Baseline 39.4 Wh")).getByText("Δ +0.6 Wh")).toBeVisible();
-    expect(screen.queryByText("Baseline 40.0 Wh, no difference", { exact: true })).toBeNull();
+    expect(screen.queryByText(/^Baseline 40\.0 Wh/)).toBeNull();
   });
 
   it("reopens saved evidence from another profile without asking for a new run", async () => {

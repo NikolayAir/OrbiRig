@@ -97,8 +97,9 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
         </p>
       ) : (
         <p className="lab-held-note">
-          <strong>Stale reading.</strong> Measured at <strong>{timeLabel(sample.sampled_at_s)}</strong> and
-          reported at {timeLabel(sample.t_s)}. Age {formatS(age)},{" "}
+          <strong>Stale reading</strong> from <strong>{timeLabel(sample.sampled_at_s)}</strong>
+          {base && isFresh(base) ? ". Report and baseline at " : ", reported at "}
+          {timeLabel(sample.t_s)}. Age {formatS(age)},{" "}
           {age > limitS ? "above" : "within"} the {formatS(limitS)} limit.
         </p>
       )}
@@ -129,7 +130,7 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
                 Baseline {metric.baseline}
                 {metric.difference && (comparable && metric.difference.value
                   ? <> <span className="lab-metric-delta">{`Δ\u00a0${metric.difference.text}`}</span></>
-                  : comparable ? ", no difference" : ", difference unavailable")}
+                  : <>, <span>{comparable ? "no difference" : "difference unavailable"}</span></>)}
               </dd>
             )}
           </div>

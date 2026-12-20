@@ -159,6 +159,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   expect(response.status()).toBe(200);
   await lab.getByRole("button", { name: /PWR-001.*UNAVAILABLE/ }).click();
   await expect(timings).toHaveValue("2460");
+  await expect(lab.locator(".lab-held-note")).toContainText("Report and baseline at 41:00");
   await expect(lab.getByRole("group", { name: "PWR-001 evidence" })).toContainText(
     "Under the recorded rules, these readings neither confirm nor rule out a violation.",
   );
@@ -173,6 +174,18 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   // The next fresh reading is at 44:00, but the power interval still ends at 41:00.
   await timings.press("ArrowLeft");
   await expect(lab.getByText("Measured and reported at 40:00. Net power applies until 41:00.")).toBeVisible();
+  await timings.press("ArrowRight");
+  await expect(timings).toBeFocused();
+  const clearance = await timings.evaluate(slider => {
+    const style = getComputedStyle(slider);
+    const edge = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+    const bounds = slider.getBoundingClientRect();
+    return Math.min(
+      bounds.top - slider.previousElementSibling!.getBoundingClientRect().bottom,
+      slider.nextElementSibling!.getBoundingClientRect().top - bounds.bottom,
+    ) - edge;
+  });
+  expect(clearance).toBeGreaterThan(0);
   await lab.getByText(/^Telemetry samples/).click();
   await expect(lab.getByText("Telemetry samples (61 records, 3 stale)")).toBeVisible();
   await lab.getByRole("button", { name: "Show 43:00 in the plots" }).click();
@@ -838,7 +851,7 @@ test("shows measurement and delivery times for a first delayed reading and a sta
   // At 59:00 the stuck payload leaves 94,800 J + 540 s × 38 W = 115,320 J.
   const final = lab.getByLabel("Stale telemetry measured at 59:00, delivered at 60:00", { exact: true });
   await expect(lab.locator(".lab-held-note")).toHaveText(
-    "Stale reading. Measured at 59:00 and reported at 60:00. Age 60 s, within the 60 s limit.",
+    "Stale reading from 59:00. Report and baseline at 60:00. Age 60 s, within the 60 s limit.",
   );
   await expect(final.getByText("Stale", { exact: true })).toHaveCount(5);
   await expect(final).toContainText("115,320 J");
