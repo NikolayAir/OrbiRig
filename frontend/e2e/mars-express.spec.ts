@@ -1611,15 +1611,22 @@ test("keeps the recorded case through invalid files and a transport error", asyn
   let inspections = 0;
   page.on("request", request => { if (request.url().endsWith(INSPECT)) inspections += 1; });
   const finishRead = await holdNextFileRead(page);
+  const open = panel.getByRole("button", { name: "Open JSON", exact: true });
+  // Return to the file controls after revealing the day timeline.
+  await open.scrollIntoViewIfNeeded();
+  await expect(open).toBeInViewport({ ratio: 1 });
   const chooser = page.waitForEvent("filechooser");
-  await panel.getByRole("button", { name: "Open JSON", exact: true }).press("Enter");
+  await open.press("Enter");
   await (await chooser).setFiles({
     name: "saved.json", mimeType: "application/json", buffer: Buffer.from([0xc3, 0x28]),
   });
-  await expect(panel.getByRole("button", { name: "Opening file…", exact: true })).toBeFocused();
+  const reading = panel.getByRole("button", { name: "Opening file…", exact: true });
+  await expect(reading).toBeFocused();
+  await expect(reading).toBeInViewport({ ratio: 1 });
   await expect(alert).toHaveCount(0);
   const download = panel.getByRole("button", { name: "Download JSON" });
   await download.focus();
+  await expect(download).toBeFocused();
   await expect(download).toBeInViewport({ ratio: 1 });
   const scrollY = await page.evaluate(() => window.scrollY);
 
