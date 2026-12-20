@@ -242,7 +242,10 @@ for (const viewport of [
       expect(tabBounds[0].x + tabBounds[0].width).toBeLessThanOrEqual(tabBounds[1].x);
       await expect(help.getByRole("heading", { name: otherGuide })).toHaveCount(0);
       expect(await activePanel.evaluate((element) => element.scrollTop)).toBe(0);
-      const firstParagraph = help.locator('[role="tabpanel"] > p:first-child:visible');
+      // Browser introductions sit in nested panels. The CLI has one panel.
+      const firstParagraph = activePanel
+        .locator(':scope > p:first-child, :scope > [role="tabpanel"] > p:first-child')
+        .filter({ visible: true });
       await expect(firstParagraph).toBeInViewport();
       // Adding the scroll offset back to a fractional viewport position can round differently.
       expect(await chooser.evaluate((element) => element.getBoundingClientRect().top + window.scrollY)).toBeCloseTo(chooserTop, 2);
