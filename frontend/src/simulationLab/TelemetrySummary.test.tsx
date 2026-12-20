@@ -173,11 +173,16 @@ describe("Scenario parameters", () => {
     const notes = screen.getByText("Model assumptions and limitations", { selector: "h4" }).parentElement;
     expect(notes).toHaveTextContent("switches instantly from 48 W to 0 W and back at the fixed eclipse times");
     expect(notes).toHaveTextContent("omits partial shadow and orbital geometry");
-    expect(notes).toHaveTextContent("Power is constant within each interval. Modes change only at sample times");
-    expect(notes).toHaveTextContent("Battery energy in watt\u2011hours (Wh) and joules (J) reflects earlier intervals");
+    expect(notes).toHaveTextContent(
+      "Power is constant within each interval. Operating mode and payload power change only at sample times.",
+    );
+    expect(notes).toHaveTextContent(
+      "Battery energy in watt\u2011hours (Wh) and joules (J) reflects the initial stored energy "
+      + "and the energy balance over preceding intervals.",
+    );
     expect(notes).toHaveTextContent("Net power at measurement time determines the change over the next 30 s");
+    expect(notes).toHaveTextContent("No interval follows the final simulation time");
     expect(notes).toHaveTextContent("A stale record reports an earlier measurement");
-    expect(notes).toHaveTextContent("No interval follows the final record");
   });
 
   it("explains how the power balance affects stored energy at the battery limits", () => {
@@ -186,8 +191,11 @@ describe("Scenario parameters", () => {
 
     expect(notes).toHaveTextContent("Net power in watts (W) is solar generation minus total load");
     expect(notes).toHaveTextContent("A surplus (positive net power) adds energy up to battery capacity");
-    expect(notes).toHaveTextContent("A deficit (negative net power) reduces stored energy to a minimum of zero");
-    expect(notes).toHaveTextContent("When generation matches the load, net power is zero and stored energy is unchanged");
+    expect(notes).toHaveTextContent("A deficit (negative net power) reduces energy to a minimum of zero");
+    expect(notes).toHaveTextContent(
+      "Stored energy stays unchanged at full capacity during a surplus, at zero during a deficit, "
+      + "or when generation matches the load (zero net power).",
+    );
     expect(notes).toHaveTextContent("The battery is ideal and lossless");
     expect(notes).toHaveTextContent("At zero stored energy, the model still applies the selected loads");
     expect(notes).toHaveTextContent("without simulating the effects of insufficient power");

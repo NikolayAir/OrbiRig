@@ -70,17 +70,19 @@ export function ScenarioParameters({ configuration }: { configuration: ScenarioC
         <p className="lab-muted">
           <strong>Solar generation</strong> switches instantly from {formatW(sunlightW)} to {formatW(0)} and back
           at the fixed eclipse times. The model omits partial shadow and orbital geometry.
-          Power is constant within each interval. Modes change only at sample times.
+          Power is constant within each interval. Operating mode and payload power change only at sample times.
         </p>
         <p className="lab-muted">
           <strong>Net power</strong> in watts (W) is solar generation minus total load. A surplus (positive net power)
-          adds energy up to battery capacity. A deficit (negative net power) reduces stored energy to a minimum
-          of zero. When generation matches the load, net power is zero and stored energy is unchanged.
+          adds energy up to battery capacity. A deficit (negative net power) reduces energy to a minimum of zero.
+          Stored energy stays unchanged at full capacity during a surplus, at zero during a deficit,
+          or when generation matches the load (zero net power).
         </p>
         <p className="lab-muted">
-          <strong>Battery energy</strong> in watt‑hours (Wh) and joules (J) reflects earlier intervals.
+          <strong>Battery energy</strong> in watt‑hours (Wh) and joules (J) reflects the initial stored energy
+          and the energy balance over preceding intervals.
           Net power at measurement time determines the change over the next {formatS(periodS)}.
-          A stale record reports an earlier measurement. No interval follows the final record.
+          No interval follows the final simulation time. A stale record reports an earlier measurement.
         </p>
         <p className="lab-muted">
           <strong>Model limits.</strong> The battery is ideal and lossless. At zero stored energy, the model still
