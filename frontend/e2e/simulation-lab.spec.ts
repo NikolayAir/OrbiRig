@@ -1500,7 +1500,7 @@ test("keeps Lab controls usable with enlarged text and exposes help by keyboard"
   await expect(labTab).toBeFocused();
   const guidance = page.getByRole("tabpanel", { name: "Simulation Lab" });
   const steps = guidance.locator("ol");
-  await expect(steps).toContainText("Run simulation to establish a baseline");
+  await expect(steps).toContainText("Run simulation. A passing run is your baseline");
   await expect(steps).toContainText("Follow the verdict link");
   await expect(steps).toContainText("Compare with baseline");
   await expect(steps).toContainText("Open evidence");

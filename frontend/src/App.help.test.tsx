@@ -44,8 +44,9 @@ describe("App help", () => {
     const panel = screen.getByRole("tabpanel", { name: "Simulation Lab" });
     const steps = panel.querySelector("ol")!;
     expect(steps).toBeVisible();
-    expect(steps).toHaveTextContent(/No fault.*Run simulation.*Payload stuck on.*requirement.*supporting readings/);
-    expect(steps).toHaveTextContent(/Compare with baseline.*Export evidence.*Open evidence/);
+    expect(steps).toHaveTextContent(/No fault.*Run simulation.*Payload stuck on.*requirement.*expected values.*recorded readings/);
+    expect(panel).toHaveTextContent(/simplified spacecraft model.*simulated telemetry against requirements.*Compare a normal run with a fault run/);
+    expect(steps).toHaveTextContent(/Simulation time.*Play replay.*Compare with baseline.*Export evidence.*Open evidence/);
     expect(panel.querySelector("details[open]")).toBeNull();
 
     fireEvent.click(within(panel).getByText("Faults and verification results"));
@@ -71,10 +72,11 @@ describe("App help", () => {
     fireEvent.click(workflow);
     fireEvent.click(screen.getByRole("button", { name: "Browser guide" }));
     const help = within(screen.getByRole("dialog", { name: "How it works" }));
-    expect(help.queryByText(/^An observation records the command/)).not.toBeInTheDocument();
+    expect(help.getByText(/^An observation records the command/)).not.toBeVisible();
     const panel = help.getByRole("tabpanel", { name: "Telemetry investigation" });
     const steps = panel.querySelector("ol")!;
     expect(steps).toBeVisible();
+    expect(panel).toHaveTextContent(/Mars Express.*four eclipses.*15 April 2009 UTC.*three thermal power lines.*Compare currents around eclipses/);
     expect(steps).toHaveTextContent(/Open recorded case.*Thermal current channel.*Comparison.*Day timeline.*eclipse/);
     expect(steps).toHaveTextContent(/Source records.*Download JSON.*Open JSON/);
     expect(within(panel).getByText("How to read this")).toBeVisible();
@@ -91,7 +93,7 @@ describe("App help", () => {
     expect(link).toHaveAttribute("target", "_blank");
 
     fireEvent.click(help.getByRole("tab", { name: "Simulation Lab" }));
-    expect(help.queryByText(/^An observation records the command/)).not.toBeInTheDocument();
+    expect(help.getByText(/^An observation records the command/)).not.toBeVisible();
     expect(panel.querySelector("details[open]")).toBeNull();
     fireEvent.click(help.getByRole("button", { name: "Close" }));
     expect(workflow).toHaveAttribute("aria-pressed", "true");
@@ -339,26 +341,27 @@ describe("App help", () => {
     expect(
       within(verificationSteps).getAllByRole("listitem").map((step) => step.textContent?.replace(/\s+/g, " ").trim()),
     ).toEqual([
-      "For your own observation, select a Scenario, such as NOMINAL to SAFE.",
+      "Select the Scenario that defines the expected behaviour, such as NOMINAL to SAFE.",
       "Enter an Execution ID and the time the command ran in Execution time (UTC).",
       "Choose Open JSON file (the folder icon) or paste the observation into Observation evidence JSON.",
-      "Choose Verify observation to see the individual checks and overall PASS or FAIL result.",
-      "Choose Download result JSON to save the result. In Inspect evidence, " +
-      "select Verified execution and reopen the file with Open JSON file. " +
-      "Then choose Inspect evidence to see the same checks and outcome.",
+      "Choose Verify observation to review the individual checks and the overall PASS or FAIL outcome.",
+      "Choose Download result JSON to save the observation, scenario and verification results together.",
     ]);
+    expect(guidance.getByText(/^To try a built-in example/)).toHaveTextContent(
+      "To try a built-in example, open Load example, choose Standard example or Failing example, then choose Verify observation.",
+    );
+    const reopen = guidance.getByText(/^To reopen the result/);
+    expect(reopen).not.toBeVisible();
+    fireEvent.click(guidance.getByText("Understanding results and further reading"));
+    expect(reopen).toBeVisible();
+    expect(reopen).toHaveTextContent(/Inspect evidence.*Verified execution.*Open JSON file.*Inspect evidence.*checks and outcome/);
 
     const browserPanel = within(guidance.getByRole("tabpanel", { name: "In the browser" }));
-    expect(browserPanel.getByText(/^An observation records the command/)).toHaveTextContent(
-      "It also includes telemetry, a separate report of the mode.",
+    expect(verificationSteps.parentElement?.firstElementChild).toHaveTextContent(
+      /An observation records the command.*accepted.*mode before and after execution.*separate telemetry reading.*selected scenario/,
     );
-    expect(guidance.getByRole("tabpanel", { name: "In the browser" }).querySelector("p"))
-      .toBe(browserPanel.getByText(/^An observation records the command/));
+    expect(browserPanel.getByText(/^OrbiRig compares the mode/)).toHaveTextContent("mode reported by telemetry with the recorded final mode");
     expect(browserPanel.queryByText(/^The command line verifies an observation/)).not.toBeInTheDocument();
-    expect(browserPanel.getByText(/^For verification, choose the scenario/)).toHaveTextContent(
-      /For inspection, provide the saved JSON document \(evidence\) you want to check\.$/,
-    );
-    expect(guidance.getByText(/^Open\b/, { selector: "p" })).toHaveTextContent("Standard example or Failing example. Then choose Verify observation.");
     expect(guidance.getByText(/means the recorded behaviour matches/)).toHaveTextContent(
       "PASS means the recorded behaviour matches the selected scenario. This can include a rejected command if rejection was expected.",
     );
@@ -369,24 +372,32 @@ describe("App help", () => {
       "After a completed result, change an input to run Verify observation again. This clears the previous result.",
     );
     fireEvent.click(guidance.getByRole("tab", { name: "Inspect evidence" }));
+    expect(guidance.getByRole("tabpanel", { name: "Inspect evidence" }).firstElementChild).toHaveTextContent(
+      /Evidence is a JSON document.*independently recalculates any saved checks and outcomes/,
+    );
     const [inspectionSteps] = within(guidance.getByRole("tabpanel", { name: "Inspect evidence" })).getAllByRole("list");
     expect(
       within(inspectionSteps).getAllByRole("listitem").map((step) => step.textContent?.replace(/\s+/g, " ").trim()),
     ).toEqual([
       "Select the Evidence type that matches your document.",
-      "Choose Open JSON file (the folder icon) or paste the document into Evidence JSON. To try a sample, use Load example.",
-      "Choose Inspect evidence to see the recorded values and any saved verification results.",
-      "Choose Download evidence JSON to save the submitted JSON after a successful inspection.",
+      "Choose Open JSON file (the folder icon) or paste the document into Evidence JSON. To try a built-in example, use Load example.",
+      "Choose Inspect evidence to review the recorded values and any verification results.",
+      "After a successful inspection, choose Download evidence JSON to save the exact JSON you submitted.",
     ]);
+    const validity = guidance.getByText(/^Valid evidence can contain/);
+    expect(validity).toBeVisible();
+    expect(validity).toHaveTextContent(
+      "Valid evidence can contain a FAIL outcome. Saved checks and outcomes must match the recalculated results.",
+    );
     const observationInspection = guidance.getByText(/Inspecting an observation validates/);
     expect(observationInspection).toHaveTextContent(
       "Inspecting an observation validates its JSON by checking the format, fields and values. To compare the reported result with a scenario, use Verify observation.",
     );
     expect(observationInspection.querySelector("strong")).toHaveTextContent("Verify observation");
     expect(guidance.getByText(/^For verified evidence/)).toHaveTextContent(
-      "A saved FAIL is valid when the stored results agree with those checks. In a sequence, each continuity check compares the ending mode of one record with the starting mode of the next.",
+      "In a sequence, each continuity check compares the ending mode of one record with the starting mode of the next.",
     );
-    expect(within(guidance.getByRole("tabpanel", { name: "Inspect evidence" })).getByText(/After a successful inspection/)).toHaveTextContent(
+    expect(within(guidance.getByRole("tabpanel", { name: "Inspect evidence" })).getByText(/^After a successful inspection, change/)).toHaveTextContent(
       "After a successful inspection, change the JSON or evidence type to run Inspect evidence again. This clears the previous result.",
     );
   });
@@ -804,7 +815,7 @@ describe("App help", () => {
     expect(instructions).toBeVisible();
     const steps = instructions.querySelector(":scope > ol");
     expect(steps).toBeVisible();
-    expect(steps).toHaveTextContent(`Choose ${title} to see`);
+    expect(steps).toHaveTextContent(`Choose ${title} to review`);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

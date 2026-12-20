@@ -62,24 +62,32 @@ function ExpandableHelpSection({
 export function VerificationHelpContent(props: HelpContentProps) {
   return (
     <>
-      <p>Open <strong>Load example</strong> and choose <strong>Standard example</strong> or <strong>Failing example</strong>. Then choose <strong>Verify observation</strong>.</p>
+      <p>
+        An observation records the command, whether it was accepted, the operating mode before and after
+        execution, and a separate telemetry reading. OrbiRig checks the observation against the expected
+        behaviour defined by the selected scenario.
+      </p>
+      <p>
+        To try a built-in example, open <strong>Load example</strong>, choose <strong>Standard example</strong> or{" "}
+        <strong>Failing example</strong>, then choose <strong>Verify observation</strong>.
+      </p>
+      <p className="workflow-help-task">Verify your own observation</p>
       <ol>
         <li>
-          For your own observation, select a <strong>Scenario</strong>, such as <strong>NOMINAL to SAFE</strong>.
+          Select the <strong>Scenario</strong> that defines the expected behaviour, such as <strong>NOMINAL to SAFE</strong>.
         </li>
         <li>
           Enter an <strong>Execution ID</strong> and the time the command ran in <strong>Execution time (UTC)</strong>.
         </li>
-        <li>Choose <strong>Open JSON file</strong> (the folder icon) or paste the observation into <strong>Observation evidence JSON</strong>.</li>
         <li>
-          Choose <strong>Verify observation</strong> to see the individual checks
-          and overall <strong>PASS</strong> or <strong>FAIL</strong> result.
+          Choose <strong>Open JSON file</strong> (the folder icon) or paste the observation into <strong>Observation evidence JSON</strong>.
         </li>
         <li>
-          Choose <strong>Download result JSON</strong> to save the result.
-          In <strong>Inspect evidence</strong>, select <strong>Verified execution</strong> and
-          reopen the file with <strong>Open JSON file</strong>.
-          Then choose <strong>Inspect evidence</strong> to see the same checks and outcome.
+          Choose <strong>Verify observation</strong> to review the individual checks
+          and the overall <strong>PASS</strong> or <strong>FAIL</strong> outcome.
+        </li>
+        <li>
+          Choose <strong>Download result JSON</strong> to save the observation, scenario and verification results together.
         </li>
       </ol>
       <ExpandableHelpSection
@@ -119,6 +127,10 @@ export function VerificationHelpContent(props: HelpContentProps) {
         {...props}
       >
         <p>
+          OrbiRig compares the mode reported by telemetry with the recorded final mode, even if that
+          final mode fails its own check.
+        </p>
+        <p>
           <strong>PASS</strong> means the recorded behaviour matches the selected
           scenario. This can include a rejected command if rejection was expected.
         </p>
@@ -129,6 +141,11 @@ export function VerificationHelpContent(props: HelpContentProps) {
         <p>
           After a completed result, change an input to run <strong>Verify observation</strong> again.
           This clears the previous result.
+        </p>
+        <p>
+          To reopen the result, go to <strong>Inspect evidence</strong>, select <strong>Verified execution</strong>
+          {" "}and choose <strong>Open JSON file</strong>. Select the saved file, then choose{" "}
+          <strong>Inspect evidence</strong> to see the checks and outcome.
         </p>
         <ul className="workflow-help-links">
           <li><DocLink href={LINKS.scenarios}>Supported scenarios and checks</DocLink></li>
@@ -142,22 +159,29 @@ export function VerificationHelpContent(props: HelpContentProps) {
 export function InspectionHelpContent(props: HelpContentProps) {
   return (
     <>
+      <p>
+        Evidence is a JSON document containing observations and any saved results. OrbiRig validates
+        the document and independently recalculates any saved checks and outcomes.
+      </p>
+      <p className="workflow-help-task">Inspect a sample or your own evidence</p>
       <ol>
         <li>
           Select the <strong>Evidence type</strong> that matches your document.
         </li>
         <li>
           Choose <strong>Open JSON file</strong> (the folder icon) or paste the document into <strong>Evidence JSON</strong>.
-          To try a sample, use <strong>Load example</strong>.
+          To try a built-in example, use <strong>Load example</strong>.
         </li>
         <li>
-          Choose <strong>Inspect evidence</strong> to see the recorded values
-          and any saved verification results.
+          Choose <strong>Inspect evidence</strong> to review the recorded values and any verification results.
         </li>
         <li>
-          Choose <strong>Download evidence JSON</strong> to save the submitted JSON after a successful inspection.
+          After a successful inspection, choose <strong>Download evidence JSON</strong> to save the exact JSON you submitted.
         </li>
       </ol>
+      <p>
+        Valid evidence can contain a <strong>FAIL</strong> outcome. Saved checks and outcomes must match the recalculated results.
+      </p>
       <ExpandableHelpSection
         id="inspection-results"
         className="workflow-help-reference"
@@ -169,9 +193,8 @@ export function InspectionHelpContent(props: HelpContentProps) {
           To compare the reported result with a scenario, use <strong>Verify observation</strong>.
         </p>
         <p>
-          For verified evidence, OrbiRig also recalculates the checks from the saved
-          scenario and observation. A saved <strong>FAIL</strong> is valid when the stored
-          results agree with those checks. In a sequence, each continuity check compares
+          For verified evidence, OrbiRig uses the scenario and observation saved for each execution.
+          In a sequence, each continuity check compares
           the ending mode of one record with the starting mode of the next.
         </p>
         <p>
@@ -191,12 +214,23 @@ export function InspectionHelpContent(props: HelpContentProps) {
 export function SimulationHelpContent(props: HelpContentProps) {
   return (
     <>
+      <p>
+        A simplified spacecraft model tracks solar power, battery energy and operating mode during an eclipse.
+        OrbiRig checks simulated telemetry against requirements.
+      </p>
+      <p className="workflow-help-task">Compare a normal run with a fault run</p>
       <ol>
-        <li>Set <strong>Fault profile</strong> to <strong>No fault</strong> and choose <strong>Run simulation</strong> to establish a baseline.</li>
+        <li>
+          Select <strong>No fault</strong> under <strong>Fault profile</strong> and choose <strong>Run simulation</strong>.
+          A passing run is your baseline.
+        </li>
         <li>Choose <strong>Payload stuck on</strong> or <strong>Stale telemetry</strong> and run again.</li>
-        <li>Follow the verdict link and select a requirement to inspect its supporting readings.</li>
-        <li>Use <strong>Compare with baseline</strong> at the selected <strong>Simulation time</strong>.</li>
-        <li>Save the run with <strong>Export evidence</strong>. Reopen it with <strong>Open evidence</strong>.</li>
+        <li>Follow the verdict link. Select a requirement to compare expected values with recorded readings.</li>
+        <li>
+          Move the <strong>Simulation time</strong> slider or use <strong>Play replay</strong>.
+          Use <strong>Compare with baseline</strong> at the selected time.
+        </li>
+        <li>Save with <strong>Export evidence</strong>. Recheck and replay with <strong>Open evidence</strong>.</li>
       </ol>
       <ExpandableHelpSection
         id="simulation-results"
@@ -227,7 +261,6 @@ export function SimulationHelpContent(props: HelpContentProps) {
         {...props}
       >
         <p>
-          Move the <strong>Simulation time</strong> slider or choose <strong>Play replay</strong>.
           In <strong>Telemetry samples</strong>, <strong>Measured</strong> shows when the reading was taken
           and <strong>Delivered</strong> shows when it was reported. A stale record carries an earlier measurement.
           Choose a time in the <strong>Delivered</strong> column to move replay there.
@@ -267,16 +300,26 @@ export function SimulationHelpContent(props: HelpContentProps) {
 export function TelemetryHelpContent(props: HelpContentProps) {
   return (
     <>
+      <p>
+        Explore archived data from ESA’s Mars Express orbiter around four eclipses on 15 April 2009 UTC.
+        The case includes currents in three thermal power lines, solar angles and recorded operations.
+      </p>
+      <p className="workflow-help-task">Compare currents around eclipses</p>
       <ol>
-        <li>Choose <strong>Open recorded case</strong> to explore Mars Express observations.</li>
-        <li>Select a <strong>Thermal current channel</strong>. Use <strong>Comparison</strong> to compare mean currents across eclipses.</li>
+        <li>Choose <strong>Open recorded case</strong>.</li>
+        <li>
+          Select a <strong>Thermal current channel</strong>. <strong>Comparison</strong> shows mean current
+          before entry, in full shadow and after exit.
+        </li>
         <li>Choose <strong>Day timeline</strong> or a numbered eclipse to view the plots.</li>
-        <li>Select a reading on a plot and inspect its UTC timestamp in <strong>Source records</strong>.</li>
-        <li>Save the investigation with <strong>Download JSON</strong>. Recheck it with <strong>Open JSON</strong>.</li>
+        <li>Pick a time on a plot to see readings and UTC times in <strong>Source records</strong>.</li>
+        <li>
+          Save data and results with <strong>Download JSON</strong>. Recheck with <strong>Open JSON</strong>.
+        </li>
       </ol>
       <p>
         In the investigation, choose <strong>How to read this</strong> beside the view heading for help
-        interpreting the records.
+        interpreting eclipse phases, measurements, recorded operations and data checks.
       </p>
       <ExpandableHelpSection
         id="telemetry-eclipses"
@@ -285,7 +328,6 @@ export function TelemetryHelpContent(props: HelpContentProps) {
         {...props}
       >
         <p>
-          The recorded case covers three thermal power lines and four eclipses on 15 April 2009 UTC.
           In penumbra, Mars partly blocks sunlight.{" "}
           <strong>Before entry</strong> and <strong>After exit</strong> refer to the penumbra boundaries.
           The interval between them includes any time in <strong>Full shadow</strong> (umbra).

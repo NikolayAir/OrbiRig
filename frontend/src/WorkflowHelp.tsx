@@ -392,9 +392,10 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
         data-scroll-whole={scrollWholeDialog}
         aria-labelledby="workflow-help-title"
         onFocus={(event) => {
+          // Native focus scrolling can leave controls partly outside the whole-dialog scroller.
           if (
             scrollWholeDialog && dialogRef.current !== null &&
-            event.target instanceof HTMLElement && event.target.matches("a, summary") &&
+            event.target instanceof HTMLElement && event.target.matches('a, summary, [role="tab"]') &&
             event.target.closest(".workflow-help-content") !== null
           ) {
             scrollFocusedControlIntoView(dialogRef.current, event.target);
@@ -505,19 +506,6 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
         >
           {section === "browser" && (
             <>
-              {(browserWorkflow === "verification" || browserWorkflow === "inspection") && (
-                <>
-                  <p>
-                    An observation records the command, whether it was accepted, and the operating
-                    mode before and after it ran. It also includes telemetry, a separate report of the mode.
-                  </p>
-                  <p>
-                    For verification, choose the scenario that describes what you expect. For inspection,
-                    provide the saved JSON document (evidence) you want to check.
-                  </p>
-                </>
-              )}
-
               <div
                 ref={browserWorkflowsRef}
                 className="workflow-help-workflows"
