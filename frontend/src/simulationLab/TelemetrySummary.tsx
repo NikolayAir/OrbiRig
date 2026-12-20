@@ -100,16 +100,23 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
           {age > limitS ? "above" : "within"} the {formatS(limitS)} limit.
         </p>
       )}
-      <dl className="lab-metrics" data-state={fresh ? "fresh" : "stale"}
+      <dl className="lab-metrics" tabIndex={-1} data-state={fresh ? "fresh" : "stale"}
         aria-label={fresh
           ? `Telemetry measured at ${timeLabel(sample.t_s)}`
           : `Stale telemetry measured at ${timeLabel(sample.sampled_at_s)}, delivered at ${timeLabel(sample.t_s)}`}>
-        {metrics.map(metric => (
+        {metrics.map((metric, index) => (
           <div key={metric.label}>
             <dt>
               <OutlineIcon name={metric.icon} className="lab-metric-icon" />
               {metric.label}
             </dt>
+            {index === 0 && base && (
+              <dd className="lab-comparison-time">
+                {fresh ? <>Simulation time {timeLabel(sample.t_s)}</> : (
+                  <>Measured {timeLabel(sample.sampled_at_s)}<br />Reported {timeLabel(sample.t_s)}</>
+                )}
+              </dd>
+            )}
             <dd className="lab-metric-value">
               {metric.value}
               {!fresh && <span className="lab-metric-flag">Stale</span>}

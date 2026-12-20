@@ -465,6 +465,12 @@ input.lab-scrubber[type="range"]:focus {
   gap: 0.55rem;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   margin: 0;
+  scroll-margin-block-start: 0.5rem;
+}
+
+.lab-metrics:focus {
+  outline: 2px solid var(--focus-edge);
+  outline-offset: 3px;
 }
 
 .lab-metrics > div {
@@ -507,6 +513,10 @@ input.lab-scrubber[type="range"]:focus {
   font-size: 1.2rem;
   font-weight: 750;
   gap: 0.1rem 0.45rem;
+}
+
+.lab-comparison-time {
+  display: none;
 }
 
 .lab-metrics .lab-metric-baseline {
@@ -1429,6 +1439,15 @@ input.lab-scrubber[type="range"]:focus {
 
 /* Give readings the full row and reduce padding when space is tight. */
 @container (max-width: 16rem) {
+  /* At high text zoom the timing note can sit above the visible readings. */
+  .lab-comparison-time {
+    display: block;
+  }
+
+  .lab-metrics > div:has(.lab-comparison-time) {
+    line-height: 1.25;
+  }
+
   /* Wide value labels can leave less than a word's width below the time axis. */
   .lab-x-label {
     grid-column: 1 / -1;
@@ -1472,12 +1491,12 @@ input.lab-scrubber[type="range"]:focus {
   .lab-description,
   .lab-evidence-actions,
   .lab-parameters,
-  .lab-telemetry-section,
   .lab-evidence-layout {
     margin-inline: clamp(-1rem, (100cqi - 9rem) / 2, 0px);
   }
 
   .lab-run-controls,
+  .lab-telemetry-section,
   .lab-result-header {
     margin-inline: clamp(-1.25rem, (100cqi - 9rem) / 2, 0px);
   }

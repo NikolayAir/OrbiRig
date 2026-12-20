@@ -7,6 +7,7 @@ import { preventRepeatedRequestAction } from "../formHelpers";
 import { OutlineIcon, StatusIcon } from "../OutlineIcon";
 import { useAbandonResultFocus } from "../useAbandonResultFocus";
 import { useCancellableRequest } from "../useCancellableRequest";
+import { useResultReveal } from "../useResultReveal";
 import { inspectEpsRun, runEpsSimulation } from "./api";
 import {
   EPS_REQUIREMENTS_VERSION, FAULT_PROFILES, type CompletedRun, type FaultProfile, type SimulationResponse,
@@ -79,6 +80,29 @@ export function SimulationLab({ active }: { active: boolean }) {
   const evidenceActions = useRef<HTMLDivElement>(null);
   const visibleAction = useRef<HTMLElement | null>(null);
   const resultArea = useRef<HTMLDivElement>(null);
+  const comparison = useResultReveal(() => ({
+    control: evidenceActions.current?.querySelector<HTMLElement>(".lab-compare-toggle"),
+    result: resultArea.current?.querySelector(".lab-metric-baseline"),
+  }), "Go to readings", () => {
+    const section = resultArea.current?.querySelector<HTMLElement>(".lab-telemetry-section");
+    const readings = section?.querySelector<HTMLElement>(".lab-metrics");
+    const value = readings?.querySelector(".lab-metric-baseline");
+    if (!section || !readings || !value) return;
+    // Keep measurement and delivery times with the difference when they fit.
+    const viewport = window.visualViewport;
+    const height = viewport?.height ?? document.documentElement.clientHeight;
+    const { bottom, left } = value.getBoundingClientRect();
+    const timing = section.querySelector<HTMLElement>(".lab-sample-status, .lab-held-note");
+    const target = [section, timing].find(node => node && Math.ceil(bottom - node.getBoundingClientRect().top) < height)
+      ?? readings;
+    if (viewport && left < viewport.offsetLeft) {
+      // Only the explicit jump may pan back to the start of the comparison.
+      readings.focus({ preventScroll: true });
+      target.scrollIntoView({ inline: "start", block: "start", behavior: "instant" });
+      return;
+    }
+    focusAndScrollToResult(target, readings, { smooth: false });
+  });
   const previousResultHadFocus = useRef(false);
   const errorAlert = useRef<HTMLParagraphElement>(null);
   // A run or file check that should bring its result into view when it finishes.
@@ -316,7 +340,10 @@ export function SimulationLab({ active }: { active: boolean }) {
             {comparable && (
               <label className="lab-compare-toggle">
                 <input ref={trackComparison} type="checkbox" checked={showBaseline}
-                  onChange={event => setShowBaseline(event.currentTarget.checked)} />
+                  onChange={event => {
+                    if (event.currentTarget.checked) comparison.requestReveal();
+                    setShowBaseline(event.currentTarget.checked);
+                  }} />
                 <span>Compare with baseline</span>
               </label>
             )}
@@ -333,6 +360,7 @@ export function SimulationLab({ active }: { active: boolean }) {
       )}
       {displayed && run && (
         <div key={run.view} ref={trackResultArea} className="lab-result-area">
+          {active && comparable && showBaseline && comparison.shortcut}
           {completed && (
             <>
               {showingPrevious && (

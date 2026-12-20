@@ -998,6 +998,15 @@ button {
   line-height: 1.2;
 }
 
+.result-jump {
+  background: transparent;
+  color: var(--accent-strong);
+  min-block-size: var(--touch-target);
+  max-inline-size: 100%;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
 .workflow-choice {
   background: transparent;
   border: 0;

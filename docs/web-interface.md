@@ -30,6 +30,8 @@ Use **Fault profile** to choose a normal run or a problem for the simulator to r
 
 To compare saved runs, first open a matching passing **No fault** run, then reopen the fault run. For a version 1 fault run, use a saved version 1 baseline.
 
+When you turn on **Compare with baseline**, the page brings the selected time and the first comparison into view if they fit alongside the checkbox. If space is limited, choose **Go to readings** to jump to the battery energy comparison. Turning comparison on or off keeps the selected time.
+
 When you reopen a version 1 run, the Lab flags an unresolved PWR-002 check with gaps in telemetry. [Version 1 could miss premature SAFE entry](simulation-verification.md#version-compatibility) even when later readings established a violation.
 
 On narrow screens, **Open evidence** and **Export evidence** share a row when there is room. At larger text sizes the labels can wrap, and **Compare with baseline** can appear below the file actions.

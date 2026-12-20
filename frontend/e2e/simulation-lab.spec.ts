@@ -5,7 +5,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { visibleTextContrast } from "./contrast-support";
 import { holdNextFileRead } from "./file-read-support";
-import { wordsSplitAcrossLines } from "./text-layout-support";
+import { visualViewportBounds, wordsSplitAcrossLines } from "./text-layout-support";
 
 const RUN_PATH = "/api/simulation/eps/run";
 const OPEN_PATH = "/api/simulation/eps/inspect";
@@ -324,6 +324,176 @@ test("replaces old run feedback when the browser rejects a file", async ({ page 
   await expect(lab.getByRole("heading", { name: "Reopened run" })).toBeFocused();
   await expect(lab.getByLabel("Displayed run")).toContainText("Payload stuck on");
   expect(inspections).toBe(2);
+});
+
+test("reveals baseline readings only when explicitly enabled and out of view", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1440, height: 820 });
+  const lab = await openLab(page);
+  const run = lab.getByRole("button", { name: "Run simulation" });
+  await run.click();
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  const profile = lab.getByLabel("Fault profile");
+  await profile.selectOption("payload_stuck_on");
+  await run.click();
+  const toggle = lab.getByRole("checkbox", { name: "Compare with baseline" });
+  const time = lab.getByRole("slider", { name: "Simulation time" });
+  await lab.getByRole("button", { name: /PWR-004.*FAIL/ }).click();
+  await time.press("ArrowRight");
+  await toggle.uncheck();
+  await toggle.focus();
+  const control = lab.locator(".lab-compare-toggle");
+  await control.evaluate(el => el.scrollIntoView({ block: "end" }));
+  const position = () => page.evaluate(() => scrollY);
+  const before = await position();
+  await toggle.press("Space");
+  await expect(toggle).toBeFocused();
+  await expect(time).toHaveValue("2460");
+  await expect(lab.locator(".lab-time-readout")).toBeInViewport({ ratio: 1 });
+  const value = lab.locator(".lab-metric-baseline").first();
+  await expect(value).toContainText("Δ");
+  await expect(value).toBeInViewport({ ratio: 1 });
+  expect(await position()).toBeGreaterThan(before);
+  expect(await control.evaluate(el => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(5);
+
+  const visible = await position();
+  await toggle.press("Space");
+  expect(await position()).toBe(visible);
+  await toggle.press("Space");
+  expect(await position()).toBe(visible);
+
+  await profile.selectOption("stale_telemetry");
+  await run.click();
+  await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).click();
+  await page.setViewportSize({ width: 393, height: 640 });
+  await toggle.uncheck();
+  await toggle.press("Space");
+  await expect(toggle).toBeFocused();
+  await expect(control).toBeInViewport({ ratio: 1 });
+  const jump = lab.getByRole("button", { name: "Go to readings" });
+  await expect(jump).toBeInViewport({ ratio: 1 });
+  await jump.press("Enter");
+  await expect(lab.locator(".lab-metrics")).toBeFocused();
+  await expect(lab.locator(".lab-time-readout")).toBeInViewport({ ratio: 1 });
+  await expect(lab.locator(".lab-held-note")).toBeInViewport({ ratio: 1 });
+  await expect(value).toHaveText("Baseline 29.7 Wh · difference unavailable");
+  await expect(value).toBeInViewport({ ratio: 1 });
+  await expect(time).toHaveValue("2520");
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+  for (const size of ["medium", "large"]) {
+    await page.getByRole("combobox", { name: "Text size" }).selectOption(size);
+    await jump.press("Enter");
+    const timing = lab.locator(".lab-comparison-time");
+    await expect(timing).toContainText("Measured 40:00");
+    await expect(timing).toContainText("Reported 42:00");
+    await expect(timing).toBeInViewport({ ratio: 1 });
+    await expect(value).toBeInViewport({ ratio: 1 });
+  }
+});
+
+test.describe("panned comparison", () => {
+  test.skip(({ browserName }) => browserName !== "chromium", "Pinch zoom uses Chromium's DevTools Protocol.");
+  test.use({ isMobile: true, hasTouch: true });
+
+  test("keeps the readings shortcut beside the checkbox after a horizontal pan", async ({ page, context }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const lab = await openLab(page);
+    for (const profile of ["none", "payload_stuck_on"]) {
+      await lab.getByLabel("Fault profile").selectOption(profile);
+      await lab.getByRole("button", { name: "Run simulation" }).click();
+      await expect(lab.getByRole("link", { name: profile === "none" ? "Verification PASS" : "Verification FAIL" }))
+        .toBeVisible();
+    }
+    const session = await context.newCDPSession(page);
+    const toggle = lab.getByRole("checkbox", { name: "Compare with baseline" });
+    for (const [width, height, stale] of [[768, 1024], [1440, 820], [1440, 1280], [1440, 820, true]] as const) {
+      await page.setViewportSize({ width, height });
+      if (stale) {
+        await lab.getByLabel("Fault profile").selectOption("stale_telemetry");
+        await lab.getByRole("button", { name: "Run simulation" }).click();
+        await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).click();
+      }
+      await toggle.uncheck();
+      await toggle.focus();
+      await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
+      await page.mouse.move(90, 200);
+      await page.mouse.wheel(700, 0);
+      await expect.poll(() => page.evaluate(() => window.visualViewport!.pageLeft)).toBeGreaterThan(300);
+      const left = await lab.locator(".lab-compare-toggle").evaluate(el => {
+        const view = window.visualViewport!;
+        window.scrollBy({ top: el.getBoundingClientRect().bottom - view.offsetTop - view.height + 20, behavior: "instant" });
+        return view.pageLeft;
+      });
+      await page.keyboard.press("Space");
+      await expect(toggle).toBeFocused();
+      const jump = lab.getByRole("button", { name: "Go to readings" });
+      const { pageLeft, ...gaps } = await jump.evaluate(visualViewportBounds);
+      expect(pageLeft).toBe(left);
+      expect(Math.min(...Object.values(gaps))).toBeGreaterThanOrEqual(0);
+      await page.keyboard.press("Tab");
+      await expect(jump).toBeFocused();
+      await page.keyboard.press("Enter");
+      const start = await lab.locator(".lab-metric-baseline").first().evaluate(el =>
+        el.getBoundingClientRect().left - window.visualViewport!.offsetLeft);
+      expect(start).toBeGreaterThanOrEqual(0);
+      if (stale) {
+        const difference = lab.locator(".lab-metric-baseline").first();
+        await expect(difference).toHaveText("Baseline 29.7 Wh · difference unavailable");
+        for (const reading of [lab.locator(".lab-held-note"), difference]) {
+          // The status block spans the page, but its text fits the visual viewport.
+          const visible = await reading.evaluate(el => {
+            const view = window.visualViewport!;
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const rect = range.getBoundingClientRect();
+            return rect.width > 0 && rect.left >= view.offsetLeft && rect.right <= view.offsetLeft + view.width
+              && rect.top >= view.offsetTop && rect.bottom <= view.offsetTop + view.height;
+          });
+          expect(visible).toBe(true);
+        }
+      }
+      await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
+    }
+  });
+});
+
+test("keeps a shortcut to a reopened comparison with enlarged text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const lab = await openLab(page);
+  await page.addStyleTag({ content: ":root { font-family: Verdana, sans-serif; font-size: calc(200% * var(--text-scale)); }" });
+  for (const fault_profile of ["none", "payload_stuck_on"]) {
+    const saved = await page.request.post(RUN_PATH, { data: { scenario_id: "eps_eclipse", fault_profile } });
+    await expect(saved).toBeOK();
+    await lab.getByLabel("Run evidence file").setInputFiles({
+      name: "saved.json", mimeType: "application/json", buffer: await saved.body(),
+    });
+    await expect(lab.getByRole("link", { name: fault_profile === "none" ? "Verification PASS" : "Verification FAIL" }))
+      .toBeVisible();
+  }
+  const toggle = lab.getByRole("checkbox", { name: "Compare with baseline" });
+  const jump = lab.getByRole("button", { name: "Go to readings" });
+  await expect(jump).toHaveCount(0);
+  await lab.getByText("Scenario parameters", { exact: true }).click();
+  for (const size of ["medium", "large"]) {
+    await page.getByRole("combobox", { name: "Text size" }).selectOption(size);
+    await toggle.uncheck();
+    await toggle.press("Space");
+    await expect(lab.locator(".lab-compare-toggle")).toBeInViewport({ ratio: 1 });
+    await expect(jump).toBeInViewport({ ratio: 1 });
+    await jump.press("Enter");
+    await expect(lab.locator(".lab-comparison-time")).toBeInViewport({ ratio: 1 });
+    await expect(lab.locator(".lab-metric-baseline").first()).toBeInViewport({ ratio: 1 });
+    expect(await lab.locator(".lab-metric-value").first().evaluate(el => {
+      const quantity = document.createRange();
+      quantity.selectNodeContents(el);
+      return quantity.getClientRects().length;
+    })).toBe(1);
+    await expect(lab.locator(".lab-parameter-list")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  }
 });
 
 test("keeps the evidence buttons together when comparison needs its own row", async ({ page }) => {
