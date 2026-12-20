@@ -242,7 +242,7 @@ for (const viewport of [
       expect(tabBounds[0].x + tabBounds[0].width).toBeLessThanOrEqual(tabBounds[1].x);
       await expect(help.getByRole("heading", { name: otherGuide })).toHaveCount(0);
       expect(await activePanel.evaluate((element) => element.scrollTop)).toBe(0);
-      const firstParagraph = activePanel.locator("p:visible").first();
+      const firstParagraph = help.locator('[role="tabpanel"] > p:first-child:visible');
       await expect(firstParagraph).toBeInViewport();
       // Adding the scroll offset back to a fractional viewport position can round differently.
       expect(await chooser.evaluate((element) => element.getBoundingClientRect().top + window.scrollY)).toBeCloseTo(chooserTop, 2);
@@ -415,7 +415,7 @@ for (const viewport of [
       await page.keyboard.press("Tab");
       const focusedPanel = help.getByRole("tabpanel", { name: "In the browser" });
       await expect(focusedPanel).toBeFocused();
-      const focusedParagraphBounds = (await focusedPanel.locator("p:visible").first().boundingBox())!;
+      const focusedParagraphBounds = (await firstParagraph.boundingBox())!;
       const navigationBounds = (await help.locator(".workflow-help-header").boundingBox())!;
       expect(focusedParagraphBounds.y).toBeGreaterThanOrEqual(navigationBounds.y + navigationBounds.height);
       await page.keyboard.press("Shift+Tab");

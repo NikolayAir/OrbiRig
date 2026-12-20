@@ -45,7 +45,8 @@ describe("App help", () => {
     const steps = panel.querySelector("ol")!;
     expect(steps).toBeVisible();
     expect(steps).toHaveTextContent(/No fault.*Run simulation.*Payload stuck on.*requirement.*expected values.*recorded readings/);
-    expect(panel).toHaveTextContent(/simplified spacecraft model.*simulated telemetry against requirements.*Compare a normal run with a fault run/);
+    expect(panel).toHaveTextContent(/simplified spacecraft model.*simulated telemetry against requirements/);
+    expect(within(panel).getByRole("heading", { name: "Compare a normal run with a fault run", level: 3 })).toBeVisible();
     const actions = within(steps).getAllByRole("listitem");
     expect(actions).toHaveLength(5);
     expect(actions[3]).toHaveTextContent(/Simulation time.*Play replay.*compatible fault run.*Compare with baseline/);
@@ -82,9 +83,13 @@ describe("App help", () => {
     const panel = help.getByRole("tabpanel", { name: "Telemetry investigation" });
     const steps = panel.querySelector("ol")!;
     expect(steps).toBeVisible();
-    expect(panel).toHaveTextContent(/Mars Express.*four eclipses.*15 April 2009 UTC.*three thermal power lines.*Compare currents around eclipses/);
+    expect(panel).toHaveTextContent(/Mars Express.*four eclipses.*15 April 2009 UTC.*three thermal power lines/);
+    expect(within(panel).getByRole("heading", { name: "Compare currents around eclipses", level: 3 })).toBeVisible();
     expect(steps).toHaveTextContent(/Open recorded case.*Thermal current channel.*Comparison.*Day timeline.*eclipse/);
-    expect(steps).toHaveTextContent(/Source records.*Download JSON.*Open JSON/);
+    const actions = within(steps).getAllByRole("listitem");
+    expect(actions).toHaveLength(5);
+    expect(actions[3]).toHaveTextContent("Source records");
+    expect(actions[4]).toHaveTextContent(/Download JSON.*Open JSON/);
     expect(within(panel).getByText("How to read this")).toBeVisible();
     expect(panel.querySelector("details[open]")).toBeNull();
 
@@ -101,6 +106,8 @@ describe("App help", () => {
     fireEvent.click(help.getByRole("tab", { name: "Simulation Lab" }));
     expect(help.getByText(/^An observation records the command/)).not.toBeVisible();
     expect(panel.querySelector("details[open]")).toBeNull();
+    const simulation = help.getByRole("tabpanel", { name: "Simulation Lab" });
+    expect(simulation.querySelector("details[open]")).toBeNull();
     fireEvent.click(help.getByRole("button", { name: "Close" }));
     expect(workflow).toHaveAttribute("aria-pressed", "true");
   });
@@ -342,6 +349,7 @@ describe("App help", () => {
     fireEvent.click(screen.getByRole("button", { name: "Browser guide" }));
 
     const guidance = within(screen.getByRole("dialog", { name: "How it works" }));
+    expect(guidance.getByRole("heading", { name: "Verify your own observation", level: 3 })).toBeVisible();
     const verificationSteps = guidance.getByRole("tabpanel", { name: "Verify observation" }).querySelector<HTMLOListElement>(":scope > ol")!;
 
     expect(
@@ -381,6 +389,7 @@ describe("App help", () => {
     expect(guidance.getByRole("tabpanel", { name: "Inspect evidence" }).firstElementChild).toHaveTextContent(
       /Evidence is a JSON document.*independently recalculates any saved checks and outcomes/,
     );
+    expect(guidance.getByRole("heading", { name: "Inspect a sample or your own evidence", level: 3 })).toBeVisible();
     const [inspectionSteps] = within(guidance.getByRole("tabpanel", { name: "Inspect evidence" })).getAllByRole("list");
     expect(
       within(inspectionSteps).getAllByRole("listitem").map((step) => step.textContent?.replace(/\s+/g, " ").trim()),

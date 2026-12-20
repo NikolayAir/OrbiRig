@@ -880,7 +880,9 @@ h2 {
   text-wrap: pretty;
 }
 
-.workflow-help-instructions .workflow-help-task {
+.workflow-help-task {
+  color: inherit;
+  font-size: inherit;
   font-weight: 600;
   margin-block: 1rem 0.5rem;
 }

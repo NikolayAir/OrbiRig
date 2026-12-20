@@ -71,7 +71,7 @@ export function VerificationHelpContent(props: HelpContentProps) {
         To try a built-in example, open <strong>Load example</strong>, choose <strong>Standard example</strong> or{" "}
         <strong>Failing example</strong>, then choose <strong>Verify observation</strong>.
       </p>
-      <p className="workflow-help-task">Verify your own observation</p>
+      <h3 className="workflow-help-task">Verify your own observation</h3>
       <ol>
         <li>
           Select the <strong>Scenario</strong> that defines the expected behaviour, such as <strong>NOMINAL to SAFE</strong>.
@@ -163,7 +163,7 @@ export function InspectionHelpContent(props: HelpContentProps) {
         Evidence is a JSON document containing observations and any saved results. OrbiRig validates
         the document and independently recalculates any saved checks and outcomes.
       </p>
-      <p className="workflow-help-task">Inspect a sample or your own evidence</p>
+      <h3 className="workflow-help-task">Inspect a sample or your own evidence</h3>
       <ol>
         <li>
           Select the <strong>Evidence type</strong> that matches your document.
@@ -218,7 +218,7 @@ export function SimulationHelpContent(props: HelpContentProps) {
         A simplified spacecraft model tracks solar power, battery energy and operating mode during an eclipse.
         OrbiRig checks simulated telemetry against requirements.
       </p>
-      <p className="workflow-help-task">Compare a normal run with a fault run</p>
+      <h3 className="workflow-help-task">Compare a normal run with a fault run</h3>
       <ol>
         <li>
           Select <strong>No fault</strong> under <strong>Fault profile</strong> and choose <strong>Run simulation</strong>.
@@ -307,7 +307,7 @@ export function TelemetryHelpContent(props: HelpContentProps) {
         Explore archived data from ESA’s Mars Express orbiter around four eclipses on 15 April 2009 UTC.
         The case includes currents in three thermal power lines, solar angles and recorded operations.
       </p>
-      <p className="workflow-help-task">Compare currents around eclipses</p>
+      <h3 className="workflow-help-task">Compare currents around eclipses</h3>
       <ol>
         <li>Choose <strong>Open recorded case</strong>.</li>
         <li>
