@@ -171,6 +171,7 @@ describe("Simulation Lab response handling", () => {
 
     run();
     const attempt = within(await screen.findByRole("region", { name: "Run attempt" }));
+    await waitFor(() => expect(attempt.getByRole("heading", { name: "Run attempt" })).toHaveFocus());
     const open = screen.getByRole("button", { name: "Open evidence" });
     open.focus();
     openSavedRun(" ".repeat(128 * 1024 + 1));
