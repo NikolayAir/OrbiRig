@@ -196,6 +196,7 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
             </time>{" "}
             (run <span className="lab-run-id">{shortRunId(baseline.evidence.run_id)}</span>,{" "}
             {baseline.source === "saved" ? "opened from a file and rechecked" : "from this session"}).
+            {" "}Differences require fresh readings from both runs at the selected simulation time.
           </p>
         )}
         {baselineHint && <p className="lab-muted lab-baseline-note">{baselineHint}</p>}

@@ -5,7 +5,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { visibleTextContrast } from "./contrast-support";
 import { holdNextFileRead } from "./file-read-support";
-import { wordsSplitAcrossLines } from "./text-layout-support";
+import { visualViewportBounds, wordsSplitAcrossLines } from "./text-layout-support";
 
 const RUN_PATH = "/api/simulation/eps/run";
 const OPEN_PATH = "/api/simulation/eps/inspect";
@@ -123,7 +123,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await expect(lab.getByText("Payload consumed 12 W in SAFE at 2400 s.")).toBeVisible();
   await expect(timings).toHaveValue("2400");
   await expect(summary).toContainText("Base 10 W + payload 12 W");
-  await expect(summary).toContainText("Baseline 10 W (payload 0 W) · Δ +12 W");
+  await expect(summary).toContainText("Baseline 10 W (payload 0 W) Δ +12 W");
   await expect(summary.getByText("Power deficit", { exact: true })).toBeVisible();
   const compare = actions.getByRole("checkbox", { name: "Compare with baseline" });
   const baselineLine = lab.getByRole("img", { name: /Battery energy in Wh/ }).locator('path[data-series="baseline"]');
@@ -139,7 +139,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await compare.press("Space");
   await expect(compare).toBeChecked();
   await expect(timings).toHaveValue("2400");
-  await expect(summary).toContainText("Baseline 30.0 Wh · no difference");
+  await expect(summary).toContainText("Baseline 30.0 Wh, no difference");
   await expect(baselineLine).toBeVisible();
 
   // The open, export and compare actions share one row on a wide screen.
@@ -159,6 +159,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   expect(response.status()).toBe(200);
   await lab.getByRole("button", { name: /PWR-001.*UNAVAILABLE/ }).click();
   await expect(timings).toHaveValue("2460");
+  await expect(lab.locator(".lab-held-note")).toContainText("Report and baseline at 41:00");
   await expect(lab.getByRole("group", { name: "PWR-001 evidence" })).toContainText(
     "Under the recorded rules, these readings neither confirm nor rule out a violation.",
   );
@@ -173,6 +174,18 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   // The next fresh reading is at 44:00, but the power interval still ends at 41:00.
   await timings.press("ArrowLeft");
   await expect(lab.getByText("Measured and reported at 40:00. Net power applies until 41:00.")).toBeVisible();
+  await timings.press("ArrowRight");
+  await expect(timings).toBeFocused();
+  const clearance = await timings.evaluate(slider => {
+    const style = getComputedStyle(slider);
+    const edge = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+    const bounds = slider.getBoundingClientRect();
+    return Math.min(
+      bounds.top - slider.previousElementSibling!.getBoundingClientRect().bottom,
+      slider.nextElementSibling!.getBoundingClientRect().top - bounds.bottom,
+    ) - edge;
+  });
+  expect(clearance).toBeGreaterThan(0);
   await lab.getByText(/^Telemetry samples/).click();
   await expect(lab.getByText("Telemetry samples (61 records, 3 stale)")).toBeVisible();
   await lab.getByRole("button", { name: "Show 43:00 in the plots" }).click();
@@ -182,7 +195,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).click();
   await expect(timings).toHaveValue("2520");
   await expect(lab.getByText("Age 120 s, above the 60 s limit")).toBeVisible();
-  await expect(lab.getByText("Baseline 29.7 Wh · difference unavailable", { exact: true })).toBeVisible();
+  await expect(lab.getByText("Baseline 29.7 Wh, difference unavailable", { exact: true })).toBeVisible();
   const freshness = lab.getByRole("group", { name: "PWR-003 evidence" });
   await expect(freshness).toContainText("Every delivery has a measurement age of 60 s or less.");
   await expect(freshness).toContainText("The maximum telemetry age was 180 s.");
@@ -194,7 +207,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
     "Selecting this check highlights its supporting records and moves replay to the earliest report time (42:00).",
   );
   await expect(lab.getByText("Age 180 s, above the 60 s limit")).toBeVisible();
-  await expect(lab.getByText("Baseline 29.5 Wh · difference unavailable", { exact: true })).toBeVisible();
+  await expect(lab.getByText("Baseline 29.5 Wh, difference unavailable", { exact: true })).toBeVisible();
   await expect(lab.getByLabel("Stale telemetry measured at 40:00, delivered at 43:00")).toBeVisible();
 
   const actionButtons = actions.getByRole("button");
@@ -220,7 +233,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await page.getByRole("button", { name: "Show Simulation Lab" }).click();
   await expect(lab.getByRole("button", { name: /PWR-003.*FAIL/ })).toBeVisible();
   await expect(timings).toHaveValue("2580");
-  await expect(lab.getByText("Baseline 29.5 Wh · difference unavailable", { exact: true })).toBeVisible();
+  await expect(lab.getByText("Baseline 29.5 Wh, difference unavailable", { exact: true })).toBeVisible();
 
   const checked = page.waitForResponse(reply => new URL(reply.url()).pathname === OPEN_PATH);
   const fileField = lab.getByLabel("Run evidence file");
@@ -324,6 +337,237 @@ test("replaces old run feedback when the browser rejects a file", async ({ page 
   await expect(lab.getByRole("heading", { name: "Reopened run" })).toBeFocused();
   await expect(lab.getByLabel("Displayed run")).toContainText("Payload stuck on");
   expect(inspections).toBe(2);
+});
+
+async function openComparison(page: Page, fault: "payload_stuck_on" | "stale_telemetry") {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const lab = await openLab(page);
+  const run = lab.getByRole("button", { name: "Run simulation" });
+  await run.click();
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  await lab.getByLabel("Fault profile").selectOption(fault);
+  await run.click();
+  await expect(lab.getByRole("link", { name: "Verification FAIL" })).toBeVisible();
+  return {
+    lab,
+    toggle: lab.getByRole("checkbox", { name: "Compare with baseline" }),
+    control: lab.locator(".lab-compare-toggle"),
+    time: lab.getByRole("slider", { name: "Simulation time" }),
+    value: lab.locator(".lab-metric-baseline").first(),
+  };
+}
+
+test("reveals baseline readings only when explicitly enabled and out of view", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 820 });
+  const { lab, toggle, control, time, value } = await openComparison(page, "payload_stuck_on");
+  await lab.getByRole("button", { name: /PWR-004.*FAIL/ }).click();
+  await time.press("ArrowRight");
+  await toggle.uncheck();
+  await toggle.focus();
+  await control.evaluate(el => el.scrollIntoView({ block: "end" }));
+  const position = () => page.evaluate(() => scrollY);
+  const before = await position();
+  await toggle.press("Space");
+  await expect(toggle).toBeFocused();
+  await expect(time).toHaveValue("2460");
+  await expect(lab.locator(".lab-time-readout")).toBeInViewport({ ratio: 1 });
+  await expect(value).toContainText("Δ");
+  await expect(value).toBeInViewport({ ratio: 1 });
+  expect(await position()).toBeGreaterThan(before);
+  expect(await control.evaluate(el => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(5);
+
+  const visible = await position();
+  await toggle.press("Space");
+  expect(await position()).toBe(visible);
+  await toggle.press("Space");
+  expect(await position()).toBe(visible);
+
+  // At SAFE entry the payload load already differs, but the stored energy still matches.
+  await toggle.uncheck();
+  await time.press("ArrowLeft");
+  await toggle.focus();
+  await control.evaluate(el => el.scrollIntoView({ block: "end" }));
+  await page.keyboard.press("Space");
+  await expect(lab.locator(".lab-time-readout")).toContainText("40:00");
+  await expect(lab.locator(".lab-time-readout")).toBeInViewport({ ratio: 1 });
+  await expect(value).toHaveText("Baseline 30.0 Wh, no difference");
+  await expect(value).toBeInViewport({ ratio: 1 });
+});
+
+test("leaves room for keyboard focus on Go to readings after a click", async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 393, height: 640 });
+  const { lab, toggle, control } = await openComparison(page, "payload_stuck_on");
+  const jump = lab.getByRole("button", { name: "Go to readings" });
+  const optionTab = browserName === "webkit" && process.platform === "darwin";
+
+  async function checkShortcut() {
+    await toggle.click();
+    const before = (await jump.evaluate(visualViewportBounds)).bottom;
+    await page.keyboard.press(optionTab ? "Alt+Tab" : "Tab");
+    await expect(jump).toBeFocused();
+    const outline = await jump.evaluate(button => {
+      const style = getComputedStyle(button);
+      return parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+    });
+    expect(outline).toBeGreaterThan(0);
+    expect(before).toBeGreaterThanOrEqual(outline);
+    expect((await jump.evaluate(visualViewportBounds)).bottom).toBeGreaterThanOrEqual(outline);
+  }
+
+  await toggle.uncheck();
+  await control.evaluate(el => el.scrollIntoView({ block: "end" }));
+  await checkShortcut();
+  // Repeat with the button border just inside the viewport but too close for the outline.
+  await jump.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().bottom + 2 - innerHeight));
+  await toggle.uncheck();
+  await checkShortcut();
+});
+
+test("keeps stale comparison times in view after Go to readings", async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 393, height: 640 });
+  const { lab, toggle, control, time, value } = await openComparison(page, "stale_telemetry");
+  await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).click();
+  await toggle.uncheck();
+  await toggle.press("Space");
+  await expect(toggle).toBeFocused();
+  await expect(control).toBeInViewport({ ratio: 1 });
+  const jump = lab.getByRole("button", { name: "Go to readings" });
+  await expect(jump).toBeInViewport({ ratio: 1 });
+  await jump.press("Enter");
+  await expect(lab.locator(".lab-metrics")).toBeFocused();
+  await expect(lab.locator(".lab-time-readout")).toBeInViewport({ ratio: 1 });
+  await expect(lab.locator(".lab-held-note")).toBeInViewport({ ratio: 1 });
+  await expect(value).toHaveText("Baseline 29.7 Wh, difference unavailable");
+  await expect(value).toBeInViewport({ ratio: 1 });
+  await expect(time).toHaveValue("2520");
+
+  // The readings accept programmatic focus but are outside the normal tab order.
+  const optionTab = browserName === "webkit" && process.platform === "darwin";
+  await page.keyboard.press(optionTab ? "Alt+Tab" : "Tab");
+  await expect(lab.getByRole("button", { name: "SAFE observed at 40:00" })).toBeFocused();
+  await page.keyboard.press(optionTab ? "Alt+Shift+Tab" : "Shift+Tab");
+  await expect(time).toBeFocused();
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+  for (const size of ["medium", "large"]) {
+    await page.getByRole("combobox", { name: "Text size" }).selectOption(size);
+    await jump.press("Enter");
+    const timing = lab.locator(".lab-comparison-time");
+    await expect(timing).toContainText("Measured 40:00");
+    await expect(timing).toContainText("Reported 42:00");
+    await expect(timing).toBeInViewport({ ratio: 1 });
+    await expect(value).toBeInViewport({ ratio: 1 });
+  }
+
+  // The timing note above the card can also fall out of sight in landscape.
+  for (const viewport of [{ width: 320, height: 400 }, { width: 820, height: 393 }]) {
+    await page.setViewportSize(viewport);
+    await jump.press("Enter");
+    await expect(value).toBeInViewport({ ratio: 1 });
+    await expect(lab.locator(".lab-comparison-time")).toBeInViewport({ ratio: 1 });
+    await expect(lab.locator(".lab-metrics")).toBeFocused();
+  }
+
+  await page.setViewportSize({ width: 1440, height: 820 });
+  await jump.press("Enter");
+  await expect(lab.locator(".lab-held-note")).toBeInViewport({ ratio: 1 });
+  await expect(value).toBeInViewport({ ratio: 1 });
+  await expect(lab.locator(".lab-comparison-time")).toBeHidden();
+});
+
+test.describe("panned comparison", () => {
+  test.skip(({ browserName }) => browserName !== "chromium", "Pinch zoom uses Chromium's DevTools Protocol.");
+  test.use({ isMobile: true, hasTouch: true });
+
+  test("keeps the readings shortcut beside the checkbox after a horizontal pan", async ({ page, context }) => {
+    const { lab, toggle, control, time, value } = await openComparison(page, "payload_stuck_on");
+    await lab.getByRole("button", { name: /PWR-004.*FAIL/ }).click();
+    await time.press("ArrowRight");
+    const session = await context.newCDPSession(page);
+    for (const [width, height, stale] of [[768, 1024], [1440, 820], [1440, 1280], [1440, 820, true]] as const) {
+      await page.setViewportSize({ width, height });
+      if (stale) {
+        await lab.getByLabel("Fault profile").selectOption("stale_telemetry");
+        await lab.getByRole("button", { name: "Run simulation" }).click();
+        await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).click();
+      }
+      await toggle.uncheck();
+      await toggle.focus();
+      await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
+      await page.mouse.move(90, 200);
+      await page.mouse.wheel(700, 0);
+      await expect.poll(() => page.evaluate(() => window.visualViewport!.pageLeft)).toBeGreaterThan(300);
+      const left = await control.evaluate(el => {
+        const view = window.visualViewport!;
+        window.scrollBy({ top: el.getBoundingClientRect().bottom - view.offsetTop - view.height + 20, behavior: "instant" });
+        return view.pageLeft;
+      });
+      await page.keyboard.press("Space");
+      await expect(toggle).toBeFocused();
+      const jump = lab.getByRole("button", { name: "Go to readings" });
+      const { pageLeft, ...gaps } = await jump.evaluate(visualViewportBounds);
+      expect(pageLeft).toBe(left);
+      expect(Math.min(...Object.values(gaps))).toBeGreaterThanOrEqual(0);
+      await page.keyboard.press("Tab");
+      await expect(jump).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(value).toHaveText(stale
+        ? "Baseline 29.7 Wh, difference unavailable" : "Baseline 29.8 Wh Δ −0.2 Wh");
+      const timing = lab.locator(stale ? ".lab-held-note" : ".lab-time-readout");
+      await expect(timing).toContainText(stale ? "Report and baseline at 42:00" : "41:00");
+      for (const reading of [timing, value]) {
+        // The text can fit in the visual viewport even when its container is wider.
+        const visible = await reading.evaluate(el => {
+          const view = window.visualViewport!;
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const rect = range.getBoundingClientRect();
+          return rect.width > 0 && rect.left >= view.offsetLeft && rect.right <= view.offsetLeft + view.width
+            && rect.top >= view.offsetTop && rect.bottom <= view.offsetTop + view.height;
+        });
+        expect(visible, await reading.innerText()).toBe(true);
+      }
+      await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
+    }
+  });
+});
+
+test("keeps a shortcut to a reopened comparison with enlarged text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const lab = await openLab(page);
+  await page.addStyleTag({ content: ":root { font-family: Verdana, sans-serif; font-size: calc(200% * var(--text-scale)); }" });
+  for (const fault_profile of ["none", "payload_stuck_on"]) {
+    const saved = await page.request.post(RUN_PATH, { data: { scenario_id: "eps_eclipse", fault_profile } });
+    await expect(saved).toBeOK();
+    await lab.getByLabel("Run evidence file").setInputFiles({
+      name: "saved.json", mimeType: "application/json", buffer: await saved.body(),
+    });
+    await expect(lab.getByRole("link", { name: fault_profile === "none" ? "Verification PASS" : "Verification FAIL" }))
+      .toBeVisible();
+  }
+  const toggle = lab.getByRole("checkbox", { name: "Compare with baseline" });
+  const jump = lab.getByRole("button", { name: "Go to readings" });
+  await expect(jump).toHaveCount(0);
+  await lab.getByText("Scenario parameters", { exact: true }).click();
+  for (const size of ["medium", "large"]) {
+    await page.getByRole("combobox", { name: "Text size" }).selectOption(size);
+    await toggle.uncheck();
+    await toggle.press("Space");
+    await expect(lab.locator(".lab-compare-toggle")).toBeInViewport({ ratio: 1 });
+    await expect(jump).toBeInViewport({ ratio: 1 });
+    await jump.press("Enter");
+    await expect(lab.locator(".lab-comparison-time")).toBeInViewport({ ratio: 1 });
+    await expect(lab.locator(".lab-metric-baseline").first()).toBeInViewport({ ratio: 1 });
+    expect(await lab.locator(".lab-metric-value").first().evaluate(el => {
+      const quantity = document.createRange();
+      quantity.selectNodeContents(el);
+      return quantity.getClientRects().length;
+    })).toBe(1);
+    await expect(lab.locator(".lab-parameter-list")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  }
 });
 
 test("keeps the evidence buttons together when comparison needs its own row", async ({ page }) => {
@@ -653,7 +897,7 @@ test("shows measurement and delivery times for a first delayed reading and a sta
   // At 59:00 the stuck payload leaves 94,800 J + 540 s × 38 W = 115,320 J.
   const final = lab.getByLabel("Stale telemetry measured at 59:00, delivered at 60:00", { exact: true });
   await expect(lab.locator(".lab-held-note")).toHaveText(
-    "Stale reading. Measured at 59:00 and reported at 60:00. Age 60 s, within the 60 s limit.",
+    "Stale reading from 59:00. Report and baseline at 60:00. Age 60 s, within the 60 s limit.",
   );
   await expect(final.getByText("Stale", { exact: true })).toHaveCount(5);
   await expect(final).toContainText("115,320 J");
@@ -674,7 +918,7 @@ test("shows measurement and delivery times for a first delayed reading and a sta
   await expect(slider).toHaveValue("2580");
   const summary = lab.getByLabel("Stale telemetry measured at 41:00, delivered at 43:00", { exact: true });
   await expect(summary.getByText("Stale", { exact: true })).toHaveCount(5);
-  await expect(summary).toContainText("Baseline 29.5 Wh · difference unavailable");
+  await expect(summary).toContainText("Baseline 29.5 Wh, difference unavailable");
   await lab.getByText(/^Telemetry samples/).click();
   const selected = lab.locator('tr[aria-current="true"]');
   await expect(selected.getByRole("button", { name: "Show 43:00 in the plots" })).toBeVisible();
@@ -873,19 +1117,16 @@ test("keeps a signed baseline difference with its unit at 320px with Large text"
   await run.click();
   await lab.getByRole("button", { name: /PWR-004.*FAIL/ }).click();
 
-  const row = lab.getByText("Baseline 10 W (payload 0 W) · Δ +12 W", { exact: true });
+  const row = lab.getByText("Baseline 10 W (payload 0 W) Δ +12 W", { exact: true });
   await expect(row).toBeVisible();
-  const boxes = await row.evaluate(element => {
-    const quantity = "+12\u00a0W";
-    const node = [...element.childNodes].find(child => child.nodeType === Node.TEXT_NODE && child.textContent?.includes(quantity));
-    if (!node?.textContent) return 0;
-    const start = node.textContent.indexOf(quantity);
+  const delta = row.getByText("Δ +12 W", { exact: true });
+  await expect(delta).toBeVisible();
+  const lines = await delta.evaluate(element => {
     const range = document.createRange();
-    range.setStart(node, start);
-    range.setEnd(node, start + quantity.length);
-    return range.getClientRects().length;
+    range.selectNodeContents(element);
+    return new Set([...range.getClientRects()].map(rect => Math.round(rect.top))).size;
   });
-  expect(boxes).toBe(1);
+  expect(lines).toBe(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
 
@@ -1429,6 +1670,44 @@ test("keeps focus on Fault profile when the progress controls appear", async ({ 
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
   await expect(profile).toBeFocused();
   await expect(lab.locator(".lab-pending-note")).toContainText("Showing No fault. Run Payload stuck on");
+});
+
+test("returning to a pending simulation reveals the available cancellation action", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 640 });
+  const lab = await openLab(page);
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route(`**${RUN_PATH}`, async route => {
+    const response = await route.fetch();
+    await held;
+    await route.fulfill({ response });
+  });
+  try {
+    await lab.getByRole("button", { name: "Run simulation" }).click();
+    const cancel = lab.getByRole("button", { name: "Cancel request" });
+    await expect(cancel).toBeVisible();
+    for (const width of [393, 320]) {
+      await page.getByRole("button", { name: "Show Verify observation" }).press("Enter");
+      if (width === 320) {
+        await page.setViewportSize({ width, height: 640 });
+        await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+        await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+      }
+      const choice = page.getByRole("button", { name: "Show Simulation Lab" });
+      await choice.evaluate(el => el.scrollIntoView({ block: "end" }));
+      await choice.press("Enter");
+      const jump = page.getByRole("button", { name: "Go to controls" });
+      if (await jump.count()) {
+        await expect(jump).toBeInViewport({ ratio: 1 });
+        await jump.press("Enter");
+        await expect(cancel).toBeFocused();
+      }
+      await expect(cancel).toBeInViewport({ ratio: 1 });
+    }
+  } finally {
+    release();
+  }
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
 });
 
 test("shows Cancel request only for a run that is still pending", async ({ page }) => {

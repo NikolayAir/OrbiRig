@@ -121,7 +121,7 @@
   border: 1px solid var(--line);
   border-radius: 0.5rem;
   color: var(--selected-ink);
-  padding: 0.55rem 0.75rem;
+  padding: 0.3rem 0.75rem;
 }
 
 .lab-error {
@@ -445,7 +445,7 @@ input.lab-scrubber[type="range"] {
   background: transparent;
   border: 0;
   display: block;
-  margin: 0.1rem 0 0.35rem;
+  margin: max(8px, 0.5rem) 0;
   min-block-size: var(--touch-target);
   padding: 0;
 }
@@ -457,7 +457,9 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-held-note {
-  margin: 0 0 0.55rem;
+  font-size: 0.875rem;
+  margin: 0 0 0.45rem;
+  text-wrap: balance;
 }
 
 .lab-metrics {
@@ -465,6 +467,12 @@ input.lab-scrubber[type="range"]:focus {
   gap: 0.55rem;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   margin: 0;
+  scroll-margin-block-start: 0.5rem;
+}
+
+.lab-metrics:focus {
+  outline: 2px solid var(--focus-edge);
+  outline-offset: 3px;
 }
 
 .lab-metrics > div {
@@ -509,10 +517,46 @@ input.lab-scrubber[type="range"]:focus {
   gap: 0.1rem 0.45rem;
 }
 
+/* In short windows the timing note above the battery card can scroll
+   out of view even when the card has room for both timestamps. */
+@media (height > 30rem) {
+  .lab-comparison-time {
+    display: none;
+  }
+}
+
 .lab-metrics .lab-metric-baseline {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  column-gap: 0.6em;
+  scroll-margin-block-end: 0.5rem;
   border-block-start: 1px dashed var(--line);
   margin-block-start: 0.3rem;
   padding-block-start: 0.25rem;
+}
+
+.lab-metric-delta {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+@container (width > 42rem) {
+  /* The five cards share rows for label, reading, detail, time and baseline.
+     Empty rows collapse when there is no detail or time to display. */
+  .lab-metrics {
+    row-gap: 0;
+  }
+
+  .lab-metrics > div:has(.lab-metric-baseline) {
+    display: grid;
+    grid-row: span 5;
+    grid-template-rows: subgrid;
+  }
+
+  .lab-metric-baseline {
+    grid-row: -2;
+  }
 }
 
 /* Keep stale values readable and distinguish them from measurements taken at delivery time. */
@@ -1343,7 +1387,7 @@ input.lab-scrubber[type="range"]:focus {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .lab-metrics > div:first-child {
+  .lab-metrics > [data-comparison-target] {
     grid-column: 1 / -1;
   }
 }
@@ -1429,6 +1473,15 @@ input.lab-scrubber[type="range"]:focus {
 
 /* Give readings the full row and reduce padding when space is tight. */
 @container (max-width: 16rem) {
+  /* At high text zoom the timing note can sit above the visible readings. */
+  .lab-comparison-time {
+    display: block;
+  }
+
+  .lab-metrics > div:has(.lab-comparison-time) {
+    line-height: 1.25;
+  }
+
   /* Wide value labels can leave less than a word's width below the time axis. */
   .lab-x-label {
     grid-column: 1 / -1;
@@ -1472,12 +1525,12 @@ input.lab-scrubber[type="range"]:focus {
   .lab-description,
   .lab-evidence-actions,
   .lab-parameters,
-  .lab-telemetry-section,
   .lab-evidence-layout {
     margin-inline: clamp(-1rem, (100cqi - 9rem) / 2, 0px);
   }
 
   .lab-run-controls,
+  .lab-telemetry-section,
   .lab-result-header {
     margin-inline: clamp(-1.25rem, (100cqi - 9rem) / 2, 0px);
   }

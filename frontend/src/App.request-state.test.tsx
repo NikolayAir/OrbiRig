@@ -15,6 +15,24 @@ const inspectionChanged = "Inputs changed. Inspect to check the current evidence
 const respond = (payload: unknown) => ({ ok: true, status: 200, json: async () => payload });
 
 describe("page introduction", () => {
+  it("explains the selected workflow without treating archived data checks as verification verdicts", () => {
+    render(<App />);
+    const header = screen.getByRole("banner");
+    expect(header).toHaveTextContent("A rejection can pass if the scenario expects it.");
+    selectInspectionWorkflow();
+    expect(header).toHaveTextContent("A saved FAIL can be valid");
+    expect(header).toHaveTextContent("Invalid evidence produces an input error.");
+    fireEvent.click(screen.getByRole("button", { name: "Show Simulation Lab" }));
+    expect(header).toHaveTextContent("A failed requirement gives FAIL even if other checks are unavailable.");
+    expect(header).toHaveTextContent("With no failures, unavailable checks give INCONCLUSIVE.");
+    expect(header).toHaveTextContent("Collection errors and invalid telemetry have no verification verdict.");
+    fireEvent.click(screen.getByRole("button", { name: "Show Telemetry investigation" }));
+    expect(header).toHaveTextContent("archived observations from ESA’s Mars Express orbiter");
+    expect(header).toHaveTextContent("consistency of the records");
+    expect(header).not.toHaveTextContent(/PASS|FAIL|INCONCLUSIVE/);
+    expect(header).toHaveTextContent("use only non-sensitive example data");
+  });
+
   it("shows how a check works in order, separating expectations from the recorded result", () => {
     render(<App />);
     const steps = within(screen.getByRole("list", { name: "How a check works" })).getAllByRole("listitem");

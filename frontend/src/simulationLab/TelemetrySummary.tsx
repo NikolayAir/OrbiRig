@@ -14,6 +14,7 @@ interface TelemetrySummaryProps {
 interface Metric {
   label: string;
   icon: OutlineIconName;
+  comparisonTarget?: true;
   value: string;
   detail?: string;
   baseline?: string;
@@ -45,6 +46,7 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
     {
       label: "Battery energy",
       icon: "battery",
+      comparisonTarget: true,
       value: formatWh(sample.battery_energy_j),
       detail: `${formatJ(sample.battery_energy_j)} · ${formatPercent(sample.battery_energy_j, configuration.battery_capacity_j)} of capacity`,
       baseline: base && formatWh(base.battery_energy_j),
@@ -95,17 +97,18 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
         </p>
       ) : (
         <p className="lab-held-note">
-          <strong>Stale reading.</strong> Measured at <strong>{timeLabel(sample.sampled_at_s)}</strong> and
-          reported at {timeLabel(sample.t_s)}. Age {formatS(age)},{" "}
+          <strong>Stale reading</strong> from <strong>{timeLabel(sample.sampled_at_s)}</strong>
+          {base && isFresh(base) ? ". Report and baseline at " : ", reported at "}
+          {timeLabel(sample.t_s)}. Age {formatS(age)},{" "}
           {age > limitS ? "above" : "within"} the {formatS(limitS)} limit.
         </p>
       )}
-      <dl className="lab-metrics" data-state={fresh ? "fresh" : "stale"}
+      <dl className="lab-metrics" tabIndex={-1} data-state={fresh ? "fresh" : "stale"}
         aria-label={fresh
           ? `Telemetry measured at ${timeLabel(sample.t_s)}`
           : `Stale telemetry measured at ${timeLabel(sample.sampled_at_s)}, delivered at ${timeLabel(sample.t_s)}`}>
         {metrics.map(metric => (
-          <div key={metric.label}>
+          <div key={metric.label} data-comparison-target={metric.comparisonTarget}>
             <dt>
               <OutlineIcon name={metric.icon} className="lab-metric-icon" />
               {metric.label}
@@ -115,12 +118,19 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
               {!fresh && <span className="lab-metric-flag">Stale</span>}
             </dd>
             {metric.detail && <dd>{metric.detail}</dd>}
+            {metric.comparisonTarget && base && (
+              <dd className="lab-comparison-time">
+                {fresh ? <>Simulation time {timeLabel(sample.t_s)}</> : (
+                  <>Measured {timeLabel(sample.sampled_at_s)}<br />Reported {timeLabel(sample.t_s)}</>
+                )}
+              </dd>
+            )}
             {metric.baseline !== undefined && (
               <dd className="lab-metric-baseline">
                 Baseline {metric.baseline}
-                {metric.difference && (comparable
-                  ? <> · {metric.difference.value ? `Δ ${metric.difference.text}` : "no difference"}</>
-                  : <> · difference unavailable</>)}
+                {metric.difference && (comparable && metric.difference.value
+                  ? <> <span className="lab-metric-delta">{`Δ\u00a0${metric.difference.text}`}</span></>
+                  : <>, <span>{comparable ? "no difference" : "difference unavailable"}</span></>)}
               </dd>
             )}
           </div>

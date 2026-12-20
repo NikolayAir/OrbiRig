@@ -4,6 +4,8 @@ In the [OrbiRig web interface](https://orbirig-evidence-inspector.onrender.com/)
 
 The browser sends submitted JSON and simulation requests to the server for checking. On the public site, use only non-sensitive example data.
 
+The introduction follows the selected workflow. When you switch workflows, the page brings the first action into view if it fits alongside your selection. If space is limited, choose **Go to controls** to move directly to that action.
+
 The header shows the OrbiRig version beside its name. **Color theme** defaults to **System**, which follows your device's light or dark setting. Choose **Day** or **Night** to keep a fixed palette. **Text size** offers **Small**, **Medium** and **Large**, with **Medium** selected by default. Changing the text size also scales the icons in workflow controls and results.
 
 Your browser remembers both choices when it allows local storage. When storage is unavailable, the choices apply for the current page. Changing either setting preserves your current inputs and results.
@@ -29,6 +31,8 @@ Use **Fault profile** to choose a normal run or a problem for the simulator to r
 7. Choose **Open evidence** and select a JSON file from Simulation Lab or the CLI. Use UTF-8 without a byte-order mark (BOM) and a file size of up to 128 KiB. Python validates the file and recalculates completed run checks under the recorded rules. **Reopened run** shows the fault profile, UTC time and requirements version for a completed run.
 
 To compare saved runs, first open a matching passing **No fault** run, then reopen the fault run. For a version 1 fault run, use a saved version 1 baseline.
+
+When you turn on **Compare with baseline**, the page brings the selected time and the first comparison into view if they fit alongside the checkbox. If space is limited, choose **Go to readings** to jump to the battery energy comparison. Turning comparison on or off keeps the selected time.
 
 When you reopen a version 1 run, the Lab flags an unresolved PWR-002 check with gaps in telemetry. [Version 1 could miss premature SAFE entry](simulation-verification.md#version-compatibility) even when later readings established a violation.
 
@@ -86,6 +90,8 @@ If a different investigation finishes loading while you read, the guide stays on
 
 ### Compare eclipses
 
+When you select **Comparison**, **Day timeline** or an eclipse, the page keeps the selected button in view and shows the first comparison row or current plot where space permits. In a short window or with enlarged text, use **Go to table** or **Go to plot** beside the selected view to reach the data.
+
 **Comparison** names the current channel above the table and shows its mean and sample count for each window. **Before entry** and **After exit** cover the ten minutes before penumbra entry and after penumbra exit, respectively. **Full shadow** covers umbra. In penumbra, Mars partly blocks sunlight. The interval between penumbra entry and exit includes any time in full shadow.
 
 The bars use the current plot’s scale for the selected channel. Coverage describes each window across the three channels. A mean of zero has an empty track. An unavailable mean has no track. **No paired interval** means the records lack a complete pair of full-shadow boundaries.
@@ -108,6 +114,8 @@ Choose **Show more digits** to see the means supplied by Python. The extra digit
 *The vertical cursor marks the time of the current sample. The matched solar-angle record retains its own timestamp.*
 
 ### Inspect source records
+
+**Plot range** above the current plot gives the shared UTC interval for the plots. It includes time on either side of the eclipse. For example, the **Eclipse 1** plots in the recorded case cover 00:32:57–01:33:01 UTC. The recorded penumbra runs from 00:42:57 to 01:23:01 UTC.
 
 Choose **Day timeline** for the whole day or an eclipse for a closer view. An investigation with no complete Mars penumbra intervals opens on the day timeline. Switching between **Comparison** and **Day timeline** keeps the channel, sample series and cursor time.
 
@@ -253,7 +261,7 @@ Results and request errors usually receive keyboard focus and are brought into v
 
 On wide layouts, **Browser guide**, **CLI guide** and **Documentation** sit in the header beside the appearance controls. When there is room for icons alone, hover over an icon or focus it with Tab to see its action.
 
-On narrower layouts, the labelled actions appear below the verification diagram. When the heading and actions share a row, **How it works** starts the row and **Documentation** sits at the right edge. Touch layouts keep visible labels. **Documentation** opens the guide index in a new tab.
+On narrower layouts, the labelled actions appear below the workflow diagram. When the heading and actions share a row, **How it works** starts the row and **Documentation** sits at the right edge. Touch layouts keep visible labels. **Documentation** opens the guide index in a new tab.
 
 - **In the browser** gives steps for the selected workflow. Under **Verify observation**, **When a command returns no result (Python API example)** describes a [local Python run](stateful-target.md#simulate-a-response-failure-after-state-commit) where the program saves a change before a collection error.
 - **From the command line** covers [CLI setup](cli.md), a command you can run and the expected output. **Understanding CLI results and exit codes** explains the return codes. **Verify a C#/.NET program (optional)** explains the outcomes of a [local .NET run](dotnet-stateful-target.md).

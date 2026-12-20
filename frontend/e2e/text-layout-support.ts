@@ -1,3 +1,15 @@
+export function visualViewportBounds(element: Element) {
+  const view = window.visualViewport!;
+  const rect = element.getBoundingClientRect();
+  return {
+    pageLeft: view.pageLeft,
+    left: rect.left - view.offsetLeft,
+    right: view.offsetLeft + view.width - rect.right,
+    top: rect.top - view.offsetTop,
+    bottom: view.offsetTop + view.height - rect.bottom,
+  };
+}
+
 export function wordsSplitAcrossLines(elements: Element[]) {
   const range = document.createRange();
   return elements.flatMap(element => {

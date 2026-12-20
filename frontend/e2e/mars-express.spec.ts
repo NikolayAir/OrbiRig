@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type Download, type Locator, type Page } from "@playwright/test";
 import { holdNextFileRead } from "./file-read-support";
-import { wordsSplitAcrossLines } from "./text-layout-support";
+import { visualViewportBounds, wordsSplitAcrossLines } from "./text-layout-support";
 
 const EXAMPLE = "/api/telemetry/mars-express/example";
 const INSPECT = "/api/telemetry/mars-express/inspect";
@@ -625,6 +625,334 @@ test("switches reading guide categories and returns to the same eclipse and samp
   await expect(channel).toHaveValue("1");
 });
 
+async function expectComparisonInView(panel: Locator) {
+  const table = panel.getByRole("table", { name: /Mean current · NPWD2372/ });
+  await expect(table.locator("caption")).toBeInViewport({ ratio: 1 });
+  await expect(table.locator("thead")).toBeInViewport({ ratio: 1 });
+  await expect(table.locator("tbody tr").first()).toBeInViewport({ ratio: 1 });
+}
+
+test("keeps the active view and its UTC range in sight across the recorded eclipses", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 820 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { panel } = await openCase(page);
+  const plot = panel.getByRole("img", { name: "NPWD2372 current chart in amperes" });
+  const views = panel.getByRole("group", { name: "Investigation view" });
+  const day = views.getByRole("button", { name: "Day timeline" });
+  await day.focus();
+  await day.evaluate(button => button.scrollIntoView({ block: "end" }));
+  await day.press("Enter");
+  await expect(plot).toBeInViewport({ ratio: 1 });
+  const controlsTop = () => views.evaluate(group => group.getBoundingClientRect().top);
+  const margin = await controlsTop();
+  expect(margin).toBeGreaterThan(0);
+  expect(margin).toBeLessThan(await views.evaluate(group => group.getBoundingClientRect().height));
+  const angles = panel.getByRole("img", { name: "Solar panel and spacecraft-axis angles in degrees" });
+  const reading = panel.locator(".mars-cursor-time time");
+  await expect(angles).toBeInViewport({ ratio: 1 });
+  await expect(reading).toBeInViewport({ ratio: 1 });
+  const range = panel.locator(".mars-plot-range");
+  await expect(range).toHaveText("Plot range 00:00–24:00 UTC");
+  const intervals = ["00:32:57–01:33:01", "07:26:50–08:26:44", "14:20:42–15:20:26", "21:14:35–22:14:09"];
+  for (const [index, interval] of intervals.entries()) {
+    const eclipse = views.getByRole("button", { name: new RegExp("^Eclipse " + (index + 1) + " ") });
+    await eclipse.press("Enter");
+    await expect(eclipse).toBeFocused();
+    await expect(views).toBeInViewport({ ratio: 1 });
+    expect(await controlsTop()).toBeCloseTo(margin, 0);
+    await expect(range).toHaveText("Plot range " + interval + " UTC");
+    await expect(plot).toBeInViewport({ ratio: 1 });
+    await expect(angles).toBeInViewport({ ratio: 1 });
+    await expect(reading).toBeInViewport({ ratio: 1 });
+  }
+  const top = await page.evaluate(() => scrollY);
+  await views.getByRole("button", { name: /^Eclipse 4 / }).press("Enter");
+  expect(await page.evaluate(() => scrollY)).toBe(top);
+
+  const compare = views.getByRole("button", { name: "Comparison", exact: true });
+  await compare.focus();
+  await views.evaluate(group => group.scrollIntoView({ block: "end" }));
+  await compare.press("Enter");
+  await expect(compare).toBeFocused();
+  await expectComparisonInView(panel);
+  await expect(views).toBeInViewport({ ratio: 1 });
+  expect(await controlsTop()).toBeCloseTo(margin, 0);
+
+  // A taller viewport can show the complete investigation without moving the controls.
+  await page.setViewportSize({ width: 1440, height: 1600 });
+  await day.press("Enter");
+  await expect(panel.locator(".mars-exploration")).toBeInViewport({ ratio: 1 });
+  const first = views.getByRole("button", { name: /^Eclipse 1 / });
+  await first.focus();
+  await views.evaluate(group => window.scrollBy(0, -group.getBoundingClientRect().height));
+  const settled = await page.evaluate(() => scrollY);
+  await page.keyboard.press("Enter");
+  await expect(first).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.locator(".mars-exploration")).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => scrollY)).toBe(settled);
+});
+
+test("moves visible Mars Express plots only to reveal another result", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 820 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { panel } = await openCase(page);
+  const views = panel.getByRole("group", { name: "Investigation view" });
+  const plot = panel.getByRole("img", { name: "NPWD2372 current chart in amperes" });
+  const angles = panel.getByRole("img", { name: "Solar panel and spacecraft-axis angles in degrees" });
+  const reading = panel.locator(".mars-cursor-time time");
+  await panel.getByRole("button", { name: /^Investigate eclipse 4 / }).press("Enter");
+  await expect(views).toBeInViewport({ ratio: 1 });
+
+  // The operations timeline extends below the plots and the selected reading.
+  await views.evaluate(group => {
+    const { top, height } = group.getBoundingClientRect();
+    window.scrollBy(0, top - height);
+  });
+  await expect(angles).toBeInViewport({ ratio: 1 });
+  await expect(reading).toBeInViewport({ ratio: 1 });
+  await expect(panel.locator(".mars-exploration")).not.toBeInViewport({ ratio: 1 });
+  const before = await page.evaluate(() => scrollY);
+  await views.getByRole("button", { name: /^Eclipse 3 / }).press("Enter");
+  await expect(plot).toBeInViewport({ ratio: 1 });
+  await expect(angles).toBeInViewport({ ratio: 1 });
+  await expect(reading).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => scrollY)).toBe(before);
+
+  // A visible current plot alone still leaves room to reveal the angle plot.
+  await angles.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().bottom - innerHeight - 20));
+  await expect(plot).toBeInViewport({ ratio: 1 });
+  await expect(angles).not.toBeInViewport({ ratio: 1 });
+  await views.getByRole("button", { name: /^Eclipse 2 / }).press("Enter");
+  await expect(angles).toBeInViewport({ ratio: 1 });
+  await expect(views).toBeInViewport({ ratio: 1 });
+});
+
+test.describe("short investigation views", () => {
+  test.use({ hasTouch: true, viewport: { width: 393, height: 640 } });
+  test("keeps the view choices above the day plots and comparison on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 393, height: 852 });
+    const { panel } = await openCase(page);
+    const views = panel.getByRole("group", { name: "Investigation view" });
+    const day = views.getByRole("button", { name: "Day timeline" });
+    const compare = views.getByRole("button", { name: "Comparison", exact: true });
+    for (const choice of [day, compare, day, compare]) {
+      await views.evaluate(group => group.scrollIntoView({ block: "end" }));
+      await choice.tap();
+      await expect(views).toBeInViewport({ ratio: 1 });
+      const margin = await views.evaluate(group => group.getBoundingClientRect().top);
+      expect(margin).toBeGreaterThan(0);
+      expect(margin).toBeLessThan(await choice.evaluate(button => button.getBoundingClientRect().height));
+      if (choice === day) {
+        await expect(panel.getByRole("img", { name: "NPWD2372 current chart in amperes" })).toBeInViewport({ ratio: 1 });
+      } else {
+        await expectComparisonInView(panel);
+      }
+    }
+  });
+
+  test("offers a route to the plot from a table row and direct eclipse choices", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const { panel } = await openCase(page);
+    await panel.getByRole("button", { name: /^Investigate eclipse 1 / }).tap();
+    const first = panel.getByRole("button", { name: /^Eclipse 1 / });
+    await expect(first).toBeFocused();
+    const jump = panel.getByRole("button", { name: "Go to plot" });
+    await expect(first).toBeInViewport({ ratio: 1 });
+    await expect(jump).toBeInViewport({ ratio: 1 });
+    await jump.tap();
+    const plot = panel.getByRole("img", { name: "NPWD2372 current chart in amperes" });
+    // At this height the workspace heading may not fit above the plot with wider fonts.
+    const caption = panel.locator(".mars-panel figcaption").first();
+    await expect(caption.getByText("Eclipse 1", { exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(caption.getByText("NPWD2372 current")).toBeInViewport({ ratio: 1 });
+    await expect(plot).toBeInViewport({ ratio: 1 });
+    await expect(panel.locator(".mars-plot-range")).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 393, height: 800 });
+    await jump.tap();
+    await expect(panel.getByRole("heading", { name: "Eclipse 1 · NPWD2372" })).toBeInViewport({ ratio: 1 });
+    await expect(plot).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 393, height: 640 });
+    await panel.getByRole("button", { name: /^Eclipse 2 / }).tap();
+    await expect(jump).toBeInViewport({ ratio: 1 });
+    await jump.press("Enter");
+    await expect(plot).toBeInViewport({ ratio: 1 });
+    await panel.getByRole("button", { name: "Back to comparison" }).press("Enter");
+    await expect(panel.getByRole("button", { name: "Comparison", exact: true })).toBeFocused();
+    await expectComparisonInView(panel);
+
+    await page.setViewportSize({ width: 393, height: 360 });
+    await panel.getByRole("button", { name: "Day timeline" }).press("Enter");
+    await first.press("Enter");
+    await panel.getByRole("button", { name: "Comparison", exact: true }).press("Enter");
+    await expect(jump).toHaveCount(0);
+    const table = panel.getByRole("button", { name: "Go to table" });
+    await expect(table).toBeInViewport({ ratio: 1 });
+    await table.press("Enter");
+    await expect(panel.getByRole("region", { name: "Comparison across Mars eclipses" })).toBeFocused();
+    await expectComparisonInView(panel);
+  });
+});
+
+test("keeps focus and shortcuts in reach across successive views with enlarged text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const { panel } = await openCase(page);
+  await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+  await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+  const views = panel.getByRole("group", { name: "Investigation view" });
+  const first = views.getByRole("button", { name: /^Eclipse 1 / });
+  const plot = views.getByRole("button", { name: "Go to plot" });
+  await panel.getByRole("button", { name: /^Investigate eclipse 1 / }).press("Enter");
+  await expect(first).toBeFocused();
+  await expect(plot).toBeInViewport({ ratio: 1 });
+  const day = views.getByRole("button", { name: "Day timeline" });
+  const compare = views.getByRole("button", { name: "Comparison", exact: true });
+  const table = views.getByRole("button", { name: "Go to table" });
+  for (const [choice, shortcut] of [[day, plot], [first, plot], [day, plot], [compare, table]]) {
+    await choice.press("Enter");
+    await expect(choice).toBeFocused();
+    await expect(choice).toBeInViewport({ ratio: 1 });
+    await expect(shortcut).toBeInViewport({ ratio: 1 });
+  }
+  await table.press("Enter");
+  // Stacked rows carry their own phase labels and can be taller than the window.
+  const comparison = panel.getByRole("region", { name: "Comparison across Mars eclipses" });
+  await expect(comparison).toBeFocused();
+  await expect(comparison.getByText("Mean current · NPWD2372")).toBeInViewport({ ratio: 1 });
+  const row = comparison.locator("tbody tr").first();
+  await expect(row.getByRole("button", { name: /^Investigate eclipse 1 / })).toBeInViewport({ ratio: 1 });
+  await expect(row.getByText(/Before entry/)).toBeInViewport({ ratio: 1 });
+});
+
+for (const scale of [2, 4]) {
+  test.describe(`investigation views at ${scale}× zoom`, () => {
+    test.skip(({ browserName }) => browserName !== "chromium", "Pinch zoom emulation uses Chromium's DevTools Protocol.");
+    test.use({ viewport: { width: 393, height: 640 }, isMobile: true, hasTouch: true });
+
+    test("keeps the plot shortcut in the visual viewport without undoing a horizontal pan", async ({ page, context }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const { panel } = await openCase(page);
+      const day = panel.getByRole("button", { name: "Day timeline" });
+      const session = await context.newCDPSession(page);
+      await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: scale });
+      await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(scale);
+      await day.evaluate(button => {
+        button.focus({ preventScroll: true });
+        const { offsetTop, height } = window.visualViewport!;
+        window.scrollBy({ top: button.getBoundingClientRect().bottom - offsetTop - height + 8, behavior: "instant" });
+      });
+      await page.mouse.move(90, 200);
+      // Pan just short of the right edge to avoid rounding at the scroll limit.
+      await page.mouse.wheel(380 * (scale - 1), 0);
+      await expect.poll(() => page.evaluate(() => window.visualViewport!.pageLeft)).toBeGreaterThan(180);
+      const left = await page.evaluate(() => window.visualViewport!.pageLeft);
+      await page.keyboard.press("Enter");
+      await expect(day).toBeFocused();
+      const jump = panel.getByRole("button", { name: "Go to plot" });
+      const { pageLeft, ...gaps } = await jump.evaluate(visualViewportBounds);
+      expect(pageLeft).toBe(left);
+      expect(Math.min(...Object.values(gaps))).toBeGreaterThanOrEqual(0);
+
+      await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
+      await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(1);
+      await expect(day).toBeFocused();
+      await expect(jump).toBeInViewport({ ratio: 1 });
+      // The full row has room for the label on one line after zooming out.
+      await expect.poll(() => jump.evaluate(button => {
+        const label = document.createRange();
+        label.selectNodeContents(button);
+        return label.getClientRects().length;
+      })).toBe(1);
+
+      await panel.getByRole("button", { name: /^Eclipse 1 / }).press("Enter");
+      await day.press("Enter");
+      await expect(day).toBeFocused();
+      await expect(day).toBeInViewport({ ratio: 1 });
+      await expect(jump).toHaveCount(0);
+      await expect(panel.getByRole("img", { name: "NPWD2372 current chart in amperes" }))
+        .toBeInViewport({ ratio: 1 });
+    });
+  });
+}
+
+test.describe("zoomed tablet investigation views", () => {
+  test.skip(({ browserName }) => browserName !== "chromium", "Pinch zoom uses Chromium's DevTools Protocol.");
+  test.use({ viewport: { width: 768, height: 1024 }, isMobile: true, hasTouch: true });
+
+  test("reveals the start of the plot and table only when following a shortcut after panning", async ({ page, context }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const { panel } = await openCase(page);
+    const views = panel.getByRole("group", { name: "Investigation view" });
+    const session = await context.newCDPSession(page);
+    await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
+    await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(2);
+
+    for (const [view, shortcut, region, caption] of [
+      ["Day timeline", "Go to plot", ".mars-panel", "Day timeline"],
+      ["Comparison", "Go to table", ".mars-table-scroll", "Mean current · NPWD2372"],
+    ] as const) {
+      const choice = views.getByRole("button", { name: view, exact: true });
+      await choice.evaluate(button => button.scrollIntoView({ block: "center" }));
+      await choice.focus();
+      await page.mouse.move(90, 200);
+      await page.mouse.wheel(340, 0);
+      await expect.poll(() => page.evaluate(() => window.visualViewport!.pageLeft)).toBeGreaterThan(150);
+      const left = await page.evaluate(() => window.visualViewport!.pageLeft);
+      await page.keyboard.press("Enter");
+      const jump = views.getByRole("button", { name: shortcut });
+      const { pageLeft, ...gaps } = await jump.evaluate(visualViewportBounds);
+      expect(pageLeft).toBe(left);
+      expect(Math.min(...Object.values(gaps))).toBeGreaterThanOrEqual(0);
+      await jump.press("Enter");
+      const target = panel.locator(region).first();
+      await expect(target).toBeFocused();
+      expect((await target.evaluate(visualViewportBounds)).left).toBeGreaterThanOrEqual(4);
+      const bounds = await target.getByText(caption, { exact: true }).evaluate(visualViewportBounds);
+      expect(Math.min(bounds.top, bounds.left, bounds.right, bounds.bottom)).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  test("keeps view shortcuts visible when zoomed at the left edge", async ({ page, context }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const { panel } = await openCase(page);
+    const views = panel.getByRole("group", { name: "Investigation view" });
+    const day = views.getByRole("button", { name: "Day timeline" });
+    const compare = views.getByRole("button", { name: "Comparison", exact: true });
+    const session = await context.newCDPSession(page);
+    await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
+    await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(2);
+
+    for (const [choice, name] of [[day, "Go to plot"], [compare, "Go to table"]] as const) {
+      await choice.evaluate(button => {
+        button.focus({ preventScroll: true });
+        const { offsetTop, height } = window.visualViewport!;
+        window.scrollBy({ top: button.getBoundingClientRect().bottom - offsetTop - height + 14, behavior: "instant" });
+      });
+      const { pageLeft, ...before } = await choice.evaluate(visualViewportBounds);
+      expect(pageLeft).toBe(0);
+      expect(Math.min(...Object.values(before))).toBeGreaterThanOrEqual(0);
+      await page.keyboard.press("Enter");
+      await expect(choice).toBeFocused();
+      const { pageLeft: controlLeft, ...controlBounds } = await choice.evaluate(visualViewportBounds);
+      expect(controlLeft).toBe(pageLeft);
+      expect(Math.min(...Object.values(controlBounds))).toBeGreaterThanOrEqual(0);
+      const jump = views.getByRole("button", { name });
+      const { pageLeft: after, ...gaps } = await jump.evaluate(visualViewportBounds);
+      expect(after).toBe(pageLeft);
+      expect(Math.min(...Object.values(gaps))).toBeGreaterThanOrEqual(0);
+    }
+
+    await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
+    await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(1);
+    await expect(compare).toBeFocused();
+    const jump = views.getByRole("button", { name: "Go to table" });
+    // At the original scale both view choices and the shortcut fit on one row.
+    await expect.poll(async () => {
+      const [control, shortcut] = await Promise.all([compare.boundingBox(), jump.boundingBox()]);
+      return control && shortcut && Math.max(control.y, shortcut.y) < Math.min(control.y + control.height, shortcut.y + shortcut.height);
+    }).toBe(true);
+  });
+});
+
 test("returns from the fourth eclipse to the comparison and the same instant in the day", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const { panel } = await openCase(page);
@@ -809,7 +1137,8 @@ test("aligns UTC and value ticks without clipping at narrow widths", async ({ pa
   const timeline = panel.getByRole("group", { name: "Synchronised timeline in UTC" });
   const times = timeline.locator(".mars-x-ticks > time");
   await expect(times).toHaveText(["00:45", "01:00", "01:15", "01:30"]);
-  await expect(timeline.getByText("00:32:57–01:33:01 UTC")).toBeVisible();
+  await expect(timeline.getByText("00:32:57–01:33:01 UTC", { exact: true })).toBeVisible();
+  await expect(timeline.locator("figcaption").first()).toContainText("Plot range 00:32:57–01:33:01 UTC");
   const atOne = Date.parse("2009-04-15T01:00:00Z");
   const events = timeline.getByRole("img", { name: "Flight events" });
   await selectPlotTime(page, events, (atOne - FIRST_ECLIPSE_START_MS) / FIRST_ECLIPSE_SPAN_MS);
@@ -1409,15 +1738,22 @@ test("keeps the recorded case through invalid files and a transport error", asyn
   let inspections = 0;
   page.on("request", request => { if (request.url().endsWith(INSPECT)) inspections += 1; });
   const finishRead = await holdNextFileRead(page);
+  const open = panel.getByRole("button", { name: "Open JSON", exact: true });
+  // Return to the file controls after revealing the day timeline.
+  await open.scrollIntoViewIfNeeded();
+  await expect(open).toBeInViewport({ ratio: 1 });
   const chooser = page.waitForEvent("filechooser");
-  await panel.getByRole("button", { name: "Open JSON", exact: true }).press("Enter");
+  await open.press("Enter");
   await (await chooser).setFiles({
     name: "saved.json", mimeType: "application/json", buffer: Buffer.from([0xc3, 0x28]),
   });
-  await expect(panel.getByRole("button", { name: "Opening file…", exact: true })).toBeFocused();
+  const reading = panel.getByRole("button", { name: "Opening file…", exact: true });
+  await expect(reading).toBeFocused();
+  await expect(reading).toBeInViewport({ ratio: 1 });
   await expect(alert).toHaveCount(0);
   const download = panel.getByRole("button", { name: "Download JSON" });
   await download.focus();
+  await expect(download).toBeFocused();
   await expect(download).toBeInViewport({ ratio: 1 });
   const scrollY = await page.evaluate(() => window.scrollY);
 
@@ -2051,11 +2387,25 @@ test("keeps the investigation usable with enlarged text and keyboard input", asy
   await text.selectOption("large");
   await panel.getByRole("button", { name: "Day timeline" }).press("Enter");
   const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  const jump = panel.getByRole("button", { name: "Go to plot" });
+  await expect(jump).toBeInViewport({ ratio: 1 });
+  const wideFont = await page.addStyleTag({ content: ".mars-panel figcaption { font-family: Verdana, sans-serif; }" });
+  const caption = timeline.locator(".mars-panel figcaption").first();
+  await expect(caption).toContainText("Plot range 00:00–24:00 UTC");
+  expect(await caption.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await wideFont.evaluate(style => style.parentNode?.removeChild(style));
+  await page.keyboard.press(tab);
+  await expect(jump).toBeFocused();
   for (let advance = 0; advance < 3; advance += 1) await page.keyboard.press(tab);
   await expect(eclipse).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(eclipse).toHaveAttribute("aria-pressed", "true");
   await expect(eclipse).toHaveCSS("outline-style", "solid");
+  await page.setViewportSize({ width: 320, height: 640 });
+  await jump.press("Enter");
+  await expect(caption.getByText("Eclipse 3", { exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(timeline.locator(".mars-value-plot svg").first()).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 320, height: 800 });
   await expect(slider).toHaveAttribute("aria-valuetext", "2009-04-15 14:50:48.448 UTC");
   await slider.press("ArrowRight");
   await expect(slider).toBeFocused();

@@ -192,6 +192,12 @@
   min-width: 0;
 }
 
+/* Keep the view buttons at their natural width when a magnified shortcut
+   needs its own row. */
+.mars-day-choices:has(> .result-jump[data-own-row]) > .secondary-action {
+  flex-grow: 0;
+}
+
 .mars-day-choices svg {
   flex: none;
 }
@@ -201,6 +207,12 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
   gap: 0.375rem;
+}
+
+.mars-eclipse-choices > div {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  min-width: 0;
 }
 
 .mars-eclipse-choices button {
@@ -489,6 +501,18 @@
 
 .mars-plot-hint {
   margin: 0;
+}
+
+.mars-plot-range {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.mars-workspace-heading,
+.mars-panel[tabindex],
+.mars-table-scroll {
+  scroll-margin-block-start: 0.5rem;
+  scroll-margin-inline-start: 0.5rem;
 }
 
 .mars-selection-note {
@@ -829,7 +853,6 @@
 }
 
 .mars-table-scroll {
-  scroll-margin-block-start: 0.5rem;
   container-type: inline-size;
   overflow-x: auto;
 }
@@ -896,6 +919,7 @@
 /* Firefox can omit :focus-visible when the previous control has just been removed. */
 .mars-channel select:focus:not(:focus-visible),
 .mars-table-scroll:focus-visible,
+.mars-panel:focus,
 .mars-check-summary a:focus,
 .mars-eclipse-links a:focus-visible,
 .mars-source-links a:focus-visible,
@@ -1429,7 +1453,7 @@
   .mars-panel {
     /* The three plots share this gutter. Long operation names go above their tracks. */
     --mars-rail-label-width: min(2.375rem, 34%);
-    padding-inline: min(0.5rem, 1.5vw);
+    padding-inline: calc(min(0.5rem, 1.5vw) + var(--caption-space, 0px));
   }
 
   .mars-panel > .mars-legend {
@@ -1482,6 +1506,16 @@
      Even without the icon, Comparison can otherwise split inside the word. */
   .mars-view-controls {
     margin-inline: max(-2.5vw, -0.5rem);
+  }
+
+  /* Widen the caption without moving the time axis or its touch targets. */
+  .mars-panel {
+    --caption-space: 0.375rem;
+    margin-inline: calc(-1 * var(--caption-space));
+  }
+
+  .mars-panel figcaption {
+    margin-inline: calc(-1 * var(--caption-space));
   }
 
   .mars-day-choices svg {

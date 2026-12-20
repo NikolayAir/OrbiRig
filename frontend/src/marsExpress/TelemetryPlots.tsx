@@ -53,6 +53,7 @@ function pathFor(
 }
 
 interface Props {
+  viewTitle: string;
   investigation: Investigation;
   domain: Span;
   channelIndex: number;
@@ -61,7 +62,9 @@ interface Props {
   onSeek: (time: number, track: TimelineTrack, toleranceMs: number) => void;
 }
 
-export function TelemetryPlots({ investigation, domain, channelIndex, currentBounds, cursorTime, onSeek }: Props) {
+export function TelemetryPlots({
+  investigation, viewTitle, domain, channelIndex, currentBounds, cursorTime, onSeek,
+}: Props) {
   const { snapshot, results } = investigation;
   const { coverage, eclipses } = results;
   const [start, end] = domain;
@@ -254,9 +257,12 @@ export function TelemetryPlots({ investigation, domain, channelIndex, currentBou
           </span>
         ))}
       </div>
-      <figure className="mars-panel">
-        <figcaption><strong>{channel} current</strong>
+      <figure className="mars-panel" tabIndex={-1}>
+        <figcaption>
+          <small>{viewTitle}</small>
+          <strong>{channel} current</strong>
           <small>{currentPlot.axis.exponent ? <>× 10<sup>{currentPlot.axis.exponent}</sup> A</> : "Amperes (A)"}</small>
+          <small className="mars-plot-range">Plot range {timeRange} UTC</small>
         </figcaption>
         <div className="mars-value-plot">
           {valueLabels(currentPlot.axis)}

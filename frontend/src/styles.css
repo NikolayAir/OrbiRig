@@ -998,6 +998,27 @@ button {
   line-height: 1.2;
 }
 
+.result-jump {
+  background: transparent;
+  color: var(--accent-strong);
+  min-block-size: var(--touch-target);
+  max-inline-size: 100%;
+  /* Match the 1px keyboard focus outline and its 4px offset. */
+  scroll-margin-block-end: 5px;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.result-jump[data-own-row] {
+  flex-basis: 100%;
+}
+
+.workflow-option {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  min-width: 0;
+}
+
 .workflow-choice {
   background: transparent;
   border: 0;
@@ -1010,19 +1031,19 @@ button {
   text-align: left;
 }
 
-.workflow-choice:first-child {
+.workflow-option:first-child .workflow-choice {
   border-top-left-radius: 0.75rem;
 }
 
-.workflow-choice:nth-child(odd) {
+.workflow-option:nth-child(odd) .workflow-choice {
   border-inline-end: 1px solid var(--line);
 }
 
-.workflow-choice:nth-child(2) {
+.workflow-option:nth-child(2) .workflow-choice {
   border-top-right-radius: 0.75rem;
 }
 
-.workflow-choice:nth-child(n + 3) {
+.workflow-option:nth-child(n + 3) .workflow-choice {
   border-block-start: 1px solid var(--line);
 }
 
@@ -1035,16 +1056,16 @@ button {
     padding: 0.75rem 1rem;
   }
 
-  .workflow-choice:not(:last-child) {
+  .workflow-option:not(:last-child) .workflow-choice {
     border-inline-end: 1px solid var(--line);
     border-top-right-radius: 0;
   }
 
-  .workflow-choice:nth-child(n + 3) {
+  .workflow-option:nth-child(n + 3) .workflow-choice {
     border-block-start: 0;
   }
 
-  .workflow-choice:last-child {
+  .workflow-option:last-child .workflow-choice {
     border-top-right-radius: 0.75rem;
   }
 }
@@ -2636,13 +2657,23 @@ a[target="_blank"] {
     margin-block-start: 0.25rem;
   }
 
-  .workflow-choice:nth-child(n) {
+  /* Keep the selected name and its shortcut together on short screens.
+     The description remains associated through aria-describedby. */
+  .workflow-choice:has(+ .result-jump) {
+    padding-inline: 0.125rem;
+  }
+
+  .workflow-choice:has(+ .result-jump) > small {
+    display: none;
+  }
+
+  .workflow-option:nth-child(n) .workflow-choice {
     border-block-start: 1px solid var(--line);
     border-inline-end: 0;
     border-radius: 0;
   }
 
-  .workflow-choice:first-child {
+  .workflow-option:first-child .workflow-choice {
     border-block-start: 0;
     border-radius: 0.75rem 0.75rem 0 0;
   }

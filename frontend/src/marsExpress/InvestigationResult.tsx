@@ -4,6 +4,7 @@ import { DocLink } from "../DocLink";
 import { revealOpenedDisclosure } from "../disclosureScroll";
 import { focusAndScrollToResult } from "../feedbackScroll";
 import { OutlineIcon } from "../OutlineIcon";
+import { useResultReveal } from "../useResultReveal";
 import type { Eclipse, Investigation, Span } from "./api";
 import { ECLIPSE_PHASES, EclipseComparison } from "./EclipseComparison";
 import { numberText, utcTimeForDay } from "./format";
@@ -171,9 +172,9 @@ export function InvestigationResult({ document, ref, guideTrigger, onOpenGuide }
   const observationsStart = useRef<HTMLDivElement>(null);
   const observationsHeading = useRef<HTMLHeadingElement>(null);
   const revealNextRecord = useRef(false);
-  const comparisonButton = useRef<HTMLButtonElement>(null);
-  const selectedEclipseButton = useRef<HTMLButtonElement>(null);
-  const fromComparison = useRef(false);
+  const controls = useRef<HTMLDivElement>(null);
+  const workspace = useRef<HTMLElement>(null);
+  const restoreViewFocus = useRef(false);
   const eclipse = typeof view === "number" ? eclipses[view] : undefined;
   const title = view === "comparison" ? "Compare eclipses" : view === "day" ? "Day timeline" : "Eclipse " + (view + 1);
   const channel = snapshot.source.channels[channelIndex].id;
@@ -182,14 +183,42 @@ export function InvestigationResult({ document, ref, guideTrigger, onOpenGuide }
   const currents = useMemo(() => snapshot.currents.filter(([time]) => inView(time, domain)), [domain, snapshot.currents]);
   const angles = useMemo(() => snapshot.angles.filter(([time]) => inView(time, domain)), [domain, snapshot.angles]);
 
+  // Table rows and Back to comparison disappear on activation. Move focus
+  // before measuring the selected button so its outline stays in view.
+  function selectedButton() {
+    return controls.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
+  }
   useLayoutEffect(() => {
-    // Opening a row replaces the table, including the button that held focus.
-    if (fromComparison.current) {
-      fromComparison.current = false;
-      const button = selectedEclipseButton.current;
-      if (button) focusAndScrollToResult(button, button, { smooth: false });
-    }
+    if (restoreViewFocus.current) selectedButton()?.focus({ preventScroll: true });
+    restoreViewFocus.current = false;
   }, [view]);
+
+  const comparing = view === "comparison";
+  const navigation = useResultReveal(() => {
+    // The first row or current plot is essential. Other rows, the angle plot
+    // and the selected reading are useful when they fit beside the controls.
+    const results = workspace.current?.querySelectorAll(
+      comparing ? ".mars-table tbody tr" : ".mars-value-plot svg, .mars-cursor-time",
+    );
+    return {
+      control: selectedButton(),
+      result: results?.[0],
+      context: results && { start: controls.current, results },
+    };
+  }, comparing ? "Go to table" : "Go to plot", () => {
+    const target = workspace.current?.querySelector<HTMLElement>(comparing ? ".mars-table-scroll" : ".mars-panel");
+    if (!target) return;
+    const heading = workspace.current?.querySelector<HTMLElement>(".mars-workspace-heading");
+    const plot = target.querySelector(".mars-value-plot svg");
+    const height = window.visualViewport?.height ?? window.innerHeight;
+    const margin = heading ? parseFloat(getComputedStyle(heading).scrollMarginBlockStart) || 0 : 0;
+    const fits = heading && plot
+      && Math.ceil(plot.getBoundingClientRect().bottom - heading.getBoundingClientRect().top + margin) < height;
+    // A magnified result can span both viewport edges. Only an explicit
+    // shortcut should undo a horizontal pan to reveal the caption.
+    const inline = target.getBoundingClientRect().left < (window.visualViewport?.offsetLeft ?? 0) ? "start" : "nearest";
+    focusAndScrollToResult(fits ? heading : target, target, { inline, smooth: false });
+  });
 
   useLayoutEffect(() => {
     if (!revealNextRecord.current) return;
@@ -214,13 +243,16 @@ export function InvestigationResult({ document, ref, guideTrigger, onOpenGuide }
   }, [selection]);
 
   function showDay() {
+    if (view === "day") return;
+    navigation.requestReveal();
     if (!selection) setSelection(firstDayReading(snapshot));
     setView("day");
   }
 
   function showEclipse(index: number) {
     if (view === index) return;
-    fromComparison.current = view === "comparison";
+    restoreViewFocus.current = comparing;
+    navigation.requestReveal();
     setView(index);
     const selected = eclipses[index];
     const range = viewDomain(selected, document);
@@ -241,10 +273,11 @@ export function InvestigationResult({ document, ref, guideTrigger, onOpenGuide }
     setSelection(fallback ? { kind, time: fallback[0] } : undefined);
   }
 
-  function backToComparison() {
+  function showComparison(restoreFocus: boolean) {
+    if (comparing) return;
+    restoreViewFocus.current = restoreFocus;
+    navigation.requestReveal();
     setView("comparison");
-    const button = comparisonButton.current;
-    if (button) focusAndScrollToResult(button, button, { smooth: false });
   }
 
   function showSource(target: SourceSelection, reveal = false) {
@@ -265,25 +298,28 @@ export function InvestigationResult({ document, ref, guideTrigger, onOpenGuide }
   return (
     <div className="mars-case" ref={ref}>
       <CaseHeader document={document} channelIndex={channelIndex} onChannelChange={setChannelIndex} />
-      {eclipses.length > 0 ? <div className="mars-view-controls" role="group" aria-label="Investigation view">
+      {eclipses.length > 0 ? <div ref={controls} className="mars-view-controls" role="group" aria-label="Investigation view">
         <div className="mars-day-choices">
-          <button ref={comparisonButton} type="button" className="secondary-action" aria-pressed={view === "comparison"}
-            onClick={() => setView("comparison")}><OutlineIcon name="table" /> Comparison</button>
+          <button type="button" className="secondary-action" aria-pressed={comparing}
+            onClick={() => showComparison(false)}><OutlineIcon name="table" /> Comparison</button>
           <button type="button" className="secondary-action" aria-pressed={view === "day"}
             onClick={showDay}><OutlineIcon name="clock" /> Day timeline</button>
+          {!eclipse && navigation.shortcut}
         </div>
         {view !== "comparison" && <div className="mars-eclipse-choices">
           {eclipses.map((item, index) => (
-            <button type="button" className="secondary-action" key={item.penumbra_ms[0]}
-              ref={index === view ? selectedEclipseButton : undefined}
-              aria-pressed={index === view} onClick={() => showEclipse(index)}>
-              <span>Eclipse {index + 1}</span> <small>{utcTimeForDay(item.penumbra_ms[0], snapshot.window_ms)} UTC</small>
-            </button>
+            <div key={item.penumbra_ms[0]}>
+              <button type="button" className="secondary-action" aria-pressed={index === view}
+                onClick={() => showEclipse(index)}>
+                <span>Eclipse {index + 1}</span> <small>{utcTimeForDay(item.penumbra_ms[0], snapshot.window_ms)} UTC</small>
+              </button>
+              {index === view && navigation.shortcut}
+            </div>
           ))}
         </div>}
       </div> : <p className="mars-note">No complete Mars penumbra interval is available for this window.</p>}
       <DataCheckSummary results={document.results} headingId={checksHeadingId} />
-      <section className="mars-section mars-workspace">
+      <section ref={workspace} className="mars-section mars-workspace">
         <div className="mars-workspace-heading">
           <h4 className="mars-icon-heading">
             <OutlineIcon name={view === "comparison" ? "comparison" : view === "day" ? "clock" : "eclipse"} />
@@ -321,6 +357,7 @@ export function InvestigationResult({ document, ref, guideTrigger, onOpenGuide }
           {eclipse && <h4 className="mars-jump-target" id={plotsHeadingId} tabIndex={-1}>Measurements and operations</h4>}
           <div className="mars-exploration">
             <TelemetryPlots investigation={document} domain={domain} channelIndex={channelIndex}
+              viewTitle={title}
               currentBounds={currentBounds} cursorTime={selection?.time ?? null} onSeek={seek} />
             <div className="mars-source-records" ref={currents.length || angles.length ? observationsStart : undefined}>
               <SourceObservations document={document} domain={domain} selection={selection} channelIndex={channelIndex}
@@ -329,7 +366,7 @@ export function InvestigationResult({ document, ref, guideTrigger, onOpenGuide }
               <nav className="mars-eclipse-links" aria-label="From the selected record">
                 <a href={"#" + operationsHeadingId}><OutlineIcon name="layers" /> Recorded operations</a>
                 {eclipses.length > 0 && (
-                  <button type="button" className="mars-text-button" onClick={backToComparison}>
+                  <button type="button" className="mars-text-button" onClick={() => showComparison(true)}>
                     <span aria-hidden="true">←</span> Back to comparison
                   </button>
                 )}
