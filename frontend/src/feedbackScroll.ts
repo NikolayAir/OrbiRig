@@ -2,10 +2,10 @@
 export function focusAndScrollToResult(
   target: HTMLElement,
   focusable: HTMLElement | null = target,
-  { block = "start", smooth = true }: { block?: ScrollLogicalPosition; smooth?: boolean } = {},
+  { smooth = true, ...position }: Pick<ScrollIntoViewOptions, "block" | "inline"> & { smooth?: boolean } = {},
 ) {
   focusable?.focus({ preventScroll: true });
   const reducedMotion = typeof window.matchMedia === "function"
     && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  target.scrollIntoView({ behavior: smooth && !reducedMotion ? "smooth" : "auto", block });
+  target.scrollIntoView({ behavior: smooth && !reducedMotion ? "smooth" : "auto", block: "start", ...position });
 }

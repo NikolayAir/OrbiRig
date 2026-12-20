@@ -878,6 +878,39 @@ test.describe("zoomed tablet investigation views", () => {
   test.skip(({ browserName }) => browserName !== "chromium", "Pinch zoom uses Chromium's DevTools Protocol.");
   test.use({ viewport: { width: 768, height: 1024 }, isMobile: true, hasTouch: true });
 
+  test("reveals the start of the plot and table only when following a shortcut after panning", async ({ page, context }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const { panel } = await openCase(page);
+    const views = panel.getByRole("group", { name: "Investigation view" });
+    const session = await context.newCDPSession(page);
+    await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
+    await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(2);
+
+    for (const [view, shortcut, region, caption] of [
+      ["Day timeline", "Go to plot", ".mars-panel", "Day timeline"],
+      ["Comparison", "Go to table", ".mars-table-scroll", "Mean current · NPWD2372"],
+    ] as const) {
+      const choice = views.getByRole("button", { name: view, exact: true });
+      await choice.evaluate(button => button.scrollIntoView({ block: "center" }));
+      await choice.focus();
+      await page.mouse.move(90, 200);
+      await page.mouse.wheel(340, 0);
+      await expect.poll(() => page.evaluate(() => window.visualViewport!.pageLeft)).toBeGreaterThan(150);
+      const left = await page.evaluate(() => window.visualViewport!.pageLeft);
+      await page.keyboard.press("Enter");
+      const jump = views.getByRole("button", { name: shortcut });
+      const { pageLeft, ...gaps } = await jump.evaluate(visualViewportBounds);
+      expect(pageLeft).toBe(left);
+      expect(Math.min(...Object.values(gaps))).toBeGreaterThanOrEqual(0);
+      await jump.press("Enter");
+      const target = panel.locator(region).first();
+      await expect(target).toBeFocused();
+      expect((await target.evaluate(visualViewportBounds)).left).toBeGreaterThanOrEqual(4);
+      const bounds = await target.getByText(caption, { exact: true }).evaluate(visualViewportBounds);
+      expect(Math.min(bounds.top, bounds.left, bounds.right, bounds.bottom)).toBeGreaterThanOrEqual(0);
+    }
+  });
+
   test("keeps view shortcuts visible when zoomed at the left edge", async ({ page, context }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     const { panel } = await openCase(page);

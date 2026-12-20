@@ -214,7 +214,10 @@ export function InvestigationResult({ document, ref, guideTrigger, onOpenGuide }
     const margin = heading ? parseFloat(getComputedStyle(heading).scrollMarginBlockStart) || 0 : 0;
     const fits = heading && plot
       && Math.ceil(plot.getBoundingClientRect().bottom - heading.getBoundingClientRect().top + margin) < height;
-    focusAndScrollToResult(fits ? heading : target, target, { smooth: false });
+    // A magnified result can span both viewport edges. Only an explicit
+    // shortcut should undo a horizontal pan to reveal the caption.
+    const inline = target.getBoundingClientRect().left < (window.visualViewport?.offsetLeft ?? 0) ? "start" : "nearest";
+    focusAndScrollToResult(fits ? heading : target, target, { inline, smooth: false });
   });
 
   useLayoutEffect(() => {

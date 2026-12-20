@@ -509,8 +509,10 @@
 }
 
 .mars-workspace-heading,
-.mars-panel[tabindex] {
+.mars-panel[tabindex],
+.mars-table-scroll {
   scroll-margin-block-start: 0.5rem;
+  scroll-margin-inline-start: 0.5rem;
 }
 
 .mars-selection-note {
@@ -851,7 +853,6 @@
 }
 
 .mars-table-scroll {
-  scroll-margin-block-start: 0.5rem;
   container-type: inline-size;
   overflow-x: auto;
 }
