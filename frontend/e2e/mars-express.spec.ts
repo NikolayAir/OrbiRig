@@ -676,9 +676,17 @@ test.describe("short investigation views", () => {
     await expect(jump).toBeInViewport({ ratio: 1 });
     await jump.tap();
     const plot = panel.getByRole("img", { name: "NPWD2372 current chart in amperes" });
-    await expect(panel.getByRole("heading", { name: "Eclipse 1 · NPWD2372" })).toBeInViewport({ ratio: 1 });
+    // At this height the workspace heading may not fit above the plot with wider fonts.
+    const caption = panel.locator(".mars-panel figcaption").first();
+    await expect(caption.getByText("Eclipse 1", { exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(caption.getByText("NPWD2372 current")).toBeInViewport({ ratio: 1 });
     await expect(plot).toBeInViewport({ ratio: 1 });
     await expect(panel.locator(".mars-plot-range")).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 393, height: 800 });
+    await jump.tap();
+    await expect(panel.getByRole("heading", { name: "Eclipse 1 · NPWD2372" })).toBeInViewport({ ratio: 1 });
+    await expect(plot).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 393, height: 640 });
     await panel.getByRole("button", { name: /^Eclipse 2 / }).tap();
     await expect(jump).toBeInViewport({ ratio: 1 });
     await jump.press("Enter");
