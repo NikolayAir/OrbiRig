@@ -26,14 +26,37 @@ import type {
   Workflow,
 } from "./workflowTypes";
 
-const CHECK_FLOW_STEPS = [
-  { label: "Expected behaviour", shortLabel: "Expected", description: "Choose a scenario that says what you expect." },
-  { label: "Observation", description: "A recorded command result or simulated telemetry." },
-  { label: "Verification checks", shortLabel: "Checks", description: "Compare the expected and actual values." },
-  { label: "Outcome", description: "PASS or FAIL, or INCONCLUSIVE if observations are unavailable." },
-];
+type Step = { label: string; shortLabel?: string; description: string };
 
-function CheckFlow() {
+const WORKFLOW_STEPS: Record<Workflow, Step[]> = {
+  verification: [
+    { label: "Expected behaviour", shortLabel: "Expected", description: "Choose a scenario that says what you expect." },
+    { label: "Observation", description: "Supply a recorded command result." },
+    { label: "Verification checks", shortLabel: "Checks", description: "Compare the expected and actual values." },
+    { label: "Outcome", description: "PASS or FAIL. A rejection can pass if the scenario expects it." },
+  ],
+  inspection: [
+    { label: "Evidence type", shortLabel: "Type", description: "Choose an observation, verified execution or sequence." },
+    { label: "Document", description: "Open a file or paste the saved JSON." },
+    { label: "Checks", description: "Validate the evidence and recheck any saved results." },
+    { label: "Inspection", description: "A saved FAIL can be valid if the checks confirm it." },
+  ],
+  simulation: [
+    { label: "Fault profile", shortLabel: "Profile", description: "Run the eclipse scenario with or without a fault." },
+    { label: "Telemetry", description: "Follow simulated power, battery energy and operating mode." },
+    { label: "Requirements", shortLabel: "Checks", description: "Trace each check to its supporting readings." },
+    { label: "Verdict", description: "Collection errors and invalid telemetry have no verification verdict." },
+  ],
+  telemetry: [
+    { label: "Recorded case", shortLabel: "Case", description: "Open archived Mars Express engineering telemetry." },
+    { label: "Channel", description: "Choose a thermal power line and compare currents in amperes." },
+    { label: "Timeline", description: "Inspect an eclipse or the whole UTC day." },
+    { label: "Source records", shortLabel: "Records", description: "Trace data checks to the supporting observations." },
+  ],
+};
+
+function CheckFlow({ workflow }: { workflow: Workflow }) {
+  const steps = WORKFLOW_STEPS[workflow];
   const flowRef = useRef<HTMLOListElement>(null);
   const fullFlowRef = useRef<HTMLOListElement>(null);
   const [compact, setCompact] = useState(false);
@@ -52,12 +75,13 @@ function CheckFlow() {
     observer.observe(flow);
     observer.observe(fullFlow);
     return () => observer.disconnect();
-  }, []);
+  }, [steps]);
 
   return (
     <>
-      <ol ref={flowRef} className="check-flow" aria-label="How a check works">
-        {CHECK_FLOW_STEPS.map(({ label, shortLabel, description }) => (
+      <ol ref={flowRef} className="check-flow"
+        aria-label={workflow === "telemetry" ? "How an investigation works" : "How a check works"}>
+        {steps.map(({ label, shortLabel, description }) => (
           <li key={label}>
             <strong>{compact ? shortLabel ?? label : label}</strong><span>{description}</span>
           </li>
@@ -65,7 +89,7 @@ function CheckFlow() {
       </ol>
       <div className="check-flow-measure" aria-hidden="true">
         <ol ref={fullFlowRef} className="check-flow">
-          {CHECK_FLOW_STEPS.map(({ label }) => <li key={label}><strong>{label}</strong></li>)}
+          {steps.map(({ label }) => <li key={label}><strong>{label}</strong></li>)}
         </ol>
       </div>
     </>
@@ -307,15 +331,29 @@ export function App() {
           </div>
           <div className="header-intro">
             <div>
-              <h1>Verify spacecraft behaviour</h1>
-              <p>
-                <span className="guidance-detail">
-                  Check a simplified spacecraft model. NOMINAL is the normal operating mode. SAFE is the protective mode.
-                </span>
-                <span className="guidance-compact">
-                  Check a simplified spacecraft model with normal (NOMINAL) and protective (SAFE) modes.
-                </span>
-              </p>
+              <h1>{activeWorkflow === "telemetry" ? "Investigate Mars Express telemetry" : "Verify spacecraft behaviour"}</h1>
+              {activeWorkflow === "verification" && (
+                <p>
+                  <span className="guidance-detail">
+                    Check a simplified spacecraft model. NOMINAL is the normal operating mode. SAFE is the protective mode.
+                  </span>
+                  <span className="guidance-compact">
+                    Check a simplified spacecraft model with normal (NOMINAL) and protective (SAFE) modes.
+                  </span>
+                </p>
+              )}
+              {activeWorkflow === "inspection" && (
+                <p>Inspect recorded observations and recheck saved verification results.
+                  Invalid evidence produces an input error.</p>
+              )}
+              {activeWorkflow === "simulation" && (
+                <p>Check simulated eclipse telemetry. A failed requirement gives FAIL even if other checks are unavailable.
+                  With no failures, unavailable checks give INCONCLUSIVE. If every check passes, the verdict is PASS.</p>
+              )}
+              {activeWorkflow === "telemetry" && (
+                <p>Explore archived observations from ESA’s Mars Express orbiter.
+                  Data checks assess the consistency of the records. They give no verdict on spacecraft performance.</p>
+              )}
               <p className="field-hint">
                 <span className="guidance-detail">
                   The browser sends submitted JSON and simulation requests to the server for checking.
@@ -328,7 +366,7 @@ export function App() {
             </div>
             <OrbitalDiagram />
           </div>
-          <CheckFlow />
+          <CheckFlow workflow={activeWorkflow} />
           <WorkflowHelp activeWorkflow={activeWorkflow} />
         </div>
       </header>
