@@ -565,7 +565,7 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
                 hidden={browserWorkflow !== "simulation"}
                 tabIndex={0}
               >
-                <SimulationHelpContent />
+                <SimulationHelpContent openSection={openSection} onOpenChange={changeOpenSection} />
               </div>
               <div
                 className="workflow-help-instructions"

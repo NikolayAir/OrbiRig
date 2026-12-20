@@ -37,6 +37,34 @@ describe("App help", () => {
     }
   });
 
+  it("opens the active Simulation Lab guide with the run steps above the detailed topics", () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Show Simulation Lab" }));
+    fireEvent.click(screen.getByRole("button", { name: "Browser guide" }));
+    const panel = screen.getByRole("tabpanel", { name: "Simulation Lab" });
+    const steps = panel.querySelector("ol")!;
+    expect(steps).toBeVisible();
+    expect(steps).toHaveTextContent(/No fault.*Run simulation.*Payload stuck on.*requirement.*supporting readings/);
+    expect(steps).toHaveTextContent(/Compare with baseline.*Export evidence.*Open evidence/);
+    expect(panel.querySelector("details[open]")).toBeNull();
+
+    fireEvent.click(within(panel).getByText("Faults and verification results"));
+    const results = panel.querySelector("details[open]");
+    expect(results).toHaveTextContent("FAIL even if other checks are unavailable");
+    expect(results).toHaveTextContent("INCONCLUSIVE");
+    expect(results).toHaveTextContent("diagnostic without a verdict");
+    fireEvent.click(within(panel).getByText("Replay and baseline comparisons"));
+    expect(results).not.toHaveAttribute("open");
+    expect(panel.querySelector("details[open]")).toHaveTextContent("same scenario settings, model and requirements version");
+    fireEvent.click(within(panel).getByText("Saved runs, requests and further reading"));
+    expect(panel.querySelector("details[open]")).toHaveTextContent("under its recorded rules");
+    expect(within(panel).getAllByRole("link").map(link => link.getAttribute("href"))).toEqual([
+      expect.stringMatching(/README\.md#run-an-eclipse-simulation$/),
+      expect.stringMatching(/simulation-verification\.md$/),
+      expect.stringMatching(/simulation-verification\.md#run-and-replay$/),
+    ]);
+  });
+
   it.each(["In the browser", "From the command line"] as const)("opens only the requested %s guidance", (name) => {
     render(<App />);
 

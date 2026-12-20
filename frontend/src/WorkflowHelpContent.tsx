@@ -7,6 +7,9 @@ export type ExpandableSection =
   | "python-example"
   | "verification-results"
   | "inspection-results"
+  | "simulation-results"
+  | "simulation-replay"
+  | "simulation-evidence"
   | "cli-results"
   | "dotnet-example";
 
@@ -182,61 +185,78 @@ export function InspectionHelpContent(props: HelpContentProps) {
   );
 }
 
-export function SimulationHelpContent() {
+export function SimulationHelpContent(props: HelpContentProps) {
   return (
     <>
       <ol>
-        <li>
-          In <strong>Simulation Lab</strong>, set <strong>Fault profile</strong> to <strong>No fault</strong> and choose{" "}
-          <strong>Run simulation</strong> for a normal run.
-          {" "}Open <strong>Scenario parameters</strong> to see the run’s eclipse timing, battery values,
-          power settings and telemetry age limit.
-        </li>
-        <li>
-          Choose <strong>Payload stuck on</strong> to keep the payload drawing power in SAFE or{" "}
-          <strong>Stale telemetry</strong> to report the first SAFE measurement again in the next three records.
-          Then run again.
-        </li>
-        <li>
-          Open the verdict link to reach the requirement list. Select a requirement to see its acceptance criterion
-          and the observed values. If the check cites telemetry records, replay moves to the earliest cited time.
-          Each <strong>Go to</strong> button selects the time when the record was reported and moves keyboard focus
-          to the <strong>Simulation time</strong> slider.
-        </li>
-        <li>
-          Move <strong>Simulation time</strong> or choose <strong>Play replay</strong> to follow the readings.
-          In <strong>Telemetry samples</strong>, <strong>Delivered</strong> shows when the record was reported
-          and <strong>Measured</strong> shows when the reading was taken. Choose a time in the{" "}
-          <strong>Delivered</strong> column to move replay there.
-          With the table focused, use the Left and Right arrow keys to scroll through its columns.
-        </li>
-        <li>
-          After a fault run, use <strong>Compare with baseline</strong> to show or hide readings from a matching passing{" "}
-          <strong>No fault</strong> run at the selected time. Both runs must use the same requirements version.
-          To compare saved runs, open the matching baseline first, then reopen the fault run.
-          The Lab shows a difference only when both runs have a measurement taken at the selected time.
-        </li>
-        <li>
-          Choose <strong>Export evidence</strong> to save the run or its diagnostic as JSON. Use{" "}
-          <strong>Open evidence</strong> to recheck a saved file under its recorded rules and replay the readings of a completed run.
-          Keep the file to reopen the run after closing the page.
-        </li>
+        <li>Set <strong>Fault profile</strong> to <strong>No fault</strong> and choose <strong>Run simulation</strong> to establish a baseline.</li>
+        <li>Choose <strong>Payload stuck on</strong> or <strong>Stale telemetry</strong> and run again.</li>
+        <li>Follow the verdict link and select a requirement to inspect its supporting readings.</li>
+        <li>Use <strong>Compare with baseline</strong> to compare readings at the selected <strong>Simulation time</strong>.</li>
+        <li>Save the run with <strong>Export evidence</strong>. Reopen it with <strong>Open evidence</strong>.</li>
       </ol>
-      <p>
-        <strong>PASS</strong> means the readings meet every requirement. <strong>FAIL</strong> means a requirement was
-        violated. When the recorded rules leave one or more checks unresolved and none fail,
-        the verdict is <strong>INCONCLUSIVE</strong>.
-        Collection errors and invalid telemetry have no verification verdict.
-      </p>
-      <p>
-        <strong>Cancel request</strong> stops the browser from waiting. A run that has already started can continue on
-        the server. The Lab keeps the last result when you choose a different profile or switch workflows.
-      </p>
-      <ul className="workflow-help-links">
-        <li><DocLink href={LINKS.simulationQuickStart}>Simulation Lab quick start and diagrams</DocLink></li>
-        <li><DocLink href={LINKS.simulation}>EPS scenario and simulation evidence</DocLink></li>
-        <li><DocLink href={LINKS.simulationCommands}>Run or recheck from the terminal</DocLink></li>
-      </ul>
+      <ExpandableHelpSection
+        id="simulation-results"
+        className="workflow-help-reference"
+        title="Faults and verification results"
+        {...props}
+      >
+        <p>
+          <strong>Payload stuck on</strong> keeps the payload drawing power in SAFE.{" "}
+          <strong>Stale telemetry</strong> reports the first SAFE measurement again in the next three records.
+          Open <strong>Scenario parameters</strong> to check eclipse times, battery values, power settings and the telemetry age limit.
+        </p>
+        <p>
+          <strong>PASS</strong> means every requirement passed. A failed requirement gives <strong>FAIL</strong> even
+          if other checks are unavailable. If any check is unavailable and none failed, the verdict is{" "}
+          <strong>INCONCLUSIVE</strong>. Collection errors and invalid telemetry produce a diagnostic without a verdict.
+        </p>
+        <p>
+          Each requirement shows its acceptance criterion and the observed values. When it cites readings,
+          replay moves to the earliest cited delivery time. Each <strong>Go to</strong> button selects a delivery
+          time and moves keyboard focus to the <strong>Simulation time</strong> slider.
+        </p>
+      </ExpandableHelpSection>
+      <ExpandableHelpSection
+        id="simulation-replay"
+        className="workflow-help-reference"
+        title="Replay and baseline comparisons"
+        {...props}
+      >
+        <p>
+          Move the <strong>Simulation time</strong> slider or choose <strong>Play replay</strong>.
+          In <strong>Telemetry samples</strong>, <strong>Measured</strong> shows when the reading was taken
+          and <strong>Delivered</strong> shows when it was reported. A stale record carries an earlier measurement.
+          Choose a time in the <strong>Delivered</strong> column to move replay there.
+          With the table focused, use the Left and Right arrow keys to scroll through its columns.
+        </p>
+        <p>
+          The baseline must be a passing <strong>No fault</strong> run with the same scenario settings,
+          model and requirements version. To compare saved runs, open the baseline first, then the fault run.
+          A difference is available only when both runs have a fresh measurement at the selected time.
+        </p>
+      </ExpandableHelpSection>
+      <ExpandableHelpSection
+        id="simulation-evidence"
+        className="workflow-help-reference"
+        title="Saved runs, requests and further reading"
+        {...props}
+      >
+        <p>
+          <strong>Export evidence</strong> saves the run or its diagnostic as JSON. Keep the file to reopen it
+          after closing the page. <strong>Open evidence</strong> rechecks a saved run under its recorded rules.
+          You can replay the readings of a completed run.
+        </p>
+        <p>
+          <strong>Cancel request</strong> stops the browser from waiting. A run that has already started can continue on
+          the server. The Lab keeps the last result when you choose a different profile or switch workflows.
+        </p>
+        <ul className="workflow-help-links">
+          <li><DocLink href={LINKS.simulationQuickStart}>Simulation Lab quick start and diagrams</DocLink></li>
+          <li><DocLink href={LINKS.simulation}>EPS scenario and simulation evidence</DocLink></li>
+          <li><DocLink href={LINKS.simulationCommands}>Run or recheck from the terminal</DocLink></li>
+        </ul>
+      </ExpandableHelpSection>
     </>
   );
 }
