@@ -194,14 +194,18 @@ export function InvestigationResult({ document, ref, guideTrigger, onOpenGuide }
   }, [view]);
 
   const comparing = view === "comparison";
-  const navigation = useResultReveal(() => ({
-    control: selectedButton(),
-    result: workspace.current?.querySelector(comparing ? ".mars-table tbody tr" : ".mars-value-plot svg"),
-    context: {
-      start: controls.current,
-      end: workspace.current?.querySelector(comparing ? ".mars-table" : ".mars-exploration"),
-    },
-  }), comparing ? "Go to table" : "Go to plot", () => {
+  const navigation = useResultReveal(() => {
+    // The first row or current plot is essential. Other rows, the angle plot
+    // and the selected reading are useful when they fit beside the controls.
+    const results = workspace.current?.querySelectorAll(
+      comparing ? ".mars-table tbody tr" : ".mars-value-plot svg, .mars-cursor-time",
+    );
+    return {
+      control: selectedButton(),
+      result: results?.[0],
+      context: results && { start: controls.current, results },
+    };
+  }, comparing ? "Go to table" : "Go to plot", () => {
     const target = workspace.current?.querySelector<HTMLElement>(comparing ? ".mars-table-scroll" : ".mars-panel");
     if (!target) return;
     const heading = workspace.current?.querySelector<HTMLElement>(".mars-workspace-heading");

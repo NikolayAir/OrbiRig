@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 type Destination = {
   control: HTMLElement | null | undefined;
   result: Element | null | undefined;
-  context?: { start: HTMLElement | null; end: Element | null | undefined };
+  context?: { start: HTMLElement | null; results: NodeListOf<Element> };
 };
 
 // Pinch zoom can leave the start of the row off screen. Fit the shortcut
@@ -71,14 +71,18 @@ export function useResultReveal(measure: () => Destination, label: string, goToR
     // scroll position can otherwise clip its bottom edge after rounding.
     let delta = Math.min(maxScrollDelta, minScrollDelta > 0 ? minScrollDelta + clearance : 0);
 
-    // Keep the whole selector above the results if the first row or plot
-    // still fits. Leave a fully visible investigation where it is.
-    if (!button && !zoomed && context?.start && context.end) {
+    // Keep the whole selector above the results if the first row or plot still fits.
+    if (!button && !zoomed && context?.start) {
       const start = context.start.getBoundingClientRect().top - top;
       const margin = Math.max(clearance, parseFloat(style.scrollMarginBlockStart) || 0);
       const offset = Math.floor(start - margin);
-      const clipped = context.end.getBoundingClientRect().bottom > top + height;
-      if (offset >= minScrollDelta && (start < outline || (offset > 0 && clipped))) {
+      // In a stacked layout a later result can be several screens away.
+      // Move only if aligning the controls would bring another result into view.
+      const revealsMore = Array.from(context.results).some(item => {
+        const overflow = item.getBoundingClientRect().bottom - (top + height);
+        return overflow > 0 && overflow <= offset;
+      });
+      if (offset >= minScrollDelta && (start < outline || revealsMore)) {
         delta = offset;
       }
     }
