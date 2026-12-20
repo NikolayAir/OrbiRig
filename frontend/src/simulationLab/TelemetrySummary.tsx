@@ -127,9 +127,9 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
             {metric.baseline !== undefined && (
               <dd className="lab-metric-baseline">
                 Baseline {metric.baseline}
-                {metric.difference && (comparable
-                  ? <> · {metric.difference.value ? `Δ ${metric.difference.text}` : "no difference"}</>
-                  : <> · difference unavailable</>)}
+                {metric.difference && (comparable && metric.difference.value
+                  ? <> <span className="lab-metric-delta">{`Δ\u00a0${metric.difference.text}`}</span></>
+                  : comparable ? ", no difference" : ", difference unavailable")}
               </dd>
             )}
           </div>

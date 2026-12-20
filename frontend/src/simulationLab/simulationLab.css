@@ -526,10 +526,37 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-metrics .lab-metric-baseline {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  column-gap: 0.6em;
   scroll-margin-block-end: 0.5rem;
   border-block-start: 1px dashed var(--line);
   margin-block-start: 0.3rem;
   padding-block-start: 0.25rem;
+}
+
+.lab-metric-delta {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+@container (width > 42rem) {
+  /* The five cards share rows for label, reading, detail, time and baseline.
+     Empty rows collapse when there is no detail or time to display. */
+  .lab-metrics {
+    row-gap: 0;
+  }
+
+  .lab-metrics > div:has(.lab-metric-baseline) {
+    display: grid;
+    grid-row: span 5;
+    grid-template-rows: subgrid;
+  }
+
+  .lab-metric-baseline {
+    grid-row: -2;
+  }
 }
 
 /* Keep stale values readable and distinguish them from measurements taken at delivery time. */

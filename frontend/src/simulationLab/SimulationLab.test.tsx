@@ -416,7 +416,7 @@ describe("Simulation Lab response handling", () => {
     run();
     await screen.findByRole("link", { name: "Verification FAIL" });
     expect(screen.getByRole("checkbox", { name: "Compare with baseline" })).toBeChecked();
-    expect(screen.getByText("Baseline 40.0 Wh · no difference", { exact: true })).toBeVisible();
+    expect(screen.getByText("Baseline 40.0 Wh, no difference", { exact: true })).toBeVisible();
   });
 
   it("uses a newer passing no-fault simulation in place of a reopened baseline", async () => {
@@ -440,8 +440,8 @@ describe("Simulation Lab response handling", () => {
     fireEvent.change(screen.getByLabelText("Fault profile"), { target: { value: "payload_stuck_on" } });
     run();
     await screen.findByRole("link", { name: "Verification FAIL" });
-    expect(screen.getByText("Baseline 39.4 Wh · Δ +0.6 Wh", { exact: true })).toBeVisible();
-    expect(screen.queryByText("Baseline 40.0 Wh · no difference", { exact: true })).toBeNull();
+    expect(within(screen.getByText("Baseline 39.4 Wh")).getByText("Δ +0.6 Wh")).toBeVisible();
+    expect(screen.queryByText("Baseline 40.0 Wh, no difference", { exact: true })).toBeNull();
   });
 
   it("reopens saved evidence from another profile without asking for a new run", async () => {
@@ -478,7 +478,7 @@ describe("Simulation Lab response handling", () => {
     run();
     await screen.findByRole("link", { name: "Verification FAIL" });
     expect(screen.getByRole("checkbox", { name: "Compare with baseline" })).toBeChecked();
-    expect(screen.getByText("Baseline 36.7 Wh · Δ +3.3 Wh", { exact: true })).toBeVisible();
+    expect(within(screen.getByText("Baseline 36.7 Wh")).getByText("Δ +3.3 Wh")).toBeVisible();
     const reference = screen.getByText(/Compared with the No fault baseline executed at/);
     expect(reference).toHaveTextContent("(run d3fbf72a, opened from a file and rechecked).");
     expect(within(reference).getByText("27 Nov 2026, 10:00:00 UTC"))

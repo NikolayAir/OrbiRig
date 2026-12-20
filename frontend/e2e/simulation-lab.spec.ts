@@ -123,7 +123,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await expect(lab.getByText("Payload consumed 12 W in SAFE at 2400 s.")).toBeVisible();
   await expect(timings).toHaveValue("2400");
   await expect(summary).toContainText("Base 10 W + payload 12 W");
-  await expect(summary).toContainText("Baseline 10 W (payload 0 W) · Δ +12 W");
+  await expect(summary).toContainText("Baseline 10 W (payload 0 W) Δ +12 W");
   await expect(summary.getByText("Power deficit", { exact: true })).toBeVisible();
   const compare = actions.getByRole("checkbox", { name: "Compare with baseline" });
   const baselineLine = lab.getByRole("img", { name: /Battery energy in Wh/ }).locator('path[data-series="baseline"]');
@@ -139,7 +139,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await compare.press("Space");
   await expect(compare).toBeChecked();
   await expect(timings).toHaveValue("2400");
-  await expect(summary).toContainText("Baseline 30.0 Wh · no difference");
+  await expect(summary).toContainText("Baseline 30.0 Wh, no difference");
   await expect(baselineLine).toBeVisible();
 
   // The open, export and compare actions share one row on a wide screen.
@@ -182,7 +182,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).click();
   await expect(timings).toHaveValue("2520");
   await expect(lab.getByText("Age 120 s, above the 60 s limit")).toBeVisible();
-  await expect(lab.getByText("Baseline 29.7 Wh · difference unavailable", { exact: true })).toBeVisible();
+  await expect(lab.getByText("Baseline 29.7 Wh, difference unavailable", { exact: true })).toBeVisible();
   const freshness = lab.getByRole("group", { name: "PWR-003 evidence" });
   await expect(freshness).toContainText("Every delivery has a measurement age of 60 s or less.");
   await expect(freshness).toContainText("The maximum telemetry age was 180 s.");
@@ -194,7 +194,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
     "Selecting this check highlights its supporting records and moves replay to the earliest report time (42:00).",
   );
   await expect(lab.getByText("Age 180 s, above the 60 s limit")).toBeVisible();
-  await expect(lab.getByText("Baseline 29.5 Wh · difference unavailable", { exact: true })).toBeVisible();
+  await expect(lab.getByText("Baseline 29.5 Wh, difference unavailable", { exact: true })).toBeVisible();
   await expect(lab.getByLabel("Stale telemetry measured at 40:00, delivered at 43:00")).toBeVisible();
 
   const actionButtons = actions.getByRole("button");
@@ -220,7 +220,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await page.getByRole("button", { name: "Show Simulation Lab" }).click();
   await expect(lab.getByRole("button", { name: /PWR-003.*FAIL/ })).toBeVisible();
   await expect(timings).toHaveValue("2580");
-  await expect(lab.getByText("Baseline 29.5 Wh · difference unavailable", { exact: true })).toBeVisible();
+  await expect(lab.getByText("Baseline 29.5 Wh, difference unavailable", { exact: true })).toBeVisible();
 
   const checked = page.waitForResponse(reply => new URL(reply.url()).pathname === OPEN_PATH);
   const fileField = lab.getByLabel("Run evidence file");
@@ -376,7 +376,7 @@ test("reveals baseline readings only when explicitly enabled and out of view", a
   await expect(lab.locator(".lab-metrics")).toBeFocused();
   await expect(lab.locator(".lab-time-readout")).toBeInViewport({ ratio: 1 });
   await expect(lab.locator(".lab-held-note")).toBeInViewport({ ratio: 1 });
-  await expect(value).toHaveText("Baseline 29.7 Wh · difference unavailable");
+  await expect(value).toHaveText("Baseline 29.7 Wh, difference unavailable");
   await expect(value).toBeInViewport({ ratio: 1 });
   await expect(time).toHaveValue("2520");
 
@@ -455,7 +455,7 @@ test.describe("panned comparison", () => {
       expect(start).toBeGreaterThanOrEqual(0);
       if (stale) {
         const difference = lab.locator(".lab-metric-baseline").first();
-        await expect(difference).toHaveText("Baseline 29.7 Wh · difference unavailable");
+        await expect(difference).toHaveText("Baseline 29.7 Wh, difference unavailable");
         for (const reading of [lab.locator(".lab-held-note"), difference]) {
           // Check the text itself, including every line of the stale reading notice.
           const visible = await reading.evaluate(el => {
@@ -859,7 +859,7 @@ test("shows measurement and delivery times for a first delayed reading and a sta
   await expect(slider).toHaveValue("2580");
   const summary = lab.getByLabel("Stale telemetry measured at 41:00, delivered at 43:00", { exact: true });
   await expect(summary.getByText("Stale", { exact: true })).toHaveCount(5);
-  await expect(summary).toContainText("Baseline 29.5 Wh · difference unavailable");
+  await expect(summary).toContainText("Baseline 29.5 Wh, difference unavailable");
   await lab.getByText(/^Telemetry samples/).click();
   const selected = lab.locator('tr[aria-current="true"]');
   await expect(selected.getByRole("button", { name: "Show 43:00 in the plots" })).toBeVisible();
@@ -1058,19 +1058,16 @@ test("keeps a signed baseline difference with its unit at 320px with Large text"
   await run.click();
   await lab.getByRole("button", { name: /PWR-004.*FAIL/ }).click();
 
-  const row = lab.getByText("Baseline 10 W (payload 0 W) · Δ +12 W", { exact: true });
+  const row = lab.getByText("Baseline 10 W (payload 0 W) Δ +12 W", { exact: true });
   await expect(row).toBeVisible();
-  const boxes = await row.evaluate(element => {
-    const quantity = "+12\u00a0W";
-    const node = [...element.childNodes].find(child => child.nodeType === Node.TEXT_NODE && child.textContent?.includes(quantity));
-    if (!node?.textContent) return 0;
-    const start = node.textContent.indexOf(quantity);
+  const delta = row.getByText("Δ +12 W", { exact: true });
+  await expect(delta).toBeVisible();
+  const lines = await delta.evaluate(element => {
     const range = document.createRange();
-    range.setStart(node, start);
-    range.setEnd(node, start + quantity.length);
-    return range.getClientRects().length;
+    range.selectNodeContents(element);
+    return new Set([...range.getClientRects()].map(rect => Math.round(rect.top))).size;
   });
-  expect(boxes).toBe(1);
+  expect(lines).toBe(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
 
