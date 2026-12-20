@@ -1553,7 +1553,7 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 @container (max-width: 5rem) {
-  /* Use the panel padding so enlarged words such as “assumptions” fit. */
+  /* The telemetry table also uses lab-parameters. Widen only the scenario panel. */
   .lab-parameters:has(> .lab-model-notes) {
     margin-inline: -1.25rem;
     padding-inline: 0.125rem;
