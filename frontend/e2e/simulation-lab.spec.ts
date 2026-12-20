@@ -392,12 +392,14 @@ test("reveals baseline readings only when explicitly enabled and out of view", a
     await expect(value).toBeInViewport({ ratio: 1 });
   }
 
-  // The battery card can be taller than the window at this text size.
-  await page.setViewportSize({ width: 320, height: 400 });
-  await jump.press("Enter");
-  await expect(value).toBeInViewport({ ratio: 1 });
-  await expect(lab.locator(".lab-comparison-time")).toBeInViewport({ ratio: 1 });
-  await expect(lab.locator(".lab-metrics")).toBeFocused();
+  // The timing note above the card can also fall out of sight in landscape.
+  for (const viewport of [{ width: 320, height: 400 }, { width: 820, height: 393 }]) {
+    await page.setViewportSize(viewport);
+    await jump.press("Enter");
+    await expect(value).toBeInViewport({ ratio: 1 });
+    await expect(lab.locator(".lab-comparison-time")).toBeInViewport({ ratio: 1 });
+    await expect(lab.locator(".lab-metrics")).toBeFocused();
+  }
 
   await page.setViewportSize({ width: 1440, height: 820 });
   await jump.press("Enter");

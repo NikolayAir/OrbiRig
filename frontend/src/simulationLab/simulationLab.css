@@ -517,8 +517,12 @@ input.lab-scrubber[type="range"]:focus {
   gap: 0.1rem 0.45rem;
 }
 
-.lab-comparison-time {
-  display: none;
+/* In short windows the timing note above the battery card can scroll
+   out of view even when the card has room for both timestamps. */
+@media (height > 30rem) {
+  .lab-comparison-time {
+    display: none;
+  }
 }
 
 .lab-metrics .lab-metric-baseline {
