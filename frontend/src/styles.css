@@ -1007,6 +1007,10 @@ button {
   text-underline-offset: 0.18em;
 }
 
+.result-jump[data-own-row] {
+  flex-basis: 100%;
+}
+
 .workflow-option {
   display: grid;
   grid-template-rows: 1fr auto;

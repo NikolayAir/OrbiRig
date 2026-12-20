@@ -192,6 +192,12 @@
   min-width: 0;
 }
 
+/* Keep the view buttons at their natural width when a magnified shortcut
+   needs its own row. */
+.mars-day-choices:has(> .result-jump[data-own-row]) > .secondary-action {
+  flex-grow: 0;
+}
+
 .mars-day-choices svg {
   flex: none;
 }

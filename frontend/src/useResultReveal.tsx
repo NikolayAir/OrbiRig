@@ -9,16 +9,23 @@ type Destination = {
 // Pinch zoom can leave the start of the row off screen. Fit the shortcut
 // beside its trigger without changing the horizontal pan.
 function fitShortcutToRow(button: HTMLButtonElement, control: HTMLElement, viewport: VisualViewport, clearance: number) {
-  const row = button.parentElement?.getBoundingClientRect();
-  if (!row) return;
+  const parent = button.parentElement;
+  if (!parent) return;
 
+  const row = parent.getBoundingClientRect();
   const visibleLeft = Math.max(row.left, viewport.offsetLeft + clearance);
   const visibleRight = Math.min(row.right, viewport.offsetLeft + viewport.width - clearance);
   const availableWidth = Math.floor(visibleRight - visibleLeft);
   if (availableWidth <= 0) return;
 
   button.style.maxInlineSize = `min(100%, ${availableWidth}px)`;
-  const bounds = button.getBoundingClientRect();
+  let bounds = button.getBoundingClientRect();
+  // A wrapping flex row can place the shortcut beyond the right edge of
+  // the visual viewport. Give it another line when its width fits there.
+  if (bounds.left >= visibleLeft && bounds.right > visibleRight && getComputedStyle(parent).flexWrap === "wrap") {
+    button.dataset.ownRow = "";
+    bounds = button.getBoundingClientRect();
+  }
   if (bounds.left >= visibleLeft) return;
   const left = Math.max(visibleLeft, Math.min(control.getBoundingClientRect().left, visibleRight - bounds.width));
   button.style.marginInlineStart = `clamp(0px, ${left - bounds.left}px, 100% - ${bounds.width}px)`;
@@ -48,6 +55,7 @@ export function useResultReveal(measure: () => Destination, label: string, goToR
       const button = shortcut.current;
       if (!button) return;
       button.style.maxInlineSize = "";
+      delete button.dataset.ownRow;
       button.style.marginInlineStart = "";
       button.style.scrollMarginBlockEnd = "";
     };

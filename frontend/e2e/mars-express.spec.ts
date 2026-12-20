@@ -874,6 +874,52 @@ for (const scale of [2, 4]) {
   });
 }
 
+test.describe("zoomed tablet investigation views", () => {
+  test.skip(({ browserName }) => browserName !== "chromium", "Pinch zoom uses Chromium's DevTools Protocol.");
+  test.use({ viewport: { width: 768, height: 1024 }, isMobile: true, hasTouch: true });
+
+  test("keeps view shortcuts visible when zoomed at the left edge", async ({ page, context }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const { panel } = await openCase(page);
+    const views = panel.getByRole("group", { name: "Investigation view" });
+    const day = views.getByRole("button", { name: "Day timeline" });
+    const compare = views.getByRole("button", { name: "Comparison", exact: true });
+    const session = await context.newCDPSession(page);
+    await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
+    await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(2);
+
+    for (const [choice, name] of [[day, "Go to plot"], [compare, "Go to table"]] as const) {
+      await choice.evaluate(button => {
+        button.focus({ preventScroll: true });
+        const { offsetTop, height } = window.visualViewport!;
+        window.scrollBy({ top: button.getBoundingClientRect().bottom - offsetTop - height + 14, behavior: "instant" });
+      });
+      const { pageLeft, ...before } = await choice.evaluate(visualViewportBounds);
+      expect(pageLeft).toBe(0);
+      expect(Math.min(...Object.values(before))).toBeGreaterThanOrEqual(0);
+      await page.keyboard.press("Enter");
+      await expect(choice).toBeFocused();
+      const { pageLeft: controlLeft, ...controlBounds } = await choice.evaluate(visualViewportBounds);
+      expect(controlLeft).toBe(pageLeft);
+      expect(Math.min(...Object.values(controlBounds))).toBeGreaterThanOrEqual(0);
+      const jump = views.getByRole("button", { name });
+      const { pageLeft: after, ...gaps } = await jump.evaluate(visualViewportBounds);
+      expect(after).toBe(pageLeft);
+      expect(Math.min(...Object.values(gaps))).toBeGreaterThanOrEqual(0);
+    }
+
+    await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
+    await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(1);
+    await expect(compare).toBeFocused();
+    const jump = views.getByRole("button", { name: "Go to table" });
+    // At the original scale both view choices and the shortcut fit on one row.
+    await expect.poll(async () => {
+      const [control, shortcut] = await Promise.all([compare.boundingBox(), jump.boundingBox()]);
+      return control && shortcut && Math.max(control.y, shortcut.y) < Math.min(control.y + control.height, shortcut.y + shortcut.height);
+    }).toBe(true);
+  });
+});
+
 test("returns from the fourth eclipse to the comparison and the same instant in the day", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const { panel } = await openCase(page);
