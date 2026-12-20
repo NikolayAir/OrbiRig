@@ -46,19 +46,25 @@ describe("App help", () => {
     expect(steps).toBeVisible();
     expect(steps).toHaveTextContent(/No fault.*Run simulation.*Payload stuck on.*requirement.*expected values.*recorded readings/);
     expect(panel).toHaveTextContent(/simplified spacecraft model.*simulated telemetry against requirements.*Compare a normal run with a fault run/);
-    expect(steps).toHaveTextContent(/Simulation time.*Play replay.*Compare with baseline.*Export evidence.*Open evidence/);
+    const actions = within(steps).getAllByRole("listitem");
+    expect(actions).toHaveLength(5);
+    expect(actions[3]).toHaveTextContent(/Simulation time.*Play replay.*compatible fault run.*Compare with baseline/);
+    expect(actions[4]).toHaveTextContent(/Export evidence.*Replay completed runs.*Open evidence/);
     expect(panel.querySelector("details[open]")).toBeNull();
 
     fireEvent.click(within(panel).getByText("Faults and verification results"));
     const results = panel.querySelector("details[open]");
+    expect(results).toHaveTextContent("PASS means every requirement check passed");
     expect(results).toHaveTextContent("FAIL even if other checks are unavailable");
     expect(results).toHaveTextContent("INCONCLUSIVE");
     expect(results).toHaveTextContent("diagnostic without a verdict");
     fireEvent.click(within(panel).getByText("Replay and baseline comparisons"));
     expect(results).not.toHaveAttribute("open");
-    expect(panel.querySelector("details[open]")).toHaveTextContent("same scenario settings, model and requirements version");
+    expect(panel.querySelector("details[open]")).toHaveTextContent(
+      /same scenario, settings and target.*Versions must match.*model, requirements, evidence format and telemetry format/,
+    );
     fireEvent.click(within(panel).getByText("Saved runs, requests and further reading"));
-    expect(panel.querySelector("details[open]")).toHaveTextContent("under its recorded rules");
+    expect(panel.querySelector("details[open]")).toHaveTextContent(/Open evidence rechecks a saved run under its recorded rules/);
     expect(within(panel).getAllByRole("link").map(link => link.getAttribute("href"))).toEqual([
       expect.stringMatching(/README\.md#run-an-eclipse-simulation$/),
       expect.stringMatching(/simulation-verification\.md$/),
@@ -358,7 +364,7 @@ describe("App help", () => {
 
     const browserPanel = within(guidance.getByRole("tabpanel", { name: "In the browser" }));
     expect(verificationSteps.parentElement?.firstElementChild).toHaveTextContent(
-      /An observation records the command.*accepted.*mode before and after execution.*separate telemetry reading.*selected scenario/,
+      /An observation records the command.*accepted.*mode before and after execution.*separate telemetry report of the mode.*selected scenario/,
     );
     expect(browserPanel.getByText(/^OrbiRig compares the mode/)).toHaveTextContent("mode reported by telemetry with the recorded final mode");
     expect(browserPanel.queryByText(/^The command line verifies an observation/)).not.toBeInTheDocument();

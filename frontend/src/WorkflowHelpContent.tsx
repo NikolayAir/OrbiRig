@@ -64,8 +64,8 @@ export function VerificationHelpContent(props: HelpContentProps) {
     <>
       <p>
         An observation records the command, whether it was accepted, the operating mode before and after
-        execution, and a separate telemetry reading. OrbiRig checks the observation against the expected
-        behaviour defined by the selected scenario.
+        execution, and a separate telemetry report of the mode. OrbiRig checks the observation against
+        the expected behaviour defined by the selected scenario.
       </p>
       <p>
         To try a built-in example, open <strong>Load example</strong>, choose <strong>Standard example</strong> or{" "}
@@ -227,10 +227,12 @@ export function SimulationHelpContent(props: HelpContentProps) {
         <li>Choose <strong>Payload stuck on</strong> or <strong>Stale telemetry</strong> and run again.</li>
         <li>Follow the verdict link. Select a requirement to compare expected values with recorded readings.</li>
         <li>
-          Move the <strong>Simulation time</strong> slider or use <strong>Play replay</strong>.
-          Use <strong>Compare with baseline</strong> at the selected time.
+          Use <strong>Simulation time</strong> or <strong>Play replay</strong>.
+          For compatible fault runs, choose <strong>Compare with baseline</strong>.
         </li>
-        <li>Save with <strong>Export evidence</strong>. Recheck and replay with <strong>Open evidence</strong>.</li>
+        <li>
+          Save with <strong>Export evidence</strong>. Replay completed runs with <strong>Open evidence</strong>.
+        </li>
       </ol>
       <ExpandableHelpSection
         id="simulation-results"
@@ -244,7 +246,7 @@ export function SimulationHelpContent(props: HelpContentProps) {
           Open <strong>Scenario parameters</strong> to check eclipse times, battery values, power settings and the telemetry age limit.
         </p>
         <p>
-          <strong>PASS</strong> means every requirement passed. A failed requirement gives <strong>FAIL</strong> even
+          <strong>PASS</strong> means every requirement check passed. A failed check gives <strong>FAIL</strong> even
           if other checks are unavailable. If any check is unavailable and none failed, the verdict is{" "}
           <strong>INCONCLUSIVE</strong>. Collection errors and invalid telemetry produce a diagnostic without a verdict.
         </p>
@@ -267,8 +269,9 @@ export function SimulationHelpContent(props: HelpContentProps) {
           With the table focused, use the Left and Right arrow keys to scroll through its columns.
         </p>
         <p>
-          The baseline must be a passing <strong>No fault</strong> run with the same scenario settings,
-          model and requirements version. To compare saved runs, open the baseline first, then the fault run.
+          The baseline must be a passing <strong>No fault</strong> run. Both runs must use the same scenario,
+          settings and target. Versions must match for the model, requirements, evidence format and telemetry format.
+          To compare saved runs, open the baseline first, then the fault run.
           A difference is available only when both runs have a fresh measurement at the selected time.
         </p>
       </ExpandableHelpSection>
