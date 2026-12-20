@@ -88,6 +88,8 @@ If a different investigation finishes loading while you read, the guide stays on
 
 ### Compare eclipses
 
+When you select **Comparison**, **Day timeline** or an eclipse, the page keeps the selected button in view and shows the first comparison row or current plot where space permits. In a short window or with enlarged text, use **Go to table** or **Go to plot** beside the selected view to reach the data.
+
 **Comparison** names the current channel above the table and shows its mean and sample count for each window. **Before entry** and **After exit** cover the ten minutes before penumbra entry and after penumbra exit, respectively. **Full shadow** covers umbra. In penumbra, Mars partly blocks sunlight. The interval between penumbra entry and exit includes any time in full shadow.
 
 The bars use the current plot’s scale for the selected channel. Coverage describes each window across the three channels. A mean of zero has an empty track. An unavailable mean has no track. **No paired interval** means the records lack a complete pair of full-shadow boundaries.
@@ -110,6 +112,8 @@ Choose **Show more digits** to see the means supplied by Python. The extra digit
 *The vertical cursor marks the time of the current sample. The matched solar-angle record retains its own timestamp.*
 
 ### Inspect source records
+
+**Plot range** above the current plot gives the shared UTC interval for the plots. It includes time on either side of the eclipse. For example, the **Eclipse 1** plots in the recorded case cover 00:32:57–01:33:01 UTC. The recorded penumbra runs from 00:42:57 to 01:23:01 UTC.
 
 Choose **Day timeline** for the whole day or an eclipse for a closer view. An investigation with no complete Mars penumbra intervals opens on the day timeline. Switching between **Comparison** and **Day timeline** keeps the channel, sample series and cursor time.
 
