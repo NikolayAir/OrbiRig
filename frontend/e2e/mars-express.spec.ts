@@ -625,6 +625,13 @@ test("switches reading guide categories and returns to the same eclipse and samp
   await expect(channel).toHaveValue("1");
 });
 
+async function expectComparisonInView(panel: Locator) {
+  const table = panel.getByRole("table", { name: /Mean current · NPWD2372/ });
+  await expect(table.locator("caption")).toBeInViewport({ ratio: 1 });
+  await expect(table.locator("thead")).toBeInViewport({ ratio: 1 });
+  await expect(table.locator("tbody tr").first()).toBeInViewport({ ratio: 1 });
+}
+
 test("keeps the active view and its UTC range in sight across the recorded eclipses", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 820 });
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -653,7 +660,7 @@ test("keeps the active view and its UTC range in sight across the recorded eclip
   const compare = views.getByRole("button", { name: "Comparison", exact: true });
   await compare.press("Enter");
   await expect(compare).toBeFocused();
-  await expect(panel.locator(".mars-table tbody tr").first()).toBeInViewport({ ratio: 1 });
+  await expectComparisonInView(panel);
 });
 
 test.describe("short investigation views", () => {
@@ -678,7 +685,7 @@ test.describe("short investigation views", () => {
     await expect(plot).toBeInViewport({ ratio: 1 });
     await panel.getByRole("button", { name: "Back to comparison" }).press("Enter");
     await expect(panel.getByRole("button", { name: "Comparison", exact: true })).toBeFocused();
-    await expect(panel.locator(".mars-table tbody tr").first()).toBeInViewport({ ratio: 1 });
+    await expectComparisonInView(panel);
 
     await page.setViewportSize({ width: 393, height: 360 });
     await panel.getByRole("button", { name: "Day timeline" }).press("Enter");
@@ -689,8 +696,38 @@ test.describe("short investigation views", () => {
     await expect(table).toBeInViewport({ ratio: 1 });
     await table.press("Enter");
     await expect(panel.getByRole("region", { name: "Comparison across Mars eclipses" })).toBeFocused();
-    await expect(panel.locator(".mars-table tbody tr").first()).toBeInViewport({ ratio: 1 });
+    await expectComparisonInView(panel);
   });
+});
+
+test("keeps focus and shortcuts in reach across successive views with enlarged text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const { panel } = await openCase(page);
+  await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+  await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+  const views = panel.getByRole("group", { name: "Investigation view" });
+  const first = views.getByRole("button", { name: /^Eclipse 1 / });
+  const plot = views.getByRole("button", { name: "Go to plot" });
+  await panel.getByRole("button", { name: /^Investigate eclipse 1 / }).press("Enter");
+  await expect(first).toBeFocused();
+  await expect(plot).toBeInViewport({ ratio: 1 });
+  const day = views.getByRole("button", { name: "Day timeline" });
+  const compare = views.getByRole("button", { name: "Comparison", exact: true });
+  const table = views.getByRole("button", { name: "Go to table" });
+  for (const [choice, shortcut] of [[day, plot], [first, plot], [day, plot], [compare, table]]) {
+    await choice.press("Enter");
+    await expect(choice).toBeFocused();
+    await expect(choice).toBeInViewport({ ratio: 1 });
+    await expect(shortcut).toBeInViewport({ ratio: 1 });
+  }
+  await table.press("Enter");
+  // Stacked rows carry their own phase labels and can be taller than the window.
+  const comparison = panel.getByRole("region", { name: "Comparison across Mars eclipses" });
+  await expect(comparison).toBeFocused();
+  await expect(comparison.getByText("Mean current · NPWD2372")).toBeInViewport({ ratio: 1 });
+  const row = comparison.locator("tbody tr").first();
+  await expect(row.getByRole("button", { name: /^Investigate eclipse 1 / })).toBeInViewport({ ratio: 1 });
+  await expect(row.getByText(/Before entry/)).toBeInViewport({ ratio: 1 });
 });
 
 test.describe("zoomed investigation views", () => {
@@ -719,6 +756,16 @@ test.describe("zoomed investigation views", () => {
     const { pageLeft, ...gaps } = await jump.evaluate(visualViewportBounds);
     expect(pageLeft).toBe(left);
     expect(Math.min(...Object.values(gaps))).toBeGreaterThanOrEqual(0);
+
+    await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
+    await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(1);
+    await panel.getByRole("button", { name: /^Eclipse 1 / }).press("Enter");
+    await day.press("Enter");
+    await expect(day).toBeFocused();
+    await expect(day).toBeInViewport({ ratio: 1 });
+    await expect(jump).toHaveCount(0);
+    await expect(panel.getByRole("img", { name: "NPWD2372 current chart in amperes" }))
+      .toBeInViewport({ ratio: 1 });
   });
 });
 
