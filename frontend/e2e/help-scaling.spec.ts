@@ -744,7 +744,13 @@ test.describe("on a touch screen", () => {
     for (const name of ["Simulation Lab", "Telemetry investigation"]) {
       await help.getByRole("tab", { name }).tap();
       const panel = help.getByRole("tabpanel", { name });
-      await expect(panel.locator("ol")).toBeInViewport({ ratio: 1 });
+      const procedure = panel.locator("ol");
+      await expect(procedure.locator("li").first()).toBeInViewport({ ratio: 1 });
+      // System fonts can wrap the introduction and steps onto extra lines.
+      // Check the starting position before bringing the full list into view.
+      await procedure.evaluate(list => list.scrollIntoView({ block: "center" }));
+      await expect(procedure).toBeInViewport({ ratio: 1 });
+      await expect(panel.locator("details[open]")).toHaveCount(0);
       await panel.locator("summary").first().tap();
       await panel.locator("summary", { hasText: "further reading" }).tap();
       await expect(panel.locator("details[open]")).toHaveCount(1);
