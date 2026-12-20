@@ -15,6 +15,8 @@ import { inspectEvidenceRequest, verifyObservationRequest } from "./apiClient";
 import { useCancellableRequest } from "./useCancellableRequest";
 import { useVerificationFieldHelp } from "./useVerificationFieldHelp";
 import { useWorkflowFeedback } from "./useWorkflowFeedback";
+import { useResultReveal } from "./useResultReveal";
+import { focusAndScrollToResult } from "./feedbackScroll";
 import { DEFAULT_VERIFICATION_SCENARIO, LINKS, REQUIRED_VERIFICATION_MESSAGES, isInspectionComplete } from "./workflowContent";
 import type {
   EvidenceType,
@@ -132,9 +134,25 @@ export function App() {
   const verificationHadResultRef = useRef(false);
   const inspectionHadResultRef = useRef(false);
 
+  const switcher = useRef<HTMLDivElement>(null);
+  function firstAction() {
+    const panel = document.getElementById(activeWorkflow + "-workflow");
+    return panel?.querySelector<HTMLElement>(
+      ':is(.example-picker-trigger, .lab-run-controls select, .form-actions button):enabled:not([aria-disabled="true"])',
+    );
+  }
+  const navigation = useResultReveal(() => ({
+    control: switcher.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]'),
+    result: firstAction(),
+  }), "Go to controls", () => {
+    const action = firstAction();
+    if (action) focusAndScrollToResult(action, action, { block: "center", smooth: false });
+  });
+
   function selectWorkflow(workflow: Workflow) {
     if (activeWorkflow === workflow) return;
     fieldHelp.closePinned();
+    navigation.requestReveal();
     setActiveWorkflow(workflow);
   }
 
@@ -382,79 +400,92 @@ export function App() {
 
         <div
           className="workflow-switcher"
+          ref={switcher}
           role="group"
           aria-labelledby="workflow-selector-label"
         >
-          <button
-            type="button"
-            className="workflow-choice"
-            aria-label="Show Verify observation"
-            aria-describedby="verification-workflow-description"
-            aria-pressed={activeWorkflow === "verification"}
-            onClick={() => selectWorkflow("verification")}
-          >
-            <span>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-                <path d="m3 5 2 2 4-4m-6 9 2 2 4-4m-6 9 2 2 4-4M12 5h9m-9 7h9m-9 7h9" />
-              </svg>
-              Verify observation
-            </span>
-            <small id="verification-workflow-description">Compare a recorded result with a scenario.</small>
-          </button>
-          <button
-            type="button"
-            className="workflow-choice"
-            aria-label="Show Inspect evidence"
-            aria-describedby="inspection-workflow-description"
-            aria-pressed={activeWorkflow === "inspection"}
-            onClick={() => selectWorkflow("inspection")}
-          >
-            <span>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-                <path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10Zm0 0v7h7" />
-                <circle cx="10.5" cy="13.5" r="2.5" />
-                <path d="m12.25 15.25 2.25 2.25" />
-              </svg>
-              Inspect evidence
-            </span>
-            <small id="inspection-workflow-description">
-              <span className="guidance-detail">Read a JSON document and check that any saved results match its data.</span>
-              <span className="guidance-compact">Check JSON evidence and recheck any saved results.</span>
-            </small>
-          </button>
-          <button
-            type="button"
-            className="workflow-choice"
-            aria-label="Show Simulation Lab"
-            aria-describedby="simulation-workflow-description"
-            aria-pressed={activeWorkflow === "simulation"}
-            onClick={() => selectWorkflow("simulation")}
-          >
-            <span>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-                <path d="M3 4v16h18M6 14l4-5 4 4 6-7" />
-              </svg>
-              Simulation Lab
-            </span>
-            <small id="simulation-workflow-description">
-              <span className="simulation-choice-detail">Run an eclipse simulation and investigate its telemetry.</span>
-              <span className="simulation-choice-compact">Run an eclipse power simulation.</span>
-            </small>
-          </button>
-          <button
-            type="button"
-            className="workflow-choice"
-            aria-label="Show Telemetry investigation"
-            aria-describedby="telemetry-workflow-description"
-            aria-pressed={activeWorkflow === "telemetry"}
-            onClick={() => selectWorkflow("telemetry")}
-          >
-            <span><OutlineIcon name="activity" /> Telemetry investigation</span>
-            <small id="telemetry-workflow-description">Explore recorded Mars Express eclipses.</small>
-          </button>
+          <div className="workflow-option">
+            <button
+              type="button"
+              className="workflow-choice"
+              aria-label="Show Verify observation"
+              aria-describedby="verification-workflow-description"
+              aria-pressed={activeWorkflow === "verification"}
+              onClick={() => selectWorkflow("verification")}
+            >
+              <span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+                  <path d="m3 5 2 2 4-4m-6 9 2 2 4-4m-6 9 2 2 4-4M12 5h9m-9 7h9m-9 7h9" />
+                </svg>
+                Verify observation
+              </span>
+              <small id="verification-workflow-description">Compare a recorded result with a scenario.</small>
+            </button>
+            {activeWorkflow === "verification" && navigation.shortcut}
+          </div>
+          <div className="workflow-option">
+            <button
+              type="button"
+              className="workflow-choice"
+              aria-label="Show Inspect evidence"
+              aria-describedby="inspection-workflow-description"
+              aria-pressed={activeWorkflow === "inspection"}
+              onClick={() => selectWorkflow("inspection")}
+            >
+              <span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+                  <path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10Zm0 0v7h7" />
+                  <circle cx="10.5" cy="13.5" r="2.5" />
+                  <path d="m12.25 15.25 2.25 2.25" />
+                </svg>
+                Inspect evidence
+              </span>
+              <small id="inspection-workflow-description">
+                <span className="guidance-detail">Read a JSON document and check that any saved results match its data.</span>
+                <span className="guidance-compact">Check JSON evidence and recheck any saved results.</span>
+              </small>
+            </button>
+            {activeWorkflow === "inspection" && navigation.shortcut}
+          </div>
+          <div className="workflow-option">
+            <button
+              type="button"
+              className="workflow-choice"
+              aria-label="Show Simulation Lab"
+              aria-describedby="simulation-workflow-description"
+              aria-pressed={activeWorkflow === "simulation"}
+              onClick={() => selectWorkflow("simulation")}
+            >
+              <span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+                  <path d="M3 4v16h18M6 14l4-5 4 4 6-7" />
+                </svg>
+                Simulation Lab
+              </span>
+              <small id="simulation-workflow-description">
+                <span className="simulation-choice-detail">Run an eclipse simulation and investigate its telemetry.</span>
+                <span className="simulation-choice-compact">Run an eclipse power simulation.</span>
+              </small>
+            </button>
+            {activeWorkflow === "simulation" && navigation.shortcut}
+          </div>
+          <div className="workflow-option">
+            <button
+              type="button"
+              className="workflow-choice"
+              aria-label="Show Telemetry investigation"
+              aria-describedby="telemetry-workflow-description"
+              aria-pressed={activeWorkflow === "telemetry"}
+              onClick={() => selectWorkflow("telemetry")}
+            >
+              <span><OutlineIcon name="activity" /> Telemetry investigation</span>
+              <small id="telemetry-workflow-description">Explore recorded Mars Express eclipses.</small>
+            </button>
+            {activeWorkflow === "telemetry" && navigation.shortcut}
+          </div>
         </div>
 
         {activeWorkflow === "verification" && (

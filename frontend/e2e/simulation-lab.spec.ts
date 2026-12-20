@@ -1601,6 +1601,44 @@ test("keeps focus on Fault profile when the progress controls appear", async ({ 
   await expect(lab.locator(".lab-pending-note")).toContainText("Showing No fault. Run Payload stuck on");
 });
 
+test("returning to a pending simulation reveals the available cancellation action", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 640 });
+  const lab = await openLab(page);
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route(`**${RUN_PATH}`, async route => {
+    const response = await route.fetch();
+    await held;
+    await route.fulfill({ response });
+  });
+  try {
+    await lab.getByRole("button", { name: "Run simulation" }).click();
+    const cancel = lab.getByRole("button", { name: "Cancel request" });
+    await expect(cancel).toBeVisible();
+    for (const width of [393, 320]) {
+      await page.getByRole("button", { name: "Show Verify observation" }).press("Enter");
+      if (width === 320) {
+        await page.setViewportSize({ width, height: 640 });
+        await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+        await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+      }
+      const choice = page.getByRole("button", { name: "Show Simulation Lab" });
+      await choice.evaluate(el => el.scrollIntoView({ block: "end" }));
+      await choice.press("Enter");
+      const jump = page.getByRole("button", { name: "Go to controls" });
+      if (await jump.count()) {
+        await expect(jump).toBeInViewport({ ratio: 1 });
+        await jump.press("Enter");
+        await expect(cancel).toBeFocused();
+      }
+      await expect(cancel).toBeInViewport({ ratio: 1 });
+    }
+  } finally {
+    release();
+  }
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+});
+
 test("shows Cancel request only for a run that is still pending", async ({ page }) => {
   const lab = await openLab(page);
   const run = lab.getByRole("button", { name: /^(Run simulation|Running…)$/ });

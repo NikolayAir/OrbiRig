@@ -2,11 +2,81 @@ import { readFileSync } from "node:fs";
 
 import { expect, test, type Locator } from "@playwright/test";
 import { chooseExample } from "./example-support";
+import { visualViewportBounds } from "./text-layout-support";
 
 const observation = readFileSync(new URL("./fixtures/mixed-results.json", import.meta.url), "utf8");
 const sequence = readFileSync(new URL("./fixtures/discontinuous-sequence.json", import.meta.url), "utf8");
 const firstTwoColumnWidth = 506;
 const firstTwoColumnWidthWithDoubledText = 1074;
+
+test.describe("zoomed workflow selection", () => {
+  test.skip(({ browserName }) => browserName !== "chromium", "Pinch zoom uses Chromium's DevTools Protocol.");
+  test.use({ viewport: { width: 1440, height: 820 }, isMobile: true, hasTouch: true });
+
+  test("keeps the shortcut visible when the new workflow fits the layout viewport", async ({ page, context }) => {
+    await page.goto("/");
+    const choice = page.getByRole("button", { name: "Show Telemetry investigation" });
+    await choice.focus();
+    await choice.evaluate(el => el.scrollIntoView({ block: "end" }));
+    const session = await context.newCDPSession(page);
+    await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
+    await page.mouse.move(90, 200);
+    await page.mouse.wheel(1400, 0);
+    await expect.poll(() => page.evaluate(() => window.visualViewport!.pageLeft)).toBeGreaterThan(690);
+    const left = await choice.evaluate(el => {
+      const view = window.visualViewport!;
+      window.scrollBy({ top: el.getBoundingClientRect().bottom - view.offsetTop - view.height + 20, behavior: "instant" });
+      return view.pageLeft;
+    });
+    await page.keyboard.press("Enter");
+    await expect(choice).toBeFocused();
+    const jump = page.getByRole("button", { name: "Go to controls" });
+    for (const control of [choice, jump]) {
+      const { pageLeft, ...gaps } = await control.evaluate(visualViewportBounds);
+      expect(pageLeft).toBe(left);
+      expect(Math.min(...Object.values(gaps))).toBeGreaterThanOrEqual(0);
+    }
+  });
+});
+
+test("keeps the selected workflow and its first action in reach", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const workflows = [
+    ["Simulation Lab", "#simulation-workflow select"],
+    ["Telemetry investigation", "#telemetry-workflow .mars-open-controls > button"],
+    ["Inspect evidence", "#inspection-workflow .example-picker-trigger"],
+    ["Verify observation", "#verification-workflow .example-picker-trigger"],
+  ] as const;
+  for (const [width, height] of [[1440, 820], [768, 1024], [393, 640], [320, 640], [320, 480], [320, 400]]) {
+    await page.setViewportSize({ width, height });
+    if (width === 320) {
+      await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+      await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+    }
+    for (const [name, selector] of workflows) {
+      await test.step(name + " at " + width + " × " + height, async () => {
+        const choice = page.getByRole("button", { name: "Show " + name });
+        await choice.focus();
+        await choice.evaluate(el => el.scrollIntoView({ block: "end" }));
+        await choice.press("Enter");
+        await expect(choice).toBeFocused();
+        await expect(choice).toBeInViewport({ ratio: 1 });
+        const action = page.locator(selector);
+        const jump = page.getByRole("button", { name: "Go to controls" });
+        if (width === 320 && await jump.count()) {
+          await expect(jump).toBeInViewport({ ratio: 1 });
+          await jump.press("Enter");
+          await expect(action).toBeFocused();
+        } else {
+          await expect(jump).toHaveCount(0);
+        }
+        await expect(action).toBeInViewport({ ratio: 1 });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      });
+    }
+  }
+});
 
 // Opening a customisable select moves focus to its selected option inside the control.
 async function expectFocusWithin(control: Locator) {
