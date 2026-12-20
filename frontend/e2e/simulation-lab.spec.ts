@@ -339,7 +339,7 @@ test("replaces old run feedback when the browser rejects a file", async ({ page 
   expect(inspections).toBe(2);
 });
 
-test("reveals baseline readings only when explicitly enabled and out of view", async ({ page }) => {
+test("reveals baseline readings only when explicitly enabled and out of view", async ({ page, browserName }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1440, height: 820 });
   const lab = await openLab(page);
@@ -375,6 +375,17 @@ test("reveals baseline readings only when explicitly enabled and out of view", a
   await toggle.press("Space");
   expect(await position()).toBe(visible);
 
+  // At SAFE entry the payload load already differs, but the stored energy still matches.
+  await toggle.uncheck();
+  await time.press("ArrowLeft");
+  await toggle.focus();
+  await control.evaluate(el => el.scrollIntoView({ block: "end" }));
+  await page.keyboard.press("Space");
+  await expect(lab.locator(".lab-time-readout")).toContainText("40:00");
+  await expect(lab.locator(".lab-time-readout")).toBeInViewport({ ratio: 1 });
+  await expect(value).toHaveText("Baseline 30.0 Wh, no difference");
+  await expect(value).toBeInViewport({ ratio: 1 });
+
   await profile.selectOption("stale_telemetry");
   await run.click();
   await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).click();
@@ -392,6 +403,13 @@ test("reveals baseline readings only when explicitly enabled and out of view", a
   await expect(value).toHaveText("Baseline 29.7 Wh, difference unavailable");
   await expect(value).toBeInViewport({ ratio: 1 });
   await expect(time).toHaveValue("2520");
+
+  // The readings accept programmatic focus but are outside the normal tab order.
+  const optionTab = browserName === "webkit" && process.platform === "darwin";
+  await page.keyboard.press(optionTab ? "Alt+Tab" : "Tab");
+  await expect(lab.getByRole("button", { name: "SAFE observed at 40:00" })).toBeFocused();
+  await page.keyboard.press(optionTab ? "Alt+Shift+Tab" : "Shift+Tab");
+  await expect(time).toBeFocused();
 
   await page.setViewportSize({ width: 320, height: 640 });
   await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
@@ -434,6 +452,8 @@ test.describe("panned comparison", () => {
       await expect(lab.getByRole("link", { name: profile === "none" ? "Verification PASS" : "Verification FAIL" }))
         .toBeVisible();
     }
+    await lab.getByRole("button", { name: /PWR-004.*FAIL/ }).click();
+    await lab.getByRole("slider", { name: "Simulation time" }).press("ArrowRight");
     const session = await context.newCDPSession(page);
     const toggle = lab.getByRole("checkbox", { name: "Compare with baseline" });
     for (const [width, height, stale] of [[768, 1024], [1440, 820], [1440, 1280], [1440, 820, true]] as const) {
@@ -463,24 +483,22 @@ test.describe("panned comparison", () => {
       await page.keyboard.press("Tab");
       await expect(jump).toBeFocused();
       await page.keyboard.press("Enter");
-      const start = await lab.locator(".lab-metric-baseline").first().evaluate(el =>
-        el.getBoundingClientRect().left - window.visualViewport!.offsetLeft);
-      expect(start).toBeGreaterThanOrEqual(0);
-      if (stale) {
-        const difference = lab.locator(".lab-metric-baseline").first();
-        await expect(difference).toHaveText("Baseline 29.7 Wh, difference unavailable");
-        for (const reading of [lab.locator(".lab-held-note"), difference]) {
-          // Check the text itself, including every line of the stale reading notice.
-          const visible = await reading.evaluate(el => {
-            const view = window.visualViewport!;
-            const range = document.createRange();
-            range.selectNodeContents(el);
-            const rect = range.getBoundingClientRect();
-            return rect.width > 0 && rect.left >= view.offsetLeft && rect.right <= view.offsetLeft + view.width
-              && rect.top >= view.offsetTop && rect.bottom <= view.offsetTop + view.height;
-          });
-          expect(visible).toBe(true);
-        }
+      const difference = lab.locator(".lab-metric-baseline").first();
+      await expect(difference).toHaveText(stale
+        ? "Baseline 29.7 Wh, difference unavailable" : "Baseline 29.8 Wh Δ −0.2 Wh");
+      const timing = lab.locator(stale ? ".lab-held-note" : ".lab-time-readout");
+      await expect(timing).toContainText(stale ? "Report and baseline at 42:00" : "41:00");
+      for (const reading of [timing, difference]) {
+        // The text can fit in the visual viewport even when its container is wider.
+        const visible = await reading.evaluate(el => {
+          const view = window.visualViewport!;
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const rect = range.getBoundingClientRect();
+          return rect.width > 0 && rect.left >= view.offsetLeft && rect.right <= view.offsetLeft + view.width
+            && rect.top >= view.offsetTop && rect.bottom <= view.offsetTop + view.height;
+        });
+        expect(visible, await reading.innerText()).toBe(true);
       }
       await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
     }
