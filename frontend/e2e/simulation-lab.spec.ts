@@ -391,6 +391,19 @@ test("reveals baseline readings only when explicitly enabled and out of view", a
     await expect(timing).toBeInViewport({ ratio: 1 });
     await expect(value).toBeInViewport({ ratio: 1 });
   }
+
+  // The battery card can be taller than the window at this text size.
+  await page.setViewportSize({ width: 320, height: 400 });
+  await jump.press("Enter");
+  await expect(value).toBeInViewport({ ratio: 1 });
+  await expect(lab.locator(".lab-comparison-time")).toBeInViewport({ ratio: 1 });
+  await expect(lab.locator(".lab-metrics")).toBeFocused();
+
+  await page.setViewportSize({ width: 1440, height: 820 });
+  await jump.press("Enter");
+  await expect(lab.locator(".lab-held-note")).toBeInViewport({ ratio: 1 });
+  await expect(value).toBeInViewport({ ratio: 1 });
+  await expect(lab.locator(".lab-comparison-time")).toBeHidden();
 });
 
 test.describe("panned comparison", () => {

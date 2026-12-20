@@ -31,6 +31,7 @@ describe("Telemetry summary", () => {
 
     expect(screen.getByText("Measured and reported at 50:00. Net power applies until 51:00.")).toBeVisible();
     expect(screen.getByLabelText("Telemetry measured at 50:00")).toBeVisible();
+    expect(metric("Battery energy").getByText("Simulation time 50:00")).toBeInTheDocument();
     expect(metric("Battery energy").getByText("26.3 Wh")).toBeVisible();
     expect(metric("Battery energy").getByText("94,800 J · 26.3% of capacity")).toBeVisible();
     expect(metric("Battery energy").getByText("Baseline 28.3 Wh · Δ −2.0 Wh")).toBeVisible();
