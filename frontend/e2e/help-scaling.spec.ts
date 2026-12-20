@@ -6,6 +6,8 @@ const SECTIONS = [
   { guide: "Browser guide", workflow: "Verify observation", title: "When a command returns no result" },
   { guide: "Browser guide", workflow: "Verify observation", title: "Understanding results and further reading" },
   { guide: "Browser guide", workflow: "Inspect evidence", title: "Understanding inspection and further reading" },
+  { guide: "Browser guide", workflow: "Simulation Lab", title: "Replay and baseline comparisons" },
+  { guide: "Browser guide", workflow: "Telemetry investigation", title: "Source records and operations" },
   { guide: "CLI guide", workflow: null, title: "Understanding CLI results and exit codes" },
   { guide: "CLI guide", workflow: null, title: "Verify a C#/.NET program" },
 ] as const;
@@ -78,6 +80,48 @@ for (const { width, height, textScale } of [
       }
     });
   }
+}
+
+for (const [size, theme] of [["medium", "day"], ["large", "night"]]) {
+  test(`simulation and telemetry topics fit at 320px with 200% text in ${size} and ${theme}`, async ({ page, browserName }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto("/");
+    await page.getByLabel("Text size").selectOption(size);
+    await page.getByLabel("Color theme").selectOption(theme);
+    await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+    await page.getByRole("button", { name: "Show Telemetry investigation" }).click();
+    const trigger = page.getByRole("button", { name: "Browser guide" });
+    await trigger.scrollIntoViewIfNeeded();
+    await trigger.press("Enter");
+    const help = page.getByRole("dialog", { name: "How it works" });
+    const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+    const pageScroll = await page.evaluate(() => window.scrollY);
+    await expect(help.getByRole("tab", { name: "Telemetry investigation", selected: true })).toBeVisible();
+    for (const name of ["Telemetry investigation", "Simulation Lab"]) {
+      await help.getByRole("tab", { name }).press("Enter");
+      const panel = help.getByRole("tabpanel", { name });
+      await expect(panel.locator("details[open]")).toHaveCount(0);
+      await expect(panel.locator("summary")).toHaveCount(3);
+      await page.keyboard.press(tab);
+      await expect(panel).toBeFocused();
+      for (const heading of await panel.locator("summary").all()) {
+        await page.keyboard.press(tab);
+        await expect(heading).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expectFocusedControlFullyVisible(heading);
+        const topic = panel.locator("details[open]");
+        await expect(topic).toHaveCount(1);
+        await expect(topic.locator("p").first()).toBeInViewport();
+        for (const area of [help, panel, topic]) {
+          expect(await area.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+        }
+      }
+    }
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+    expect(await page.evaluate(() => window.scrollY)).toBe(pageScroll);
+    await expect(page.getByRole("button", { name: "Show Telemetry investigation" })).toHaveAttribute("aria-pressed", "true");
+  });
 }
 
 test("collapsed browser and command-line help have the same bottom spacing", async ({ page }) => {
@@ -665,6 +709,16 @@ test.describe("on a touch screen", () => {
     expect((await sectionPosition(results.locator(".."))).above).toBeGreaterThanOrEqual(-1);
     await results.tap();
     await expect(resultsText).toBeHidden();
+
+    for (const name of ["Simulation Lab", "Telemetry investigation"]) {
+      await help.getByRole("tab", { name }).tap();
+      const panel = help.getByRole("tabpanel", { name });
+      await expect(panel.locator("ol")).toBeInViewport({ ratio: 1 });
+      await panel.locator("summary").first().tap();
+      await panel.locator("summary", { hasText: "further reading" }).tap();
+      await expect(panel.locator("details[open]")).toHaveCount(1);
+      await expect(panel.getByRole("link").first()).toBeVisible();
+    }
     await help.getByRole("button", { name: "Close", exact: true }).tap();
     await expect(help).toBeHidden();
   });

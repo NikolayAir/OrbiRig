@@ -10,6 +10,9 @@ export type ExpandableSection =
   | "simulation-results"
   | "simulation-replay"
   | "simulation-evidence"
+  | "telemetry-eclipses"
+  | "telemetry-records"
+  | "telemetry-checks"
   | "cli-results"
   | "dotnet-example";
 
@@ -192,7 +195,7 @@ export function SimulationHelpContent(props: HelpContentProps) {
         <li>Set <strong>Fault profile</strong> to <strong>No fault</strong> and choose <strong>Run simulation</strong> to establish a baseline.</li>
         <li>Choose <strong>Payload stuck on</strong> or <strong>Stale telemetry</strong> and run again.</li>
         <li>Follow the verdict link and select a requirement to inspect its supporting readings.</li>
-        <li>Use <strong>Compare with baseline</strong> to compare readings at the selected <strong>Simulation time</strong>.</li>
+        <li>Use <strong>Compare with baseline</strong> at the selected <strong>Simulation time</strong>.</li>
         <li>Save the run with <strong>Export evidence</strong>. Reopen it with <strong>Open evidence</strong>.</li>
       </ol>
       <ExpandableHelpSection
@@ -261,65 +264,84 @@ export function SimulationHelpContent(props: HelpContentProps) {
   );
 }
 
-export function TelemetryHelpContent() {
+export function TelemetryHelpContent(props: HelpContentProps) {
   return (
     <>
       <ol>
-        <li>
-          In <strong>Telemetry investigation</strong>, choose <strong>Open recorded case</strong>.
-          The bundled Mars Express case shows electrical currents in three thermal power lines around
-          four eclipses on 15 April 2009 UTC.
-        </li>
-        <li>
-          Choose a <strong>Thermal current channel</strong>. <strong>Comparison</strong> shows its mean current
-          and sample count for each window.
-          {" "}<strong>Before entry</strong> and <strong>After exit</strong> refer to the
-          penumbra boundaries. <strong>Full shadow</strong> covers umbra. Coverage spans all three channels.
-          {" "}<strong>Show more digits</strong> displays the means from Python without the table’s usual rounding.
-          Extra digits do not indicate measurement accuracy.
-        </li>
-        <li>
-          Select a numbered eclipse button to see the boundaries, plots and statistics for that eclipse.
-          Choose <strong>Day timeline</strong> to inspect readings across the day.
-          Returning to <strong>Comparison</strong> keeps the selected channel and cursor time.
-        </li>
-        <li>
-          Select a time in a plot to inspect source records in UTC. Choose a command or event mark to see its
-          recorded timestamp. In a measurement gap or an empty part of the plot, the cursor keeps the time you chose.
-          {" "}Use <strong>Browse samples</strong> to choose current readings or solar angles.{" "}
-          <strong>Previous</strong>, <strong>Next</strong> and the slider’s arrow keys step through that series.
-          A sample may contain a missing reading. A matched angle shows its own timestamp and its offset
-          from the current sample. Choose a phase boundary to see the original event record.
-          Select a time on a pointing track to see all intervals that cover it.
-        </li>
-        <li>
-          In <strong>Recorded operations</strong>, choose <strong>Pointing</strong>, <strong>Commands</strong> or{" "}
-          <strong>Events</strong>. Browse the list without moving the cursor. <strong>Near selected time</strong>{" "}
-          focuses the closest record. The time difference refers to the command, event or nearest pointing
-          boundary. Selecting a record moves the cursor.
-        </li>
-        <li>
-          Choose <strong>Download JSON</strong> to save the investigation with its observations and results.
-          {" "}<strong>Open JSON</strong> rechecks a saved investigation.
-        </li>
+        <li>Choose <strong>Open recorded case</strong> to explore Mars Express observations.</li>
+        <li>Select a <strong>Thermal current channel</strong>. Use <strong>Comparison</strong> to compare mean currents across eclipses.</li>
+        <li>Choose <strong>Day timeline</strong> or a numbered eclipse to view the plots.</li>
+        <li>Select a reading on a plot and inspect its UTC timestamp in <strong>Source records</strong>.</li>
+        <li>Save the investigation with <strong>Download JSON</strong>. Recheck it with <strong>Open JSON</strong>.</li>
       </ol>
       <p>
-        <strong>How to read this</strong> explains the readings, eclipse phases and recorded operations.
-        The interval from penumbra entry to exit includes any time in full shadow.
+        In the investigation, choose <strong>How to read this</strong> beside the view heading for help
+        interpreting the records.
       </p>
-      <p>
-        In <strong>Recorded data checks</strong>, the eclipse check uses all retained eclipse markers.
-        The spacecraft-axis check covers the UTC day. <strong>Show supporting axis angles</strong> opens the record
-        behind that check. If panel angles are missing or out of range, use the separate button for each finding
-        to open the first affected record.
-        {" "}<strong>Insufficient context</strong> means missing records or values leave a check unresolved.
-      </p>
-      <p>
-        <strong>Snapshot identity</strong> in <strong>Source and licence</strong> reports whether the
-        observations match the bundled excerpt. The same section gives the archive’s LTDATA daily eclipse duration
-        and the total duration calculated from complete EVTF Mars penumbra intervals within the UTC day.
-      </p>
-      <p><DocLink href={LINKS.marsExpress}>Mars Express data and analysis guide</DocLink></p>
+      <ExpandableHelpSection
+        id="telemetry-eclipses"
+        className="workflow-help-reference"
+        title="Eclipse phases and current statistics"
+        {...props}
+      >
+        <p>
+          The recorded case covers three thermal power lines and four eclipses on 15 April 2009 UTC.
+          In penumbra, Mars partly blocks sunlight.{" "}
+          <strong>Before entry</strong> and <strong>After exit</strong> refer to the penumbra boundaries.
+          The interval between them includes any time in <strong>Full shadow</strong> (umbra).
+        </p>
+        <p>
+          <strong>Comparison</strong> shows the mean current and sample count for the selected channel in each window.
+          Coverage spans all three channels. <strong>Show more digits</strong> displays the means from Python
+          without the table’s usual rounding. Extra digits do not indicate measurement accuracy.
+        </p>
+        <p>
+          Select an eclipse to see its boundaries and statistics. Returning to <strong>Comparison</strong> keeps
+          the selected channel and cursor time.
+        </p>
+      </ExpandableHelpSection>
+      <ExpandableHelpSection
+        id="telemetry-records"
+        className="workflow-help-reference"
+        title="Source records and operations"
+        {...props}
+      >
+        <p>
+          Use <strong>Browse samples</strong> to choose current readings or solar angles.{" "}
+          <strong>Previous</strong>, <strong>Next</strong> and the slider’s arrow keys step through that series.
+          In a gap or an empty part of the plot, the cursor keeps the time you chose. A recorded sample can
+          lack a value. A matched angle shows its own timestamp and its offset from the current sample.
+        </p>
+        <p>
+          Choose a phase boundary to see the original event record. Select a command or event mark to see its
+          recorded timestamp, or a time on a pointing track to see all intervals that cover it.
+        </p>
+        <p>
+          In <strong>Recorded operations</strong>, browse <strong>Pointing</strong>, <strong>Commands</strong> or{" "}
+          <strong>Events</strong> without moving the cursor. <strong>Near selected time</strong> focuses the closest
+          record. The time difference refers to the command, event or nearest pointing boundary.
+          Selecting a record moves the cursor.
+        </p>
+      </ExpandableHelpSection>
+      <ExpandableHelpSection
+        id="telemetry-checks"
+        className="workflow-help-reference"
+        title="Data checks, sources and further reading"
+        {...props}
+      >
+        <p>
+          In <strong>Recorded data checks</strong>, the eclipse check uses all retained eclipse markers.
+          The spacecraft-axis check covers the UTC day. <strong>Show supporting axis angles</strong> opens the record
+          behind that check. For missing or out-of-range panel angles, use each finding’s button to open the
+          first affected record. <strong>Insufficient context</strong> means missing records or values leave a check unresolved.
+        </p>
+        <p>
+          In <strong>Source and licence</strong>, <strong>Snapshot identity</strong> reports whether the observations
+          match the bundled excerpt. The section lists the archive’s LTDATA daily eclipse duration and the
+          total time within the UTC day calculated from complete EVTF Mars penumbra intervals.
+        </p>
+        <p><DocLink href={LINKS.marsExpress}>Mars Express data and analysis guide</DocLink></p>
+      </ExpandableHelpSection>
     </>
   );
 }

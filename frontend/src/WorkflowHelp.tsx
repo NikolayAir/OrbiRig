@@ -505,14 +505,18 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
         >
           {section === "browser" && (
             <>
-              <p>
-                An observation records the command, whether it was accepted, and the operating
-                mode before and after it ran. It also includes telemetry, a separate report of the mode.
-              </p>
-              <p>
-                For verification, choose the scenario that describes what you expect. For inspection,
-                provide the saved JSON document (evidence) you want to check.
-              </p>
+              {(browserWorkflow === "verification" || browserWorkflow === "inspection") && (
+                <>
+                  <p>
+                    An observation records the command, whether it was accepted, and the operating
+                    mode before and after it ran. It also includes telemetry, a separate report of the mode.
+                  </p>
+                  <p>
+                    For verification, choose the scenario that describes what you expect. For inspection,
+                    provide the saved JSON document (evidence) you want to check.
+                  </p>
+                </>
+              )}
 
               <div
                 ref={browserWorkflowsRef}
@@ -575,7 +579,7 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
                 hidden={browserWorkflow !== "telemetry"}
                 tabIndex={0}
               >
-                <TelemetryHelpContent />
+                <TelemetryHelpContent openSection={openSection} onOpenChange={changeOpenSection} />
               </div>
             </>
           )}

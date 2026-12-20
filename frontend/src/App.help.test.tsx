@@ -65,6 +65,38 @@ describe("App help", () => {
     ]);
   });
 
+  it("opens the active telemetry guide and keeps the investigation selected while browsing help", () => {
+    render(<App />);
+    const workflow = screen.getByRole("button", { name: "Show Telemetry investigation" });
+    fireEvent.click(workflow);
+    fireEvent.click(screen.getByRole("button", { name: "Browser guide" }));
+    const help = within(screen.getByRole("dialog", { name: "How it works" }));
+    expect(help.queryByText(/^An observation records the command/)).not.toBeInTheDocument();
+    const panel = help.getByRole("tabpanel", { name: "Telemetry investigation" });
+    const steps = panel.querySelector("ol")!;
+    expect(steps).toBeVisible();
+    expect(steps).toHaveTextContent(/Open recorded case.*Thermal current channel.*Comparison.*Day timeline.*eclipse/);
+    expect(steps).toHaveTextContent(/Source records.*Download JSON.*Open JSON/);
+    expect(within(panel).getByText("How to read this")).toBeVisible();
+    expect(panel.querySelector("details[open]")).toBeNull();
+
+    fireEvent.click(within(panel).getByText("Eclipse phases and current statistics"));
+    expect(panel.querySelector("details[open]")).toHaveTextContent(/penumbra.*umbra.*selected channel.*all three channels/);
+    fireEvent.click(within(panel).getByText("Source records and operations"));
+    expect(panel.querySelector("details[open]")).toHaveTextContent(/offset from the current sample.*Near selected time/);
+    fireEvent.click(within(panel).getByText("Data checks, sources and further reading"));
+    expect(panel.querySelector("details[open]")).toHaveTextContent(/Insufficient context.*Snapshot identity.*LTDATA.*EVTF/);
+    const link = within(panel).getByRole("link", { name: /Mars Express data and analysis guide/ });
+    expect(link).toHaveAttribute("href", expect.stringMatching(/mars-express[.]md$/));
+    expect(link).toHaveAttribute("target", "_blank");
+
+    fireEvent.click(help.getByRole("tab", { name: "Simulation Lab" }));
+    expect(help.queryByText(/^An observation records the command/)).not.toBeInTheDocument();
+    expect(panel.querySelector("details[open]")).toBeNull();
+    fireEvent.click(help.getByRole("button", { name: "Close" }));
+    expect(workflow).toHaveAttribute("aria-pressed", "true");
+  });
+
   it.each(["In the browser", "From the command line"] as const)("opens only the requested %s guidance", (name) => {
     render(<App />);
 
