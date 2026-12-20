@@ -394,6 +394,35 @@ test("reveals baseline readings only when explicitly enabled and out of view", a
   await expect(value).toBeInViewport({ ratio: 1 });
 });
 
+test("leaves room for keyboard focus on Go to readings after a click", async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 393, height: 640 });
+  const { lab, toggle, control } = await openComparison(page, "payload_stuck_on");
+  const jump = lab.getByRole("button", { name: "Go to readings" });
+  const optionTab = browserName === "webkit" && process.platform === "darwin";
+
+  async function checkShortcut() {
+    await toggle.click();
+    const before = (await jump.evaluate(visualViewportBounds)).bottom;
+    await page.keyboard.press(optionTab ? "Alt+Tab" : "Tab");
+    await expect(jump).toBeFocused();
+    const outline = await jump.evaluate(button => {
+      const style = getComputedStyle(button);
+      return parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+    });
+    expect(outline).toBeGreaterThan(0);
+    expect(before).toBeGreaterThanOrEqual(outline);
+    expect((await jump.evaluate(visualViewportBounds)).bottom).toBeGreaterThanOrEqual(outline);
+  }
+
+  await toggle.uncheck();
+  await control.evaluate(el => el.scrollIntoView({ block: "end" }));
+  await checkShortcut();
+  // Repeat with the button border just inside the viewport but too close for the outline.
+  await jump.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().bottom + 2 - innerHeight));
+  await toggle.uncheck();
+  await checkShortcut();
+});
+
 test("keeps stale comparison times in view after Go to readings", async ({ page, browserName }) => {
   await page.setViewportSize({ width: 393, height: 640 });
   const { lab, toggle, control, time, value } = await openComparison(page, "stale_telemetry");

@@ -1003,6 +1003,8 @@ button {
   color: var(--accent-strong);
   min-block-size: var(--touch-target);
   max-inline-size: 100%;
+  /* Match the 1px keyboard focus outline and its 4px offset. */
+  scroll-margin-block-end: 5px;
   text-decoration: underline;
   text-underline-offset: 0.18em;
 }

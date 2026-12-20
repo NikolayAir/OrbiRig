@@ -75,9 +75,12 @@ export function useResultReveal(measure: () => Destination, label: string, goToR
     const style = getComputedStyle(control);
     const outline = style.outlineStyle === "none" ? 0
       : Math.max(0, parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset));
-    const clearance = Math.max(1, Math.ceil(outline));
     const zoomed = viewport && viewport.scale > 1;
     const button = shortcut.current;
+    // A pointer click can leave the trigger without a visible outline.
+    // Reserve room for the shortcut's own outline before the next Tab.
+    const shortcutMargin = button ? parseFloat(getComputedStyle(button).scrollMarginBlockEnd) || 0 : 0;
+    const clearance = Math.ceil(Math.max(1, outline, shortcutMargin));
     if (button && zoomed) fitShortcutToRow(button, control, viewport, clearance);
 
     // Adding the shortcut can move the control. Measure both again after layout.
@@ -94,9 +97,8 @@ export function useResultReveal(measure: () => Destination, label: string, goToR
       return;
     }
 
-    // Leave room for keyboard focus on the next action. Even a fractional
-    // scroll position can otherwise clip its bottom edge after rounding.
-    let delta = Math.min(maxScrollDelta, minScrollDelta > 0 ? minScrollDelta + clearance : 0);
+    const bottomGap = button || minScrollDelta > 0 ? clearance : 0;
+    let delta = Math.min(maxScrollDelta, Math.max(0, minScrollDelta + bottomGap));
 
     // Keep the whole selector above the results if the first row or plot still fits.
     if (!button && !zoomed && context?.start) {
