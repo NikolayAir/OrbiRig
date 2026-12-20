@@ -314,12 +314,11 @@ for (const viewport of [
           await expect(selected).toBeInViewport({ ratio: 1 });
           const instructions = help.getByRole("tabpanel", { name });
           const firstStep = instructions.getByRole("listitem").first();
-          // The introduction and built-in example can fill a short panel.
-          // Check where the tab opens before scrolling to the numbered steps.
+          // Narrow text columns can push the steps below the visible area.
+          // Check where the tab opens before scrolling to the first step.
           await expect(instructions.locator("p").first()).toBeInViewport();
-          if (viewport.height === 480) {
-            await firstStep.scrollIntoViewIfNeeded();
-          }
+          await expect(instructions.locator("details[open]")).toHaveCount(0);
+          await firstStep.scrollIntoViewIfNeeded();
           await expect(firstStep).toBeInViewport();
           await expect(selected).toBeFocused();
           await expect(selectedTab).toHaveAttribute("aria-selected", "true");
