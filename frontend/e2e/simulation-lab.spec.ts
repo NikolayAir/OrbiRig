@@ -339,23 +339,31 @@ test("replaces old run feedback when the browser rejects a file", async ({ page 
   expect(inspections).toBe(2);
 });
 
-test("reveals baseline readings only when explicitly enabled and out of view", async ({ page, browserName }) => {
+async function openComparison(page: Page, fault: "payload_stuck_on" | "stale_telemetry") {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.setViewportSize({ width: 1440, height: 820 });
   const lab = await openLab(page);
   const run = lab.getByRole("button", { name: "Run simulation" });
   await run.click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
-  const profile = lab.getByLabel("Fault profile");
-  await profile.selectOption("payload_stuck_on");
+  await lab.getByLabel("Fault profile").selectOption(fault);
   await run.click();
-  const toggle = lab.getByRole("checkbox", { name: "Compare with baseline" });
-  const time = lab.getByRole("slider", { name: "Simulation time" });
+  await expect(lab.getByRole("link", { name: "Verification FAIL" })).toBeVisible();
+  return {
+    lab,
+    toggle: lab.getByRole("checkbox", { name: "Compare with baseline" }),
+    control: lab.locator(".lab-compare-toggle"),
+    time: lab.getByRole("slider", { name: "Simulation time" }),
+    value: lab.locator(".lab-metric-baseline").first(),
+  };
+}
+
+test("reveals baseline readings only when explicitly enabled and out of view", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 820 });
+  const { lab, toggle, control, time, value } = await openComparison(page, "payload_stuck_on");
   await lab.getByRole("button", { name: /PWR-004.*FAIL/ }).click();
   await time.press("ArrowRight");
   await toggle.uncheck();
   await toggle.focus();
-  const control = lab.locator(".lab-compare-toggle");
   await control.evaluate(el => el.scrollIntoView({ block: "end" }));
   const position = () => page.evaluate(() => scrollY);
   const before = await position();
@@ -363,7 +371,6 @@ test("reveals baseline readings only when explicitly enabled and out of view", a
   await expect(toggle).toBeFocused();
   await expect(time).toHaveValue("2460");
   await expect(lab.locator(".lab-time-readout")).toBeInViewport({ ratio: 1 });
-  const value = lab.locator(".lab-metric-baseline").first();
   await expect(value).toContainText("Δ");
   await expect(value).toBeInViewport({ ratio: 1 });
   expect(await position()).toBeGreaterThan(before);
@@ -385,11 +392,12 @@ test("reveals baseline readings only when explicitly enabled and out of view", a
   await expect(lab.locator(".lab-time-readout")).toBeInViewport({ ratio: 1 });
   await expect(value).toHaveText("Baseline 30.0 Wh, no difference");
   await expect(value).toBeInViewport({ ratio: 1 });
+});
 
-  await profile.selectOption("stale_telemetry");
-  await run.click();
-  await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).click();
+test("keeps stale comparison times in view after Go to readings", async ({ page, browserName }) => {
   await page.setViewportSize({ width: 393, height: 640 });
+  const { lab, toggle, control, time, value } = await openComparison(page, "stale_telemetry");
+  await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).click();
   await toggle.uncheck();
   await toggle.press("Space");
   await expect(toggle).toBeFocused();
@@ -444,18 +452,10 @@ test.describe("panned comparison", () => {
   test.use({ isMobile: true, hasTouch: true });
 
   test("keeps the readings shortcut beside the checkbox after a horizontal pan", async ({ page, context }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    const lab = await openLab(page);
-    for (const profile of ["none", "payload_stuck_on"]) {
-      await lab.getByLabel("Fault profile").selectOption(profile);
-      await lab.getByRole("button", { name: "Run simulation" }).click();
-      await expect(lab.getByRole("link", { name: profile === "none" ? "Verification PASS" : "Verification FAIL" }))
-        .toBeVisible();
-    }
+    const { lab, toggle, control, time, value } = await openComparison(page, "payload_stuck_on");
     await lab.getByRole("button", { name: /PWR-004.*FAIL/ }).click();
-    await lab.getByRole("slider", { name: "Simulation time" }).press("ArrowRight");
+    await time.press("ArrowRight");
     const session = await context.newCDPSession(page);
-    const toggle = lab.getByRole("checkbox", { name: "Compare with baseline" });
     for (const [width, height, stale] of [[768, 1024], [1440, 820], [1440, 1280], [1440, 820, true]] as const) {
       await page.setViewportSize({ width, height });
       if (stale) {
@@ -469,7 +469,7 @@ test.describe("panned comparison", () => {
       await page.mouse.move(90, 200);
       await page.mouse.wheel(700, 0);
       await expect.poll(() => page.evaluate(() => window.visualViewport!.pageLeft)).toBeGreaterThan(300);
-      const left = await lab.locator(".lab-compare-toggle").evaluate(el => {
+      const left = await control.evaluate(el => {
         const view = window.visualViewport!;
         window.scrollBy({ top: el.getBoundingClientRect().bottom - view.offsetTop - view.height + 20, behavior: "instant" });
         return view.pageLeft;
@@ -483,12 +483,11 @@ test.describe("panned comparison", () => {
       await page.keyboard.press("Tab");
       await expect(jump).toBeFocused();
       await page.keyboard.press("Enter");
-      const difference = lab.locator(".lab-metric-baseline").first();
-      await expect(difference).toHaveText(stale
+      await expect(value).toHaveText(stale
         ? "Baseline 29.7 Wh, difference unavailable" : "Baseline 29.8 Wh Δ −0.2 Wh");
       const timing = lab.locator(stale ? ".lab-held-note" : ".lab-time-readout");
       await expect(timing).toContainText(stale ? "Report and baseline at 42:00" : "41:00");
-      for (const reading of [timing, difference]) {
+      for (const reading of [timing, value]) {
         // The text can fit in the visual viewport even when its container is wider.
         const visible = await reading.evaluate(el => {
           const view = window.visualViewport!;

@@ -669,26 +669,6 @@ test("keeps the active view and its UTC range in sight across the recorded eclip
   await views.getByRole("button", { name: /^Eclipse 4 / }).press("Enter");
   expect(await page.evaluate(() => scrollY)).toBe(top);
 
-  // The operations timeline extends below the plots and the selected reading.
-  await views.evaluate(group => window.scrollBy(0, -group.getBoundingClientRect().height));
-  await expect(angles).toBeInViewport({ ratio: 1 });
-  await expect(reading).toBeInViewport({ ratio: 1 });
-  await expect(panel.locator(".mars-exploration")).not.toBeInViewport({ ratio: 1 });
-  const before = await page.evaluate(() => scrollY);
-  await views.getByRole("button", { name: /^Eclipse 3 / }).press("Enter");
-  await expect(plot).toBeInViewport({ ratio: 1 });
-  await expect(angles).toBeInViewport({ ratio: 1 });
-  await expect(reading).toBeInViewport({ ratio: 1 });
-  expect(await page.evaluate(() => scrollY)).toBe(before);
-
-  // A visible current plot alone still leaves room to reveal the angle plot.
-  await angles.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().bottom - innerHeight - 20));
-  await expect(plot).toBeInViewport({ ratio: 1 });
-  await expect(angles).not.toBeInViewport({ ratio: 1 });
-  await views.getByRole("button", { name: /^Eclipse 2 / }).press("Enter");
-  await expect(angles).toBeInViewport({ ratio: 1 });
-  await expect(views).toBeInViewport({ ratio: 1 });
-
   const compare = views.getByRole("button", { name: "Comparison", exact: true });
   await compare.focus();
   await views.evaluate(group => group.scrollIntoView({ block: "end" }));
@@ -710,6 +690,41 @@ test("keeps the active view and its UTC range in sight across the recorded eclip
   await expect(first).toHaveAttribute("aria-pressed", "true");
   await expect(panel.locator(".mars-exploration")).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => scrollY)).toBe(settled);
+});
+
+test("moves visible Mars Express plots only to reveal another result", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 820 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { panel } = await openCase(page);
+  const views = panel.getByRole("group", { name: "Investigation view" });
+  const plot = panel.getByRole("img", { name: "NPWD2372 current chart in amperes" });
+  const angles = panel.getByRole("img", { name: "Solar panel and spacecraft-axis angles in degrees" });
+  const reading = panel.locator(".mars-cursor-time time");
+  await panel.getByRole("button", { name: /^Investigate eclipse 4 / }).press("Enter");
+  await expect(views).toBeInViewport({ ratio: 1 });
+
+  // The operations timeline extends below the plots and the selected reading.
+  await views.evaluate(group => {
+    const { top, height } = group.getBoundingClientRect();
+    window.scrollBy(0, top - height);
+  });
+  await expect(angles).toBeInViewport({ ratio: 1 });
+  await expect(reading).toBeInViewport({ ratio: 1 });
+  await expect(panel.locator(".mars-exploration")).not.toBeInViewport({ ratio: 1 });
+  const before = await page.evaluate(() => scrollY);
+  await views.getByRole("button", { name: /^Eclipse 3 / }).press("Enter");
+  await expect(plot).toBeInViewport({ ratio: 1 });
+  await expect(angles).toBeInViewport({ ratio: 1 });
+  await expect(reading).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => scrollY)).toBe(before);
+
+  // A visible current plot alone still leaves room to reveal the angle plot.
+  await angles.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().bottom - innerHeight - 20));
+  await expect(plot).toBeInViewport({ ratio: 1 });
+  await expect(angles).not.toBeInViewport({ ratio: 1 });
+  await views.getByRole("button", { name: /^Eclipse 2 / }).press("Enter");
+  await expect(angles).toBeInViewport({ ratio: 1 });
+  await expect(views).toBeInViewport({ ratio: 1 });
 });
 
 test.describe("short investigation views", () => {
