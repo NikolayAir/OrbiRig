@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 type Destination = {
   control: HTMLElement | null | undefined;
   result: Element | null | undefined;
+  context?: { start: HTMLElement | null; end: Element | null | undefined };
 };
 
 // Pinch zoom can leave the start of the row off screen. Fit the shortcut
@@ -38,7 +39,7 @@ export function useResultReveal(measure: () => Destination, label: string, goToR
   useLayoutEffect(() => {
     if (!pending.current) return;
     pending.current = false;
-    const { control, result } = measure();
+    const { control, result, context } = measure();
     if (!control || !result || !control.getClientRects().length) return;
 
     const viewport = window.visualViewport;
@@ -68,7 +69,20 @@ export function useResultReveal(measure: () => Destination, label: string, goToR
 
     // Leave room for keyboard focus on the next action. Even a fractional
     // scroll position can otherwise clip its bottom edge after rounding.
-    const delta = Math.min(maxScrollDelta, minScrollDelta > 0 ? minScrollDelta + clearance : 0);
+    let delta = Math.min(maxScrollDelta, minScrollDelta > 0 ? minScrollDelta + clearance : 0);
+
+    // Keep the whole selector above the results if the first row or plot
+    // still fits. Leave a fully visible investigation where it is.
+    if (!button && !zoomed && context?.start && context.end) {
+      const start = context.start.getBoundingClientRect().top - top;
+      const margin = Math.max(clearance, parseFloat(style.scrollMarginBlockStart) || 0);
+      const offset = Math.floor(start - margin);
+      const clipped = context.end.getBoundingClientRect().bottom > top + height;
+      if (offset >= minScrollDelta && (start < outline || (offset > 0 && clipped))) {
+        delta = offset;
+      }
+    }
+
     if (button && zoomed && delta > 0 && fitsHorizontally) {
       // The layout viewport may already be at its limit after switching
       // workflows. Let the browser move the visual viewport instead.

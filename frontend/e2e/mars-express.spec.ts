@@ -643,6 +643,14 @@ test("keeps the active view and its UTC range in sight across the recorded eclip
   await day.evaluate(button => button.scrollIntoView({ block: "end" }));
   await day.press("Enter");
   await expect(plot).toBeInViewport({ ratio: 1 });
+  const controlsTop = () => views.evaluate(group => group.getBoundingClientRect().top);
+  const margin = await controlsTop();
+  expect(margin).toBeGreaterThan(0);
+  expect(margin).toBeLessThan(await views.evaluate(group => group.getBoundingClientRect().height));
+  const angles = panel.getByRole("img", { name: "Solar panel and spacecraft-axis angles in degrees" });
+  const reading = panel.locator(".mars-cursor-time time");
+  await expect(angles).toBeInViewport({ ratio: 1 });
+  await expect(reading).toBeInViewport({ ratio: 1 });
   const range = panel.locator(".mars-plot-range");
   await expect(range).toHaveText("Plot range 00:00–24:00 UTC");
   const intervals = ["00:32:57–01:33:01", "07:26:50–08:26:44", "14:20:42–15:20:26", "21:14:35–22:14:09"];
@@ -651,20 +659,61 @@ test("keeps the active view and its UTC range in sight across the recorded eclip
     await eclipse.press("Enter");
     await expect(eclipse).toBeFocused();
     await expect(views).toBeInViewport({ ratio: 1 });
+    expect(await controlsTop()).toBeCloseTo(margin, 0);
     await expect(range).toHaveText("Plot range " + interval + " UTC");
     await expect(plot).toBeInViewport({ ratio: 1 });
+    await expect(angles).toBeInViewport({ ratio: 1 });
+    await expect(reading).toBeInViewport({ ratio: 1 });
   }
   const top = await page.evaluate(() => scrollY);
   await views.getByRole("button", { name: /^Eclipse 4 / }).press("Enter");
   expect(await page.evaluate(() => scrollY)).toBe(top);
   const compare = views.getByRole("button", { name: "Comparison", exact: true });
+  await compare.focus();
+  await views.evaluate(group => group.scrollIntoView({ block: "end" }));
   await compare.press("Enter");
   await expect(compare).toBeFocused();
   await expectComparisonInView(panel);
+  await expect(views).toBeInViewport({ ratio: 1 });
+  expect(await controlsTop()).toBeCloseTo(margin, 0);
+
+  // A taller viewport can show the complete investigation without moving the controls.
+  await page.setViewportSize({ width: 1440, height: 1600 });
+  await day.press("Enter");
+  await expect(panel.locator(".mars-exploration")).toBeInViewport({ ratio: 1 });
+  const first = views.getByRole("button", { name: /^Eclipse 1 / });
+  await first.focus();
+  await views.evaluate(group => window.scrollBy(0, -group.getBoundingClientRect().height));
+  const settled = await page.evaluate(() => scrollY);
+  await page.keyboard.press("Enter");
+  await expect(first).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.locator(".mars-exploration")).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => scrollY)).toBe(settled);
 });
 
 test.describe("short investigation views", () => {
   test.use({ hasTouch: true, viewport: { width: 393, height: 640 } });
+  test("keeps the view choices above the day plots and comparison on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 393, height: 852 });
+    const { panel } = await openCase(page);
+    const views = panel.getByRole("group", { name: "Investigation view" });
+    const day = views.getByRole("button", { name: "Day timeline" });
+    const compare = views.getByRole("button", { name: "Comparison", exact: true });
+    for (const choice of [day, compare, day, compare]) {
+      await views.evaluate(group => group.scrollIntoView({ block: "end" }));
+      await choice.tap();
+      await expect(views).toBeInViewport({ ratio: 1 });
+      const margin = await views.evaluate(group => group.getBoundingClientRect().top);
+      expect(margin).toBeGreaterThan(0);
+      expect(margin).toBeLessThan(await choice.evaluate(button => button.getBoundingClientRect().height));
+      if (choice === day) {
+        await expect(panel.getByRole("img", { name: "NPWD2372 current chart in amperes" })).toBeInViewport({ ratio: 1 });
+      } else {
+        await expectComparisonInView(panel);
+      }
+    }
+  });
+
   test("offers a route to the plot from a table row and direct eclipse choices", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     const { panel } = await openCase(page);

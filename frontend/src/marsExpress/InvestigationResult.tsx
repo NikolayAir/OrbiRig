@@ -197,6 +197,10 @@ export function InvestigationResult({ document, ref, guideTrigger, onOpenGuide }
   const navigation = useResultReveal(() => ({
     control: selectedButton(),
     result: workspace.current?.querySelector(comparing ? ".mars-table tbody tr" : ".mars-value-plot svg"),
+    context: {
+      start: controls.current,
+      end: workspace.current?.querySelector(comparing ? ".mars-table" : ".mars-exploration"),
+    },
   }), comparing ? "Go to table" : "Go to plot", () => {
     const target = workspace.current?.querySelector<HTMLElement>(comparing ? ".mars-table-scroll" : ".mars-panel");
     if (!target) return;
