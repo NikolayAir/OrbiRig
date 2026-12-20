@@ -5,6 +5,24 @@ type Destination = {
   result: Element | null | undefined;
 };
 
+// Pinch zoom can leave the start of the row off screen. Fit the shortcut
+// beside its trigger without changing the horizontal pan.
+function fitShortcutToRow(button: HTMLButtonElement, control: HTMLElement, viewport: VisualViewport, clearance: number) {
+  const row = button.parentElement?.getBoundingClientRect();
+  if (!row) return;
+
+  const visibleLeft = Math.max(row.left, viewport.offsetLeft + clearance);
+  const visibleRight = Math.min(row.right, viewport.offsetLeft + viewport.width - clearance);
+  const availableWidth = Math.floor(visibleRight - visibleLeft);
+  if (availableWidth <= 0) return;
+
+  button.style.maxInlineSize = `min(100%, ${availableWidth}px)`;
+  const bounds = button.getBoundingClientRect();
+  if (bounds.left >= visibleLeft) return;
+  const left = Math.max(visibleLeft, Math.min(control.getBoundingClientRect().left, visibleRight - bounds.width));
+  button.style.marginInlineStart = `clamp(0px, ${left - bounds.left}px, 100% - ${bounds.width}px)`;
+}
+
 // Only an explicit action requests a reveal. Finish it during layout so no
 // queued scroll can override the next keystroke or a manual scroll.
 export function useResultReveal(measure: () => Destination, label: string, goToResult: () => void) {
@@ -30,31 +48,19 @@ export function useResultReveal(measure: () => Destination, label: string, goToR
     const outline = style.outlineStyle === "none" ? 0
       : Math.max(0, parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset));
     const clearance = Math.max(1, Math.ceil(outline));
-    const bounds = result.getBoundingClientRect();
-    const left = viewport?.offsetLeft ?? 0;
-    const right = left + (viewport?.width ?? document.documentElement.clientWidth);
     const zoomed = viewport && viewport.scale > 1;
-    const outside = zoomed && (bounds.left < left || bounds.right > right);
     const button = shortcut.current;
-    if (button && zoomed) {
-      // Pinch zoom can leave the start of the row off screen. Move the
-      // shortcut towards its trigger without changing the horizontal pan.
-      const row = button.parentElement!.getBoundingClientRect();
-      const from = Math.max(row.left, left + clearance);
-      const to = Math.min(row.right, right - clearance);
-      if (to > from) button.style.maxInlineSize = `min(100%, ${Math.floor(to - from)}px)`;
-      const box = button.getBoundingClientRect();
-      if (box.left < from) {
-        const x = Math.max(from, Math.min(control.getBoundingClientRect().left, to - box.width));
-        button.style.marginInlineStart = `clamp(0px, ${x - box.left}px, 100% - ${box.width}px)`;
-      }
-    }
-    const start = control.getBoundingClientRect().top - outline;
-    const destination = button?.getBoundingClientRect() ?? bounds;
+    if (button && zoomed) fitShortcutToRow(button, control, viewport, clearance);
+
+    // Adding the shortcut can move the control. Measure both again after layout.
+    const controlTop = control.getBoundingClientRect().top - outline;
+    const destination = (button ?? result).getBoundingClientRect();
+    const fitsHorizontally = !zoomed || (destination.left >= viewport.offsetLeft
+      && destination.right <= viewport.offsetLeft + viewport.width);
     // Round towards the inside of the viewport, including the focus outline.
-    const maximum = Math.floor(start - top);
-    const minimum = Math.ceil(destination.bottom - (top + height));
-    if ((outside || minimum > maximum) && !needsShortcut) {
+    const maxScrollDelta = Math.floor(controlTop - top);
+    const minScrollDelta = Math.ceil(destination.bottom - (top + height));
+    if (!needsShortcut && (!fitsHorizontally || minScrollDelta > maxScrollDelta)) {
       pending.current = true;
       setNeedsShortcut(true);
       return;
@@ -62,11 +68,11 @@ export function useResultReveal(measure: () => Destination, label: string, goToR
 
     // Leave room for keyboard focus on the next action. Even a fractional
     // scroll position can otherwise clip its bottom edge after rounding.
-    const delta = Math.min(maximum, minimum > 0 ? minimum + clearance : 0);
-    if (button && zoomed && delta > 0 && destination.left >= left && destination.right <= right) {
+    const delta = Math.min(maxScrollDelta, minScrollDelta > 0 ? minScrollDelta + clearance : 0);
+    if (button && zoomed && delta > 0 && fitsHorizontally) {
       // The layout viewport may already be at its limit after switching
       // workflows. Let the browser move the visual viewport instead.
-      button.style.scrollMarginBlockEnd = `${delta - minimum}px`;
+      button.style.scrollMarginBlockEnd = `${delta - minScrollDelta}px`;
       button.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
     } else if (delta) {
       window.scrollBy({ top: delta, behavior: "instant" });

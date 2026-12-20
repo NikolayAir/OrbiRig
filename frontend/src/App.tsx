@@ -136,6 +136,8 @@ export function App() {
 
   const switcher = useRef<HTMLDivElement>(null);
   function firstAction() {
+    // Follow the panel's control order. During a request, Cancel can be the
+    // first available action even when the running button still accepts focus.
     const panel = document.getElementById(activeWorkflow + "-workflow");
     return panel?.querySelector<HTMLElement>(
       ':is(.example-picker-trigger, .lab-run-controls select, .form-actions button):enabled:not([aria-disabled="true"])',
