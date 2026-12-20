@@ -37,6 +37,25 @@ export function useResultReveal(measure: () => Destination, label: string, goToR
   }
 
   useLayoutEffect(() => {
+    const viewport = window.visualViewport;
+    if (!needsShortcut || !viewport || viewport.scale <= 1) return;
+
+    // A shortcut can outlive the pinch gesture. Restore normal wrapping
+    // at the original scale without repeating the scroll or moving focus.
+    const reset = () => {
+      if (viewport.scale > 1) return;
+      viewport.removeEventListener("resize", reset);
+      const button = shortcut.current;
+      if (!button) return;
+      button.style.maxInlineSize = "";
+      button.style.marginInlineStart = "";
+      button.style.scrollMarginBlockEnd = "";
+    };
+    viewport.addEventListener("resize", reset);
+    return () => viewport.removeEventListener("resize", reset);
+  }, [needsShortcut]);
+
+  useLayoutEffect(() => {
     if (!pending.current) return;
     pending.current = false;
     const { control, result, context } = measure();

@@ -808,44 +808,56 @@ test("keeps focus and shortcuts in reach across successive views with enlarged t
   await expect(row.getByText(/Before entry/)).toBeInViewport({ ratio: 1 });
 });
 
-test.describe("zoomed investigation views", () => {
-  test.skip(({ browserName }) => browserName !== "chromium", "Pinch zoom emulation uses Chromium's DevTools Protocol.");
-  test.use({ viewport: { width: 393, height: 640 }, isMobile: true, hasTouch: true });
+for (const scale of [2, 4]) {
+  test.describe(`investigation views at ${scale}× zoom`, () => {
+    test.skip(({ browserName }) => browserName !== "chromium", "Pinch zoom emulation uses Chromium's DevTools Protocol.");
+    test.use({ viewport: { width: 393, height: 640 }, isMobile: true, hasTouch: true });
 
-  test("keeps the plot shortcut in the visual viewport without undoing a horizontal pan", async ({ page, context }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    const { panel } = await openCase(page);
-    const day = panel.getByRole("button", { name: "Day timeline" });
-    const session = await context.newCDPSession(page);
-    await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
-    await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(2);
-    await day.evaluate(button => {
-      button.focus({ preventScroll: true });
-      const { offsetTop, height } = window.visualViewport!;
-      window.scrollBy({ top: button.getBoundingClientRect().bottom - offsetTop - height + 8, behavior: "instant" });
+    test("keeps the plot shortcut in the visual viewport without undoing a horizontal pan", async ({ page, context }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const { panel } = await openCase(page);
+      const day = panel.getByRole("button", { name: "Day timeline" });
+      const session = await context.newCDPSession(page);
+      await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: scale });
+      await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(scale);
+      await day.evaluate(button => {
+        button.focus({ preventScroll: true });
+        const { offsetTop, height } = window.visualViewport!;
+        window.scrollBy({ top: button.getBoundingClientRect().bottom - offsetTop - height + 8, behavior: "instant" });
+      });
+      await page.mouse.move(90, 200);
+      // Pan just short of the right edge to avoid rounding at the scroll limit.
+      await page.mouse.wheel(380 * (scale - 1), 0);
+      await expect.poll(() => page.evaluate(() => window.visualViewport!.pageLeft)).toBeGreaterThan(180);
+      const left = await page.evaluate(() => window.visualViewport!.pageLeft);
+      await page.keyboard.press("Enter");
+      await expect(day).toBeFocused();
+      const jump = panel.getByRole("button", { name: "Go to plot" });
+      const { pageLeft, ...gaps } = await jump.evaluate(visualViewportBounds);
+      expect(pageLeft).toBe(left);
+      expect(Math.min(...Object.values(gaps))).toBeGreaterThanOrEqual(0);
+
+      await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
+      await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(1);
+      await expect(day).toBeFocused();
+      await expect(jump).toBeInViewport({ ratio: 1 });
+      // The full row has room for the label on one line after zooming out.
+      await expect.poll(() => jump.evaluate(button => {
+        const label = document.createRange();
+        label.selectNodeContents(button);
+        return label.getClientRects().length;
+      })).toBe(1);
+
+      await panel.getByRole("button", { name: /^Eclipse 1 / }).press("Enter");
+      await day.press("Enter");
+      await expect(day).toBeFocused();
+      await expect(day).toBeInViewport({ ratio: 1 });
+      await expect(jump).toHaveCount(0);
+      await expect(panel.getByRole("img", { name: "NPWD2372 current chart in amperes" }))
+        .toBeInViewport({ ratio: 1 });
     });
-    await page.mouse.move(90, 200);
-    await page.mouse.wheel(380, 0);
-    await expect.poll(() => page.evaluate(() => window.visualViewport!.pageLeft)).toBeGreaterThan(180);
-    const left = await page.evaluate(() => window.visualViewport!.pageLeft);
-    await page.keyboard.press("Enter");
-    await expect(day).toBeFocused();
-    const jump = panel.getByRole("button", { name: "Go to plot" });
-    const { pageLeft, ...gaps } = await jump.evaluate(visualViewportBounds);
-    expect(pageLeft).toBe(left);
-    expect(Math.min(...Object.values(gaps))).toBeGreaterThanOrEqual(0);
-
-    await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
-    await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(1);
-    await panel.getByRole("button", { name: /^Eclipse 1 / }).press("Enter");
-    await day.press("Enter");
-    await expect(day).toBeFocused();
-    await expect(day).toBeInViewport({ ratio: 1 });
-    await expect(jump).toHaveCount(0);
-    await expect(panel.getByRole("img", { name: "NPWD2372 current chart in amperes" }))
-      .toBeInViewport({ ratio: 1 });
   });
-});
+}
 
 test("returns from the fourth eclipse to the comparison and the same instant in the day", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
