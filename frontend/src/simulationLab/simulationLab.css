@@ -642,6 +642,9 @@ input.lab-scrubber[type="range"]:focus {
 
 .lab-model-notes {
   border-block-start: 1px solid var(--line);
+  column-gap: 1.5rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
   margin-block-start: 0.75rem;
   padding-block-start: 0.6rem;
 }
@@ -649,11 +652,13 @@ input.lab-scrubber[type="range"]:focus {
 .lab-model-notes > h4 {
   color: var(--heading);
   font-size: 0.875rem;
+  grid-column: 1 / -1;
   margin: 0;
 }
 
 .lab-model-notes > p {
   margin-block-end: 0;
+  text-wrap: pretty;
 }
 
 .lab-evidence-layout {
@@ -1547,8 +1552,14 @@ input.lab-scrubber[type="range"]:focus {
   }
 }
 
-/* Give the charts the same width as the requirements in the tightest layouts. */
 @container (max-width: 5rem) {
+  /* The telemetry table also uses lab-parameters. Widen only the scenario panel. */
+  .lab-parameters:has(> .lab-model-notes) {
+    margin-inline: -1.25rem;
+    padding-inline: 0.125rem;
+  }
+
+  /* Give the charts the same width as the requirements in the tightest layouts. */
   .lab-plots {
     margin-inline: -0.25rem;
   }

@@ -169,10 +169,36 @@ describe("Scenario parameters", () => {
       "8 W Base 8 W with the payload off. In a no-fault run, entering SAFE sheds the 9 W payload and 8 W of base load.",
     );
     expect(parameter("Telemetry age limit")).toHaveTextContent("95 s Time between measurement and report");
-    expect(screen.getByText("Model assumptions and limitations", { selector: "h4" })).toBeInTheDocument();
-    expect(screen.getByText(/The battery has no losses/)).toHaveTextContent(
-      "The battery has no losses, power stays constant within each 30 s interval and modes change only at sample times. "
-      + "It is not a high-fidelity or flight power model.",
+
+    const notes = screen.getByText("Model assumptions and limitations", { selector: "h4" }).parentElement;
+    expect(notes).toHaveTextContent("switches instantly from 48 W to 0 W and back at the fixed eclipse times");
+    expect(notes).toHaveTextContent("omits partial shadow and orbital geometry");
+    expect(notes).toHaveTextContent(
+      "Power is constant within each interval. Operating mode and payload power change only at sample times.",
     );
+    expect(notes).toHaveTextContent(
+      "Battery energy in watt\u2011hours (Wh) and joules (J) reflects the initial stored energy "
+      + "and the energy balance over preceding intervals.",
+    );
+    expect(notes).toHaveTextContent("Net power at measurement time determines the change over the next 30 s");
+    expect(notes).toHaveTextContent("No interval follows the final simulation time");
+    expect(notes).toHaveTextContent("A stale record reports an earlier measurement");
+  });
+
+  it("explains how the power balance affects stored energy at the battery limits", () => {
+    render(<ScenarioParameters configuration={configuration} />);
+    const notes = screen.getByText("Model assumptions and limitations", { selector: "h4" }).parentElement;
+
+    expect(notes).toHaveTextContent("Net power in watts (W) is solar generation minus total load");
+    expect(notes).toHaveTextContent("A surplus (positive net power) adds energy up to battery capacity");
+    expect(notes).toHaveTextContent("A deficit (negative net power) reduces energy to a minimum of zero");
+    expect(notes).toHaveTextContent(
+      "Stored energy stays unchanged at full capacity during a surplus, at zero during a deficit, "
+      + "or when generation matches the load (zero net power).",
+    );
+    expect(notes).toHaveTextContent("The battery is ideal and lossless");
+    expect(notes).toHaveTextContent("At zero stored energy, the model still applies the selected loads");
+    expect(notes).toHaveTextContent("without simulating the effects of insufficient power");
+    expect(notes).toHaveTextContent("not for flight use");
   });
 });
