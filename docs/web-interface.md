@@ -142,6 +142,8 @@ Choose a phase boundary or **Show supporting axis angles** to move focus to **So
 
 Follow **Recorded operations** below the selected record, then choose **Pointing**, **Commands** or **Events**. Each count covers the current view. An interval appears if any part of it falls within that view. The list opens near the cursor and keeps the original record order.
 
+Changing the record type or page brings the records into view, including the whole page when there is room. If the initiating control and first record cannot fit together, choose **Go to records** beside that control. For an empty list, **Go to status** takes you to the message explaining why there are no records.
+
 - **First**, **Earlier**, **Later** and **Last** change the page without moving the cursor.
 - **Near selected time** focuses the nearest record. **Nearest** shows how much earlier or later a command or event occurred. When the cursor lies outside a pointing interval, the offset refers to the nearer boundary.
 - **Selected** marks the record you opened from the list. **Near selected time** returns to that record even when intervals overlap or entries share a timestamp and label. A command or event opened from a plot is marked **Selected** only if its timestamp and label identify a single entry.

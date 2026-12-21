@@ -824,6 +824,7 @@
 .mars-source-links a:focus-visible,
 .mars-extra-pointing summary:focus-visible,
 .mars-jump-target:focus,
+.mars-operation-pages [role="status"]:focus,
 .mars-observations h4:focus,
 .mars-checks h5:focus,
 .mars-provenance summary:focus-visible {
@@ -1113,8 +1114,20 @@
   align-items: stretch;
 }
 
-.mars-operation-categories button {
+.mars-operation-choice {
   flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  min-inline-size: 0;
+}
+
+.mars-operation-choice > .result-jump {
+  /* The shortcut must not widen the choice or move it outside a panned viewport. */
+  contain: inline-size;
+}
+
+.mars-operation-categories button {
   padding: 0.375rem 0.625rem;
 }
 
@@ -1127,6 +1140,10 @@
   font-size: 0.9375rem;
   font-variant-numeric: tabular-nums;
   justify-content: space-between;
+}
+
+.mars-operation-pages [role="status"] {
+  scroll-margin-block: 0.5rem;
 }
 
 .mars-operation-pages button {

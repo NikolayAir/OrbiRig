@@ -1007,6 +1007,151 @@ test("returns from the fourth eclipse to the comparison and the same instant in 
   await expect(comparison).toHaveCount(0);
 });
 
+for (const width of [393, 1440]) {
+  test(`reveals recorded operations on category and page changes at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 852 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const { panel } = await openCase(page);
+    await openDayTimeline(panel);
+    const operations = panel.getByRole("region", { name: "Recorded operations" });
+    const categories = operations.getByRole("group", { name: "Record type" });
+    const records = operations.getByRole("listitem");
+    const selected = operations.getByText(/^Selected time/);
+    const time = await selected.innerText();
+    for (const name of [/^Commands/, /^Events/, /^Pointing/]) {
+      const choice = categories.getByRole("button", { name });
+      await choice.focus();
+      await categories.evaluate(group => group.scrollIntoView({ block: "end" }));
+      await page.keyboard.press("Enter");
+      await expect(choice).toBeFocused();
+      await expect(categories).toBeInViewport({ ratio: 1 });
+      await expect(records.first()).toBeInViewport({ ratio: 1 });
+      if (await operations.evaluate(section => section.clientHeight <= innerHeight)) {
+        await expect(operations).toBeInViewport({ ratio: 1 });
+      }
+    }
+
+    // Leave room for pointing labels that wrap on the next page.
+    await operations.getByRole("button", { name: "Later" }).focus();
+    await operations.evaluate(section => section.scrollIntoView({ block: "center" }));
+    const settled = await page.evaluate(() => scrollY);
+    await page.keyboard.press("Enter");
+    await expect(operations.getByRole("status")).toHaveText("Pointing 7–12 of 29");
+    await expect(records.first()).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => scrollY)).toBe(settled);
+
+    if (width === 393) await page.setViewportSize({ width, height: 480 });
+    for (const name of ["Last", "Earlier", "First", "Later"]) {
+      const action = operations.getByRole("button", { name, exact: true });
+      await action.focus();
+      await action.evaluate(button => button.scrollIntoView({ block: "end" }));
+      await page.keyboard.press("Enter");
+      await expect(action).toBeFocused();
+      await expect(action).toBeInViewport({ ratio: 1 });
+      await expect(records.first()).toBeInViewport({ ratio: 1 });
+      await expect(selected).toHaveText(time);
+    }
+    if (width === 393) {
+      await page.setViewportSize({ width: 320, height: 800 });
+      await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+      await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+      const commands = categories.getByRole("button", { name: /^Commands/ });
+      await commands.press("Enter");
+      const jump = operations.getByRole("button", { name: "Go to records" });
+      await expect(commands).toBeInViewport({ ratio: 1 });
+      await expect(jump).toBeInViewport({ ratio: 1 });
+      await jump.press("Enter");
+      await expect(records.first().getByRole("button")).toBeFocused();
+      await expect(records.first().getByRole("button")).toBeInViewport({ ratio: 1 });
+    }
+  });
+}
+
+test.describe("zoomed recorded operations", () => {
+  test.skip(({ browserName }) => browserName !== "chromium", "Pinch zoom uses Chromium's DevTools Protocol.");
+  test.use({ viewport: { width: 768, height: 1024 }, isMobile: true, hasTouch: true });
+
+  test("keeps the selected category and its shortcut visible after horizontal panning", async ({ page, context }) => {
+    const { panel } = await openCase(page);
+    await openDayTimeline(panel);
+    const operations = panel.getByRole("region", { name: "Recorded operations" });
+    const time = await operations.getByText(/^Selected time/).innerText();
+    const commands = operations.getByRole("button", { name: /^Commands/ });
+    const session = await context.newCDPSession(page);
+    await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
+    await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(2);
+    await commands.evaluate(button => {
+      button.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+      button.focus({ preventScroll: true });
+    });
+    await page.mouse.move(90, 200);
+    await page.mouse.wheel(420, 0);
+    await expect.poll(async () => {
+      const { pageLeft, left, right, top, bottom } = await commands.evaluate(visualViewportBounds);
+      return pageLeft > 150 && Math.min(left, right, top, bottom) >= 1;
+    }).toBe(true);
+    const { pageLeft, ...before } = await commands.evaluate(visualViewportBounds);
+    expect(Math.min(...Object.values(before))).toBeGreaterThanOrEqual(0);
+    await page.keyboard.press("Enter");
+    const jump = operations.getByRole("button", { name: "Go to records" });
+    await expect(commands).toBeFocused();
+    for (const control of [commands, jump]) {
+      const { pageLeft: after, ...gaps } = await control.evaluate(visualViewportBounds);
+      expect(after).toBe(pageLeft);
+      expect(Math.min(...Object.values(gaps))).toBeGreaterThanOrEqual(0);
+    }
+    await jump.press("Enter");
+    const first = operations.getByRole("listitem").first().getByRole("button");
+    await expect(first).toBeFocused();
+    const reading = await first.evaluate(visualViewportBounds);
+    expect(reading.left).toBeGreaterThanOrEqual(0);
+    expect(reading.top).toBeGreaterThanOrEqual(0);
+    await expect(operations.getByText(/^Selected time/)).toHaveText(time);
+
+    const last = operations.getByRole("button", { name: "Last", exact: true });
+    await last.evaluate(button => {
+      button.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+      button.focus({ preventScroll: true });
+    });
+    const { pageLeft: pageBefore, ...pageGaps } = await last.evaluate(visualViewportBounds);
+    expect(Math.min(...Object.values(pageGaps))).toBeGreaterThanOrEqual(0);
+    await page.keyboard.press("Enter");
+    await expect(last).toBeFocused();
+    for (const control of [last, jump]) {
+      const { pageLeft: after, ...gaps } = await control.evaluate(visualViewportBounds);
+      expect(after).toBe(pageBefore);
+      expect(Math.min(...Object.values(gaps))).toBeGreaterThanOrEqual(0);
+    }
+    await jump.press("Enter");
+    await expect(first).toBeFocused();
+    await expect(operations.getByRole("status")).toHaveText("Commands 319–319 of 319");
+    await expect(operations.getByText(/^Selected time/)).toHaveText(time);
+  });
+});
+
+test.describe("touch operation navigation", () => {
+  test.use({ viewport: { width: 393, height: 640 }, hasTouch: true });
+
+  test("reveals the next operation page after a tap", async ({ page }) => {
+    const { panel } = await openCase(page);
+    await openDayTimeline(panel);
+    const operations = panel.getByRole("region", { name: "Recorded operations" });
+    const categories = operations.getByRole("group", { name: "Record type" });
+    const time = await operations.getByText(/^Selected time/).innerText();
+    await categories.evaluate(group => group.scrollIntoView({ block: "end", behavior: "instant" }));
+    await categories.getByRole("button", { name: /^Commands/ }).tap();
+    const records = operations.getByRole("listitem");
+    await expect(records.first()).toBeInViewport({ ratio: 1 });
+    const later = operations.getByRole("button", { name: "Later", exact: true });
+    await later.evaluate(button => button.scrollIntoView({ block: "end", behavior: "instant" }));
+    await later.tap();
+    await expect(later).toBeInViewport({ ratio: 1 });
+    await expect(records.first()).toBeInViewport({ ratio: 1 });
+    await expect(operations.getByRole("status")).toHaveText("Commands 7–12 of 319");
+    await expect(operations.getByText(/^Selected time/)).toHaveText(time);
+  });
+});
+
 test("returns to the selected pointing interval when an overlap spans two pages", async ({ page }) => {
   const { panel } = await openCase(page);
   await openDayTimeline(panel);
@@ -1537,6 +1682,47 @@ from orbirig.mars_express.evidence import write_investigation
 stdout.buffer.write(write_investigation(replace(load_bundled_snapshot(), **{argv[1]: ()})))
 `, records], { cwd: "../src" });
 }
+
+test("reveals the empty operation status in a short window", async ({ page }) => {
+  const { panel } = await openCase(page);
+  await panel.getByLabel("Investigation file", { exact: true }).setInputFiles({
+    name: "without-commands.json", mimeType: "application/json", buffer: investigationWithout("commands"),
+  });
+  await expect(panel.getByRole("status", { name: "Investigation status" })).toHaveText("Investigation evidence rechecked.");
+  await openDayTimeline(panel);
+  const operations = panel.getByRole("region", { name: "Recorded operations" });
+  const time = await operations.getByText(/^Selected time/).innerText();
+  await page.setViewportSize({ width: 320, height: 260 });
+  await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+  await page.getByRole("combobox", { name: "Color theme" }).selectOption("night");
+  await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+  const commands = operations.getByRole("button", { name: "Commands (0)" });
+  await commands.press("Enter");
+  const jump = operations.getByRole("button", { name: "Go to status" });
+  await expect(commands).toBeFocused();
+  await expect(commands).toBeInViewport({ ratio: 1 });
+  await expect(jump).toBeInViewport({ ratio: 1 });
+  await jump.press("Enter");
+  const status = operations.getByRole("status", { name: "Operation records" });
+  await expect(status).toBeFocused();
+  await expect(status).toBeInViewport({ ratio: 1 });
+  await expect(status).toHaveText("No records of this type in the visible interval.");
+  await expect(operations.getByText(/^Selected time/)).toHaveText(time);
+
+  await operations.getByRole("button", { name: /^Pointing/ }).press("Enter");
+  const last = operations.getByRole("button", { name: "Last", exact: true });
+  await last.press("Enter");
+  const records = operations.getByRole("button", { name: "Go to records" });
+  await expect(last).toBeFocused();
+  await expect(last).toBeInViewport({ ratio: 1 });
+  await expect(records).toBeInViewport({ ratio: 1 });
+  await records.press("Enter");
+  const first = operations.getByRole("listitem").first().getByRole("button");
+  await expect(first).toBeFocused();
+  await expect(first).toBeInViewport();
+  await expect(status).toHaveText("Pointing 25–29 of 29");
+  await expect(operations.getByText(/^Selected time/)).toHaveText(time);
+});
 
 async function recheckWhile(page: Page, panel: Locator, evidence: Buffer, interact: () => Promise<void>) {
   const status = panel.getByRole("status", { name: "Investigation status" });
