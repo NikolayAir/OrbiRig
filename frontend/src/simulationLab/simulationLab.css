@@ -587,6 +587,44 @@ input.lab-scrubber[type="range"]:focus {
   margin: 0 0 0.45rem;
 }
 
+.lab-scenario {
+  margin-block-start: 0.85rem;
+}
+
+.lab-model-access {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+}
+
+.lab-model-access > p {
+  font-size: 0.875rem;
+  margin: 0;
+}
+
+.lab-model-trigger {
+  background: transparent;
+  color: var(--accent-strong);
+  font-size: 0.9375rem;
+  max-inline-size: 100%;
+  min-block-size: var(--touch-target);
+  padding: 0.25rem 0.125rem;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.lab-model-trigger:hover {
+  background: var(--surface-hover);
+}
+
+.lab-model-trigger > svg {
+  block-size: 1.125em;
+  inline-size: 1.125em;
+  vertical-align: -0.2em;
+}
+
 .lab-parameters {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -614,8 +652,11 @@ input.lab-scrubber[type="range"]:focus {
   padding-block-end: 0.75rem;
 }
 
-.lab-parameters > p,
-.lab-model-notes > p {
+.lab-scenario-parameters {
+  margin-block-start: 0.25rem;
+}
+
+.lab-parameters > p {
   font-size: 0.875rem;
   margin: 0.25rem 0 0.6rem;
   max-inline-size: 80ch;
@@ -684,25 +725,23 @@ input.lab-scrubber[type="range"]:focus {
   font-size: 0.8rem;
 }
 
-.lab-model-notes {
-  border-block-start: 1px solid var(--line);
-  column-gap: 1.5rem;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
-  margin-block-start: 0.75rem;
-  padding-block-start: 0.6rem;
+.workflow-help-dialog.lab-model-guide .workflow-help-heading {
+  display: flex;
 }
 
-.lab-model-notes > h4 {
-  color: var(--heading);
-  font-size: 0.875rem;
-  grid-column: 1 / -1;
+.lab-model-guide .workflow-help-heading h2 {
+  flex: 1 1 min-content;
+  min-inline-size: 0;
+  overflow-wrap: normal;
+}
+
+.lab-model-guide .workflow-help-close {
+  margin-inline-start: auto;
+}
+
+.lab-model-guide .workflow-help-instructions h3 {
+  font-size: 1rem;
   margin: 0;
-}
-
-.lab-model-notes > p {
-  margin-block-end: 0;
-  text-wrap: pretty;
 }
 
 .lab-evidence-layout {
@@ -1524,7 +1563,8 @@ input.lab-scrubber[type="range"]:focus {
 @container (max-width: 9rem) {
   .lab-description,
   .lab-evidence-actions,
-  .lab-parameters,
+  .lab-scenario,
+  .lab-telemetry-table,
   .lab-evidence-layout {
     margin-inline: clamp(-1rem, (100cqi - 9rem) / 2, 0px);
   }
@@ -1606,9 +1646,12 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 @container (max-width: 5rem) {
-  /* The telemetry table also uses lab-parameters. Widen only the scenario panel. */
-  .lab-parameters:has(> .lab-model-notes) {
+  /* Let the scenario controls and values use the same available width. */
+  .lab-scenario {
     margin-inline: -1.25rem;
+  }
+
+  .lab-scenario-parameters {
     padding-inline: 0.125rem;
   }
 

@@ -1,9 +1,16 @@
+import { useId, useRef, useState } from "react";
+
 import { revealOpenedDisclosure } from "../disclosureScroll";
+import { restoreButtonFocus } from "../formHelpers";
 import { OutlineIcon, type OutlineIconName } from "../OutlineIcon";
 import type { ScenarioConfiguration } from "./contract";
 import { NUMBER, formatJ, formatPercent, formatS, formatW, formatWh, timeLabel } from "./format";
+import { ModelGuide } from "./ModelGuide";
 
 export function ScenarioParameters({ configuration }: { configuration: ScenarioConfiguration }) {
+  const [guideOpen, setGuideOpen] = useState(false);
+  const guideTrigger = useRef<HTMLButtonElement>(null);
+  const noticeId = useId();
   const {
     duration_s: durationS, sample_period_s: periodS, eclipse_start_s: eclipseStartS, eclipse_end_s: eclipseEndS,
     battery_capacity_j: capacityJ, initial_energy_j: initialJ, safe_threshold_j: thresholdJ,
@@ -47,49 +54,37 @@ export function ScenarioParameters({ configuration }: { configuration: ScenarioC
   ];
 
   return (
-    <details className="lab-parameters">
-      <summary onClick={revealOpenedDisclosure}>
-        <OutlineIcon name="sliders" className="lab-section-icon" />Scenario parameters
-      </summary>
-      <p className="lab-muted">
-        These values are recorded in the run evidence. The requirements check the telemetry against them.
-      </p>
-      <dl className="lab-parameter-list">
-        {parameters.map(({ label, icon, value, detail }) => (
-          <div key={label}>
-            <dt><OutlineIcon name={icon} className="lab-parameter-icon" />{label}</dt>
-            <dd>
-              <strong className="lab-parameter-value">{value}</strong>
-              {detail && <> <span className="lab-parameter-detail">{detail}</span></>}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <div className="lab-model-notes">
-        <h4><OutlineIcon name="info" className="lab-parameter-icon" />Model assumptions and limitations</h4>
-        <p className="lab-muted">
-          <strong>Solar generation</strong> switches instantly from {formatW(sunlightW)} to {formatW(0)} and back
-          at the fixed eclipse times. The model omits partial shadow and orbital geometry.
-          Power is constant within each interval. Operating mode and payload power change only at sample times.
-        </p>
-        <p className="lab-muted">
-          <strong>Net power</strong> in watts (W) is solar generation minus total load. A surplus (positive net power)
-          adds energy up to battery capacity. A deficit (negative net power) reduces energy to a minimum of zero.
-          Stored energy stays unchanged at full capacity during a surplus, at zero during a deficit,
-          or when generation matches the load (zero net power).
-        </p>
-        <p className="lab-muted">
-          <strong>Battery energy</strong> in watt‑hours (Wh) and joules (J) reflects the initial stored energy
-          and the energy balance over preceding intervals.
-          Net power at measurement time determines the change over the next {formatS(periodS)}.
-          No interval follows the final simulation time. A stale record reports an earlier measurement.
-        </p>
-        <p className="lab-muted">
-          <strong>Model limits.</strong> The battery is ideal and lossless. At zero stored energy, the model still
-          applies the selected loads without simulating the effects of insufficient power.
-          This simplified model is not for flight use.
-        </p>
+    <div className="lab-scenario">
+      <div className="lab-model-access">
+        <button ref={guideTrigger} type="button" className="lab-model-trigger" aria-haspopup="dialog"
+          aria-describedby={noticeId} onClick={() => setGuideOpen(true)}>
+          <OutlineIcon name="info" /> <span>Model guidance</span>
+        </button>
+        <p id={noticeId} className="lab-muted">Simplified power model. Not for flight use.</p>
       </div>
-    </details>
+      <details className="lab-parameters lab-scenario-parameters">
+        <summary onClick={revealOpenedDisclosure}>
+          <OutlineIcon name="sliders" className="lab-section-icon" />Scenario parameters
+        </summary>
+        <p className="lab-muted">
+          These values are recorded in the run evidence. The requirements check the telemetry against them.
+        </p>
+        <dl className="lab-parameter-list">
+          {parameters.map(({ label, icon, value, detail }) => (
+            <div key={label}>
+              <dt><OutlineIcon name={icon} className="lab-parameter-icon" />{label}</dt>
+              <dd>
+                <strong className="lab-parameter-value">{value}</strong>
+                {detail && <> <span className="lab-parameter-detail">{detail}</span></>}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </details>
+      {guideOpen && <ModelGuide configuration={configuration} onClose={() => {
+        setGuideOpen(false);
+        restoreButtonFocus(guideTrigger.current);
+      }} />}
+    </div>
   );
 }

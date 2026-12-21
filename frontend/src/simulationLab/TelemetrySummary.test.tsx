@@ -1,9 +1,10 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { ScenarioConfiguration, TelemetrySample } from "./contract";
 import { ScenarioParameters } from "./ScenarioParameters";
 import { TelemetrySummary } from "./TelemetrySummary";
+import { setupAppTests } from "../test/appTestSupport";
 
 const configuration: ScenarioConfiguration = {
   duration_s: 3_600, sample_period_s: 60, eclipse_start_s: 600, eclipse_end_s: 3_000,
@@ -157,6 +158,8 @@ describe("Telemetry summary", () => {
 });
 
 describe("Scenario parameters", () => {
+  setupAppTests();
+
   it("shows the values, units and assumptions from the recorded configuration", () => {
     render(<ScenarioParameters configuration={{
       duration_s: 2400, sample_period_s: 30, eclipse_start_s: 600, eclipse_end_s: 1800,
@@ -181,35 +184,59 @@ describe("Scenario parameters", () => {
     );
     expect(parameter("Telemetry age limit")).toHaveTextContent("95 s Time between measurement and report");
 
-    const notes = screen.getByText("Model assumptions and limitations", { selector: "h4" }).parentElement;
-    expect(notes).toHaveTextContent("switches instantly from 48 W to 0 W and back at the fixed eclipse times");
-    expect(notes).toHaveTextContent("omits partial shadow and orbital geometry");
-    expect(notes).toHaveTextContent(
+    const trigger = screen.getByRole("button", { name: "Model guidance" });
+    const disclosure = screen.getByText("Scenario parameters", { selector: "summary" }).parentElement!;
+    expect(disclosure).not.toHaveAttribute("open");
+    expect(trigger).toHaveAccessibleDescription("Simplified power model. Not for flight use.");
+    fireEvent.click(trigger);
+    const guide = within(screen.getByRole("dialog", { name: "Model assumptions and limitations" }));
+    expect(disclosure).not.toHaveAttribute("open");
+    const eclipses = guide.getByRole("tabpanel", { name: "Eclipses" });
+    expect(eclipses).toHaveTextContent("switches instantly from 48 W to 0 W and back at the fixed eclipse times");
+    expect(eclipses).toHaveTextContent("The eclipse runs from 10:00 to 30:00 (min:s)");
+    expect(eclipses).toHaveTextContent("omits partial shadow and orbital geometry");
+    expect(eclipses).toHaveTextContent(
       "Power is constant within each interval. Operating mode and payload power change only at sample times.",
     );
-    expect(notes).toHaveTextContent(
+    fireEvent.click(guide.getByRole("tab", { name: "Power & energy" }));
+    expect(guide.getByRole("tabpanel", { name: "Power & energy" })).toHaveTextContent(
       "Battery energy in watt\u2011hours (Wh) and joules (J) reflects the initial stored energy "
       + "and the energy balance over preceding intervals.",
     );
-    expect(notes).toHaveTextContent("Net power at measurement time determines the change over the next 30 s");
-    expect(notes).toHaveTextContent("No interval follows the final simulation time");
-    expect(notes).toHaveTextContent("A stale record reports an earlier measurement");
+    fireEvent.click(guide.getByRole("tab", { name: "Timing" }));
+    const timing = guide.getByRole("tabpanel", { name: "Timing" });
+    expect(timing).toHaveTextContent("Net power at measurement time determines the change over the next 30 s");
+    expect(timing).toHaveTextContent("No interval follows the final simulation time");
+    expect(timing).toHaveTextContent("A stale record reports an earlier measurement");
+    fireEvent.click(guide.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+    expect(disclosure).not.toHaveAttribute("open");
   });
 
   it("explains how the power balance affects stored energy at the battery limits", () => {
     render(<ScenarioParameters configuration={configuration} />);
-    const notes = screen.getByText("Model assumptions and limitations", { selector: "h4" }).parentElement;
-
+    const disclosure = screen.getByText("Scenario parameters", { selector: "summary" }).parentElement!;
+    disclosure.setAttribute("open", "");
+    fireEvent.click(screen.getByRole("button", { name: "Model guidance" }));
+    const guide = within(screen.getByRole("dialog", { name: "Model assumptions and limitations" }));
+    fireEvent.click(guide.getByRole("tab", { name: "Power & energy" }));
+    const notes = guide.getByRole("tabpanel", { name: "Power & energy" });
     expect(notes).toHaveTextContent("Net power in watts (W) is solar generation minus total load");
+    expect(notes).toHaveTextContent("Power surplus, Power deficit and Balanced labels describe generation relative to consumption");
     expect(notes).toHaveTextContent("A surplus (positive net power) adds energy up to battery capacity");
     expect(notes).toHaveTextContent("A deficit (negative net power) reduces energy to a minimum of zero");
     expect(notes).toHaveTextContent(
       "Stored energy stays unchanged at full capacity during a surplus, at zero during a deficit, "
       + "or when generation matches the load (zero net power).",
     );
-    expect(notes).toHaveTextContent("The battery is ideal and lossless");
-    expect(notes).toHaveTextContent("At zero stored energy, the model still applies the selected loads");
-    expect(notes).toHaveTextContent("without simulating the effects of insufficient power");
-    expect(notes).toHaveTextContent("not for flight use");
+    fireEvent.click(guide.getByRole("tab", { name: "Model limits" }));
+    const limits = guide.getByRole("tabpanel", { name: "Model limits" });
+    expect(limits).toHaveTextContent("The battery is ideal and lossless and has fixed capacity");
+    expect(limits).toHaveTextContent("At zero stored energy, the model still applies the selected loads");
+    expect(limits).toHaveTextContent("without simulating the effects of insufficient power");
+    expect(limits).toHaveTextContent("not for flight use");
+    fireEvent.click(guide.getByRole("button", { name: "Close" }));
+    expect(disclosure).toHaveAttribute("open");
   });
 });
