@@ -848,6 +848,107 @@ h2 {
   color: var(--selected-ink);
 }
 
+:root:has(.contextual-guide[open]) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
+.workflow-help-dialog.contextual-guide {
+  width: min(38rem, 94vw);
+  max-width: none;
+  max-height: calc(100dvh - min(1.5rem, 6dvh));
+}
+
+.contextual-guide .workflow-help-heading {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem;
+  padding: min(0.5rem, 2.5vw) min(3vw, 1.25rem);
+}
+
+.contextual-guide h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.contextual-guide .workflow-help-close {
+  width: clamp(44px, 2.75rem, 64px);
+  height: clamp(44px, 2.75rem, 64px);
+}
+
+.contextual-guide .workflow-help-content {
+  container-type: inline-size;
+  line-height: 1.5;
+  padding: min(0.875rem, 4vw) min(3vw, 1.25rem) 1.25rem;
+}
+
+.contextual-guide .workflow-help-content > p {
+  margin: 0;
+}
+
+.contextual-guide-tabs {
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0.75rem auto;
+  padding: min(0.375rem, 1.5vw);
+}
+
+.contextual-guide-tabs [role="tab"] {
+  padding-inline: min(0.625rem, 1.25vw);
+  overflow-wrap: normal;
+}
+
+@container (min-width: 15rem) {
+  .contextual-guide-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 29rem) {
+  .contextual-guide-tabs {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (forced-colors: active) {
+  .contextual-guide-tabs [role="tab"] {
+    border: 2px solid transparent;
+  }
+
+  .contextual-guide-tabs [aria-selected="true"] {
+    border-color: Highlight;
+  }
+}
+
+/* On short screens the fixed heading can leave less than one line for enlarged text. */
+@media (max-height: 16rem) {
+  .workflow-help-dialog.contextual-guide[open] {
+    display: block;
+    overflow: auto;
+  }
+
+  .contextual-guide .workflow-help-content {
+    overflow: visible;
+  }
+}
+
+.contextual-guide dl,
+.contextual-guide dd {
+  margin: 0;
+}
+
+.contextual-guide dt {
+  margin: 0;
+  color: var(--heading);
+  font-size: 1rem;
+}
+
+.contextual-guide dd + dt {
+  margin-top: 0.875rem;
+}
+
 .workflow-help-reference {
   border-top: 1px solid var(--line);
   margin-top: 1rem;
