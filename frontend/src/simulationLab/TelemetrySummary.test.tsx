@@ -207,7 +207,8 @@ describe("Scenario parameters", () => {
     expect(eclipses).toHaveTextContent("The entry time is included in eclipse");
     expect(eclipses).toHaveTextContent("sunlight generation resumes at the exit time");
     expect(eclipses).toHaveTextContent(
-      "Power is constant within each interval. Operating mode and payload power change only at sample times.",
+      "Power is constant within each simulation interval. Eclipse boundaries coincide with sample times. "
+      + "Operating mode and payload power change only at sample times.",
     );
     fireEvent.click(guide.getByRole("tab", { name: "Power & energy" }));
     const power = guide.getByRole("tabpanel", { name: "Power & energy" });

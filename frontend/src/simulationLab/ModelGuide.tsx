@@ -82,7 +82,10 @@ export function ModelGuide({ configuration, onClose }: {
           The model omits partial shadow and orbital geometry.
         </p>
         <EclipsePhases configuration={configuration} />
-        <p>Power is constant within each interval. Operating mode and payload power change only at sample times.</p>
+        <p>
+          Power is constant within each simulation interval. Eclipse boundaries coincide with sample times.
+          Operating mode and payload power change only at sample times.
+        </p>
         <p>See <strong>Timing</strong> for an example of why battery energy peaks at eclipse entry in the bundled <strong>No fault</strong> run.</p>
       </>,
     },
