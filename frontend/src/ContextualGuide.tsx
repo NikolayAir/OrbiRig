@@ -16,7 +16,7 @@ export function ContextualGuide<Category extends string>({
   title: string;
   introduction?: ReactNode;
   categories: readonly { id: Category; label: string; content: ReactNode }[];
-  initialCategory: Category;
+  initialCategory: NoInfer<Category>;
   onClose: () => void;
   className?: string;
 }) {
