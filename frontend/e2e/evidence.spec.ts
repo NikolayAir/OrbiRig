@@ -242,7 +242,10 @@ for (const viewport of [
       expect(tabBounds[0].x + tabBounds[0].width).toBeLessThanOrEqual(tabBounds[1].x);
       await expect(help.getByRole("heading", { name: otherGuide })).toHaveCount(0);
       expect(await activePanel.evaluate((element) => element.scrollTop)).toBe(0);
-      const firstParagraph = help.locator(".workflow-help-content > p").first();
+      // Browser introductions sit in nested panels. The CLI has one panel.
+      const firstParagraph = activePanel
+        .locator(':scope > p:first-child, :scope > [role="tabpanel"] > p:first-child')
+        .filter({ visible: true });
       await expect(firstParagraph).toBeInViewport();
       // Adding the scroll offset back to a fractional viewport position can round differently.
       expect(await chooser.evaluate((element) => element.getBoundingClientRect().top + window.scrollY)).toBeCloseTo(chooserTop, 2);
@@ -274,10 +277,7 @@ for (const viewport of [
       await expect(help).toBeVisible();
       if (guide === "In the browser") {
         const webScope = help.getByText(/^An observation records the command/);
-        await expect(webScope).toContainText("telemetry, a separate report of the mode");
-        await expect(help.getByText(/^For verification, choose the scenario/)).toHaveText(
-          /For inspection, provide the saved JSON document \(evidence\) you want to check\.$/,
-        );
+        await expect(webScope).toContainText("checks the observation against the expected behaviour defined by the selected scenario");
         await webScope.scrollIntoViewIfNeeded();
         await expect(webScope).toBeInViewport();
         await expect(help.getByRole("tab", { name: "Verify observation", selected: true })).toBeVisible();
@@ -285,6 +285,10 @@ for (const viewport of [
         await help.getByRole("tab", { name: "Inspect evidence" }).click();
         await expect(help.getByRole("tabpanel", { name: "Verify observation" })).toBeHidden();
         await expect(help.getByRole("tabpanel", { name: "Inspect evidence" })).toBeVisible();
+        await expect(webScope).toBeHidden();
+        await expect(help.getByText(/^Evidence is a JSON document/)).toContainText(
+          "independently recalculates any saved checks and outcomes",
+        );
         await expect(help.getByRole("region", { name: "CLI verification command" })).toHaveCount(0);
         await expect(help.getByText(/^The command line verifies an observation/)).toHaveCount(0);
         await help.getByRole("tabpanel", { name: "Inspect evidence" }).locator(".workflow-help-reference summary").click();
@@ -311,7 +315,15 @@ for (const viewport of [
           await expect(selected).toBeFocused();
           await expect(selected).toHaveCSS("outline-style", "solid");
           await expect(selected).toBeInViewport({ ratio: 1 });
-          await expect(help.getByRole("tabpanel", { name }).getByRole("listitem").first()).toBeInViewport();
+          const instructions = help.getByRole("tabpanel", { name });
+          const firstStep = instructions.getByRole("listitem").first();
+          // Narrow text columns can push the steps below the visible area.
+          // Check where the tab opens before scrolling to the first step.
+          await expect(instructions.locator("p").first()).toBeInViewport();
+          await expect(instructions.locator("details[open]")).toHaveCount(0);
+          await firstStep.scrollIntoViewIfNeeded();
+          await expect(firstStep).toBeInViewport();
+          await expect(selected).toBeFocused();
           await expect(selectedTab).toHaveAttribute("aria-selected", "true");
         }
         await page.keyboard.press("Tab");
@@ -405,7 +417,7 @@ for (const viewport of [
       await page.keyboard.press("Tab");
       const focusedPanel = help.getByRole("tabpanel", { name: "In the browser" });
       await expect(focusedPanel).toBeFocused();
-      const focusedParagraphBounds = (await focusedPanel.locator("p").first().boundingBox())!;
+      const focusedParagraphBounds = (await firstParagraph.boundingBox())!;
       const navigationBounds = (await help.locator(".workflow-help-header").boundingBox())!;
       expect(focusedParagraphBounds.y).toBeGreaterThanOrEqual(navigationBounds.y + navigationBounds.height);
       await page.keyboard.press("Shift+Tab");

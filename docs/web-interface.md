@@ -266,6 +266,11 @@ On narrower layouts, the labelled actions appear below the workflow diagram. Whe
 - **In the browser** gives steps for the selected workflow. Under **Verify observation**, **When a command returns no result (Python API example)** describes a [local Python run](stateful-target.md#simulate-a-response-failure-after-state-commit) where the program saves a change before a collection error.
 - **From the command line** covers [CLI setup](cli.md), a command you can run and the expected output. **Understanding CLI results and exit codes** explains the return codes. **Verify a C#/.NET program (optional)** explains the outcomes of a [local .NET run](dotnet-stateful-target.md).
 
+**Browser guide** opens on the active workflow. You can switch instruction tabs without changing the workflow on the page. In **Simulation Lab** and **Telemetry investigation**, follow the numbered steps first, then expand a topic for details.
+
+- **Simulation Lab** covers faults and verdicts, replay controls and baseline comparisons. Open **Saved runs, requests and further reading** for file checks, cancellation and documentation.
+- **Telemetry investigation** covers eclipse phases, current statistics, source records and operations. Open **Data checks, sources and further reading** for the archive details and analysis guide. For help with the current view, choose **How to read this** in the investigation.
+
 The guide keeps one section open at a time. Switching tabs or workflows, or reopening the guide, starts with the sections closed.
 
 Opening a section scrolls only as far as needed. If the full section fits, the guide shows it, along with the next heading if that fits too. Where possible, it leaves some space below the section or the next heading. A longer section starts at its heading.

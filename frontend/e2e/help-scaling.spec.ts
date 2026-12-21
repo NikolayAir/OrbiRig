@@ -6,6 +6,8 @@ const SECTIONS = [
   { guide: "Browser guide", workflow: "Verify observation", title: "When a command returns no result" },
   { guide: "Browser guide", workflow: "Verify observation", title: "Understanding results and further reading" },
   { guide: "Browser guide", workflow: "Inspect evidence", title: "Understanding inspection and further reading" },
+  { guide: "Browser guide", workflow: "Simulation Lab", title: "Replay and baseline comparisons" },
+  { guide: "Browser guide", workflow: "Telemetry investigation", title: "Source records and operations" },
   { guide: "CLI guide", workflow: null, title: "Understanding CLI results and exit codes" },
   { guide: "CLI guide", workflow: null, title: "Verify a C#/.NET program" },
 ] as const;
@@ -79,6 +81,79 @@ for (const { width, height, textScale } of [
     });
   }
 }
+
+for (const [size, theme] of [["medium", "day"], ["large", "night"]]) {
+  test(`simulation and telemetry topics fit at 320px with 200% text in ${size} and ${theme}`, async ({ page, browserName }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto("/");
+    await page.getByLabel("Text size").selectOption(size);
+    await page.getByLabel("Color theme").selectOption(theme);
+    await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+    await page.getByRole("button", { name: "Show Telemetry investigation" }).click();
+    const trigger = page.getByRole("button", { name: "Browser guide" });
+    await trigger.scrollIntoViewIfNeeded();
+    await trigger.press("Enter");
+    const help = page.getByRole("dialog", { name: "How it works" });
+    const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+    const pageScroll = await page.evaluate(() => window.scrollY);
+    await expect(help.getByRole("tab", { name: "Telemetry investigation", selected: true })).toBeVisible();
+    for (const name of ["Telemetry investigation", "Simulation Lab"]) {
+      await help.getByRole("tab", { name }).press("Enter");
+      const panel = help.getByRole("tabpanel", { name });
+      await expect(panel.locator("details[open]")).toHaveCount(0);
+      await expect(panel.locator("summary")).toHaveCount(3);
+      await page.keyboard.press(tab);
+      await expect(panel).toBeFocused();
+      for (const heading of await panel.locator("summary").all()) {
+        await page.keyboard.press(tab);
+        await expect(heading).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expectFocusedControlFullyVisible(heading);
+        const topic = panel.locator("details[open]");
+        await expect(topic).toHaveCount(1);
+        await expect(topic.locator("p").first()).toBeInViewport();
+        for (const area of [help, panel, topic]) {
+          expect(await area.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+        }
+      }
+      const links = panel.locator("details[open]").getByRole("link");
+      await expect(links).toHaveCount(name === "Simulation Lab" ? 3 : 1);
+      for (const link of await links.all()) {
+        await page.keyboard.press(tab);
+        await expectFocusedControlFullyVisible(link);
+      }
+    }
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+    expect(await page.evaluate(() => window.scrollY)).toBe(pageScroll);
+    await expect(page.getByRole("button", { name: "Show Telemetry investigation" })).toHaveAttribute("aria-pressed", "true");
+  });
+}
+
+test("browser guidance uses the available width on wide screens", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Browser guide", exact: true }).click();
+  const help = page.getByRole("dialog", { name: "How it works" });
+
+  for (const name of ["Verify observation", "Inspect evidence", "Simulation Lab", "Telemetry investigation"]) {
+    await help.getByRole("tab", { name }).click();
+    const panel = help.getByRole("tabpanel", { name });
+    await panel.locator("summary").last().click();
+    await expect(panel.locator("details[open]")).toHaveCount(1);
+
+    // Prose, procedure lists and expanded guidance share the divider's width.
+    const available = await panel.evaluate(element => element.getBoundingClientRect().width);
+    const widths = await panel.locator(":scope > p, :scope > ol, details[open] > p").evaluateAll(elements =>
+      elements.map(element => element.getBoundingClientRect().width),
+    );
+    expect(widths.length).toBeGreaterThan(0);
+    for (const width of widths) {
+      expect(Math.abs(width - available)).toBeLessThanOrEqual(1);
+    }
+    expect(await panel.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+  }
+});
 
 test("collapsed browser and command-line help have the same bottom spacing", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -665,6 +740,22 @@ test.describe("on a touch screen", () => {
     expect((await sectionPosition(results.locator(".."))).above).toBeGreaterThanOrEqual(-1);
     await results.tap();
     await expect(resultsText).toBeHidden();
+
+    for (const name of ["Simulation Lab", "Telemetry investigation"]) {
+      await help.getByRole("tab", { name }).tap();
+      const panel = help.getByRole("tabpanel", { name });
+      const procedure = panel.locator("ol");
+      await expect(procedure.locator("li").first()).toBeInViewport({ ratio: 1 });
+      // System fonts can wrap the introduction and steps onto extra lines.
+      // Check the starting position before bringing the full list into view.
+      await procedure.evaluate(list => list.scrollIntoView({ block: "center" }));
+      await expect(procedure).toBeInViewport({ ratio: 1 });
+      await expect(panel.locator("details[open]")).toHaveCount(0);
+      await panel.locator("summary").first().tap();
+      await panel.locator("summary", { hasText: "further reading" }).tap();
+      await expect(panel.locator("details[open]")).toHaveCount(1);
+      await expect(panel.getByRole("link").first()).toBeVisible();
+    }
     await help.getByRole("button", { name: "Close", exact: true }).tap();
     await expect(help).toBeHidden();
   });
@@ -681,25 +772,47 @@ for (const { width, height, textScale, scrollWhole } of [
     await page.getByRole("button", { name: "Browser guide", exact: true }).click();
     const help = page.getByRole("dialog", { name: "How it works" });
     await expect(help).toHaveAttribute("data-scroll-whole", String(scrollWhole));
-    const example = help.locator("summary", { hasText: "When a command returns no result" }).locator("..");
-    const results = help.locator("summary", { hasText: "Understanding results and further reading" }).locator("..");
-    const found = results.getByRole("link", { name: /^Execution ID and UTC time rules/, includeHidden: true });
-    await example.locator("summary").click();
-    await expect(example).toHaveAttribute("open", "");
+    for (const { workflow, initiallyOpen, matchLink } of [
+      {
+        workflow: "Verify observation",
+        initiallyOpen: "When a command returns no result",
+        matchLink: /^Execution ID and UTC time rules/,
+      },
+      {
+        workflow: "Simulation Lab",
+        initiallyOpen: "Faults and verification results",
+        matchLink: /^Simulation Lab quick start and diagrams/,
+      },
+      {
+        workflow: "Telemetry investigation",
+        initiallyOpen: "Eclipse phases and current statistics",
+        matchLink: /^Mars Express data and analysis guide/,
+      },
+    ]) {
+      await help.getByRole("tab", { name: workflow, exact: true }).click();
+      const panel = help.getByRole("tabpanel", { name: workflow, exact: true });
+      await expect(help.locator("details[open]")).toHaveCount(0);
+      const previous = panel.locator("summary", { hasText: initiallyOpen }).locator("..");
+      const found = panel.getByRole("link", { name: matchLink, includeHidden: true });
+      await previous.locator("summary").click();
+      await expect(previous).toHaveAttribute("open", "");
+      await expect(found).toBeHidden();
 
-    // Reproduce a match in a closed section without driving the native search UI.
-    const browserTop = await found.evaluate(match => {
-      match.closest("details")!.open = true;
-      match.scrollIntoView({ block: "center" });
-      // Measure before the queued toggle closes the previously open section.
-      return match.getBoundingClientRect().top;
-    });
+      // Reproduce a match in a closed section without driving the native search UI.
+      const browserTop = await found.evaluate(match => {
+        match.closest("details")!.open = true;
+        match.scrollIntoView({ block: "center" });
+        // Measure before the queued toggle closes the previously open section.
+        return match.getBoundingClientRect().top;
+      });
 
-    await expect(example).not.toHaveAttribute("open");
-    await expect(found).toBeInViewport({ ratio: 1 });
-    await expect.poll(async () => Math.abs(
-      await found.evaluate(match => match.getBoundingClientRect().top) - browserTop,
-    )).toBeLessThanOrEqual(1.5);
+      await expect(previous).not.toHaveAttribute("open");
+      await expect(help.locator("details[open]")).toHaveCount(1);
+      await expect(found).toBeInViewport({ ratio: 1 });
+      await expect.poll(async () => Math.abs(
+        await found.evaluate(match => match.getBoundingClientRect().top) - browserTop,
+      )).toBeLessThanOrEqual(1.5);
+    }
   });
 }
 
@@ -997,8 +1110,11 @@ for (const { height, textScale, fontFamily } of [
       if (!stepInView) {
         const direction = await firstStep.evaluate(element => {
           const item = element.getBoundingClientRect();
-          const panel = element.closest(".workflow-help-content")!.getBoundingClientRect();
-          return item.bottom <= Math.max(0, panel.top) ? -1 : 1;
+          const dialog = element.closest("dialog")!;
+          const panel = element.closest(".workflow-help-content")!;
+          // With whole-dialog scrolling, the panel can extend above the visible area.
+          const area = (dialog.dataset.scrollWhole === "true" ? dialog : panel).getBoundingClientRect();
+          return item.bottom <= Math.max(0, area.top) ? -1 : 1;
         });
         await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
         await wheelTo(page, firstStep, direction);

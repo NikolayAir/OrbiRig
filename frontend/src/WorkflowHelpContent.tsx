@@ -7,6 +7,12 @@ export type ExpandableSection =
   | "python-example"
   | "verification-results"
   | "inspection-results"
+  | "simulation-results"
+  | "simulation-replay"
+  | "simulation-evidence"
+  | "telemetry-eclipses"
+  | "telemetry-records"
+  | "telemetry-checks"
   | "cli-results"
   | "dotnet-example";
 
@@ -56,24 +62,32 @@ function ExpandableHelpSection({
 export function VerificationHelpContent(props: HelpContentProps) {
   return (
     <>
-      <p>Open <strong>Load example</strong> and choose <strong>Standard example</strong> or <strong>Failing example</strong>. Then choose <strong>Verify observation</strong>.</p>
+      <p>
+        An observation records the command, whether it was accepted, the operating mode before and after
+        execution, and a separate telemetry report of the mode. OrbiRig checks the observation against
+        the expected behaviour defined by the selected scenario.
+      </p>
+      <p>
+        To try a built-in example, open <strong>Load example</strong>, choose <strong>Standard example</strong> or{" "}
+        <strong>Failing example</strong>, then choose <strong>Verify observation</strong>.
+      </p>
+      <h3 className="workflow-help-task">Verify your own observation</h3>
       <ol>
         <li>
-          For your own observation, select a <strong>Scenario</strong>, such as <strong>NOMINAL to SAFE</strong>.
+          Select the <strong>Scenario</strong> that defines the expected behaviour, such as <strong>NOMINAL to SAFE</strong>.
         </li>
         <li>
           Enter an <strong>Execution ID</strong> and the time the command ran in <strong>Execution time (UTC)</strong>.
         </li>
-        <li>Choose <strong>Open JSON file</strong> (the folder icon) or paste the observation into <strong>Observation evidence JSON</strong>.</li>
         <li>
-          Choose <strong>Verify observation</strong> to see the individual checks
-          and overall <strong>PASS</strong> or <strong>FAIL</strong> result.
+          Choose <strong>Open JSON file</strong> (the folder icon) or paste the observation into <strong>Observation evidence JSON</strong>.
         </li>
         <li>
-          Choose <strong>Download result JSON</strong> to save the result.
-          In <strong>Inspect evidence</strong>, select <strong>Verified execution</strong> and
-          reopen the file with <strong>Open JSON file</strong>.
-          Then choose <strong>Inspect evidence</strong> to see the same checks and outcome.
+          Choose <strong>Verify observation</strong> to review the individual checks
+          and the overall <strong>PASS</strong> or <strong>FAIL</strong> outcome.
+        </li>
+        <li>
+          Choose <strong>Download result JSON</strong> to save the observation, scenario and verification results together.
         </li>
       </ol>
       <ExpandableHelpSection
@@ -113,6 +127,10 @@ export function VerificationHelpContent(props: HelpContentProps) {
         {...props}
       >
         <p>
+          OrbiRig compares the mode reported by telemetry with the recorded final mode, even if that
+          final mode fails its own check.
+        </p>
+        <p>
           <strong>PASS</strong> means the recorded behaviour matches the selected
           scenario. This can include a rejected command if rejection was expected.
         </p>
@@ -123,6 +141,11 @@ export function VerificationHelpContent(props: HelpContentProps) {
         <p>
           After a completed result, change an input to run <strong>Verify observation</strong> again.
           This clears the previous result.
+        </p>
+        <p>
+          To reopen the result, go to <strong>Inspect evidence</strong>, select <strong>Verified execution</strong>
+          {" "}and choose <strong>Open JSON file</strong>. Select the saved file, then choose{" "}
+          <strong>Inspect evidence</strong> to see the checks and outcome.
         </p>
         <ul className="workflow-help-links">
           <li><DocLink href={LINKS.scenarios}>Supported scenarios and checks</DocLink></li>
@@ -136,22 +159,29 @@ export function VerificationHelpContent(props: HelpContentProps) {
 export function InspectionHelpContent(props: HelpContentProps) {
   return (
     <>
+      <p>
+        Evidence is a JSON document containing observations and any saved results. OrbiRig validates
+        the document and independently recalculates any saved checks and outcomes.
+      </p>
+      <h3 className="workflow-help-task">Inspect a sample or your own evidence</h3>
       <ol>
         <li>
           Select the <strong>Evidence type</strong> that matches your document.
         </li>
         <li>
           Choose <strong>Open JSON file</strong> (the folder icon) or paste the document into <strong>Evidence JSON</strong>.
-          To try a sample, use <strong>Load example</strong>.
+          To try a built-in example, use <strong>Load example</strong>.
         </li>
         <li>
-          Choose <strong>Inspect evidence</strong> to see the recorded values
-          and any saved verification results.
+          Choose <strong>Inspect evidence</strong> to review the recorded values and any verification results.
         </li>
         <li>
-          Choose <strong>Download evidence JSON</strong> to save the submitted JSON after a successful inspection.
+          After a successful inspection, choose <strong>Download evidence JSON</strong> to save the exact JSON you submitted.
         </li>
       </ol>
+      <p>
+        Valid evidence can contain a <strong>FAIL</strong> outcome. Saved checks and outcomes must match the recalculated results.
+      </p>
       <ExpandableHelpSection
         id="inspection-results"
         className="workflow-help-reference"
@@ -163,9 +193,8 @@ export function InspectionHelpContent(props: HelpContentProps) {
           To compare the reported result with a scenario, use <strong>Verify observation</strong>.
         </p>
         <p>
-          For verified evidence, OrbiRig also recalculates the checks from the saved
-          scenario and observation. A saved <strong>FAIL</strong> is valid when the stored
-          results agree with those checks. In a sequence, each continuity check compares
+          For verified evidence, OrbiRig uses the scenario and observation saved for each execution.
+          In a sequence, each continuity check compares
           the ending mode of one record with the starting mode of the next.
         </p>
         <p>
@@ -182,124 +211,182 @@ export function InspectionHelpContent(props: HelpContentProps) {
   );
 }
 
-export function SimulationHelpContent() {
+export function SimulationHelpContent(props: HelpContentProps) {
   return (
     <>
+      <p>
+        A simplified spacecraft model tracks solar power, battery energy and operating mode during an eclipse.
+        OrbiRig checks simulated telemetry against requirements.
+      </p>
+      <h3 className="workflow-help-task">Compare a normal run with a fault run</h3>
       <ol>
         <li>
-          In <strong>Simulation Lab</strong>, set <strong>Fault profile</strong> to <strong>No fault</strong> and choose{" "}
-          <strong>Run simulation</strong> for a normal run.
-          {" "}Open <strong>Scenario parameters</strong> to see the run’s eclipse timing, battery values,
-          power settings and telemetry age limit.
+          Select <strong>No fault</strong> under <strong>Fault profile</strong> and choose <strong>Run simulation</strong>.
+          A passing run is your baseline.
+        </li>
+        <li>Choose <strong>Payload stuck on</strong> or <strong>Stale telemetry</strong> and run again.</li>
+        <li>Follow the verdict link. Select a requirement to compare expected values with recorded readings.</li>
+        <li>
+          Use <strong>Simulation time</strong> or <strong>Play replay</strong>.
+          For compatible fault runs, choose <strong>Compare with baseline</strong>.
         </li>
         <li>
-          Choose <strong>Payload stuck on</strong> to keep the payload drawing power in SAFE or{" "}
-          <strong>Stale telemetry</strong> to report the first SAFE measurement again in the next three records.
-          Then run again.
-        </li>
-        <li>
-          Open the verdict link to reach the requirement list. Select a requirement to see its acceptance criterion
-          and the observed values. If the check cites telemetry records, replay moves to the earliest cited time.
-          Each <strong>Go to</strong> button selects the time when the record was reported and moves keyboard focus
-          to the <strong>Simulation time</strong> slider.
-        </li>
-        <li>
-          Move <strong>Simulation time</strong> or choose <strong>Play replay</strong> to follow the readings.
-          In <strong>Telemetry samples</strong>, <strong>Delivered</strong> shows when the record was reported
-          and <strong>Measured</strong> shows when the reading was taken. Choose a time in the{" "}
-          <strong>Delivered</strong> column to move replay there.
-          With the table focused, use the Left and Right arrow keys to scroll through its columns.
-        </li>
-        <li>
-          After a fault run, use <strong>Compare with baseline</strong> to show or hide readings from a matching passing{" "}
-          <strong>No fault</strong> run at the selected time. Both runs must use the same requirements version.
-          To compare saved runs, open the matching baseline first, then reopen the fault run.
-          The Lab shows a difference only when both runs have a measurement taken at the selected time.
-        </li>
-        <li>
-          Choose <strong>Export evidence</strong> to save the run or its diagnostic as JSON. Use{" "}
-          <strong>Open evidence</strong> to recheck a saved file under its recorded rules and replay the readings of a completed run.
-          Keep the file to reopen the run after closing the page.
+          Save with <strong>Export evidence</strong>. Replay completed runs with <strong>Open evidence</strong>.
         </li>
       </ol>
-      <p>
-        <strong>PASS</strong> means the readings meet every requirement. <strong>FAIL</strong> means a requirement was
-        violated. When the recorded rules leave one or more checks unresolved and none fail,
-        the verdict is <strong>INCONCLUSIVE</strong>.
-        Collection errors and invalid telemetry have no verification verdict.
-      </p>
-      <p>
-        <strong>Cancel request</strong> stops the browser from waiting. A run that has already started can continue on
-        the server. The Lab keeps the last result when you choose a different profile or switch workflows.
-      </p>
-      <ul className="workflow-help-links">
-        <li><DocLink href={LINKS.simulationQuickStart}>Simulation Lab quick start and diagrams</DocLink></li>
-        <li><DocLink href={LINKS.simulation}>EPS scenario and simulation evidence</DocLink></li>
-        <li><DocLink href={LINKS.simulationCommands}>Run or recheck from the terminal</DocLink></li>
-      </ul>
+      <ExpandableHelpSection
+        id="simulation-results"
+        className="workflow-help-reference"
+        title="Faults and verification results"
+        {...props}
+      >
+        <p>
+          <strong>Payload stuck on</strong> keeps the payload drawing power in SAFE.{" "}
+          <strong>Stale telemetry</strong> reports the first SAFE measurement again in the next three records.
+          Open <strong>Scenario parameters</strong> to check eclipse times, battery values, power settings and the telemetry age limit.
+        </p>
+        <p>
+          <strong>PASS</strong> means every requirement check passed. A failed check gives <strong>FAIL</strong> even
+          if other checks are unavailable. If any check is unavailable and none failed, the verdict is{" "}
+          <strong>INCONCLUSIVE</strong>. Collection errors and invalid telemetry produce a diagnostic without a verdict.
+        </p>
+        <p>
+          Each requirement shows its acceptance criterion and the observed values. When it cites readings,
+          replay moves to the earliest cited delivery time. Each <strong>Go to</strong> button selects a delivery
+          time and moves keyboard focus to the <strong>Simulation time</strong> slider.
+        </p>
+      </ExpandableHelpSection>
+      <ExpandableHelpSection
+        id="simulation-replay"
+        className="workflow-help-reference"
+        title="Replay and baseline comparisons"
+        {...props}
+      >
+        <p>
+          In <strong>Telemetry samples</strong>, <strong>Measured</strong> shows when the reading was taken
+          and <strong>Delivered</strong> shows when it was reported. A stale record carries an earlier measurement.
+          Choose a time in the <strong>Delivered</strong> column to move replay there.
+          With the table focused, use the Left and Right arrow keys to scroll through its columns.
+        </p>
+        <p>
+          The baseline must be a passing <strong>No fault</strong> run. Both runs must use the same scenario,
+          settings and target. Versions must match for the model, requirements, evidence format and telemetry format.
+          To compare saved runs, open the baseline first, then the fault run.
+          A difference is available only when both runs have a fresh measurement at the selected time.
+        </p>
+      </ExpandableHelpSection>
+      <ExpandableHelpSection
+        id="simulation-evidence"
+        className="workflow-help-reference"
+        title="Saved runs, requests and further reading"
+        {...props}
+      >
+        <p>
+          <strong>Export evidence</strong> saves the run or its diagnostic as JSON. Keep the file to reopen it
+          after closing the page. <strong>Open evidence</strong> rechecks a saved run under its recorded rules.
+          You can replay the readings of a completed run.
+        </p>
+        <p>
+          <strong>Cancel request</strong> stops the browser from waiting. A run that has already started can continue on
+          the server. The Lab keeps the last result when you choose a different profile or switch workflows.
+        </p>
+        <ul className="workflow-help-links">
+          <li><DocLink href={LINKS.simulationQuickStart}>Simulation Lab quick start and diagrams</DocLink></li>
+          <li><DocLink href={LINKS.simulation}>EPS scenario and simulation evidence</DocLink></li>
+          <li><DocLink href={LINKS.simulationCommands}>Run or recheck from the terminal</DocLink></li>
+        </ul>
+      </ExpandableHelpSection>
     </>
   );
 }
 
-export function TelemetryHelpContent() {
+export function TelemetryHelpContent(props: HelpContentProps) {
   return (
     <>
+      <p>
+        Explore archived data from ESA’s Mars Express orbiter around four eclipses on 15 April 2009 UTC.
+        The case includes currents in three thermal power lines, solar angles and recorded operations.
+      </p>
+      <h3 className="workflow-help-task">Compare currents around eclipses</h3>
       <ol>
+        <li>Choose <strong>Open recorded case</strong>.</li>
         <li>
-          In <strong>Telemetry investigation</strong>, choose <strong>Open recorded case</strong>.
-          The bundled Mars Express case shows electrical currents in three thermal power lines around
-          four eclipses on 15 April 2009 UTC.
+          Select a <strong>Thermal current channel</strong>. <strong>Comparison</strong> shows mean current
+          before entry, in full shadow and after exit.
         </li>
+        <li>Choose <strong>Day timeline</strong> or a numbered eclipse to view the plots.</li>
+        <li>Pick a time on a plot to see readings and UTC times in <strong>Source records</strong>.</li>
         <li>
-          Choose a <strong>Thermal current channel</strong>. <strong>Comparison</strong> shows its mean current
-          and sample count for each window.
-          {" "}<strong>Before entry</strong> and <strong>After exit</strong> refer to the
-          penumbra boundaries. <strong>Full shadow</strong> covers umbra. Coverage spans all three channels.
-          {" "}<strong>Show more digits</strong> displays the means from Python without the table’s usual rounding.
-          Extra digits do not indicate measurement accuracy.
-        </li>
-        <li>
-          Select a numbered eclipse button to see the boundaries, plots and statistics for that eclipse.
-          Choose <strong>Day timeline</strong> to inspect readings across the day.
-          Returning to <strong>Comparison</strong> keeps the selected channel and cursor time.
-        </li>
-        <li>
-          Select a time in a plot to inspect source records in UTC. Choose a command or event mark to see its
-          recorded timestamp. In a measurement gap or an empty part of the plot, the cursor keeps the time you chose.
-          {" "}Use <strong>Browse samples</strong> to choose current readings or solar angles.{" "}
-          <strong>Previous</strong>, <strong>Next</strong> and the slider’s arrow keys step through that series.
-          A sample may contain a missing reading. A matched angle shows its own timestamp and its offset
-          from the current sample. Choose a phase boundary to see the original event record.
-          Select a time on a pointing track to see all intervals that cover it.
-        </li>
-        <li>
-          In <strong>Recorded operations</strong>, choose <strong>Pointing</strong>, <strong>Commands</strong> or{" "}
-          <strong>Events</strong>. Browse the list without moving the cursor. <strong>Near selected time</strong>{" "}
-          focuses the closest record. The time difference refers to the command, event or nearest pointing
-          boundary. Selecting a record moves the cursor.
-        </li>
-        <li>
-          Choose <strong>Download JSON</strong> to save the investigation with its observations and results.
-          {" "}<strong>Open JSON</strong> rechecks a saved investigation.
+          Save data and results with <strong>Download JSON</strong>. Recheck with <strong>Open JSON</strong>.
         </li>
       </ol>
       <p>
-        <strong>How to read this</strong> explains the readings, eclipse phases and recorded operations.
-        The interval from penumbra entry to exit includes any time in full shadow.
+        In the investigation, choose <strong>How to read this</strong> beside the view heading for help
+        interpreting eclipse phases, measurements, recorded operations and data checks.
       </p>
-      <p>
-        In <strong>Recorded data checks</strong>, the eclipse check uses all retained eclipse markers.
-        The spacecraft-axis check covers the UTC day. <strong>Show supporting axis angles</strong> opens the record
-        behind that check. If panel angles are missing or out of range, use the separate button for each finding
-        to open the first affected record.
-        {" "}<strong>Insufficient context</strong> means missing records or values leave a check unresolved.
-      </p>
-      <p>
-        <strong>Snapshot identity</strong> in <strong>Source and licence</strong> reports whether the
-        observations match the bundled excerpt. The same section gives the archive’s LTDATA daily eclipse duration
-        and the total duration calculated from complete EVTF Mars penumbra intervals within the UTC day.
-      </p>
-      <p><DocLink href={LINKS.marsExpress}>Mars Express data and analysis guide</DocLink></p>
+      <ExpandableHelpSection
+        id="telemetry-eclipses"
+        className="workflow-help-reference"
+        title="Eclipse phases and current statistics"
+        {...props}
+      >
+        <p>
+          In penumbra, Mars partly blocks sunlight.{" "}
+          <strong>Before entry</strong> and <strong>After exit</strong> refer to the penumbra boundaries.
+          The interval between them includes any time in <strong>Full shadow</strong> (umbra).
+        </p>
+        <p>
+          <strong>Comparison</strong> shows the mean current and sample count for the selected channel in each window.
+          Coverage spans all three channels. <strong>Show more digits</strong> displays the means from Python
+          without the table’s usual rounding. Extra digits do not indicate measurement accuracy.
+        </p>
+        <p>
+          Select an eclipse to see its boundaries and statistics. Returning to <strong>Comparison</strong> keeps
+          the selected channel and cursor time.
+        </p>
+      </ExpandableHelpSection>
+      <ExpandableHelpSection
+        id="telemetry-records"
+        className="workflow-help-reference"
+        title="Source records and operations"
+        {...props}
+      >
+        <p>
+          Use <strong>Browse samples</strong> to choose current readings or solar angles.{" "}
+          <strong>Previous</strong>, <strong>Next</strong> and the slider’s arrow keys step through that series.
+          In a gap or an empty part of the plot, the cursor keeps the time you chose. A recorded sample can
+          lack a value. A matched angle shows its own timestamp and its offset from the current sample.
+        </p>
+        <p>
+          Choose a phase boundary to see the original event record. Select a command or event mark to see its
+          recorded timestamp, or a time on a pointing track to see all intervals that cover it.
+        </p>
+        <p>
+          In <strong>Recorded operations</strong>, browse <strong>Pointing</strong>, <strong>Commands</strong> or{" "}
+          <strong>Events</strong> without moving the cursor. <strong>Near selected time</strong> focuses the closest
+          record. The time difference refers to the command, event or nearest pointing boundary.
+          Selecting a record moves the cursor.
+        </p>
+      </ExpandableHelpSection>
+      <ExpandableHelpSection
+        id="telemetry-checks"
+        className="workflow-help-reference"
+        title="Data checks, sources and further reading"
+        {...props}
+      >
+        <p>
+          In <strong>Recorded data checks</strong>, the eclipse check uses all retained eclipse markers.
+          The spacecraft-axis check covers the UTC day. <strong>Show supporting axis angles</strong> opens the record
+          behind that check. For missing or out-of-range panel angles, use each finding’s button to open the
+          first affected record. <strong>Insufficient context</strong> means missing records or values leave a check unresolved.
+        </p>
+        <p>
+          In <strong>Source and licence</strong>, <strong>Snapshot identity</strong> reports whether the observations
+          match the bundled excerpt. The section lists the archive’s LTDATA daily eclipse duration and the
+          total time within the UTC day calculated from complete EVTF Mars penumbra intervals.
+        </p>
+        <p><DocLink href={LINKS.marsExpress}>Mars Express data and analysis guide</DocLink></p>
+      </ExpandableHelpSection>
     </>
   );
 }

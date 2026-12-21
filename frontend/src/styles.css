@@ -876,6 +876,17 @@ h2 {
   margin: 0.75rem 0 0;
 }
 
+.workflow-help-instructions > p {
+  text-wrap: pretty;
+}
+
+.workflow-help-task {
+  color: inherit;
+  font-size: inherit;
+  font-weight: 600;
+  margin-block: 1rem 0.5rem;
+}
+
 .workflow-help-content > :first-child {
   margin-top: 0;
 }
