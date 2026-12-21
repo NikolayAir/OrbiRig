@@ -170,6 +170,52 @@ test("illustrates the observed energy change at eclipse entry in a bundled No fa
   await expect(time).toHaveValue("660");
 });
 
+test("shows the start of a long model guide topic on Tab", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const lab = await openLab(page);
+  await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+  await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+  await lab.getByRole("button", { name: "Model guidance" }).press("Enter");
+  const guide = lab.getByRole("dialog", { name: GUIDE_TITLE });
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("ArrowRight");
+  const power = guide.getByRole("tab", { name: "Power & energy" });
+  await expect(power).toBeFocused();
+  await page.keyboard.press("Tab");
+  const panel = guide.getByRole("tabpanel", { name: "Power & energy" });
+  await expect(panel).toBeFocused();
+  const heading = panel.getByRole("heading", { name: "Power and energy" });
+  await expect.poll(() => heading.evaluate(element => {
+    const title = element.getBoundingClientRect();
+    const area = element.closest(".workflow-help-content")!.getBoundingClientRect();
+    return title.top >= area.top && title.bottom <= area.bottom;
+  })).toBe(true);
+  await page.keyboard.press("Shift+Tab");
+  await expectFocusedControlFullyVisible(power);
+  await page.keyboard.press("End");
+  const limits = guide.getByRole("tab", { name: "Model limits" });
+  await expectFocusedControlFullyVisible(limits);
+  await page.setViewportSize({ width: 320, height: 540 });
+  await expectFocusedControlFullyVisible(limits);
+});
+
+test("keeps the model guide link visible when only the window height changes", async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 393, height: 640 });
+  const lab = await openLab(page);
+  await lab.getByRole("button", { name: "Model guidance" }).press("Enter");
+  const guide = lab.getByRole("dialog", { name: GUIDE_TITLE });
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("End");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
+  const source = guide.getByRole("link", { name: /EPS simulator guide/ });
+  await expectFocusedControlFullyVisible(source);
+  await expect(guide).toHaveAttribute("data-scroll-whole", "false");
+  await page.setViewportSize({ width: 393, height: 360 });
+  await expect(guide).toHaveAttribute("data-scroll-whole", "false");
+  await expectFocusedControlFullyVisible(source);
+});
+
 test("adapts topic keys and scrolling when an open guide changes layout", async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 640 });
   const lab = await openLab(page);

@@ -3,6 +3,13 @@ import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type Reac
 import { scrollFocusedControlIntoView } from "./helpSectionScroll";
 import { OutlineIcon } from "./OutlineIcon";
 
+function revealFocusedControl(scroller: HTMLElement | null) {
+  const focused = document.activeElement;
+  if (focused instanceof HTMLElement && focused.matches("button, a[href]") && scroller?.contains(focused)) {
+    scrollFocusedControlIntoView(scroller, focused);
+  }
+}
+
 export function ContextualGuide<Category extends string>({
   title, introduction, categories, initialCategory, onClose, className,
 }: {
@@ -45,9 +52,12 @@ export function ContextualGuide<Category extends string>({
       const tallestControl = Math.max(...tabControls.map(tab => tab.getBoundingClientRect().height));
       const minimumContentHeight = tallestControl + parseFloat(style.lineHeight)
         + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
-      setScrollWholeDialog(heading.getBoundingClientRect().height + minimumContentHeight > modal.clientHeight);
+      const whole = heading.getBoundingClientRect().height + minimumContentHeight > modal.clientHeight;
+      setScrollWholeDialog(whole);
       // The container query can stack topics without a change to the window width.
       setVerticalTabs(getComputedStyle(topics).gridTemplateColumns.split(" ").length === 1);
+      // A shorter window can hide focus without changing either layout setting.
+      if (modal.dataset.scrollWhole === String(whole)) revealFocusedControl(whole ? modal : body);
     };
     measureAvailableSpace();
     const observer = new ResizeObserver(measureAvailableSpace);
@@ -59,11 +69,7 @@ export function ContextualGuide<Category extends string>({
 
   // The selected label can wrap differently once its font weight changes.
   useLayoutEffect(() => {
-    const focused = document.activeElement;
-    const scroller = scrollWholeDialog ? dialog.current : content.current;
-    if (focused instanceof HTMLElement && focused.matches("button, a[href]") && scroller?.contains(focused)) {
-      scrollFocusedControlIntoView(scroller, focused);
-    }
+    revealFocusedControl(scrollWholeDialog ? dialog.current : content.current);
   }, [scrollWholeDialog, category, verticalTabs]);
 
   function closeGuide() {
@@ -110,14 +116,17 @@ export function ContextualGuide<Category extends string>({
       data-scroll-whole={scrollWholeDialog} aria-labelledby={`${id}-title`}
       onFocus={event => {
         const target = event.target;
-        if (!(target instanceof HTMLElement) || !target.matches("button, a[href]")) return;
+        if (!(target instanceof HTMLElement)) return;
         // The entire dialog scrolls in short windows. Otherwise only the body scrolls.
         const scroller = scrollWholeDialog ? event.currentTarget : content.current;
         if (!scroller?.contains(target)) return;
-        if (target instanceof HTMLAnchorElement) {
+        if (target.getAttribute("role") === "tabpanel" && tabList.current?.contains(event.relatedTarget)) {
+          // Browsers can centre a long panel on Tab, skipping the start of the topic.
+          target.scrollIntoView({ block: "start", inline: "nearest", behavior: "instant" });
+        } else if (target instanceof HTMLAnchorElement) {
           // Interrupt keyboard scrolling and keep the link's scroll margin around its outline.
           target.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
-        } else {
+        } else if (target instanceof HTMLButtonElement) {
           scrollFocusedControlIntoView(scroller, target);
         }
       }}

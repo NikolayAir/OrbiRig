@@ -955,6 +955,10 @@ h2 {
   outline-offset: 4px;
 }
 
+.contextual-guide .workflow-help-instructions {
+  scroll-margin-block: 0.5rem;
+}
+
 .workflow-help-instructions:focus-visible {
   box-shadow: var(--focus-ring);
   outline: 1px solid var(--focus-edge);
