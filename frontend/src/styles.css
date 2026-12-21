@@ -922,18 +922,6 @@ h2 {
   }
 }
 
-/* On short screens the fixed heading can leave less than one line for enlarged text. */
-@media (max-height: 16rem) {
-  .workflow-help-dialog.contextual-guide[open] {
-    display: block;
-    overflow: auto;
-  }
-
-  .contextual-guide .workflow-help-content {
-    overflow: visible;
-  }
-}
-
 .contextual-guide dl,
 .contextual-guide dd {
   margin: 0;

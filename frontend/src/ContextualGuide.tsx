@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
+import { scrollFocusedControlIntoView } from "./helpSectionScroll";
 import { OutlineIcon } from "./OutlineIcon";
 
 export function ContextualGuide<Category extends string>({
@@ -14,7 +15,9 @@ export function ContextualGuide<Category extends string>({
 }) {
   const id = useId();
   const [category, setCategory] = useState(initialCategory);
+  const [scrollWhole, setScrollWhole] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
+  const header = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -25,6 +28,38 @@ export function ContextualGuide<Category extends string>({
     if (content.current) content.current.scrollTop = 0;
   }, []);
 
+  useLayoutEffect(() => {
+    const modal = dialog.current;
+    const heading = header.current;
+    const body = content.current;
+    const controls = tabs.current.filter(tab => tab !== null);
+    if (!modal || !heading || !body || controls.length === 0) return;
+    const measureAvailableSpace = () => {
+      if (!modal.open) return;
+      const style = getComputedStyle(body);
+      // Keep space for a topic control and a line of guidance below the heading.
+      const tallestControl = Math.max(...controls.map(tab => tab.getBoundingClientRect().height));
+      const minimum = tallestControl + parseFloat(style.lineHeight)
+        + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+      setScrollWhole(heading.getBoundingClientRect().height + minimum > modal.clientHeight);
+    };
+    measureAvailableSpace();
+    const observer = new ResizeObserver(measureAvailableSpace);
+    observer.observe(modal);
+    observer.observe(heading);
+    controls.forEach(tab => observer.observe(tab));
+    return () => observer.disconnect();
+  }, []);
+
+  // The selected label can wrap differently once its font weight changes.
+  useLayoutEffect(() => {
+    const focused = document.activeElement;
+    const scroller = scrollWhole ? dialog.current : content.current;
+    if (focused instanceof HTMLButtonElement && scroller?.contains(focused)) {
+      scrollFocusedControlIntoView(scroller, focused);
+    }
+  }, [scrollWhole, category]);
+
   function closeGuide() {
     // The trigger can receive Enter before the browser dispatches the close event.
     dialog.current?.close();
@@ -33,7 +68,7 @@ export function ContextualGuide<Category extends string>({
 
   function selectTab(index: number) {
     setCategory(categories[index].id);
-    tabs.current[index]?.focus();
+    tabs.current[index]?.focus({ preventScroll: true });
   }
 
   function navigateTabs(event: KeyboardEvent<HTMLButtonElement>, index: number) {
@@ -61,12 +96,20 @@ export function ContextualGuide<Category extends string>({
   }
 
   return (
-    <dialog ref={dialog} className={["workflow-help-dialog", "contextual-guide", className].filter(Boolean).join(" ")} aria-labelledby={`${id}-title`}
+    <dialog ref={dialog} className={["workflow-help-dialog", "contextual-guide", className].filter(Boolean).join(" ")}
+      data-scroll-whole={scrollWhole} aria-labelledby={`${id}-title`}
+      onFocus={event => {
+        const target = event.target;
+        if (!(target instanceof HTMLButtonElement)) return;
+        // The entire dialog scrolls in short windows. Otherwise only the body scrolls.
+        const scroller = scrollWhole ? event.currentTarget : content.current;
+        if (scroller?.contains(target)) scrollFocusedControlIntoView(scroller, target);
+      }}
       onCancel={event => {
         event.preventDefault();
         closeGuide();
       }}>
-      <div className="workflow-help-header workflow-help-heading">
+      <div ref={header} className="workflow-help-header workflow-help-heading">
         <h2 id={`${id}-title`}>{title}</h2>
         <button type="button" className="workflow-help-close" aria-label="Close" onClick={closeGuide}>
           <OutlineIcon name="close" />

@@ -43,3 +43,25 @@ export function scrollDeltaToReveal({
   if (!preferBottomClearance || shown < sectionHeight) return minimum;
   return Math.max(minimum, scrollWithBottomClearance(overflow, Math.floor(above)));
 }
+
+export function focusOutlineOutset(style: CSSStyleDeclaration) {
+  if (style.outlineStyle === "none") return 0;
+  return Math.max(0, (parseFloat(style.outlineWidth) || 0) + (parseFloat(style.outlineOffset) || 0));
+}
+
+export function scrollFocusedControlIntoView(scroller: HTMLElement, element: HTMLElement) {
+  const focused = element.getBoundingClientRect();
+  const outline = focusOutlineOutset(getComputedStyle(element));
+  const area = scroller.getBoundingClientRect();
+  const viewportTop = area.top + scroller.clientTop;
+  const top = viewportTop + outline;
+  // clientHeight can round up past a fractional rendered edge, as on the content panel.
+  const bottom = Math.min(viewportTop + scroller.clientHeight, area.bottom) - outline;
+  // Some browsers scroll only by whole pixels.
+  // Round the distance outwards so the entire focus outline stays visible.
+  if (focused.top < top) {
+    scroller.scrollTop += Math.floor(focused.top - top);
+  } else if (focused.bottom > bottom) {
+    scroller.scrollTop += Math.ceil(focused.bottom - bottom);
+  }
+}
