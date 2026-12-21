@@ -14,11 +14,14 @@ export function ContextualGuide<Category extends string>({
   className?: string;
 }) {
   const id = useId();
+  // Topic IDs and the initial selection stay fixed while this guide is mounted.
   const [category, setCategory] = useState(initialCategory);
-  const [scrollWhole, setScrollWhole] = useState(false);
+  const [scrollWholeDialog, setScrollWholeDialog] = useState(false);
+  const [verticalTabs, setVerticalTabs] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const header = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
+  const tabList = useRef<HTMLDivElement>(null);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
 
   useLayoutEffect(() => {
@@ -32,33 +35,36 @@ export function ContextualGuide<Category extends string>({
     const modal = dialog.current;
     const heading = header.current;
     const body = content.current;
-    const controls = tabs.current.filter(tab => tab !== null);
-    if (!modal || !heading || !body || controls.length === 0) return;
+    const topics = tabList.current;
+    const tabControls = tabs.current.filter(tab => tab !== null);
+    if (!modal || !heading || !body || !topics || tabControls.length === 0) return;
     const measureAvailableSpace = () => {
       if (!modal.open) return;
       const style = getComputedStyle(body);
       // Keep space for a topic control and a line of guidance below the heading.
-      const tallestControl = Math.max(...controls.map(tab => tab.getBoundingClientRect().height));
-      const minimum = tallestControl + parseFloat(style.lineHeight)
+      const tallestControl = Math.max(...tabControls.map(tab => tab.getBoundingClientRect().height));
+      const minimumContentHeight = tallestControl + parseFloat(style.lineHeight)
         + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
-      setScrollWhole(heading.getBoundingClientRect().height + minimum > modal.clientHeight);
+      setScrollWholeDialog(heading.getBoundingClientRect().height + minimumContentHeight > modal.clientHeight);
+      // The container query can stack topics without a change to the window width.
+      setVerticalTabs(getComputedStyle(topics).gridTemplateColumns.split(" ").length === 1);
     };
     measureAvailableSpace();
     const observer = new ResizeObserver(measureAvailableSpace);
     observer.observe(modal);
     observer.observe(heading);
-    controls.forEach(tab => observer.observe(tab));
+    tabControls.forEach(tab => observer.observe(tab));
     return () => observer.disconnect();
   }, []);
 
   // The selected label can wrap differently once its font weight changes.
   useLayoutEffect(() => {
     const focused = document.activeElement;
-    const scroller = scrollWhole ? dialog.current : content.current;
+    const scroller = scrollWholeDialog ? dialog.current : content.current;
     if (focused instanceof HTMLElement && focused.matches("button, a[href]") && scroller?.contains(focused)) {
       scrollFocusedControlIntoView(scroller, focused);
     }
-  }, [scrollWhole, category]);
+  }, [scrollWholeDialog, category, verticalTabs]);
 
   function closeGuide() {
     // The trigger can receive Enter before the browser dispatches the close event.
@@ -77,9 +83,13 @@ export function ContextualGuide<Category extends string>({
     let next: number;
     switch (event.key) {
       case "ArrowLeft":
+      case "ArrowUp":
+        if (event.key === "ArrowUp" && !verticalTabs) return;
         next = (index + count - 1) % count;
         break;
       case "ArrowRight":
+      case "ArrowDown":
+        if (event.key === "ArrowDown" && !verticalTabs) return;
         next = (index + 1) % count;
         break;
       case "Home":
@@ -97,12 +107,12 @@ export function ContextualGuide<Category extends string>({
 
   return (
     <dialog ref={dialog} className={["workflow-help-dialog", "contextual-guide", className].filter(Boolean).join(" ")}
-      data-scroll-whole={scrollWhole} aria-labelledby={`${id}-title`}
+      data-scroll-whole={scrollWholeDialog} aria-labelledby={`${id}-title`}
       onFocus={event => {
         const target = event.target;
         if (!(target instanceof HTMLElement) || !target.matches("button, a[href]")) return;
         // The entire dialog scrolls in short windows. Otherwise only the body scrolls.
-        const scroller = scrollWhole ? event.currentTarget : content.current;
+        const scroller = scrollWholeDialog ? event.currentTarget : content.current;
         if (!scroller?.contains(target)) return;
         if (target instanceof HTMLAnchorElement) {
           // Interrupt keyboard scrolling and keep the link's scroll margin around its outline.
@@ -123,7 +133,8 @@ export function ContextualGuide<Category extends string>({
       </div>
       <div ref={content} className="workflow-help-content" tabIndex={-1}>
         {introduction && <p>{introduction}</p>}
-        <div className="workflow-help-workflows contextual-guide-tabs" role="tablist" aria-label="Reading guide categories">
+        <div ref={tabList} className="workflow-help-workflows contextual-guide-tabs" role="tablist"
+          aria-label="Reading guide categories" aria-orientation={verticalTabs ? "vertical" : "horizontal"}>
           {categories.map(({ id: topic, label }, index) => (
             <button key={topic} ref={button => { tabs.current[index] = button; }} type="button" role="tab"
               id={`${id}-${topic}-tab`} aria-controls={`${id}-${topic}-panel`}

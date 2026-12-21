@@ -170,6 +170,66 @@ test("illustrates the observed energy change at eclipse entry in a bundled No fa
   await expect(time).toHaveValue("660");
 });
 
+test("adapts topic keys and scrolling when an open guide changes layout", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 640 });
+  const lab = await openLab(page);
+  await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+  const trigger = lab.getByRole("button", { name: "Model guidance" });
+  await trigger.press("Enter");
+  const guide = lab.getByRole("dialog", { name: GUIDE_TITLE });
+  const topics = guide.getByRole("tablist");
+  const eclipses = guide.getByRole("tab", { name: "Eclipses" });
+  const power = guide.getByRole("tab", { name: "Power & energy" });
+  await power.press("Enter");
+  // WebKit can leave the scroll position unchanged for an arrow on a button.
+  // Observe after React's handler so this also detects accidental interception.
+  await topics.evaluate(element => {
+    document.addEventListener("keydown", event => {
+      element.setAttribute("data-key-prevented", String(event.defaultPrevented));
+    }, { once: true });
+  });
+  await power.press("ArrowDown");
+  await expect(power).toHaveAttribute("aria-selected", "true");
+  await expect(topics).toHaveAttribute("data-key-prevented", "false");
+
+  // Text enlargement can stack the topics without resizing the viewport.
+  await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+  await expect(topics).toHaveAttribute("aria-orientation", "vertical");
+  await power.press("ArrowDown");
+  await expect(guide.getByRole("tab", { name: "Timing", selected: true })).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(power).toBeFocused();
+  await power.press("Home");
+  await eclipses.press("ArrowUp");
+  await expect(guide.getByRole("tab", { name: "Model limits", selected: true })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(eclipses).toBeFocused();
+
+  for (const [width, height, wholeDialog, orientation] of [
+    [320, 200, "true", "vertical"],
+    [768, 1024, "false", "horizontal"],
+    [320, 640, "false", "vertical"],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(guide).toHaveAttribute("data-scroll-whole", wholeDialog);
+    await expect(topics).toHaveAttribute("aria-orientation", orientation);
+    await expectFocusedControlFullyVisible(eclipses);
+    const settledModes = await guide.evaluate(async element => {
+      const modes: string[] = [];
+      for (let frame = 0; frame < 8; frame++) {
+        await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+        modes.push((element as HTMLElement).dataset.scrollWhole!);
+      }
+      return [...new Set(modes)];
+    });
+    expect(settledModes).toEqual([wholeDialog]);
+    await expect(eclipses).toHaveAttribute("aria-selected", "true");
+  }
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await expect(lab.getByRole("slider", { name: "Simulation time" })).toHaveValue("3600");
+});
+
 for (const { width, height, size, theme, zoom, font } of [
   { width: 768, height: 1024, size: "small", theme: "day", zoom: 100, font: null },
   { width: 393, height: 640, size: "medium", theme: "night", zoom: 100, font: null },

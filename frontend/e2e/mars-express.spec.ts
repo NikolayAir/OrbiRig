@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type Download, type Locator, type Page } from "@playwright/test";
 import { holdNextFileRead } from "./file-read-support";
+import { expectFocusedControlFullyVisible } from "./help-support";
 import { visualViewportBounds, wordsSplitAcrossLines } from "./text-layout-support";
 
 const EXAMPLE = "/api/telemetry/mars-express/example";
@@ -531,6 +532,12 @@ test("keeps the end of the reading guide readable in a short window", async ({ p
   const guide = page.getByRole("dialog", { name: "How to read this" });
   await page.keyboard.press("Tab");
   const eclipses = guide.getByRole("tab", { name: "Eclipses" });
+  await expect(eclipses).toBeFocused();
+  await expect(guide.getByRole("tablist")).toHaveAttribute("aria-orientation", "vertical");
+  await eclipses.press("ArrowDown");
+  const measurements = guide.getByRole("tab", { name: "Measurements", selected: true });
+  await expectFocusedControlFullyVisible(measurements);
+  await measurements.press("ArrowUp");
   await expect(eclipses).toBeFocused();
   await eclipses.press("End");
   const checks = guide.getByRole("tab", { name: "Checks & source", selected: true });
