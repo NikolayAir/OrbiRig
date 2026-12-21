@@ -200,14 +200,34 @@ export function OperationRecords({ snapshot, domain, selection, headingId, onSel
     setPage(next);
   }
 
+  function focusNearest() {
+    const list = section.current;
+    const record = nearestButton.current;
+    if (!list || !record) return;
+    const viewport = window.visualViewport;
+    const height = viewport?.height ?? document.documentElement.clientHeight;
+    const width = viewport?.width ?? document.documentElement.clientWidth;
+    const bounds = list.getBoundingClientRect();
+    const fits = bounds.height <= height && bounds.width <= width;
+    const target = fits ? list : record;
+    const targetBounds = fits ? bounds : record.getBoundingClientRect();
+    // Reveal the whole page when it fits. Start at the record's time when
+    // the record itself is larger than the visible area.
+    focusAndScrollToResult(target, record, {
+      block: targetBounds.height > height ? "start" : "nearest",
+      inline: targetBounds.width > width ? "start" : "nearest",
+      smooth: false,
+    });
+  }
+
   useLayoutEffect(() => {
     if (!pendingJump.current) return;
     pendingJump.current = false;
-    nearestButton.current?.focus();
+    focusNearest();
   }, [page]);
 
   function showNearest() {
-    if (page === nearPage) nearestButton.current?.focus();
+    if (page === nearPage) focusNearest();
     else {
       pendingJump.current = true;
       setPage(nearPage);

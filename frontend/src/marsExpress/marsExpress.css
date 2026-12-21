@@ -1178,7 +1178,7 @@
   text-align: start;
   vertical-align: middle;
   text-decoration: none;
-  scroll-margin-block: 0.5rem;
+  scroll-margin: 0.5rem;
 }
 
 .mars-operation-time {

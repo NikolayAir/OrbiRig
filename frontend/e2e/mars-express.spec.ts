@@ -1051,6 +1051,16 @@ for (const width of [393, 1440]) {
       await expect(records.first()).toBeInViewport({ ratio: 1 });
       await expect(selected).toHaveText(time);
     }
+    await operations.getByRole("button", { name: "Near selected time" }).press("Enter");
+    await expect(operations.locator("li button:focus")).toBeInViewport({ ratio: 1 });
+    if (width === 1440) {
+      await expect(operations).toBeInViewport({ ratio: 1 });
+      const before = await page.evaluate(() => scrollY);
+      await operations.getByRole("button", { name: "Near selected time" }).press("Enter");
+      await expect(operations.locator("li button:focus")).toBeFocused();
+      expect(await page.evaluate(() => scrollY)).toBe(before);
+    }
+
     if (width === 393) {
       await page.setViewportSize({ width: 320, height: 800 });
       await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
@@ -1070,6 +1080,40 @@ for (const width of [393, 1440]) {
 test.describe("zoomed recorded operations", () => {
   test.skip(({ browserName }) => browserName !== "chromium", "Pinch zoom uses Chromium's DevTools Protocol.");
   test.use({ viewport: { width: 768, height: 1024 }, isMobile: true, hasTouch: true });
+
+  test("reveals the time of the nearest record after horizontal panning", async ({ page, context }) => {
+    const { panel } = await openCase(page);
+    await openDayTimeline(panel);
+    const operations = panel.getByRole("region", { name: "Recorded operations" });
+    await operations.getByRole("button", { name: /^Commands/ }).press("Enter");
+    const time = await operations.getByText(/^Selected time/).innerText();
+    const record = operations.getByRole("button", { name: "00:06:49.000 UTC ASSSF06A0", exact: true });
+    const near = operations.getByRole("button", { name: "Near selected time" });
+    const session = await context.newCDPSession(page);
+    for (const changePage of [false, true]) {
+      if (changePage) await operations.getByRole("button", { name: "Last", exact: true }).press("Enter");
+      await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
+      await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(2);
+      await near.evaluate(button => {
+        button.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+        button.focus({ preventScroll: true });
+      });
+      await expect.poll(async () => (await near.evaluate(visualViewportBounds)).pageLeft).toBeGreaterThan(150);
+      const { pageLeft, ...controlGaps } = await near.evaluate(visualViewportBounds);
+      expect(Math.min(...Object.values(controlGaps))).toBeGreaterThanOrEqual(0);
+      await page.keyboard.press("Enter");
+
+      await expect(record).toBeFocused();
+      const timestamp = record.getByText("00:06:49.000 UTC", { exact: true });
+      await expect.poll(async () => {
+        const { pageLeft, ...gaps } = await timestamp.evaluate(visualViewportBounds);
+        return Math.min(...Object.values(gaps));
+      }).toBeGreaterThanOrEqual(0);
+      await expect(operations.getByText(/^Selected time/)).toHaveText(time);
+      await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
+      await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(1);
+    }
+  });
 
   test("keeps the selected category and its shortcut visible after horizontal panning", async ({ page, context }) => {
     const { panel } = await openCase(page);
