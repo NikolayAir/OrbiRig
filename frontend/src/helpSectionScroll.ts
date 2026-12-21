@@ -57,6 +57,12 @@ export function scrollFocusedControlIntoView(scroller: HTMLElement, element: HTM
   const top = viewportTop + outline;
   // clientHeight can round up past a fractional rendered edge, as on the content panel.
   const bottom = Math.min(viewportTop + scroller.clientHeight, area.bottom) - outline;
+  // A control taller than the available space cannot show both edges.
+  // Keep the start of its label visible on repeated measurements.
+  if (focused.height > bottom - top) {
+    scroller.scrollTop += Math.floor(focused.top - top);
+    return;
+  }
   // Some browsers scroll only by whole pixels.
   // Round the distance outwards so the entire focus outline stays visible.
   if (focused.top < top) {

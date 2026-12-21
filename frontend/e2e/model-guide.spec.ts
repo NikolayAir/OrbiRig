@@ -216,6 +216,40 @@ test("keeps the model guide link visible when only the window height changes", a
   await expectFocusedControlFullyVisible(source);
 });
 
+test("keeps the start of an oversized focused topic visible during resizing", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 640 });
+  const lab = await openLab(page);
+  await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+  await lab.getByRole("button", { name: "Model guidance" }).press("Enter");
+  const guide = lab.getByRole("dialog", { name: GUIDE_TITLE });
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("ArrowRight");
+  const power = guide.getByRole("tab", { name: "Power & energy" });
+  await expect(power).toBeFocused();
+  await page.addStyleTag({ content: ":root { font-size: calc(400% * var(--text-scale)); }" });
+
+  for (const height of [200, 210, 200]) {
+    await page.setViewportSize({ width: 320, height });
+    await expect(guide).toHaveAttribute("data-scroll-whole", "true");
+    await expect(power).toBeFocused();
+    const position = await power.evaluate(async element => {
+      // Measure after resize notifications and layout changes have settled.
+      for (let frame = 0; frame < 5; frame++) {
+        await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      }
+      const dialog = element.closest("dialog")!;
+      const bounds = element.getBoundingClientRect();
+      const top = dialog.getBoundingClientRect().top + dialog.clientTop;
+      const style = getComputedStyle(element);
+      const outline = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+      return { height: bounds.height + 2 * outline, available: dialog.clientHeight, offset: bounds.top - top - outline };
+    });
+    expect(position.height).toBeGreaterThan(position.available);
+    // Both edges cannot fit, so keep the label's beginning rather than its end in view.
+    expect(Math.abs(position.offset)).toBeLessThanOrEqual(1);
+  }
+});
+
 test("adapts topic keys and scrolling when an open guide changes layout", async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 640 });
   const lab = await openLab(page);
