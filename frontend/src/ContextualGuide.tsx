@@ -123,10 +123,11 @@ export function ContextualGuide<Category extends string>({
         if (target.getAttribute("role") === "tabpanel" && tabList.current?.contains(event.relatedTarget)) {
           // Browsers can centre a long panel on Tab, skipping the start of the topic.
           target.scrollIntoView({ block: "start", inline: "nearest", behavior: "instant" });
-        } else if (target instanceof HTMLAnchorElement) {
-          // Interrupt keyboard scrolling and keep the link's scroll margin around its outline.
-          target.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
-        } else if (target instanceof HTMLButtonElement) {
+        } else if (target instanceof HTMLButtonElement || target instanceof HTMLAnchorElement) {
+          if (target instanceof HTMLAnchorElement) {
+            // Interrupt keyboard scrolling before revealing the link and its outline.
+            target.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+          }
           scrollFocusedControlIntoView(scroller, target);
         }
       }}

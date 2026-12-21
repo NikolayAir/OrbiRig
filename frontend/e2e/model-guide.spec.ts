@@ -216,7 +216,7 @@ test("keeps the model guide link visible when only the window height changes", a
   await expectFocusedControlFullyVisible(source);
 });
 
-test("keeps the start of an oversized focused topic visible during resizing", async ({ page }) => {
+test("keeps the start of oversized focused guide controls visible", async ({ page, browserName }) => {
   await page.setViewportSize({ width: 393, height: 640 });
   const lab = await openLab(page);
   await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
@@ -228,12 +228,10 @@ test("keeps the start of an oversized focused topic visible during resizing", as
   await expect(power).toBeFocused();
   await page.addStyleTag({ content: ":root { font-size: calc(400% * var(--text-scale)); }" });
 
-  for (const height of [200, 210, 200]) {
-    await page.setViewportSize({ width: 320, height });
-    await expect(guide).toHaveAttribute("data-scroll-whole", "true");
-    await expect(power).toBeFocused();
-    const position = await power.evaluate(async element => {
-      // Measure after resize notifications and layout changes have settled.
+  async function expectOversizedControlStart(control: Locator) {
+    await expect(control).toBeFocused();
+    const position = await control.evaluate(async element => {
+      // Measure after focus scrolling and resize notifications have settled.
       for (let frame = 0; frame < 5; frame++) {
         await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
       }
@@ -248,6 +246,19 @@ test("keeps the start of an oversized focused topic visible during resizing", as
     // Both edges cannot fit, so keep the label's beginning rather than its end in view.
     expect(Math.abs(position.offset)).toBeLessThanOrEqual(1);
   }
+
+  for (const height of [200, 210, 200]) {
+    await page.setViewportSize({ width: 320, height });
+    await expect(guide).toHaveAttribute("data-scroll-whole", "true");
+    await expectOversizedControlStart(power);
+  }
+
+  await page.keyboard.press("End");
+  await expect(guide.getByRole("tab", { name: "Model limits" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(guide.getByRole("tabpanel", { name: "Model limits" })).toBeFocused();
+  await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
+  await expectOversizedControlStart(guide.getByRole("link", { name: /EPS simulator guide/ }));
 });
 
 test("adapts topic keys and scrolling when an open guide changes layout", async ({ page }) => {
