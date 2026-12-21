@@ -168,8 +168,9 @@ export function ModelGuide({ configuration, onClose }: {
           The model omits battery voltage, current, temperature and ageing.
         </p>
         <p>
-          <strong>Insufficient energy.</strong> At zero stored energy, the model keeps the selected load demand
-          even when generation cannot meet it. Equipment shutdown caused by insufficient power is omitted.
+          <strong>Insufficient energy.</strong> At zero stored energy, the energy balance still uses the configured
+          load demand even if generation cannot meet it. The model does not calculate how much power
+          the equipment actually receives during a shortfall or simulate equipment shutdown.
         </p>
         <div className="lab-model-source"><DocLink href={LINKS.epsModel}>EPS simulator guide</DocLink></div>
         <p>This simplified model is not for flight use.</p>

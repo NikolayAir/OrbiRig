@@ -271,8 +271,12 @@ describe("Scenario parameters", () => {
     const limits = guide.getByRole("tabpanel", { name: "Model limits" });
     expect(limits).toHaveTextContent("The battery is ideal and lossless, with fixed capacity");
     expect(limits).toHaveTextContent("omits battery voltage, current, temperature and ageing");
-    expect(limits).toHaveTextContent("At zero stored energy, the model keeps the selected load demand");
-    expect(limits).toHaveTextContent("Equipment shutdown caused by insufficient power is omitted");
+    expect(limits).toHaveTextContent(
+      "At zero stored energy, the energy balance still uses the configured load demand even if generation cannot meet it.",
+    );
+    expect(limits).toHaveTextContent(
+      "The model does not calculate how much power the equipment actually receives during a shortfall or simulate equipment shutdown.",
+    );
     expect(limits).toHaveTextContent("not for flight use");
     const source = within(limits).getByRole("link", { name: /EPS simulator guide/ });
     expect(source).toHaveAttribute("href", expect.stringMatching(/\/docs\/eps-simulator\.md$/));
