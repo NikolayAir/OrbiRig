@@ -83,6 +83,7 @@ export function ModelGuide({ configuration, onClose }: {
         </p>
         <EclipsePhases configuration={configuration} />
         <p>Power is constant within each interval. Operating mode and payload power change only at sample times.</p>
+        <p>See <strong>Timing</strong> for an example of why battery energy peaks at eclipse entry in the bundled <strong>No fault</strong> run.</p>
       </>,
     },
     {
@@ -160,6 +161,7 @@ export function ModelGuide({ configuration, onClose }: {
         <h3>Model limits</h3>
         <p>
           <strong>Ideal battery.</strong> The battery is ideal and lossless, with fixed capacity.
+          The model sets no separate limits on charging or discharging power.
           The model omits battery voltage, current, temperature and ageing.
         </p>
         <p>
