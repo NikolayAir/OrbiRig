@@ -6,6 +6,8 @@ The browser sends submitted JSON and simulation requests to the server for check
 
 The introduction follows the selected workflow. When you switch workflows, the page brings the first action into view if it fits alongside your selection. If space is limited, choose **Go to controls** to move directly to that action.
 
+Choose **Back to top** in the footer to return to the page header. The current workflow keeps its inputs, results and selection.
+
 The header shows the OrbiRig version beside its name. **Color theme** defaults to **System**, which follows your device's light or dark setting. Choose **Day** or **Night** to keep a fixed palette. **Text size** offers **Small**, **Medium** and **Large**, with **Medium** selected by default. Changing the text size also scales the icons in workflow controls and results.
 
 Your browser remembers both choices when it allows local storage. When storage is unavailable, the choices apply for the current page. Changing either setting preserves your current inputs and results.

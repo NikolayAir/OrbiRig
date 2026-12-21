@@ -5,6 +5,7 @@ const SOLAR_RAYS = "M12 1v1.6m0 18.8V23M1 12h1.6m18.8 0H23"
 
 const ICONS = {
   activity: <path d="M2 12h5l3-7 4 14 3-7h5" />,
+  "arrow-up": <path d="M12 20V4m-7 7 7-7 7 7" />,
   battery: <path d="M4 7h14a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Zm18 4v2" />,
   "chart-combined": <path d="m3 14 5-5 4 3 7-7m-4 0h4v4M4 20v-2m5 2v-5m5 5v-4m5 4v-7" />,
   "circle-check": <>{CIRCLE}<path d="m8 12 3 3 5-6" /></>,
