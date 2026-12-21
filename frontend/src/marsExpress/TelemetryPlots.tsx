@@ -1,5 +1,6 @@
 import { Fragment, type MouseEvent, type ReactNode, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { revealOpenedDisclosure } from "../disclosureScroll";
 import type { Eclipse, Investigation, Pointing, Sample, Span } from "./api";
 import { utcTimeForDay, utcTimestamp } from "./format";
 import { sampleBounds, timeTickLabel, utcTicks, valueAxis } from "./timelineAxes";
@@ -314,7 +315,7 @@ export function TelemetryPlots({
           {pointings.slice(0, VISIBLE_POINTING_LANES).map(pointingRow)}
           {pointings.length > VISIBLE_POINTING_LANES && (
             <details className="mars-extra-pointing">
-              <summary>Show {pointings.length - VISIBLE_POINTING_LANES} more pointing tracks</summary>
+              <summary onClick={revealOpenedDisclosure}>Show {pointings.length - VISIBLE_POINTING_LANES} more pointing tracks</summary>
               {pointings.slice(VISIBLE_POINTING_LANES).map(pointingRow)}
             </details>
           )}

@@ -83,7 +83,7 @@ function SourceDetails({ document }: { document: Investigation }) {
   const { daily_eclipse_context: daily } = document.results;
   return (
     <details className="mars-provenance">
-      <summary onClick={revealOpenedDisclosure}>Source and licence</summary>
+      <summary onClick={event => revealOpenedDisclosure(event, true)}>Source and licence</summary>
       <p className="mars-source-links">
         <DocLink href={"https://doi.org/" + source.doi}>{source.dataset}</DocLink>
         <span>Version {source.version}</span>

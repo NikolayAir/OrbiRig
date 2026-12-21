@@ -190,8 +190,7 @@ test.describe("zoomed mobile disclosure", () => {
     });
     expect(geometry.summaryTop).toBeGreaterThanOrEqual(0);
     expect(geometry.spaceBelowIntro).toBeGreaterThanOrEqual(0);
-    // Including the pan offset avoids scrolling farther than the introduction needs.
-    expect(geometry.spaceBelowIntro).toBeLessThan(12);
+    expect(geometry.summaryTop).toBeLessThan(24);
     expect(geometry.pageLeft).toBe(viewport.pageLeft);
   });
 });
@@ -217,6 +216,11 @@ test("reveals source and licence after a mouse click and keeps the selected read
   await expect(section).toHaveJSProperty("open", true);
   await expect(summary).toBeInViewport({ ratio: 1 });
   await expect(section.getByRole("link").first()).toBeInViewport({ ratio: 1 });
+  await scrollAfterLayout(page);
+  const bounds = await section.evaluate(node => node.getBoundingClientRect());
+  expect(bounds.height).toBeGreaterThan(640);
+  expect(bounds.top).toBeGreaterThanOrEqual(0);
+  expect(bounds.top).toBeLessThan(24);
   await expect(channel).toHaveValue("1");
   await expect(sample).toHaveAttribute("aria-valuetext", selectedTime);
 });
@@ -237,4 +241,30 @@ test("leaves scrolling to the browser when a section opens without activation", 
   });
   await expect(section).toHaveJSProperty("open", true);
   expect(await scrollAfterLayout(page)).toBe(scroll);
+});
+
+test("reveals the footer with Source and licence only when both fit", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Show Telemetry investigation" }).click();
+  await page.getByRole("button", { name: "Open recorded case" }).click();
+  const summary = page.locator("summary").filter({ hasText: /^Source and licence$/ });
+  const section = summary.locator("..");
+  await summary.focus();
+  await placeNearBottom(summary);
+  await page.keyboard.press("Enter");
+  await scrollAfterLayout(page);
+  await expect(summary).toBeFocused();
+  await expect(section).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("footer")).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight - scrollY)).toBeLessThan(1);
+
+  const height = await section.evaluate(node => Math.ceil(node.getBoundingClientRect().height) + 32);
+  await page.keyboard.press("Enter");
+  await page.setViewportSize({ width: 1440, height });
+  await placeNearBottom(summary);
+  await page.keyboard.press("Enter");
+  await scrollAfterLayout(page);
+  await expect(section).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("footer")).not.toBeInViewport({ ratio: 1 });
 });

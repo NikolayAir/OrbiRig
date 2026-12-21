@@ -14,6 +14,8 @@ On narrow screens or when the labels cannot fit beside the OrbiRig name, the con
 
 On narrow screens, **Open JSON file** appears as a folder icon beside the JSON field.
 
+When you expand a result section, the page reveals the full section if it fits. Longer sections open with their heading near the top of the visible area. A section that is already fully visible stays in place.
+
 ## Simulation Lab
 
 Open **Simulation Lab** to check how a simplified spacecraft uses power during an eclipse. The simulator reports the power the spacecraft produces and consumes, the energy stored in its battery and whether it is in normal operation (`NOMINAL`) or a protective mode (`SAFE`).
@@ -164,7 +166,7 @@ These checks describe the archived records. **Verify observation** and **Simulat
 
 ### Check the source and reopen an investigation
 
-**Source and licence** gives the archive name, checksums, attribution and links to the dataset and licence. On 15 April 2009, the archive’s LTDATA daily eclipse duration is 40 min 4 s. Python calculates 159 min 16 s by adding the portions of complete EVTF Mars penumbra intervals that fall within that UTC day. The reason for the difference is unknown.
+**Source and licence** gives the archive name, checksums, attribution and links to the dataset and licence. When opening it requires scrolling, the page also reveals the footer if both fit. On 15 April 2009, the archive’s LTDATA daily eclipse duration is 40 min 4 s. Python calculates 159 min 16 s by adding the portions of complete EVTF Mars penumbra intervals that fall within that UTC day. The reason for the difference is unknown.
 
 Choose **Download JSON** to save the observations and calculated results together. **Open JSON** sends the original UTF-8 text to Python for rechecking. Files can be up to 512 KiB. **Snapshot identity** in **Source and licence** reports whether the saved observations match the bundled excerpt. A failed or cancelled open leaves the previous investigation available. Switching workflows cancels pending file reads and requests.
 

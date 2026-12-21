@@ -1397,7 +1397,7 @@ test("keeps keyboard focus on Open JSON while rechecking an investigation", asyn
   await expect(open).toBeFocused();
 });
 
-async function openEditedCase(page: Page, scenario: "angles" | "events" | "late start" | "gaps") {
+async function openEditedCase(page: Page, scenario: "angles" | "events" | "late start" | "gaps" | "pointing tracks") {
   const { panel } = await openCase(page);
   // Change only the observations. Python supplies the resulting checks and coverage.
   const buffer = execFileSync("python", ["-c", `
@@ -1421,6 +1421,9 @@ elif argv[1] == "events":
     case = replace(case, events=tuple(row for row in case.events if row not in omitted))
 elif argv[1] == "late start":
     case = replace(case, currents=tuple(row for row in case.currents if row[0] >= utc("00:43:20.434")))
+elif argv[1] == "pointing tracks":
+    start = utc("00:45:00")
+    case = replace(case, pointings=tuple((start, start + 1000 * (index + 1), "SLEW", False) for index in range(10)))
 else:
     start, end = utc("00:39:00"), utc("00:53:00")
     def omit(rows):
@@ -1434,6 +1437,21 @@ stdout.buffer.write(write_investigation(case))
   await expect(panel.getByRole("status", { name: "Investigation status" })).toHaveText("Investigation evidence rechecked.");
   return panel;
 }
+
+test("reveals additional pointing tracks from their disclosure heading", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 640 });
+  const panel = await openEditedCase(page, "pointing tracks");
+  await openDayTimeline(panel);
+  const summary = panel.getByText("Show 2 more pointing tracks", { exact: true });
+  await summary.focus();
+  await summary.evaluate(node => node.scrollIntoView({ block: "end", behavior: "instant" }));
+  await page.keyboard.press("Enter");
+
+  await expect(summary.locator("..")).toHaveJSProperty("open", true);
+  await expect(summary.locator("..")).toBeInViewport({ ratio: 1 });
+  await expect(summary).toBeFocused();
+  await expect(summary.locator("..").getByRole("img", { name: "SLEW pointing intervals" })).toHaveCount(2);
+});
 
 test("links panel and axis checks to their own observations", async ({ page }) => {
   const panel = await openEditedCase(page, "angles");
