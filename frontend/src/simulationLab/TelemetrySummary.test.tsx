@@ -1,9 +1,10 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { ScenarioConfiguration, TelemetrySample } from "./contract";
 import { ScenarioParameters } from "./ScenarioParameters";
 import { TelemetrySummary } from "./TelemetrySummary";
+import { setupAppTests } from "../test/appTestSupport";
 
 const configuration: ScenarioConfiguration = {
   duration_s: 3_600, sample_period_s: 60, eclipse_start_s: 600, eclipse_end_s: 3_000,
@@ -157,6 +158,8 @@ describe("Telemetry summary", () => {
 });
 
 describe("Scenario parameters", () => {
+  setupAppTests();
+
   it("shows the values, units and assumptions from the recorded configuration", () => {
     render(<ScenarioParameters configuration={{
       duration_s: 2400, sample_period_s: 30, eclipse_start_s: 600, eclipse_end_s: 1800,
@@ -181,35 +184,104 @@ describe("Scenario parameters", () => {
     );
     expect(parameter("Telemetry age limit")).toHaveTextContent("95 s Time between measurement and report");
 
-    const notes = screen.getByText("Model assumptions and limitations", { selector: "h4" }).parentElement;
-    expect(notes).toHaveTextContent("switches instantly from 48 W to 0 W and back at the fixed eclipse times");
-    expect(notes).toHaveTextContent("omits partial shadow and orbital geometry");
-    expect(notes).toHaveTextContent(
-      "Power is constant within each interval. Operating mode and payload power change only at sample times.",
+    const trigger = screen.getByRole("button", { name: "Model guidance" });
+    const disclosure = screen.getByText("Scenario parameters", { selector: "summary" }).parentElement!;
+    expect(disclosure).not.toHaveAttribute("open");
+    expect(trigger).toHaveAccessibleDescription("Simplified power model. Not for flight use.");
+    fireEvent.click(trigger);
+    const guide = within(screen.getByRole("dialog", { name: "Model assumptions and limitations" }));
+    expect(disclosure).not.toHaveAttribute("open");
+    const eclipses = guide.getByRole("tabpanel", { name: "Eclipses" });
+    expect(eclipses).toHaveTextContent("Solar generation switches instantly between the configured sunlight power and zero at the fixed eclipse boundaries");
+    const phases = within(eclipses).getAllByRole("listitem");
+    expect(phases).toHaveLength(3);
+    for (const [phase, power, timing] of [
+      [phases[0], "48 W", "Before 10:00"],
+      [phases[1], "0 W", "10:00–30:00"],
+      [phases[2], "48 W", "From 30:00"],
+    ] as const) {
+      expect(within(phase).getByText(power, { exact: true })).toBeVisible();
+      expect(within(phase).getByText(timing, { exact: true })).toBeVisible();
+    }
+    expect(eclipses).toHaveTextContent("omits partial shadow and orbital geometry");
+    expect(eclipses).toHaveTextContent("The entry time is included in eclipse");
+    expect(eclipses).toHaveTextContent("sunlight generation resumes at the exit time");
+    expect(eclipses).toHaveTextContent(
+      "Power is constant within each simulation interval. Eclipse boundaries coincide with sample times. "
+      + "Operating mode and payload power change only at sample times.",
     );
-    expect(notes).toHaveTextContent(
+    fireEvent.click(guide.getByRole("tab", { name: "Power & energy" }));
+    const power = guide.getByRole("tabpanel", { name: "Power & energy" });
+    expect(power).toHaveTextContent(
       "Battery energy in watt\u2011hours (Wh) and joules (J) reflects the initial stored energy "
       + "and the energy balance over preceding intervals.",
     );
-    expect(notes).toHaveTextContent("Net power at measurement time determines the change over the next 30 s");
-    expect(notes).toHaveTextContent("No interval follows the final simulation time");
-    expect(notes).toHaveTextContent("A stale record reports an earlier measurement");
+    const equations = within(power).getAllByRole("math");
+    expect(equations).toHaveLength(2);
+    expect(equations[0]).toHaveAccessibleName("Net power equals solar generation minus total load");
+    expect(equations[0]).toHaveTextContent("Pnet = Psolar − Pload");
+    expect(equations[1]).toHaveAccessibleName(/at the next sample.*bounded by zero and battery capacity/);
+    expect(equations[1]).toHaveTextContent("E(t + Δt) = clamp(E(t) + Pnet(t) × Δt, 0, Ecap)");
+    expect(power).toHaveTextContent("duration Δt (30 s in this run)");
+    expect(power).toHaveTextContent("gives the net energy balance");
+    expect(power).toHaveTextContent("battery capacity Ecap (180,000 J or 50.0 Wh)");
+    expect(power).toHaveTextContent("limited by the remaining capacity when charging and the energy available when discharging");
+    expect(power).toHaveTextContent("One watt\u2011second is one joule. One watt\u2011hour equals 3,600 J.");
+    expect(power).toHaveTextContent("divide stored energy by capacity, both in joules, and multiply by 100");
+    fireEvent.click(guide.getByRole("tab", { name: "Timing" }));
+    const timing = guide.getByRole("tabpanel", { name: "Timing" });
+    expect(timing).toHaveTextContent("following simulation interval (30 s in this run)");
+    expect(timing).toHaveTextContent("No interval follows the final simulation time");
+    expect(timing).toHaveTextContent("A stale record reports an earlier measurement");
+    expect(timing).toHaveTextContent("the record gives no measurement of that energy at delivery time");
+    // The worked example has its own identity and retains the bundled settings.
+    const example = within(timing).getByRole("figure");
+    expect(example).toHaveTextContent("Example from the bundled No fault run");
+    expect(example).toHaveTextContent("from 40.0 Wh to its peak of 45.0 Wh");
+    const steps = within(example).getAllByRole("listitem");
+    expect(steps).toHaveLength(3);
+    expect(steps[0]).toHaveTextContent("45.0 Wh");
+    expect(steps[1]).toHaveTextContent("−30 W × 60 s");
+    expect(steps[1]).toHaveTextContent("−1,800 J (−0.5 Wh)");
+    expect(steps[2]).toHaveTextContent("44.5 Wh");
+    fireEvent.click(guide.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+    expect(disclosure).not.toHaveAttribute("open");
   });
 
   it("explains how the power balance affects stored energy at the battery limits", () => {
     render(<ScenarioParameters configuration={configuration} />);
-    const notes = screen.getByText("Model assumptions and limitations", { selector: "h4" }).parentElement;
-
+    const disclosure = screen.getByText("Scenario parameters", { selector: "summary" }).parentElement!;
+    disclosure.setAttribute("open", "");
+    fireEvent.click(screen.getByRole("button", { name: "Model guidance" }));
+    const guide = within(screen.getByRole("dialog", { name: "Model assumptions and limitations" }));
+    fireEvent.click(guide.getByRole("tab", { name: "Power & energy" }));
+    const notes = guide.getByRole("tabpanel", { name: "Power & energy" });
     expect(notes).toHaveTextContent("Net power in watts (W) is solar generation minus total load");
-    expect(notes).toHaveTextContent("A surplus (positive net power) adds energy up to battery capacity");
-    expect(notes).toHaveTextContent("A deficit (negative net power) reduces energy to a minimum of zero");
-    expect(notes).toHaveTextContent(
-      "Stored energy stays unchanged at full capacity during a surplus, at zero during a deficit, "
-      + "or when generation matches the load (zero net power).",
+    expect(notes).toHaveTextContent("clamp function limits stored energy to the range from zero to the battery capacity");
+    const rules = within(notes).getAllByRole("listitem");
+    expect(rules).toHaveLength(3);
+    expect(rules[0]).toHaveTextContent("Power surplus (positive net power) — generation exceeds the load");
+    expect(rules[0]).toHaveTextContent("Stored energy increases unless the battery is already full");
+    expect(rules[1]).toHaveTextContent("Power deficit (negative net power) — the load exceeds generation");
+    expect(rules[1]).toHaveTextContent("Stored energy decreases unless it is already zero");
+    expect(rules[2]).toHaveTextContent("Balanced (zero net power) — generation matches the load and stored energy stays unchanged");
+    fireEvent.click(guide.getByRole("tab", { name: "Model limits" }));
+    const limits = guide.getByRole("tabpanel", { name: "Model limits" });
+    expect(limits).toHaveTextContent("The battery is ideal and lossless, with fixed capacity");
+    expect(limits).toHaveTextContent("omits battery voltage, current, temperature and ageing");
+    expect(limits).toHaveTextContent(
+      "At zero stored energy, the energy balance still uses the configured load demand even if generation cannot meet it.",
     );
-    expect(notes).toHaveTextContent("The battery is ideal and lossless");
-    expect(notes).toHaveTextContent("At zero stored energy, the model still applies the selected loads");
-    expect(notes).toHaveTextContent("without simulating the effects of insufficient power");
-    expect(notes).toHaveTextContent("not for flight use");
+    expect(limits).toHaveTextContent(
+      "The model does not calculate how much power the equipment actually receives during a shortfall or simulate equipment shutdown.",
+    );
+    expect(limits).toHaveTextContent("not for flight use");
+    const source = within(limits).getByRole("link", { name: /EPS simulator guide/ });
+    expect(source).toHaveAttribute("href", expect.stringMatching(/\/docs\/eps-simulator\.md$/));
+    expect(source).toHaveAttribute("target", "_blank");
+    fireEvent.click(guide.getByRole("button", { name: "Close" }));
+    expect(disclosure).toHaveAttribute("open");
   });
 });

@@ -23,7 +23,9 @@ At the start of each 60 s interval, the simulator uses the solar power and loads
 E(t + 60) = clamp(E(t) + 60 * (P_solar(t) - P_base(t) - P_payload(t)), 0, 360000)
 ```
 
-Time is in seconds, power in watts and stored energy in joules. A watt-second is a joule. Charging and discharging use an ideal, lossless balance with fixed generation and loads within each interval. The clamp discards surplus above capacity and limits stored energy to zero during an energy shortfall. The model continues applying the selected loads at the zero-energy floor. The specified timeline stays within the limits. The timeline advances in simulation steps independently of wall-clock time. Mode and power changes occur at sampling boundaries.
+Time is in seconds, power in watts and stored energy in joules. A watt-second is a joule. Charging and discharging use an ideal, lossless balance with fixed generation and loads within each interval. The clamp discards surplus above capacity and limits stored energy to zero during an energy shortfall. The specified timeline stays within the limits.
+
+At the zero-energy floor, the energy balance still uses the configured load demand. The model does not calculate how much power the equipment actually receives during a shortfall or simulate equipment shutdown. The timeline advances in simulation steps independently of wall-clock time. Mode and power changes occur at sampling boundaries.
 
 The baseline gains 18,000 J in the first 600 s, reaches 162,000 J at eclipse entry and drains at 30 W until it reaches 108,000 J at 2,400 s. It then draws 10 W for the remaining 600 s of eclipse, leaving 102,000 J at 3,000 s. At 3,600 s it has 132,000 J and is still in SAFE.
 

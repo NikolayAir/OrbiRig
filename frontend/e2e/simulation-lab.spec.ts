@@ -16,46 +16,6 @@ async function openLab(page: Page) {
   return page.getByRole("region", { name: "Simulation Lab" });
 }
 
-async function expectModelNotesLayout(notes: Locator, columns: 1 | 2) {
-  // Allow one CSS pixel for rounding differences in text and block geometry.
-  const tolerance = 1;
-  const blocks = await notes.evaluate((container, tolerance) => {
-    const bounds = container.getBoundingClientRect();
-    const range = document.createRange();
-    return [...container.querySelectorAll(":scope > h4, :scope > p")].map(element => {
-      const box = element.getBoundingClientRect();
-      // Text ranges reveal overflow that clipping can hide from the page's scroll width.
-      range.selectNodeContents(element);
-      const fragments = [...range.getClientRects()].filter(rect => rect.width > 0 && rect.height > 0);
-      const fits = fragments.length > 0 && fragments.every(rect =>
-        rect.left >= Math.max(box.left, bounds.left) - tolerance
-        && rect.right <= Math.min(box.right, bounds.right) + tolerance
-        && rect.top >= Math.max(box.top, bounds.top) - tolerance
-        && rect.bottom <= Math.min(box.bottom, bounds.bottom) + tolerance);
-      return {
-        left: box.left, right: box.right, top: box.top, bottom: box.bottom, fits,
-        text: element.textContent?.trim(),
-      };
-    });
-  }, tolerance);
-  expect(blocks).toHaveLength(5);
-  expect(blocks.filter(block => !block.fits).map(block => block.text), "model notes with overflowing text")
-    .toEqual([]);
-
-  const [heading, ...paragraphs] = blocks;
-  let previousBottom = heading.bottom;
-  for (let index = 0; index < paragraphs.length; index += columns) {
-    const row = paragraphs.slice(index, index + columns);
-    const label = `model notes row ${index / columns + 1}`;
-    expect(Math.min(...row.map(box => box.top)), label).toBeGreaterThanOrEqual(previousBottom - tolerance);
-    if (columns === 2) {
-      expect(Math.abs(row[0].top - row[1].top), label).toBeLessThanOrEqual(tolerance);
-      expect(row[1].left, label).toBeGreaterThanOrEqual(row[0].right - tolerance);
-    }
-    previousBottom = Math.max(...row.map(box => box.bottom));
-  }
-}
-
 function withEditedDeliveries(evidence: Buffer, edits: Record<number, { copyFrom?: number; base_load_w?: number }>) {
   // Python recomputes the checks for the edited observations before the browser opens the evidence.
   return execFileSync("python", ["-c", `
@@ -1019,7 +979,7 @@ test("keeps Simulation Lab time axes aligned and readable at enlarged text sizes
   expect(await captions.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
 });
 
-test("keeps model notes, requirement names and statuses readable with enlarged text", async ({ page }) => {
+test("keeps model guidance, requirement names and statuses readable with enlarged text", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 770 });
   const lab = await openLab(page);
   await page.addStyleTag({
@@ -1085,8 +1045,8 @@ test("keeps model notes, requirement names and statuses readable with enlarged t
   const intro = lab.locator(".lab-description");
   const actionLabels = lab.getByRole("group", { name: "Run evidence" }).locator("button > span, label > span");
   const resultLabels = lab.locator(".lab-run-identity dt, .lab-parameter-list dt, .lab-metrics dt, .lab-state-label");
-  const modelNotes = lab.locator(".lab-model-notes");
-  await expect(modelNotes).toBeVisible();
+  const modelAccess = lab.locator(".lab-model-access");
+  await expect(modelAccess).toBeVisible();
 
   for (const size of sizes) {
     await textSize.selectOption(size);
@@ -1096,9 +1056,8 @@ test("keeps model notes, requirement names and statuses readable with enlarged t
     await expectRequirementStatus("PWR-003", "FAIL");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 
-    const readable = title.or(intro).or(run).or(actionLabels).or(resultLabels).or(modelNotes);
+    const readable = title.or(intro).or(run).or(actionLabels).or(resultLabels).or(modelAccess.getByRole("button")).or(modelAccess.locator("p"));
     expect(await readable.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
-    await expectModelNotesLayout(modelNotes, 1);
   }
 
   // With further enlargement, the badge must wrap inside both containers.
@@ -1523,10 +1482,10 @@ test("keeps Lab controls usable with enlarged text and exposes help by keyboard"
   await expect(terminal).toBeInViewport();
 });
 
-for (const { width, parameterColumns, modelColumns } of [
-  { width: 390, parameterColumns: 1, modelColumns: 1 },
-  { width: 768, parameterColumns: 2, modelColumns: 1 },
-  { width: 1440, parameterColumns: 3, modelColumns: 2 },
+for (const { width, parameterColumns } of [
+  { width: 390, parameterColumns: 1 },
+  { width: 768, parameterColumns: 2 },
+  { width: 1440, parameterColumns: 3 },
 ] as const) {
   test(`Lab results stay readable at ${width}px in every theme and text size`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
@@ -1545,8 +1504,7 @@ for (const { width, parameterColumns, modelColumns } of [
     await expect(lab.locator('.lab-section-icon[aria-hidden="true"][focusable="false"]')).toHaveCount(7);
     const parameters = lab.locator(".lab-parameter-list");
     await expect(parameters.locator('dt svg[aria-hidden="true"][focusable="false"]')).toHaveCount(9);
-    await expect(lab.getByRole("heading", { name: "Model assumptions and limitations" })).toBeVisible();
-    const modelNotes = lab.locator(".lab-model-notes");
+    await expect(lab.getByRole("button", { name: "Model guidance" })).toBeVisible();
     const rowStarts = Array.from({ length: Math.ceil(9 / parameterColumns) - 1 }, (_, i) => (i + 1) * parameterColumns);
     const eclipseLegend = lab.getByRole("list", { name: "Timeline markers" })
       .getByText("Eclipse 10:00–50:00", { exact: true });
@@ -1573,7 +1531,7 @@ for (const { width, parameterColumns, modelColumns } of [
       '.lab-status[data-status="UNAVAILABLE"]', '.lab-status[data-status="FAIL"]', ".lab-compare-toggle",
       ".lab-state-axis", '.lab-state-segment[data-state="eclipse"] > span', '.lab-state-segment[data-state="sunlight"] > span',
       ".lab-timeline-key > li:first-child",
-      ".lab-parameter-list dt", ".lab-parameter-value", ".lab-parameter-detail", ".lab-model-notes h4", ".lab-model-notes p",
+      ".lab-parameter-list dt", ".lab-parameter-value", ".lab-parameter-detail", ".lab-model-trigger", ".lab-model-access p",
       '.lab-telemetry-table tr[data-fresh="false"] td', '.lab-telemetry-table tr[aria-current="true"] td',
       ".lab-run-identity dt", ".lab-run-identity dd", ".lab-run-reference", ".lab-metrics dt", ".lab-sample-links .lab-muted",
     ];
@@ -1584,7 +1542,6 @@ for (const { width, parameterColumns, modelColumns } of [
       for (const textSize of ["small", "medium", "large"]) {
         await size.selectOption(textSize);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-        await expectModelNotesLayout(modelNotes, modelColumns);
         const layout = await parameters.evaluate(list => ({
           columns: getComputedStyle(list).gridTemplateColumns.split(" ").length,
           width: list.getBoundingClientRect().width,

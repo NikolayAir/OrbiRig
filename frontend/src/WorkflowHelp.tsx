@@ -1,7 +1,7 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { DocLink } from "./DocLink";
-import { scrollDeltaToReveal } from "./helpSectionScroll";
+import { focusOutlineOutset, scrollDeltaToReveal, scrollFocusedControlIntoView } from "./helpSectionScroll";
 import {
   CommandLineHelpContent,
   InspectionHelpContent,
@@ -91,28 +91,6 @@ function HelpAction({ children, tooltip }: {
       <span className="workflow-help-tooltip" aria-hidden="true">{tooltip}</span>
     </span>
   );
-}
-
-function focusOutlineOutset(style: CSSStyleDeclaration) {
-  if (style.outlineStyle === "none") return 0;
-  return Math.max(0, (parseFloat(style.outlineWidth) || 0) + (parseFloat(style.outlineOffset) || 0));
-}
-
-function scrollFocusedControlIntoView(scroller: HTMLElement, element: HTMLElement) {
-  const focused = element.getBoundingClientRect();
-  const outline = focusOutlineOutset(getComputedStyle(element));
-  const area = scroller.getBoundingClientRect();
-  const viewportTop = area.top + scroller.clientTop;
-  const top = viewportTop + outline;
-  // clientHeight can round up past a fractional rendered edge, as on the content panel.
-  const bottom = Math.min(viewportTop + scroller.clientHeight, area.bottom) - outline;
-  // Some browsers scroll only by whole pixels.
-  // Round the distance outwards so the entire focus outline stays visible.
-  if (focused.top < top) {
-    scroller.scrollTop += Math.floor(focused.top - top);
-  } else if (focused.bottom > bottom) {
-    scroller.scrollTop += Math.ceil(focused.bottom - bottom);
-  }
 }
 
 export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
