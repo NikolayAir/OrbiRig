@@ -1,6 +1,35 @@
 import { ContextualGuide } from "../ContextualGuide";
+import { OutlineIcon } from "../OutlineIcon";
 import type { ScenarioConfiguration } from "./contract";
 import { formatS, formatW, timeLabel } from "./format";
+
+function EclipsePhases({ configuration }: { configuration: ScenarioConfiguration }) {
+  const { eclipse_start_s, eclipse_end_s, sunlight_solar_power_w } = configuration;
+  return (
+    <figure className="lab-model-figure">
+      <figcaption>Solar generation by phase (schematic, elapsed min:s)</figcaption>
+      <ol className="lab-model-flow" role="list">
+        <li>
+          <span className="lab-model-phase-label"><OutlineIcon name="sun" /><span>Sunlight</span></span>
+          <strong>{formatW(sunlight_solar_power_w)}</strong>
+          <span>Before {timeLabel(eclipse_start_s)}</span>
+          <span className="lab-model-arrow" aria-hidden="true">→</span>
+        </li>
+        <li className="lab-model-eclipse">
+          <span className="lab-model-phase-label"><OutlineIcon name="eclipse" /><span>Eclipse</span></span>
+          <strong>{formatW(0)}</strong>
+          <span>{timeLabel(eclipse_start_s)}–{timeLabel(eclipse_end_s)}</span>
+          <span className="lab-model-arrow" aria-hidden="true">→</span>
+        </li>
+        <li>
+          <span className="lab-model-phase-label"><OutlineIcon name="sun" /><span>Sunlight</span></span>
+          <strong>{formatW(sunlight_solar_power_w)}</strong>
+          <span>From {timeLabel(eclipse_end_s)}</span>
+        </li>
+      </ol>
+    </figure>
+  );
+}
 
 export function ModelGuide({ configuration, onClose }: {
   configuration: ScenarioConfiguration;
@@ -13,10 +42,11 @@ export function ModelGuide({ configuration, onClose }: {
       content: <>
         <h3>Eclipse transitions</h3>
         <p>
-          Solar generation switches instantly from {formatW(configuration.sunlight_solar_power_w)} to {formatW(0)}
-          {" "}and back at the fixed eclipse times. The eclipse runs from {timeLabel(configuration.eclipse_start_s)}
-          {" "}to {timeLabel(configuration.eclipse_end_s)} (min:s). The model omits partial shadow and orbital geometry.
+          Solar generation switches instantly between the configured sunlight power and zero
+          at the fixed eclipse boundaries. Sunlight returns at the end of the eclipse.
+          The model omits partial shadow and orbital geometry.
         </p>
+        <EclipsePhases configuration={configuration} />
         <p>Power is constant within each interval. Operating mode and payload power change only at sample times.</p>
       </>,
     },

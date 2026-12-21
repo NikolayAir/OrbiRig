@@ -192,8 +192,17 @@ describe("Scenario parameters", () => {
     const guide = within(screen.getByRole("dialog", { name: "Model assumptions and limitations" }));
     expect(disclosure).not.toHaveAttribute("open");
     const eclipses = guide.getByRole("tabpanel", { name: "Eclipses" });
-    expect(eclipses).toHaveTextContent("switches instantly from 48 W to 0 W and back at the fixed eclipse times");
-    expect(eclipses).toHaveTextContent("The eclipse runs from 10:00 to 30:00 (min:s)");
+    expect(eclipses).toHaveTextContent("Solar generation switches instantly between the configured sunlight power and zero at the fixed eclipse boundaries");
+    const phases = within(eclipses).getAllByRole("listitem");
+    expect(phases).toHaveLength(3);
+    for (const [phase, power, timing] of [
+      [phases[0], "48 W", "Before 10:00"],
+      [phases[1], "0 W", "10:00–30:00"],
+      [phases[2], "48 W", "From 30:00"],
+    ] as const) {
+      expect(within(phase).getByText(power, { exact: true })).toBeVisible();
+      expect(within(phase).getByText(timing, { exact: true })).toBeVisible();
+    }
     expect(eclipses).toHaveTextContent("omits partial shadow and orbital geometry");
     expect(eclipses).toHaveTextContent(
       "Power is constant within each interval. Operating mode and payload power change only at sample times.",

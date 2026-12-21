@@ -21,15 +21,19 @@ async function openLab(page: Page) {
 async function expectReadableGuide(guide: Locator) {
   const content = guide.locator(".workflow-help-content");
   const panel = guide.getByRole("tabpanel");
-  const text = guide.getByRole("heading").or(guide.getByRole("tab")).or(panel.locator("p"));
+  const blocks = panel.locator(
+    "h3, p, figcaption, .lab-model-flow > li > :not(.lab-model-arrow, .lab-model-phase-label), "
+    + ".lab-model-phase-label > span",
+  );
+  const text = guide.getByRole("heading").or(guide.getByRole("tab")).or(blocks);
   expect(await text.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
   expect(await content.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
   expect(await guide.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
   for (const ratio of await text.evaluateAll(visibleTextContrast)) {
     expect(ratio).toBeGreaterThanOrEqual(4.5);
   }
-  // Text ranges expose horizontal or vertical clipping inside individual paragraphs.
-  const overflowing = await panel.locator("h3, p").evaluateAll(elements => elements.filter(element => {
+  // Text ranges expose clipping even when a phase card fits its parent.
+  const overflowing = await blocks.evaluateAll(elements => elements.filter(element => {
     const bounds = element.getBoundingClientRect();
     const range = document.createRange();
     range.selectNodeContents(element);
@@ -40,6 +44,25 @@ async function expectReadableGuide(guide: Locator) {
       ));
   }).map(element => element.textContent));
   expect(overflowing).toEqual([]);
+  for (const sequence of await panel.locator(".lab-model-flow").all()) {
+    const transitions = await sequence.evaluate(element => [...element.querySelectorAll("li")]
+      .slice(0, -1).map(item => {
+        const from = item.getBoundingClientRect();
+        const to = item.nextElementSibling!.getBoundingClientRect();
+        const arrow = item.querySelector(".lab-model-arrow")!.getBoundingClientRect();
+        // Arrows must fit between cards in either the horizontal or vertical sequence.
+        return Math.abs(from.top - to.top) <= 1
+          ? arrow.left >= from.right - 1 && arrow.right <= to.left + 1
+          : arrow.top >= from.bottom - 1 && arrow.bottom <= to.top + 1;
+      }));
+    expect(transitions).toEqual([true, true]);
+  }
+}
+
+async function expectBundledSolarPhases(panel: Locator) {
+  await expect(panel).toContainText("Solar generation switches instantly");
+  await expect(panel.getByRole("listitem").locator("strong")).toHaveText(["60 W", "0 W", "60 W"]);
+  await expect(panel.getByRole("listitem").nth(1)).toContainText("10:00–50:00");
 }
 
 test("opens model guidance without changing the selected reading or disclosures", async ({ page }) => {
@@ -70,7 +93,8 @@ test("opens model guidance without changing the selected reading or disclosures"
     await trigger.press("Enter");
     await expect(close).toBeFocused();
     await expect(guide.getByRole("tab", { name: "Eclipses", selected: true })).toBeVisible();
-    await expect(guide.getByRole("tabpanel")).toContainText("from 60 W to 0 W");
+    await expectBundledSolarPhases(guide.getByRole("tabpanel"));
+    await expectReadableGuide(guide);
     await page.keyboard.press("Tab");
     const eclipses = guide.getByRole("tab", { name: "Eclipses" });
     await expect(eclipses).toBeFocused();
@@ -181,7 +205,7 @@ test.describe("model guide on a touch screen", () => {
     const trigger = lab.getByRole("button", { name: "Model guidance" });
     await trigger.tap();
     const guide = lab.getByRole("dialog", { name: GUIDE_TITLE });
-    await expect(guide.getByRole("tabpanel")).toContainText("from 60 W to 0 W");
+    await expectBundledSolarPhases(guide.getByRole("tabpanel"));
     await guide.getByRole("tab", { name: "Timing" }).tap();
     await expect(guide.getByRole("tabpanel")).toContainText("next 60 s");
     await guide.getByRole("button", { name: "Close" }).tap();

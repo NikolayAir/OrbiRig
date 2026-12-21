@@ -744,6 +744,82 @@ input.lab-scrubber[type="range"]:focus {
   margin: 0;
 }
 
+.lab-model-figure {
+  margin: 1rem 0;
+}
+
+.lab-model-figure > figcaption {
+  color: var(--heading);
+  font-weight: 650;
+}
+
+.lab-model-guide .lab-model-flow {
+  display: grid;
+  gap: 1.75rem;
+  grid-template-columns: minmax(0, 1fr);
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+}
+
+.lab-model-guide .lab-model-flow > li {
+  align-content: start;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  min-inline-size: 0;
+  padding: min(0.625rem, 3vw);
+  position: relative;
+}
+
+.lab-model-guide .lab-model-flow > .lab-model-eclipse {
+  background: var(--eclipse-shade);
+}
+
+.lab-model-flow > li > strong {
+  color: var(--heading);
+  font-size: 1.125rem;
+  text-wrap: balance;
+}
+
+.lab-model-phase-label {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3em;
+}
+
+.lab-model-phase-label svg {
+  block-size: 1.125em;
+  flex: none;
+  inline-size: 1.125em;
+}
+
+.lab-model-arrow {
+  color: var(--muted);
+  inset-block-start: calc(100% + 0.375rem);
+  inset-inline-start: 50%;
+  line-height: 1;
+  position: absolute;
+  transform: translateX(-50%) rotate(90deg);
+}
+
+@container (min-width: 29rem) {
+  .lab-model-guide .lab-model-flow {
+    gap: 1.5rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .lab-model-arrow {
+    inset-block-start: 50%;
+    inset-inline-start: calc(100% + 0.25rem);
+    transform: translateY(-50%);
+  }
+}
+
 .lab-evidence-layout {
   align-items: start;
   display: grid;
