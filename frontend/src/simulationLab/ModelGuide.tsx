@@ -77,7 +77,8 @@ export function ModelGuide({ configuration, onClose }: {
         <h3>Eclipse transitions</h3>
         <p>
           Solar generation switches instantly between the configured sunlight power and zero
-          at the fixed eclipse boundaries. Sunlight returns at the end of the eclipse.
+          at the fixed eclipse boundaries. The entry time is included in eclipse,
+          and sunlight generation resumes at the exit time.
           The model omits partial shadow and orbital geometry.
         </p>
         <EclipsePhases configuration={configuration} />
@@ -113,13 +114,16 @@ export function ModelGuide({ configuration, onClose }: {
         </div>
         <p>
           <var>E</var>(<var>t</var>) is the stored energy in joules at time <var>t</var> in seconds.
-          Multiply net power at the start of the interval by its duration <var>Δt</var>
-          {" "}({formatS(configuration.sample_period_s)} in this run). One watt‑second is one joule.
+          Multiplying net power at the start of the interval by its duration <var>Δt</var>
+          {" "}({formatS(configuration.sample_period_s)} in this run) gives the net energy balance.
+          One watt‑second is one joule.
           One watt‑hour equals 3,600&nbsp;J.
         </p>
         <p>
           The clamp function limits stored energy to the range from zero to the battery capacity
           {" "}<var>E<sub>cap</sub></var> ({formatJ(configuration.battery_capacity_j)} or {formatWh(configuration.battery_capacity_j)}).
+          The actual energy gained or lost is limited by the remaining capacity when charging
+          and the energy available when discharging.
           To find the percentage, divide stored energy by capacity, both in joules, and multiply by 100.
         </p>
         <ul className="lab-model-balance-rules">
@@ -138,7 +142,8 @@ export function ModelGuide({ configuration, onClose }: {
         <h3>Measurement timing</h3>
         <p>
           Stored energy reflects the intervals before the measurement.
-          Net power at measurement time applies over the next {formatS(configuration.sample_period_s)}.
+          Net power at measurement time applies over the following simulation interval
+          {" "}({formatS(configuration.sample_period_s)} in this run).
           No interval follows the final simulation time.
         </p>
         <IntervalExample />
@@ -158,8 +163,8 @@ export function ModelGuide({ configuration, onClose }: {
           The model omits battery voltage, current, temperature and ageing.
         </p>
         <p>
-          <strong>Insufficient energy.</strong> At zero stored energy, the model still applies the selected loads
-          without simulating the effects of insufficient power.
+          <strong>Insufficient energy.</strong> At zero stored energy, the model keeps the selected load demand
+          even when generation cannot meet it. Equipment shutdown caused by insufficient power is omitted.
         </p>
         <div className="lab-model-source"><DocLink href={LINKS.epsModel}>EPS simulator guide</DocLink></div>
         <p>This simplified model is not for flight use.</p>

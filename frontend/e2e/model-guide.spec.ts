@@ -250,7 +250,7 @@ test.describe("model guide on a touch screen", () => {
     const guide = lab.getByRole("dialog", { name: GUIDE_TITLE });
     await expectBundledSolarPhases(guide.getByRole("tabpanel"));
     await guide.getByRole("tab", { name: "Timing" }).tap();
-    await expect(guide.getByRole("tabpanel")).toContainText("next 60 s");
+    await expect(guide.getByRole("tabpanel")).toContainText("following simulation interval (60 s in this run)");
     await guide.getByRole("button", { name: "Close" }).tap();
     await expect(guide).toBeHidden();
     await expect(trigger).toBeFocused();
@@ -276,7 +276,7 @@ test("closes the old model guide when a pending run replaces its result", async 
     await expect(lab.getByText("Showing the previous run.")).toBeVisible();
     await trigger.press("Enter");
     await guide.getByRole("tab", { name: "Timing" }).press("Enter");
-    await expect(guide.getByRole("tabpanel")).toContainText("next 60 s");
+    await expect(guide.getByRole("tabpanel")).toContainText("following simulation interval (60 s in this run)");
   } finally {
     release();
   }

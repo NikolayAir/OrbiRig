@@ -204,6 +204,8 @@ describe("Scenario parameters", () => {
       expect(within(phase).getByText(timing, { exact: true })).toBeVisible();
     }
     expect(eclipses).toHaveTextContent("omits partial shadow and orbital geometry");
+    expect(eclipses).toHaveTextContent("The entry time is included in eclipse");
+    expect(eclipses).toHaveTextContent("sunlight generation resumes at the exit time");
     expect(eclipses).toHaveTextContent(
       "Power is constant within each interval. Operating mode and payload power change only at sample times.",
     );
@@ -220,12 +222,14 @@ describe("Scenario parameters", () => {
     expect(equations[1]).toHaveAccessibleName(/at the next sample.*bounded by zero and battery capacity/);
     expect(equations[1]).toHaveTextContent("E(t + Δt) = clamp(E(t) + Pnet(t) × Δt, 0, Ecap)");
     expect(power).toHaveTextContent("duration Δt (30 s in this run)");
+    expect(power).toHaveTextContent("gives the net energy balance");
     expect(power).toHaveTextContent("battery capacity Ecap (180,000 J or 50.0 Wh)");
+    expect(power).toHaveTextContent("limited by the remaining capacity when charging and the energy available when discharging");
     expect(power).toHaveTextContent("One watt\u2011second is one joule. One watt\u2011hour equals 3,600 J.");
     expect(power).toHaveTextContent("divide stored energy by capacity, both in joules, and multiply by 100");
     fireEvent.click(guide.getByRole("tab", { name: "Timing" }));
     const timing = guide.getByRole("tabpanel", { name: "Timing" });
-    expect(timing).toHaveTextContent("Net power at measurement time applies over the next 30 s");
+    expect(timing).toHaveTextContent("following simulation interval (30 s in this run)");
     expect(timing).toHaveTextContent("No interval follows the final simulation time");
     expect(timing).toHaveTextContent("A stale record reports an earlier measurement");
     expect(timing).toHaveTextContent("the record gives no measurement of that energy at delivery time");
@@ -266,8 +270,8 @@ describe("Scenario parameters", () => {
     const limits = guide.getByRole("tabpanel", { name: "Model limits" });
     expect(limits).toHaveTextContent("The battery is ideal and lossless, with fixed capacity");
     expect(limits).toHaveTextContent("omits battery voltage, current, temperature and ageing");
-    expect(limits).toHaveTextContent("At zero stored energy, the model still applies the selected loads");
-    expect(limits).toHaveTextContent("without simulating the effects of insufficient power");
+    expect(limits).toHaveTextContent("At zero stored energy, the model keeps the selected load demand");
+    expect(limits).toHaveTextContent("Equipment shutdown caused by insufficient power is omitted");
     expect(limits).toHaveTextContent("not for flight use");
     const source = within(limits).getByRole("link", { name: /EPS simulator guide/ });
     expect(source).toHaveAttribute("href", expect.stringMatching(/\/docs\/eps-simulator\.md$/));
