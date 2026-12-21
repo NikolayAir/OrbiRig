@@ -55,7 +55,7 @@ export function ContextualGuide<Category extends string>({
   useLayoutEffect(() => {
     const focused = document.activeElement;
     const scroller = scrollWhole ? dialog.current : content.current;
-    if (focused instanceof HTMLButtonElement && scroller?.contains(focused)) {
+    if (focused instanceof HTMLElement && focused.matches("button, a[href]") && scroller?.contains(focused)) {
       scrollFocusedControlIntoView(scroller, focused);
     }
   }, [scrollWhole, category]);
@@ -100,10 +100,16 @@ export function ContextualGuide<Category extends string>({
       data-scroll-whole={scrollWhole} aria-labelledby={`${id}-title`}
       onFocus={event => {
         const target = event.target;
-        if (!(target instanceof HTMLButtonElement)) return;
+        if (!(target instanceof HTMLElement) || !target.matches("button, a[href]")) return;
         // The entire dialog scrolls in short windows. Otherwise only the body scrolls.
         const scroller = scrollWhole ? event.currentTarget : content.current;
-        if (scroller?.contains(target)) scrollFocusedControlIntoView(scroller, target);
+        if (!scroller?.contains(target)) return;
+        if (target instanceof HTMLAnchorElement) {
+          // Interrupt keyboard scrolling and keep the link's scroll margin around its outline.
+          target.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+        } else {
+          scrollFocusedControlIntoView(scroller, target);
+        }
       }}
       onCancel={event => {
         event.preventDefault();

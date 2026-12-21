@@ -23,7 +23,7 @@ async function expectReadableGuide(guide: Locator) {
   const panel = guide.getByRole("tabpanel");
   const blocks = panel.locator(
     "h3, p, figcaption, .lab-model-flow > li > :not(.lab-model-arrow, .lab-model-phase-label), "
-    + ".lab-model-phase-label > span",
+    + ".lab-model-phase-label > span, .lab-model-equation, .lab-model-balance-rules > li",
   );
   const text = guide.getByRole("heading").or(guide.getByRole("tab")).or(blocks);
   expect(await text.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
@@ -32,7 +32,7 @@ async function expectReadableGuide(guide: Locator) {
   for (const ratio of await text.evaluateAll(visibleTextContrast)) {
     expect(ratio).toBeGreaterThanOrEqual(4.5);
   }
-  // Text ranges expose clipping even when a phase card fits its parent.
+  // Text ranges expose clipping even when a formula or a phase card fits its parent.
   const overflowing = await blocks.evaluateAll(elements => elements.filter(element => {
     const bounds = element.getBoundingClientRect();
     const range = document.createRange();
@@ -101,7 +101,7 @@ test("opens model guidance without changing the selected reading or disclosures"
     await eclipses.press("ArrowRight");
     const power = guide.getByRole("tab", { name: "Power & energy", selected: true });
     await expect(power).toBeFocused();
-    await expect(guide.getByRole("tabpanel")).toContainText("Stored energy stays unchanged at full capacity");
+    await expect(guide.getByRole("tabpanel")).toContainText("Stored energy increases unless the battery is already full");
     await expectReadableGuide(guide);
     await power.press("End");
     await expect(guide.getByRole("tab", { name: "Model limits", selected: true })).toBeFocused();
@@ -132,6 +132,44 @@ test("opens model guidance without changing the selected reading or disclosures"
   await page.clock.resume();
 });
 
+test("illustrates the observed energy change at eclipse entry in a bundled No fault run", async ({ page }) => {
+  const lab = await openLab(page);
+  const time = lab.getByRole("slider", { name: "Simulation time" });
+  const readings = lab.locator(".lab-metrics");
+  await time.press("Home");
+  await expect(readings.getByText("40.0 Wh", { exact: true })).toBeVisible();
+  // The last sunlit interval ends at the peak. The deficit starts at the same instant.
+  for (let index = 0; index < 9; index++) await time.press("ArrowRight");
+  await expect(time).toHaveValue("540");
+  await expect(readings.getByText("44.5 Wh", { exact: true })).toBeVisible();
+  await expect(readings.getByText("+30 W", { exact: true })).toBeVisible();
+  await time.press("ArrowRight");
+  await expect(time).toHaveValue("600");
+  await expect(readings.getByText("45.0 Wh", { exact: true })).toBeVisible();
+  await expect(readings.getByText("−30 W", { exact: true })).toBeVisible();
+  await expect(lab.getByText("Measured and reported at 10:00. Net power applies until 11:00.")).toBeVisible();
+  await time.press("ArrowRight");
+  await expect(time).toHaveValue("660");
+  await expect(readings.getByText("44.5 Wh", { exact: true })).toBeVisible();
+  await lab.getByRole("button", { name: "Model guidance" }).press("Enter");
+  const guide = lab.getByRole("dialog", { name: GUIDE_TITLE });
+  await guide.getByRole("tab", { name: "Timing" }).click();
+  const example = guide.getByRole("figure");
+  await expect(example).toContainText("Example from the bundled No fault run");
+  await expect(example).toContainText("30 W surplus during the first 10 minutes");
+  const steps = example.getByRole("listitem");
+  await expect(steps).toHaveCount(3);
+  await expect(steps.nth(0)).toContainText("45.0 Wh");
+  await expect(steps.nth(0)).toContainText("162,000 J");
+  await expect(steps.nth(1)).toContainText("−30 W × 60 s");
+  await expect(steps.nth(1)).toContainText("−1,800 J (−0.5 Wh)");
+  await expect(steps.nth(2)).toContainText("44.5 Wh");
+  await expect(steps.nth(2)).toContainText("160,200 J");
+  await expectReadableGuide(guide);
+  await page.keyboard.press("Escape");
+  await expect(time).toHaveValue("660");
+});
+
 for (const { width, height, size, theme, zoom, font } of [
   { width: 768, height: 1024, size: "small", theme: "day", zoom: 100, font: null },
   { width: 393, height: 640, size: "medium", theme: "night", zoom: 100, font: null },
@@ -141,7 +179,7 @@ for (const { width, height, size, theme, zoom, font } of [
   { width: 320, height: 640, size: "medium", theme: "day", zoom: 200, font: "Verdana" },
   { width: 320, height: 640, size: "large", theme: "night", zoom: 200, font: "Verdana" },
 ] as const) {
-  test(`model guide stays readable at ${width}x${height} with ${zoom}% text in ${size} and ${theme}${font ? ` using ${font}` : ""}`, async ({ page }) => {
+  test(`model guide stays readable at ${width}x${height} with ${zoom}% text in ${size} and ${theme}${font ? ` using ${font}` : ""}`, async ({ page, browserName }) => {
     await page.setViewportSize({ width, height });
     const lab = await openLab(page);
     await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
@@ -171,7 +209,7 @@ for (const { width, height, size, theme, zoom, font } of [
     await expect(limits).toBeFocused();
     await limits.press("End");
     // The final line must be readable even when its paragraph is taller than the viewport.
-    await expect.poll(() => limits.locator("p").evaluate(element => {
+    await expect.poll(() => limits.locator(":scope > p:last-child").evaluate(element => {
       const bottom = element.getBoundingClientRect().bottom;
       const lineHeight = parseFloat(getComputedStyle(element).lineHeight);
       const content = element.closest(".workflow-help-content")!.getBoundingClientRect();
@@ -179,6 +217,11 @@ for (const { width, height, size, theme, zoom, font } of [
       return bottom - lineHeight >= Math.max(content.top, dialog.top)
         && bottom <= Math.min(content.bottom, dialog.bottom) + 1;
     })).toBe(true);
+    const pageScroll = await page.evaluate(() => window.scrollY);
+    await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
+    const source = limits.getByRole("link", { name: /EPS simulator guide/ });
+    await expectFocusedControlFullyVisible(source);
+    expect(await page.evaluate(() => window.scrollY)).toBe(pageScroll);
     await page.keyboard.press("Escape");
     await expect(guide).toBeHidden();
     await expect(trigger).toBeFocused();
