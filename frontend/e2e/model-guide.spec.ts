@@ -1,8 +1,12 @@
+import { execFileSync } from "node:child_process";
+
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { visibleTextContrast } from "./contrast-support";
+import { expectFocusedControlFullyVisible } from "./help-support";
 import { wordsSplitAcrossLines } from "./text-layout-support";
 
+const RUN_PATH = "/api/simulation/eps/run";
 const GUIDE_TITLE = "Model assumptions and limitations";
 
 async function openLab(page: Page) {
@@ -102,4 +106,161 @@ test("opens model guidance without changing the selected reading or disclosures"
   await expect(time).toHaveValue("2460");
   await expect(lab.getByRole("button", { name: "Pause replay" })).toBeVisible();
   await page.clock.resume();
+});
+
+for (const { width, height, size, theme, zoom, font } of [
+  { width: 768, height: 1024, size: "small", theme: "day", zoom: 100, font: null },
+  { width: 393, height: 640, size: "medium", theme: "night", zoom: 100, font: null },
+  { width: 320, height: 400, size: "medium", theme: "day", zoom: 200, font: null },
+  { width: 320, height: 400, size: "large", theme: "night", zoom: 200, font: null },
+  { width: 320, height: 200, size: "large", theme: "day", zoom: 200, font: null },
+  { width: 320, height: 640, size: "medium", theme: "day", zoom: 200, font: "Verdana" },
+  { width: 320, height: 640, size: "large", theme: "night", zoom: 200, font: "Verdana" },
+] as const) {
+  test(`model guide stays readable at ${width}x${height} with ${zoom}% text in ${size} and ${theme}${font ? ` using ${font}` : ""}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const lab = await openLab(page);
+    await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+    await page.getByRole("combobox", { name: "Text size" }).selectOption(size);
+    if (zoom === 200) {
+      await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+    }
+    if (font) await page.addStyleTag({ content: `:root { font-family: ${font}, sans-serif; }` });
+    const trigger = lab.getByRole("button", { name: "Model guidance" });
+    await trigger.scrollIntoViewIfNeeded();
+    expect(await trigger.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await trigger.press("Enter");
+    const guide = lab.getByRole("dialog", { name: GUIDE_TITLE });
+    await expect(guide.getByRole("button", { name: "Close" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(guide.getByRole("tab", { name: "Eclipses" })).toBeFocused();
+    for (const name of ["Eclipses", "Power & energy", "Timing", "Model limits"]) {
+      const tab = guide.getByRole("tab", { name, exact: true });
+      await expectFocusedControlFullyVisible(tab);
+      await expect(tab).toHaveAttribute("aria-selected", "true");
+      await expectReadableGuide(guide);
+      if (name !== "Model limits") await page.keyboard.press("ArrowRight");
+    }
+    await page.keyboard.press("Tab");
+    const limits = guide.getByRole("tabpanel", { name: "Model limits" });
+    await expect(limits).toBeFocused();
+    await limits.press("End");
+    // The final line must be readable even when its paragraph is taller than the viewport.
+    await expect.poll(() => limits.locator("p").evaluate(element => {
+      const bottom = element.getBoundingClientRect().bottom;
+      const lineHeight = parseFloat(getComputedStyle(element).lineHeight);
+      const content = element.closest(".workflow-help-content")!.getBoundingClientRect();
+      const dialog = element.closest("dialog")!.getBoundingClientRect();
+      return bottom - lineHeight >= Math.max(content.top, dialog.top)
+        && bottom <= Math.min(content.bottom, dialog.bottom) + 1;
+    })).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(guide).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await expect(trigger).toBeInViewport({ ratio: 1 });
+    await expect(lab.locator(".lab-scenario-parameters")).toHaveJSProperty("open", false);
+  });
+}
+
+test.describe("model guide on a touch screen", () => {
+  test.use({ hasTouch: true, viewport: { width: 393, height: 640 } });
+
+  test("opens and closes model guidance for a reopened run by touch", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Show Simulation Lab" }).tap();
+    const lab = page.getByRole("region", { name: "Simulation Lab" });
+    const evidence = await page.request.post(RUN_PATH, {
+      data: { scenario_id: "eps_eclipse", fault_profile: "none" },
+    });
+    await expect(evidence).toBeOK();
+    await lab.getByLabel("Run evidence file", { exact: true }).setInputFiles({
+      name: "run.json", mimeType: "application/json", buffer: await evidence.body(),
+    });
+    await expect(lab.getByRole("heading", { name: "Reopened run" })).toBeVisible();
+    const trigger = lab.getByRole("button", { name: "Model guidance" });
+    await trigger.tap();
+    const guide = lab.getByRole("dialog", { name: GUIDE_TITLE });
+    await expect(guide.getByRole("tabpanel")).toContainText("from 60 W to 0 W");
+    await guide.getByRole("tab", { name: "Timing" }).tap();
+    await expect(guide.getByRole("tabpanel")).toContainText("next 60 s");
+    await guide.getByRole("button", { name: "Close" }).tap();
+    await expect(guide).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await expect(lab.locator(".lab-scenario-parameters")).toHaveJSProperty("open", false);
+    await expect(lab.getByRole("heading", { name: "Reopened run" })).toBeVisible();
+  });
+});
+
+test("closes the old model guide when a pending run replaces its result", async ({ page }) => {
+  const lab = await openLab(page);
+  const trigger = lab.getByRole("button", { name: "Model guidance" });
+  const guide = lab.getByRole("dialog", { name: GUIDE_TITLE });
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route(`**${RUN_PATH}`, async route => {
+    const response = await route.fetch();
+    await held;
+    await route.fulfill({ response });
+  });
+  try {
+    await lab.getByLabel("Fault profile").selectOption("payload_stuck_on");
+    await lab.getByRole("button", { name: "Run simulation" }).click();
+    await expect(lab.getByText("Showing the previous run.")).toBeVisible();
+    await trigger.press("Enter");
+    await guide.getByRole("tab", { name: "Timing" }).press("Enter");
+    await expect(guide.getByRole("tabpanel")).toContainText("next 60 s");
+  } finally {
+    release();
+  }
+  await expect(lab.getByRole("link", { name: "Verification FAIL" })).toBeVisible();
+  await expect(guide).toBeHidden();
+  const heading = lab.getByRole("heading", { name: "Run result" });
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport();
+  await trigger.press("Enter");
+  await expect(guide.getByRole("tab", { name: "Eclipses", selected: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+});
+
+test("closes model guidance when a rechecked diagnostic replaces the completed run", async ({ page }) => {
+  const lab = await openLab(page);
+  const diagnostic = execFileSync("python", ["-c", `
+from datetime import datetime, timezone
+from orbirig.simulation.evidence import DiagnosticCode, SimulationRun, serialize_simulation_run
+from orbirig.simulation.scenario import FaultProfile, SimulationRequest
+
+run = SimulationRun(
+    "f7af0ca1-ebde-4d50-8740-dc6ebda5e6f4",
+    datetime(2026, 12, 21, tzinfo=timezone.utc),
+    SimulationRequest("eps_eclipse", FaultProfile.NONE),
+    diagnostic=DiagnosticCode.TARGET_TIMED_OUT,
+)
+print(serialize_simulation_run(run))
+`], { cwd: "../src" });
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/simulation/eps/inspect", async route => {
+    const response = await route.fetch();
+    await held;
+    await route.fulfill({ response });
+  });
+  const guide = lab.getByRole("dialog", { name: GUIDE_TITLE });
+  try {
+    await lab.getByLabel("Run evidence file", { exact: true }).setInputFiles({
+      name: "diagnostic.json", mimeType: "application/json", buffer: diagnostic,
+    });
+    await expect(lab.getByText("Showing the previous run.")).toBeVisible();
+    await lab.getByRole("button", { name: "Model guidance" }).press("Enter");
+    await expect(guide).toBeVisible();
+  } finally {
+    release();
+  }
+  await expect(lab.getByText("No verification result")).toBeVisible();
+  await expect(guide).toBeHidden();
+  await expect(lab.getByRole("button", { name: "Model guidance" })).toHaveCount(0);
+  const heading = lab.getByRole("heading", { name: "Reopened run" });
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport();
 });
