@@ -1,12 +1,14 @@
 # OrbiRig
 
-OrbiRig is a verification tool for simplified spacecraft scenarios. You can check a recorded command result or run the bundled eclipse simulator. Each check shows what OrbiRig expected and what it found in the recorded data. You can also compare current readings around recorded Mars Express eclipses and follow data checks to their source records.
+OrbiRig is a verification and data analysis tool for simplified spacecraft scenarios and archived mission telemetry. You can check a recorded command result against a selected scenario, run the bundled eclipse power simulation or compare current measurements around four recorded Mars Express eclipses. Each verification check shows the expected and observed values. The Mars Express investigation links its findings to the source records.
 
-For a command check, choose a **scenario** that defines the expected behaviour. Provide an **observation** containing the command and what the program reported.
+As a non-operational verification harness, OrbiRig works with simplified test targets and recorded observations. For a command check, choose a **scenario** that defines the expected behaviour. Provide an **observation** containing the command and what the program reported.
 
-The command scenarios describe a simplified, non-operational spacecraft with two operating modes. `NOMINAL` is normal operation, and `SAFE` is a protective mode. OrbiRig checks the modes before and after the command, the **acknowledgement** (whether the program reported accepting or rejecting the command) and **telemetry** (a separate report of the operating mode).
+The command scenarios describe a simplified spacecraft with two operating modes. `NOMINAL` is normal operation, and `SAFE` is a protective mode. OrbiRig checks the modes before and after the command, the **acknowledgement** (whether the program reported accepting or rejecting the command) and **telemetry** (a separate report of the operating mode).
 
 **Evidence** is a JSON document (structured text) for an observation, a verified execution, a sequence of verified executions, a simulation run or a Mars Express investigation. A verified execution keeps the observation, chosen scenario and check results together so you can review them later. A completed simulation record keeps the readings and verification results. If OrbiRig cannot collect usable readings, the record carries a diagnostic that explains the problem.
+
+A saved Mars Express investigation keeps its source observations, analysis settings and calculated findings together, so you can reopen the file to recheck the results.
 
 ## What you can do with OrbiRig
 
@@ -68,18 +70,25 @@ For the available profiles and how to read their results, see the [Simulation La
 
 ### Investigate recorded Mars Express eclipses
 
-In **Telemetry investigation**, choose **Open recorded case** for the Mars Express observations from 15 April 2009 UTC. The **Comparison** table shows the mean current before penumbra entry, in full shadow and after penumbra exit for each of the four eclipses. Choose an eclipse to inspect its measurements or **Day timeline** to explore the whole day.
+1. In **Telemetry investigation**, choose **Open recorded case** to open the Mars Express observations from 15 April 2009 UTC.
+2. Keep channel **NPWD2372** selected. Compare the mean current and sample counts before penumbra entry, during full shadow and after penumbra exit for all four eclipses.
+3. Choose **Eclipse 4** to follow a current reading to its matched solar angle and the recorded operations on the shared UTC timeline. Use **Day timeline** to explore the whole day.
+4. Choose **Download JSON** to save the investigation, then **Open JSON** to recheck its observations and findings.
 
-The [Eclipse 4 walkthrough](docs/web-interface.md#follow-a-comparison-to-a-reading) follows a current reading to its matched solar angle and the nearest recorded command. The guide also explains how to [recheck a saved investigation](docs/web-interface.md#check-the-source-and-reopen-an-investigation).
+![Eclipse 4 current, solar-angle and operations plots beside the selected current sample and its matched solar angle](docs/images/orbirig-mars-express-timeline.png)
+
+*At 21:44:40.437 UTC, channel NPWD2372 recorded 0.001821 A. The matched solar-angle sample was taken 29.437 s earlier.*
+
+Follow the [Eclipse 4 walkthrough](docs/web-interface.md#follow-a-comparison-to-a-reading) for the original reading, its matched angle and the nearest recorded command. See the [Mars Express analysis guide](docs/mars-express.md#analyse-the-recorded-eclipses) for the source and interpretation of the measurements and the [investigation architecture](docs/architecture.md#recorded-mars-express-investigations) for how Python rebuilds saved evidence.
 
 ### Verify a file from the command line
 
 Install [Git](https://git-scm.com/downloads) and [uv](https://docs.astral.sh/uv/getting-started/installation/), which can use an installed Python 3.12–3.15 interpreter or download one if needed.
 
-In a terminal, clone the repository at v0.13.0, install OrbiRig and verify the included observation file.
+In a terminal, clone the repository at v0.14.0, install OrbiRig and verify the included observation file.
 
 ```bash
-git clone --branch v0.13.0 https://github.com/NikolayAir/OrbiRig.git
+git clone --branch v0.14.0 https://github.com/NikolayAir/OrbiRig.git
 cd OrbiRig
 uv sync --locked
 uv run --no-sync orbirig verify-observation docs/examples/nominal-to-safe.json \
@@ -159,7 +168,7 @@ The [Python stateful target](docs/stateful-target.md) and optional [C#/.NET 10 t
 | I want to… | Guide |
 | --- | --- |
 | Understand the scenarios, results and sequence checks | [Verification concepts](docs/verification.md) |
-| Follow the detailed verification flow and component responsibilities | [Architecture](docs/architecture.md) |
+| Follow command verification, simulation and archive analysis through the core and web interface | [Architecture](docs/architecture.md) |
 | Verify a saved observation in a terminal | [Command-line use](docs/cli.md) |
 | Use the Python API or collect from a separate program | [Using the Python API](docs/python.md) |
 | Check command results from a program that preserves state between runs | [Stateful test target](docs/stateful-target.md) |
@@ -170,6 +179,14 @@ The [Python stateful target](docs/stateful-target.md) and optional [C#/.NET 10 t
 | Check JSON formats, execution IDs and timestamps | [Evidence format reference](docs/evidence-formats.md) |
 | Set up development and run tests | [Contributing and development](CONTRIBUTING.md) |
 | Generate local test reports | [Optional Allure test reports](CONTRIBUTING.md#optional-allure-test-reports) |
+
+## Roadmap
+
+- **[v0.15.0 — Workflow usability and accessibility](https://github.com/NikolayAir/OrbiRig/milestone/15).** Clarify guidance, refine responsive layouts and improve the readability of step diagrams.
+- **[v0.16.0 — Schematic eclipse replay](https://github.com/NikolayAir/OrbiRig/milestone/16).** Show the configured eclipse scenario and observed spacecraft state in sync with Simulation Lab's replay.
+- **[v0.17.0 — Verification campaigns](https://github.com/NikolayAir/OrbiRig/milestone/17).** Run repeatable plans of command and simulation cases, inspect their evidence and compare outcomes.
+
+See the [GitHub milestones](https://github.com/NikolayAir/OrbiRig/milestones) for the current scope and progress. Planned versions may evolve as the work is assessed.
 
 ## Releases and support
 

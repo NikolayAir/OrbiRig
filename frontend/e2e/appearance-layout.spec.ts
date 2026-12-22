@@ -59,7 +59,7 @@ async function expectWorkflowHeadingLayout(panel: Locator) {
 }
 
 test("introductory guidance follows the width and text size without duplicating accessible text", async ({ page }) => {
-  const introduction = "Compare command observations to chosen scenario expectations. NOMINAL (normal), SAFE (protective).";
+  const introduction = "Check a recorded command result against a chosen scenario. NOMINAL (normal), SAFE (protective).";
   const warning = [
     "The browser sends submitted JSON and simulation requests to the server for checking. On the public site, use only non-sensitive example data.",
     "The server checks submitted JSON and simulation requests. On the public site, use only non-sensitive example data.",

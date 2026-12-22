@@ -17,9 +17,8 @@ export default defineConfig({
   // Limit concurrent browser memory use on local machines and CI runners.
   workers: 1,
   retries: 0,
-  // Bound local runs, including startup checks outside webServer timeouts.
-  // All 3 engines took about 7 minutes on an Apple silicon Mac; slower machines need the margin.
-  // CI sets its own limit on the command line for each browser's full suite.
+  // Bound shorter local runs, including startup checks outside webServer timeouts.
+  // The full-suite commands in CONTRIBUTING.md and CI set per-engine timeouts.
   globalTimeout: 1_200_000,
   reporter: [["list"], ["html", { open: "never" }]],
   use: {

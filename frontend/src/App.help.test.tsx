@@ -55,6 +55,7 @@ describe("App help", () => {
 
     fireEvent.click(within(panel).getByText("Faults and verification results"));
     const results = panel.querySelector("details[open]");
+    expect(results).toHaveTextContent("Model guidance to understand the power balance, measurement timing and model limitations.");
     expect(results).toHaveTextContent("PASS means every requirement check passed");
     expect(results).toHaveTextContent("FAIL even if other checks are unavailable");
     expect(results).toHaveTextContent("INCONCLUSIVE");

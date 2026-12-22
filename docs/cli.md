@@ -4,6 +4,8 @@ Use `orbirig verify-observation` to check a local observation JSON file against 
 
 For eclipse runs and their saved telemetry, use the [simulation module commands](simulation-verification.md#run-and-replay).
 
+For archived Mars Express telemetry, use the [Python analysis and evidence examples](mars-express.md#analyse-the-recorded-eclipses).
+
 ## Install
 
 The CLI requires Python 3.12–3.15. With [uv](https://docs.astral.sh/uv/getting-started/installation/) installed, run the setup command from the repository root.

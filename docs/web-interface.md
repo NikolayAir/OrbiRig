@@ -50,6 +50,10 @@ For the selected time, the telemetry summary shows battery energy in Wh with the
 
 Choose **Model guidance** beside the scenario settings to open **Model assumptions and limitations**, even when **Scenario parameters** is collapsed. Its four topics explain eclipse transitions, power and stored energy, measurement timing and the simplified model's limits using the displayed run's recorded settings. The guide shows solar generation by phase, the net power and bounded energy equations, and a worked example from the bundled **No fault** run at eclipse entry. **Model limits** links to the EPS simulator guide for the full model assumptions. Use Left Arrow and Right Arrow to move between topics. When the topics form one column, Up Arrow and Down Arrow also move between them. Close the guide to return to the same point in the investigation. If a pending request replaces the result while the guide is open, the guide closes and focus moves to the new result.
 
+![Model guidance explaining power generation across the configured sunlight and eclipse phases](images/orbirig-simulation-lab-model-guidance.png)
+
+*The guide uses the settings of the displayed run. In this example, solar generation is 60 W in sunlight and 0 W during the configured eclipse.*
+
 When the measurement time precedes the delivery time, the Lab marks the record as **Stale**. The summary shows when the reading was taken and how old it was when reported. The Lab plots the age of each stale record against the 60 s limit. It hides the age plot when every reading is fresh. The Lab calculates baseline differences only when both runs have a fresh measurement at the selected time.
 
 The battery curve breaks at each stale record. The power plot shows only intervals that start with a fresh reading. In **Stale telemetry**, the power measured at 40:00 applies until 41:00. The plot then shows a gap until the next fresh reading at 44:00.
@@ -80,7 +84,7 @@ If the Lab cannot reach the simulation service, it shows a connection message an
 
 ![Simulation Lab replay at 42:00, showing a passing baseline, the failed telemetry age check and the table with both stale delivery statuses](images/orbirig-simulation-lab.png)
 
-*At 41:00, the repeated measurement is 60 s old and meets the age limit. At 42:00, the same measurement is 120 s old and the table marks it as over the limit.*
+*At 41:00, the repeated measurement is 60 s old and meets the age limit. At 42:00 and 43:00, it is 120 s and 180 s old. The next fresh reading arrives at 44:00.*
 
 See the [EPS simulation verification guide](simulation-verification.md) for the model, HTTP endpoints and run format.
 
@@ -115,7 +119,7 @@ Choose **Show more digits** to see the means supplied by Python. The extra digit
 3. Follow **Recorded operations** below **Source records**, choose **Commands** and press **Near selected time**. Keyboard focus moves to `AMMMF01A0` at 21:45:39.000 UTC. The label **Nearest · 58.563 s later** gives the time from the sample to the command. Timing alone cannot explain why the current changed.
 4. To keep the sample selected, return to **Source records** without opening the command. Choose **Back to comparison**, then switch to **Day timeline**. Check that the cursor marks the original reading at 21:44:40.437 UTC.
 
-![Eclipse 4 plots beside the selected current sample, its matched panel angle, the signed time offset and the covering SLEW interval](images/orbirig-mars-express-timeline.png)
+![Eclipse 4 plots on the shared UTC scale beside the selected current sample, matched panel angle, signed time offset and covering SLEW interval](images/orbirig-mars-express-timeline.png)
 
 *The vertical cursor marks the time of the current sample. The matched solar-angle record retains its own timestamp.*
 
@@ -148,7 +152,7 @@ Changing the record type or page brings the records into view, including the who
 
 - **First**, **Earlier**, **Later** and **Last** change the page without moving the cursor.
 - **Near selected time** focuses the nearest record and reveals its page when space permits. If the record is too wide or tall to fit, the jump reveals its start so you can read from the UTC time. **Nearest** shows how much earlier or later a command or event occurred. When the cursor lies outside a pointing interval, the offset refers to the nearer boundary.
-- **Selected** marks the record you opened from the list. **Near selected time** returns to that record even when intervals overlap or entries share a timestamp and label. A command or event opened from a plot is marked **Selected** only if its timestamp and label identify a single entry.
+- **Selected** marks the record you opened from the list or an eclipse marker link. **Near selected time** returns to that record even when intervals overlap or entries share a timestamp and label. A command or event opened from a plot is marked **Selected** only if its timestamp and label identify a single entry.
 - **At selected time** marks other commands and events at the cursor time and other pointing intervals that cover it. An interval includes its start and excludes its end. If you choose a time on the pointing plot, **Near selected time** focuses the first interval that covers it.
 - Selecting a command or event moves to its recorded time. Selecting a pointing interval moves to its start or the start of the view if the interval began earlier.
 
@@ -341,6 +345,8 @@ The build uses [Vite 8's default browser targets](https://v8.vite.dev/guide/buil
 ## HTTP API
 
 Use `POST /api/simulation/eps/run` to start an eclipse simulation and `POST /api/simulation/eps/inspect` to recheck a saved run. Their response codes and request limits are in the [simulation HTTP guide](simulation-verification.md#http).
+
+Use `GET /api/telemetry/mars-express/example` to open the bundled Mars Express investigation and `POST /api/telemetry/mars-express/inspect` to recheck saved investigation evidence. The inspection route accepts UTF-8 `application/json` up to 512 KiB. See the [Mars Express HTTP guide](mars-express.md#use-the-http-endpoints) for the response codes and request limits.
 
 The following `POST` routes handle recorded command observations and their evidence.
 

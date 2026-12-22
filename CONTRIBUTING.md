@@ -153,7 +153,9 @@ uv run --no-sync python scripts/verify_distributions.py
 
 The script builds a wheel and source distribution (sdist), checks metadata and required files, then builds another wheel from the sdist. Each wheel is installed without extras or dependencies in its own temporary environment outside the checkout. The checks confirm the installed version and that imports come from the installed package.
 
-The installed-package checks execute a reference scenario with explicit expected results. They also verify observations that pass or deliberately fail the checks and reopen saved evidence. The real installed `orbirig` command is checked for `PASS` and `FAIL` results and the expected JSON content and formatting. Error cases cover malformed input, invalid UTF-8, unsupported scenarios, file errors and a closed output pipe; help is checked too. Temporary environments and distributions are removed afterwards.
+The installed-package checks execute a reference scenario with explicit expected results. They also verify observations that pass or deliberately fail the checks and reopen saved evidence. The real installed `orbirig` command is checked for `PASS` and `FAIL` results and the expected JSON content and formatting. Error cases cover malformed input, invalid UTF-8, unsupported scenarios, file errors and a closed output pipe; help is checked too.
+
+The installed core also loads the checksummed Mars Express excerpt, checks selected source records, confirms four recorded eclipses and reopens its investigation evidence. Temporary environments and distributions are removed afterwards.
 
 Python distributions include the core and optional web adapter module; the sdist also includes distribution-check scripts and the independent example targets. The .NET example is included as source and its local README, with no SDK requirement for building or installing the Python distributions. The checker rejects .NET build output and local state in that example directory. Built React assets under `src/orbirig/static` are excluded. CI runs the distribution check after the frontend build so accidentally bundled assets are detected. The complete browser interface requires the [checkout-based frontend build](docs/web-interface.md#serve-a-production-build-locally).
 
@@ -181,12 +183,14 @@ uv sync --locked --extra web
 cd frontend
 npm ci
 npx playwright install chromium firefox webkit
-uv run --no-sync npm run test:e2e
+uv run --no-sync npm run test:e2e -- --project=chromium --global-timeout=2700000
+uv run --no-sync npm run test:e2e -- --project=firefox --global-timeout=2700000
+uv run --no-sync npm run test:e2e -- --project=webkit --global-timeout=2700000
 ```
 
 On Linux, use `npx playwright install --with-deps chromium firefox webkit` to install system dependencies as well. `uv run --no-sync` finds the project from `frontend/` and puts its Python environment on `PATH`, including for the FastAPI subprocess started by Playwright.
 
-Run 1 engine with `uv run --no-sync npm run test:e2e -- --project=firefox`, substituting `chromium` or `webkit` as needed. The default uses 1 worker, no automatic retries and a 20-minute timeout covering setup and tests across all 3 engines.
+Run the three complete browser suites in sequence. Each command above allows 45 minutes for setup and tests, matching the per-engine timeout in CI. Playwright uses 1 worker and no automatic retries. For shorter local runs, the default timeout is 20 minutes. Use `--project` and `--grep` to select an engine and relevant tests.
 
 ### Coverage and limits
 
@@ -221,11 +225,13 @@ The runner starts FastAPI at `127.0.0.1:18000` and Vite at `127.0.0.1:15173`, wa
 
 On macOS and Linux, `SIGTERM` sent to Playwright uses the same teardown as `SIGINT`. Vitest checks runner shutdown using temporary Node.js servers without Python or installed browsers.
 
-To check repeatability across all 3 engines, use a 60-minute timeout from `frontend/`:
+To check repeatability, run each engine three times, allowing 60 minutes for the selected suite. From `frontend/`, use:
 
 ```bash
-uv run --no-sync npm run test:e2e -- --repeat-each=3 --global-timeout=3600000
+uv run --no-sync npm run test:e2e -- --project=chromium --repeat-each=3 --global-timeout=3600000
 ```
+
+Repeat the command with `--project=firefox` and `--project=webkit`, adjusting the timeout if needed.
 
 The HTML report is saved in `frontend/playwright-report/`. Failed tests retain traces, screenshots and videos in `frontend/test-results/`. From `frontend/`, open the report with `npx playwright show-report`.
 

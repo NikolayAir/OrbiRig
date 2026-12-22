@@ -1,6 +1,6 @@
 # Architecture
 
-The Python core owns the scenario rules, JSON validation and verification results. The command line calls it directly. The React/TypeScript interface uses FastAPI to submit recorded data or start an eclipse simulation and displays the results. You can use the core on its own as a Python library.
+The Python core owns the scenario rules, JSON validation, verification results and analysis of recorded Mars Express observations. The command line calls the core directly. The React/TypeScript interface uses FastAPI to submit observations and saved evidence, run eclipse simulations or open archived investigations. You can use the core on its own as a Python library.
 
 ## Verification flow
 
@@ -60,23 +60,26 @@ To follow the file back into the browser, inspect it as **Verified execution**. 
 | [Verification](../src/orbirig/verification.py) | Compare observations with explicit scenario expectations and check continuity between adjacent records without changing their order. |
 | [Command execution and observation collection](../src/orbirig/execution.py) | Select the scenario's command, collect its observation from [ReferenceSpacecraft](../src/orbirig/reference_sut.py) or a [separate program](../src/orbirig/subprocess_collection.py), then request verification. |
 | [Evidence JSON](../src/orbirig/evidence.py) | Validate JSON structures and values, reconstruct and compare derived results before serialising verified evidence, and recompute checks and outcomes when reopening it. |
+| [EPS simulation](../src/orbirig/simulation) | Collect simulated telemetry, check independent requirements and reconstruct saved run evidence under the recorded requirements version. |
+| [Mars Express dataset](../src/orbirig/mars_express/dataset.py), [analysis](../src/orbirig/mars_express/analysis.py) and [evidence](../src/orbirig/mars_express/evidence.py) | Load and validate archived observations, calculate eclipse statistics and data checks, and reconstruct saved investigations from their source records. |
 | [Strict JSON reader](../src/orbirig/_strict_json.py) | Read evidence documents and the HTTP request wrapper. Reject repeated field names, malformed JSON, excessive nesting and integers exceeding Python's configured digit limit. |
 | [Command line](../src/orbirig/cli.py) and [HTTP API](../src/orbirig/web.py) | Read input, call the Python core and return results or errors. These interfaces check recorded data without executing spacecraft commands. |
-| [Browser interface](../frontend/src/App.tsx) | Submit observations or saved evidence, start eclipse simulations and display results, request errors and cancellation status. |
+| [Browser interface](../frontend/src/App.tsx) | Submit observations or saved evidence, start eclipse simulations, open recorded investigations and display results, request errors and cancellation status. |
 
 [`ReferenceSpacecraft`](../src/orbirig/reference_sut.py) is a simplified, deterministic test double used to produce repeatable observations. The verifier defines expectations independently of this test double.
 
-The [evidence format reference](evidence-formats.md) lists the stored fields, their order and the rules for comparing saved and recalculated results.
+The [evidence format reference](evidence-formats.md) lists the stored command evidence fields, their order and the rules for comparing saved and recalculated results. It also links to the separate formats for simulation runs and Mars Express investigations.
 
 ### Browser modules
 
-[`App.tsx`](../frontend/src/App.tsx) owns navigation and the verification and inspection form inputs. Simulation Lab owns its selected profile and run. The request hooks stay mounted when you switch workflows, so each workflow keeps its inputs, results and submitted requests. Switching away from Simulation Lab cancels an unfinished local file read.
+[`App.tsx`](../frontend/src/App.tsx) owns navigation, the verification and inspection form inputs and their request state. Simulation Lab owns its selected profile and run, and the Mars Express panel owns its current investigation. The request hooks stay mounted when you switch between panels, preserving inputs and completed results. Command verification, inspection and Simulation Lab keep submitted requests. Switching away from Simulation Lab cancels an unfinished local file read. Leaving Mars Express cancels pending file reads and requests and keeps the last completed investigation available.
 
 | Module | Responsibility |
 | --- | --- |
 | [Verification panel](../frontend/src/VerificationPanel.tsx) and [inspection panel](../frontend/src/InspectionPanel.tsx) | Render inputs, actions and feedback from the state passed by `App`. |
 | [API client](../frontend/src/apiClient.ts) and [response checks](../frontend/src/apiResponses.ts) | Send the original evidence text and validate replies for command verification and evidence inspection. A verified execution has four checks. A verified sequence has at least two records and one continuity result per adjacent pair. Incomplete replies produce a request error. Python calculates the verification results. |
 | [Simulation Lab](../frontend/src/simulationLab/SimulationLab.tsx) and [run results](../frontend/src/simulationLab/Investigation.tsx) | Manage the selected profile and the run request, then show a diagnostic or the verdict and individual requirement checks. |
+| [Mars Express investigation](../frontend/src/marsExpress/MarsInvestigation.tsx) and [investigation results](../frontend/src/marsExpress/InvestigationResult.tsx) | Open bundled or saved investigations and show comparison statistics, shared UTC plots and supporting source records. |
 | [Request tracking](../frontend/src/useCancellableRequest.ts) | Track each workflow's request separately. Abort browser requests on cancellation or when React removes the application from the page, and ignore late responses after cancellation or retry, including after JSON parsing. |
 | [Completion feedback](../frontend/src/useWorkflowFeedback.ts) and [focus tracking](../frontend/src/useAbandonResultFocus.ts) | Coordinate announcements, focus and scrolling, giving up automatic focus when the user moves elsewhere. |
 | [Evidence details](../frontend/src/EvidenceDetails.tsx) | Display observations, verification checks and sequence records in the order returned by Python. |
@@ -97,6 +100,8 @@ A verification download saves the canonical JSON returned by Python. For inspect
 | Change result presentation or sequence paging | [Evidence details](../frontend/src/EvidenceDetails.tsx) | [Result rendering](../frontend/src/EvidenceDetails.test.tsx), [sequence paging](../frontend/e2e/sequence-pagination.spec.ts) |
 | Change Simulation Lab responses or results | [Run client](../frontend/src/simulationLab/api.ts), [run results](../frontend/src/simulationLab/Investigation.tsx) | [Response handling](../frontend/src/simulationLab/SimulationLab.test.tsx), [browser workflow](../frontend/e2e/simulation-lab.spec.ts) |
 | Change the Simulation Lab timeline, plots or readings | [State timeline](../frontend/src/simulationLab/StateTimeline.tsx), [plots](../frontend/src/simulationLab/TelemetryChart.tsx), [telemetry summary](../frontend/src/simulationLab/TelemetrySummary.tsx), [sample table](../frontend/src/simulationLab/TelemetryTable.tsx), [calculations and formatting](../frontend/src/simulationLab/format.ts) | [Timeline and table](../frontend/src/simulationLab/StateTimeline.test.tsx), [plot geometry](../frontend/src/simulationLab/TelemetryChart.test.tsx), [telemetry summary](../frontend/src/simulationLab/TelemetrySummary.test.tsx) |
+| Change archive loading, analysis or investigation evidence | [Dataset](../src/orbirig/mars_express/dataset.py), [analysis](../src/orbirig/mars_express/analysis.py), [evidence](../src/orbirig/mars_express/evidence.py) | [Dataset](../tests/test_mars_express_dataset.py), [analysis](../tests/test_mars_express_analysis.py), [evidence](../tests/test_mars_express_evidence.py) |
+| Change how the browser opens or presents a Mars Express investigation | [HTTP adapter](../src/orbirig/mars_express/web.py), [client](../frontend/src/marsExpress/api.ts), [investigation results](../frontend/src/marsExpress/InvestigationResult.tsx) | [HTTP](../tests/test_mars_express_http.py), [browser workflow](../frontend/e2e/mars-express.spec.ts) |
 | Change theme or text size | [Page startup](../frontend/index.html), [appearance settings](../frontend/src/AppearanceSettings.tsx), [styles](../frontend/src/styles.css) | [Appearance](../frontend/e2e/appearance.spec.ts), [responsive layout](../frontend/e2e/appearance-layout.spec.ts) |
 | Change help instructions | [Help content](../frontend/src/WorkflowHelpContent.tsx) | [Help content and interactions](../frontend/src/App.help.test.tsx) |
 | Change help tabs, focus or scrolling | [Help dialog](../frontend/src/WorkflowHelp.tsx), [scroll calculation](../frontend/src/helpSectionScroll.ts) | [Help interactions](../frontend/src/App.help.test.tsx), [browser layout and focus](../frontend/e2e/help-scaling.spec.ts) |
@@ -118,7 +123,7 @@ config:
 ---
 flowchart TD
     accTitle: Run an eclipse simulation or reopen saved evidence
-    accDescr: The run route starts the bundled simulator and collects its readings. Python checks usable telemetry against the current requirements. A completed run has a PASS, FAIL or INCONCLUSIVE verdict. A collection error or invalid telemetry produces a diagnostic. When opening a saved file, Python validates the record and recalculates completed run checks under the recorded requirements version. The Lab displays and can export records from either route.
+    accDescr: The run route starts the bundled simulator and collects its readings. Python checks usable telemetry against the current requirements. A completed run has a PASS, FAIL or INCONCLUSIVE verdict. A collection error or invalid telemetry produces a diagnostic. When opening a saved file, Python validates the record and recalculates completed run checks under the recorded requirements version. Invalid saved evidence produces an input error. The Lab displays and can export valid records from either route.
     selection["<b>Simulation Lab</b><br/>selected fault profile"] -->|Accepted run request| collect("Start the bundled EPS simulator<br/>and collect its telemetry")
     collect -->|Usable telemetry| verify("Check readings against the current<br/>eclipse requirements in Python")
     verify --> completed["<b>Completed run record</b><br/>PASS, FAIL or INCONCLUSIVE"]
@@ -127,6 +132,7 @@ flowchart TD
     completed --> display("Show the verdict and checks<br/>or the diagnostic in Simulation Lab")
     diagnostic --> display
     inspect -->|Valid record| display
+    inspect -->|Invalid evidence| inputError["<b>Input error</b><br/>no new run record"]
     display -->|Export evidence| download["Versioned JSON file"]
     classDef action fill:#3b82f633
     class collect,verify,inspect,display action
@@ -150,10 +156,39 @@ Its versioned evidence keeps the snapshot and the derived results together.
 When reopening evidence, Python recalculates those results and separately
 reports whether the snapshot matches the bundled excerpt.
 
+```mermaid
+---
+config:
+  layout: dagre
+  look: classic
+  flowchart:
+    diagramPadding: 16
+    wrappingWidth: 280
+---
+flowchart TD
+    accTitle: Analyse or reopen a recorded Mars Express investigation
+    accDescr: Python loads the bundled snapshot or validates the snapshot in a saved investigation. It recalculates the findings and snapshot identity. A saved investigation is accepted when every saved field agrees with the recalculation. Invalid evidence produces an input error and leaves any earlier investigation available. The browser displays the canonical result and offers its JSON for download.
+    bundled["<b>Bundled snapshot</b><br/>observations + SHA-256"] -->|Open recorded case| load("Check checksum and<br/>load observations")
+    saved["<b>Saved investigation JSON</b><br/>snapshot + findings"] -->|Open JSON| inspect("Validate document,<br/>versions and snapshot")
+    load --> analyse("Calculate findings and<br/>snapshot identity in Python")
+    inspect --> analyse
+    inspect -->|Invalid evidence| error["<b>Input error</b><br/>no new investigation"]
+    analyse -->|New investigation| result["<b>Canonical investigation</b><br/>observations + calculated results"]
+    analyse -->|Reopening saved evidence| compare("Compare every saved field<br/>with rebuilt evidence")
+    compare -->|Agreement| result
+    compare -->|Disagreement| error
+    result --> display("Show comparisons, plots<br/>and source records")
+    result -->|Download JSON| file["Versioned JSON evidence"]
+    classDef action fill:#3b82f633
+    class load,inspect,analyse,compare action
+```
+
 The [HTTP adapter](../src/orbirig/mars_express/web.py) serves the bundled example
-and passes saved JSON bytes to the same reader used offline. See the
-[investigation guide](mars-express.md#use-the-http-endpoints) for the routes and
-error responses.
+through `GET /api/telemetry/mars-express/example` and passes saved JSON bytes
+from `POST /api/telemetry/mars-express/inspect` to the same reader used offline.
+The reader checks the saved document against the rebuilt investigation, including
+the separate `matches_bundled_snapshot` field. See the [investigation guide](mars-express.md#save-and-recheck-an-investigation)
+for the versioned format and [HTTP error responses](mars-express.md#use-the-http-endpoints).
 
 The [browser workflow](web-interface.md#telemetry-investigation) shows the
 means, counts, coverage and checks returned by Python. The comparison bars
@@ -163,5 +198,5 @@ operations. The matched solar angle and its time offset come from Python.
 
 The selected view, cursor and list position belong to the interface. The
 browser keeps the original response text for downloads and sends saved JSON
-text to the inspection endpoint. When users leave the workflow, it cancels
-pending work and keeps the last completed investigation available.
+text to the inspection endpoint. A valid investigation can contain findings
+of inconsistency or missing observations.
