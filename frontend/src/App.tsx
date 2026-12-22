@@ -47,7 +47,7 @@ const WORKFLOW_STEPS: Record<Workflow, Step[]> = {
     { label: "Fault profile", shortLabel: "Profile", description: "Run the eclipse scenario with or without a fault." },
     { label: "Telemetry", description: "Follow simulated power, battery energy and operating mode." },
     { label: "Requirements", shortLabel: "Checks", description: "Trace each check to its supporting readings." },
-    { label: "Verdict", description: "Collection errors and invalid telemetry have no verification verdict." },
+    { label: "Verdict", description: "PASS, FAIL or INCONCLUSIVE. Collection errors or invalid telemetry give no verdict." },
   ],
   telemetry: [
     { label: "Recorded case", shortLabel: "Case", description: "Open archived Mars Express engineering telemetry." },
@@ -355,7 +355,7 @@ export function App() {
               {activeWorkflow === "verification" && (
                 <p>
                   <span>
-                    Compare command observations to chosen scenario expectations. NOMINAL (normal), SAFE (protective).
+                    Check a recorded command result against a chosen scenario. NOMINAL (normal), SAFE (protective).
                   </span>
                 </p>
               )}
@@ -364,8 +364,9 @@ export function App() {
                   Invalid evidence produces an input error.</p>
               )}
               {activeWorkflow === "simulation" && (
-                <p>Check simulated eclipse telemetry. A failed requirement gives FAIL even if other checks are unavailable.
-                  With no failures, unavailable checks give INCONCLUSIVE. If every check passes, the verdict is PASS.</p>
+                <p>Run a simplified eclipse power scenario and check its readings. PASS requires every check to pass.
+                  A failed requirement gives FAIL even if other checks are unavailable.
+                  With no failures, unavailable checks give INCONCLUSIVE.</p>
               )}
               {activeWorkflow === "telemetry" && (
                 <p>Explore archived observations from ESA’s Mars Express orbiter.

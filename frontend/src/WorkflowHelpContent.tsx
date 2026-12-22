@@ -244,6 +244,7 @@ export function SimulationHelpContent(props: HelpContentProps) {
           <strong>Payload stuck on</strong> keeps the payload drawing power in SAFE.{" "}
           <strong>Stale telemetry</strong> reports the first SAFE measurement again in the next three records.
           Open <strong>Scenario parameters</strong> to check eclipse times, battery values, power settings and the telemetry age limit.
+          In the run result, choose <strong>Model guidance</strong> to understand the power balance, measurement timing and model limitations.
         </p>
         <p>
           <strong>PASS</strong> means every requirement check passed. A failed check gives <strong>FAIL</strong> even

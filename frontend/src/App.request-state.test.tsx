@@ -23,9 +23,11 @@ describe("page introduction", () => {
     expect(header).toHaveTextContent("A saved FAIL can be valid");
     expect(header).toHaveTextContent("Invalid evidence produces an input error.");
     fireEvent.click(screen.getByRole("button", { name: "Show Simulation Lab" }));
+    expect(header).toHaveTextContent("Run a simplified eclipse power scenario and check its readings.");
+    expect(header).toHaveTextContent("PASS requires every check to pass.");
     expect(header).toHaveTextContent("A failed requirement gives FAIL even if other checks are unavailable.");
     expect(header).toHaveTextContent("With no failures, unavailable checks give INCONCLUSIVE.");
-    expect(header).toHaveTextContent("Collection errors and invalid telemetry have no verification verdict.");
+    expect(header).toHaveTextContent("PASS, FAIL or INCONCLUSIVE. Collection errors or invalid telemetry give no verdict.");
     fireEvent.click(screen.getByRole("button", { name: "Show Telemetry investigation" }));
     expect(header).toHaveTextContent("archived observations from ESA’s Mars Express orbiter");
     expect(header).toHaveTextContent("consistency of the records");

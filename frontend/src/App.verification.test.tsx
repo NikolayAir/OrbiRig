@@ -40,7 +40,7 @@ describe("App verification", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Compare command observations to chosen scenario expectations. NOMINAL (normal), SAFE (protective).",
+        "Check a recorded command result against a chosen scenario. NOMINAL (normal), SAFE (protective).",
         { exact: true },
       ),
     ).toBeInTheDocument();
