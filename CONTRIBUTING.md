@@ -39,7 +39,7 @@ An existing `.venv` can keep an older patch of its interpreter. To switch patche
 
 ## Frontend environment
 
-Use Node.js **26 LTS**. [`.node-version`](.node-version) pins **26.13.0** for local development and CI. The frontend's `@types/node` dependency uses the same major version.
+Use Node.js **26 LTS**. [`.node-version`](.node-version) pins **26.15.1** for local development and CI. The frontend's `@types/node` dependency uses the same major version.
 
 Select that runtime in each shell used for frontend commands. With [nvm on macOS or Linux](https://github.com/nvm-sh/nvm#usage), run `nvm install "$(cat .node-version)"` from the repository root to install and select it. nvm does not read `.node-version` automatically. Check that the active version matches `.node-version`, then install the locked frontend dependencies:
 
@@ -52,9 +52,9 @@ cd ..
 
 See the [web-interface guide](docs/web-interface.md#run-locally) for running FastAPI and Vite or serving a production build.
 
-On macOS, official Node.js 26 binaries require [version 13.5 or later](https://github.com/nodejs/node/blob/v26.13.0/BUILDING.md#platform-list); [Playwright browser tests](https://playwright.dev/docs/intro#system-requirements) require macOS 14 or later.
+On macOS, official Node.js 26 binaries require [version 13.5 or later](https://github.com/nodejs/node/blob/v26.15.1/BUILDING.md#platform-list); [Playwright browser tests](https://playwright.dev/docs/intro#system-requirements) require macOS 14 or later.
 
-On Linux, official Node.js 26 binaries require the [`libatomic` runtime](https://github.com/nodejs/node/blob/v26.13.0/BUILDING.md#official-binary-platforms-and-toolchains), usually packaged as `libatomic1` on Debian and Ubuntu. The Python core and CLI remain usable without Node.js.
+On Linux, official Node.js 26 binaries require the [`libatomic` runtime](https://github.com/nodejs/node/blob/v26.15.1/BUILDING.md#official-binary-platforms-and-toolchains), usually packaged as `libatomic1` on Debian and Ubuntu. The Python core and CLI remain usable without Node.js.
 
 ## Python checks
 
@@ -240,13 +240,13 @@ The [Checks workflow](.github/workflows/ci.yml) selects this matrix:
 | Manual `workflow_dispatch` | Python 3.12–3.15 on Ubuntu, macOS and Windows | Ubuntu and macOS | 19 |
 | Push to `main` | Python 3.12–3.15 on Ubuntu | Ubuntu | 10 |
 
-For ordinary pull requests, the scope check compares the merged changes with the base commit. It omits macOS when changes are limited to `frontend/`, documentation Markdown and images, the root README, contribution or security guides, and the Checks workflow itself. Changes to Python, examples, packaging, dependencies outside the frontend and other paths retain the Python 3.12 macOS check. Release pull requests and manual runs always select the full matrix.
+For ordinary pull requests, the scope check compares the merged changes with the base commit. It omits macOS when changes are limited to `frontend/`, documentation Markdown and images, the root README, contribution or security guides, the Checks workflow itself, or `scripts/allure/package.json` and `scripts/allure/package-lock.json`. The dedicated Windows Allure job checks locked npm installation and report generation for Allure dependency updates. Other changes retain the Python 3.12 macOS check. Release pull requests and manual runs always select the full matrix.
 
 Totals include the compatibility scope job, 3 Ubuntu browser jobs, the .NET interoperability jobs shown above and the final `CI passed` job. The scope job has a 5-minute timeout, Python and .NET jobs 10 minutes, browser jobs 60 minutes and `CI passed` 1 minute. Playwright allows 45 minutes per engine in CI and 20 minutes for all 3 engines in a local run. Individual test and assertion timeouts are unchanged.
 
 Python setup uses `check-latest: true` to select the latest available patch in each chosen series. A newer patch is downloaded when the runner's cached version is older.
 
-Python test and browser jobs use uv 0.13.4 to install dependencies with `uv sync --locked --no-editable`. The interpreter path comes from `actions/setup-python` and takes precedence over the local `.python-version`. The `Python 3.12` job selects `test`, `dev` and `web`. Compatibility jobs select `test` and `web`, and browser jobs select only `web`. Subsequent commands use `uv run --no-sync`.
+Python test and browser jobs use uv 0.13.17 to install dependencies with `uv sync --locked --no-editable`. The interpreter path comes from `actions/setup-python` and takes precedence over the local `.python-version`. The `Python 3.12` job selects `test`, `dev` and `web`. Compatibility jobs select `test` and `web`, and browser jobs select only `web`. Subsequent commands use `uv run --no-sync`.
 
 Every Python test job checks dependency consistency and package imports, then runs the complete pytest suite and Behave scenarios. Compatibility jobs use `--no-cov` to avoid duplicate coverage reports. These jobs skip the optional .NET tests without requiring an SDK.
 

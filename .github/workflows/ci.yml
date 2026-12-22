@@ -36,7 +36,8 @@ jobs:
           macos=false
           while IFS= read -r -d '' changed_file; do
             case "$changed_file" in
-              frontend/*|docs/*.md|docs/images/*|README.md|CONTRIBUTING.md|SECURITY.md|.github/workflows/ci.yml)
+              frontend/*|docs/*.md|docs/images/*|README.md|CONTRIBUTING.md|SECURITY.md|\
+              .github/workflows/ci.yml|scripts/allure/package.json|scripts/allure/package-lock.json)
                 # Full platform checks still run for releases and manual runs.
                 ;;
               *) macos=true; break ;;
@@ -63,7 +64,7 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.13.4"
+          version: "0.13.17"
           # Keep uv on the CI-selected interpreter instead of the local .python-version default.
           python-version: ${{ steps.python.outputs.python-path }}
 
@@ -177,7 +178,7 @@ jobs:
           - os: ubuntu-latest
             python-version: "3.12"
         # Ordinary PRs always check Windows. Select macOS for changes outside
-        # the frontend, documentation and Checks workflow allowlist.
+        # the frontend, documentation, Checks workflow and Allure npm allowlist.
         include: >-
           ${{ fromJSON(
             (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/'))
@@ -201,7 +202,7 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.13.4"
+          version: "0.13.17"
           python-version: ${{ steps.python.outputs.python-path }}
 
       - name: Install project and test dependencies
@@ -253,7 +254,7 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.13.4"
+          version: "0.13.17"
           python-version: ${{ steps.python.outputs.python-path }}
 
       - name: Set up .NET 10 SDK
@@ -319,7 +320,7 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.13.4"
+          version: "0.13.17"
           python-version: ${{ steps.python.outputs.python-path }}
 
       - name: Install project and web dependencies
