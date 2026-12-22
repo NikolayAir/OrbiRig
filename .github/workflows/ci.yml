@@ -255,7 +255,7 @@ jobs:
     name: ${{ matrix.name }} / Ubuntu
     runs-on: ubuntu-latest
     # Allow time for setup and diagnostic uploads outside the Playwright timeout.
-    timeout-minutes: 45
+    timeout-minutes: 60
 
     strategy:
       fail-fast: false
@@ -315,8 +315,8 @@ jobs:
 
       - name: Run ${{ matrix.name }} browser tests
         working-directory: frontend
-        # Allow 30 minutes per browser on slower Ubuntu runners.
-        run: uv run --no-sync npm run test:e2e -- --project=${{ matrix.browser }} --global-timeout=1800000
+        # Allow 45 minutes per browser on slower Ubuntu runners.
+        run: uv run --no-sync npm run test:e2e -- --project=${{ matrix.browser }} --global-timeout=2700000
 
       - name: Upload browser reports, traces, screenshots and videos
         if: ${{ failure() }}
