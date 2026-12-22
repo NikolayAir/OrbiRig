@@ -38,9 +38,14 @@ export function useResultReveal(measure: () => Destination, label: string, goToR
   const shortcut = useRef<HTMLButtonElement>(null);
   const [needsShortcut, setNeedsShortcut] = useState(false);
 
+  // A new context can discard the old shortcut while a reveal is pending.
+  function clearShortcut() {
+    setNeedsShortcut(false);
+  }
+
   function requestReveal() {
     pending.current = true;
-    setNeedsShortcut(false);
+    clearShortcut();
   }
 
   useLayoutEffect(() => {
@@ -128,6 +133,7 @@ export function useResultReveal(measure: () => Destination, label: string, goToR
 
   return {
     requestReveal,
+    clearShortcut,
     shortcut: needsShortcut && (
       <button ref={shortcut} className="result-jump" type="button" onClick={goToResult}>{label}</button>
     ),

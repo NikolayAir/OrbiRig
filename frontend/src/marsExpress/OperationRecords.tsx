@@ -172,12 +172,6 @@ export function OperationRecords({ snapshot, domain, selection, headingId, onSel
   const nearestButton = useRef<HTMLButtonElement>(null);
   const [pageAction, setPageAction] = useState<PageAction | null>(null);
 
-  // Reset the page while keeping the live status mounted for assistive technology.
-  if (pageContext !== previousContext) {
-    setPreviousContext(pageContext);
-    setPage(nearPage);
-  }
-
   const navigation = useResultReveal(() => {
     const results = section.current?.querySelectorAll(rows.length ? ".mars-operation-records > li" : '[role="status"]');
     return {
@@ -191,6 +185,18 @@ export function OperationRecords({ snapshot, domain, selection, headingId, onSel
     const inline = first.getBoundingClientRect().left < (window.visualViewport?.offsetLeft ?? 0) ? "start" : "nearest";
     focusAndScrollToResult(first, first, { inline, smooth: false });
   });
+
+  function clearPageShortcut() {
+    setPageAction(null);
+    navigation.clearShortcut();
+  }
+
+  // Reset the page while keeping the live status mounted for assistive technology.
+  if (pageContext !== previousContext) {
+    setPreviousContext(pageContext);
+    setPage(nearPage);
+    clearPageShortcut();
+  }
 
   function showPage(next: number, action: PageAction, button: HTMLButtonElement) {
     if (next === page) return;
@@ -224,17 +230,20 @@ export function OperationRecords({ snapshot, domain, selection, headingId, onSel
     if (!pendingJump.current) return;
     pendingJump.current = false;
     focusNearest();
-  }, [page]);
+  });
 
   function showNearest() {
-    if (page === nearPage) focusNearest();
+    clearPageShortcut();
+    if (page === nearPage && !navigation.shortcut) focusNearest();
     else {
+      // Wait until the old shortcut is removed, even on the current page.
       pendingJump.current = true;
       setPage(nearPage);
     }
   }
 
   function select(row: Operation) {
+    clearPageShortcut();
     const sourceIndex = source.indexOf(row);
     if (row.length === 4) onSelect({ kind: "pointing", time: Math.max(row[0], domain[0]), sourceIndex });
     else if (category !== "pointing") onSelect({ kind: category, time: row[0], label: row[1], sourceIndex });

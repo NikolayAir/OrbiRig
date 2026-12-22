@@ -1768,6 +1768,69 @@ test("reveals the empty operation status in a short window", async ({ page }) =>
   await expect(operations.getByText(/^Selected time/)).toHaveText(time);
 });
 
+test("dismisses superseded operation shortcuts when the reading or view changes", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 260 });
+  const { panel } = await openCase(page);
+  await openDayTimeline(panel);
+  await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+  await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+  const operations = panel.getByRole("region", { name: "Recorded operations" });
+  const status = operations.getByRole("status", { name: "Operation records" });
+  const selectedTime = operations.getByText(/^Selected time/);
+  const time = await selectedTime.innerText();
+  const jump = operations.getByRole("button", { name: "Go to records" });
+  const last = operations.getByRole("button", { name: "Last", exact: true });
+  const near = operations.getByRole("button", { name: "Near selected time" });
+  const nearest = operations.getByRole("button", { name: "00:06:49.000 UTC ASSSF06A0", exact: true });
+  await operations.getByRole("button", { name: "Commands (319)" }).press("Enter");
+  await expect(jump).toBeInViewport({ ratio: 1 });
+  await near.press("Enter");
+  await expect(nearest).toBeFocused();
+  await expect(status).toHaveText("Commands 1–6 of 319");
+  await expect(jump).toHaveCount(0);
+
+  await last.press("Enter");
+  await expect(jump).toBeInViewport({ ratio: 1 });
+  await expect(status).toHaveText("Commands 319–319 of 319");
+  await near.press("Enter");
+  await expect(nearest).toBeFocused();
+  await expect(status).toHaveText("Commands 1–6 of 319");
+  await expect(selectedTime).toHaveText(time);
+  await expect(jump).toHaveCount(0);
+
+  await last.press("Enter");
+  await expect(jump).toBeInViewport({ ratio: 1 });
+  await jump.press("Enter");
+  const record = operations.getByRole("button", { name: "23:02:54.000 UTC AAAAF20C1", exact: true });
+  await expect(record).toBeFocused();
+  await record.press("Enter");
+  await expect(panel.getByRole("region", { name: "Source records" }).getByRole("heading")).toBeFocused();
+  await expect(selectedTime).toHaveText("Selected time · 23:02:54.000 UTC");
+  await expect(record).toHaveAccessibleDescription("Selected");
+  await expect(jump).toHaveCount(0);
+
+  await operations.getByRole("button", { name: "First", exact: true }).press("Enter");
+  await expect(jump).toBeInViewport({ ratio: 1 });
+  const eclipse = panel.getByRole("button", { name: /^Eclipse 1 / });
+  await eclipse.press("Enter");
+  await expect(eclipse).toBeFocused();
+  await expect(operations.getByRole("button", { name: "Commands (74)" })).toHaveAttribute("aria-pressed", "true");
+  await expect(jump).toHaveCount(0);
+  await panel.getByRole("button", { name: "Day timeline" }).press("Enter");
+  await expect(jump).toHaveCount(0);
+  await last.press("Enter");
+  await expect(last).toBeFocused();
+  await expect(jump).toBeInViewport({ ratio: 1 });
+  await expect(status).toHaveText("Commands 319–319 of 319");
+
+  const sample = panel.getByRole("slider", { name: "Current sample" });
+  await sample.press("Home");
+  await expect(sample).toBeFocused();
+  await expect(selectedTime).toHaveText("Selected time · 00:00:08.454 UTC");
+  await expect(status).toHaveText("Commands 1–6 of 319");
+  await expect(jump).toHaveCount(0);
+});
+
 async function recheckWhile(page: Page, panel: Locator, evidence: Buffer, interact: () => Promise<void>) {
   const status = panel.getByRole("status", { name: "Investigation status" });
   const release = await holdInspectionResponse(page);
