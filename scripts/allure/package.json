@@ -6,6 +6,6 @@
     "open": "allure open"
   },
   "devDependencies": {
-    "allure": "3.33.0"
+    "allure": "3.34.1"
   }
 }
