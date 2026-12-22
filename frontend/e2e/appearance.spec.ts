@@ -89,9 +89,9 @@ test("applies appearance choices on the current page when browser storage is blo
   await expect(root).toHaveCSS("font-size", "16px");
 });
 
-async function expectReadable(control: Locator) {
+async function expectReadable(control: Locator, backgroundSelector?: string) {
   await expect(control).toBeVisible();
-  const ratios = await control.evaluateAll(visibleTextContrast);
+  const ratios = await control.evaluateAll(visibleTextContrast, backgroundSelector);
   expect(ratios).toHaveLength(1);
   const [ratio] = ratios;
   expect(ratio).toBeGreaterThanOrEqual(4.5);
@@ -107,7 +107,15 @@ for (const palette of ["day", "night"]) {
 
     await expectReadable(page.locator(".brand-version"));
     await expectReadable(theme);
-    await expectReadable(page.getByRole("combobox", { name: "Scenario" }));
+    const scenario = page.getByRole("combobox", { name: "Scenario" });
+    const scenarioLabel = page.locator(".scenario-select-label");
+    await expect(scenario).toBeVisible();
+    if (await scenarioLabel.isVisible()) {
+      await expect(scenarioLabel).toHaveText(await scenario.locator("option:checked").innerText());
+      await expectReadable(scenarioLabel, "#verification-scenario");
+    } else {
+      await expectReadable(scenario);
+    }
     const editor = page.getByRole("textbox", { name: "Observation evidence JSON" });
     await expectReadable(editor);
     const fieldHelp = page.getByRole("button", { name: "About Execution ID" });

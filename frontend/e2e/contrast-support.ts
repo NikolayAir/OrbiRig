@@ -1,5 +1,5 @@
 // Runs in the browser so contrast is measured against the actual painted colours.
-export function visibleTextContrast(elements: Element[]) {
+export function visibleTextContrast(elements: Element[], backgroundSelector?: string) {
   function parseColour(value: string) {
     const rgb = /^rgba?\((\d+(?:\.\d+)?), (\d+(?:\.\d+)?), (\d+(?:\.\d+)?)(?:, ([\d.]+))?\)$/.exec(value);
     if (rgb) return [Number(rgb[1]) / 255, Number(rgb[2]) / 255, Number(rgb[3]) / 255, Number(rgb[4] ?? 1)];
@@ -18,8 +18,11 @@ export function visibleTextContrast(elements: Element[]) {
   }
 
   return elements.filter(element => element.getClientRects().length > 0).map(element => {
+    // A mirrored label can be painted over a sibling control's background.
+    const backingControl = backgroundSelector ? element.parentElement?.querySelector(backgroundSelector) : null;
+    if (backgroundSelector && !backingControl) throw new Error(`Missing background element ${backgroundSelector}`);
     const layers: number[][] = [];
-    for (let node: Element | null = element; node; node = node.parentElement) {
+    for (let node: Element | null = element; node; node = node === element && backingControl ? backingControl : node.parentElement) {
       const layer = parseColour(getComputedStyle(node).backgroundColor);
       if (layer[3] > 0) layers.push(layer);
       if (layer[3] === 1) break;
