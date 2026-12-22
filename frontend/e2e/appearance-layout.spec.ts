@@ -61,8 +61,8 @@ async function expectWorkflowHeadingLayout(panel: Locator) {
 test("introductory guidance follows the width and text size without duplicating accessible text", async ({ page }) => {
   const introduction = [
     [
-      "Check a simplified spacecraft model. NOMINAL is the normal operating mode. SAFE is the protective mode.",
-      "Check a simplified spacecraft model with normal (NOMINAL) and protective (SAFE) modes.",
+      "Check a recorded command observation against selected scenario expectations. NOMINAL is normal. SAFE is protective.",
+      "Check a recorded command observation against selected scenario expectations. NOMINAL (normal), SAFE (protective).",
     ],
     [
       "The browser sends submitted JSON and simulation requests to the server for checking. On the public site, use only non-sensitive example data.",

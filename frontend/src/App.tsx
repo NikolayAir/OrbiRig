@@ -355,10 +355,10 @@ export function App() {
               {activeWorkflow === "verification" && (
                 <p>
                   <span className="guidance-detail">
-                    Check a simplified spacecraft model. NOMINAL is the normal operating mode. SAFE is the protective mode.
+                    Check a recorded command observation against selected scenario expectations. NOMINAL is normal. SAFE is protective.
                   </span>
                   <span className="guidance-compact">
-                    Check a simplified spacecraft model with normal (NOMINAL) and protective (SAFE) modes.
+                    Check a recorded command observation against selected scenario expectations. NOMINAL (normal), SAFE (protective).
                   </span>
                 </p>
               )}
