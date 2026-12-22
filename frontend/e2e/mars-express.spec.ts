@@ -1777,7 +1777,9 @@ test("keeps keyboard focus on Open JSON while rechecking an investigation", asyn
   await expect(open).toBeFocused();
 });
 
-async function openEditedCase(page: Page, scenario: "angles" | "events" | "late start" | "gaps" | "pointing tracks") {
+async function openEditedCase(
+  page: Page, scenario: "angles" | "events" | "repeated markers" | "late start" | "gaps" | "pointing tracks",
+) {
   const { panel } = await openCase(page);
   // Change only the observations. Python supplies the resulting checks and coverage.
   const buffer = execFileSync("python", ["-c", `
@@ -1799,6 +1801,12 @@ if argv[1] == "angles":
 elif argv[1] == "events":
     omitted = {(utc("00:43:19"), "MAR_UMBRA_START"), (utc("22:03:57"), "MAR_UMBRA_END")}
     case = replace(case, events=tuple(row for row in case.events if row not in omitted))
+elif argv[1] == "repeated markers":
+    start = utc("00:42:57")
+    marker = (start, "MAR_PENUMBRA_START")
+    # Put the two identical start records on opposite sides of a page boundary.
+    context = tuple((start - (5 - index) * 1000, f"TEST_EVENT_{index}") for index in range(5))
+    case = replace(case, events=(*context, marker, marker, (utc("01:23:01"), "MAR_PENUMBRA_END")))
 elif argv[1] == "late start":
     case = replace(case, currents=tuple(row for row in case.currents if row[0] >= utc("00:43:20.434")))
 elif argv[1] == "pointing tracks":
@@ -1855,6 +1863,26 @@ test("links missing boundaries to the retained eclipse markers", async ({ page }
     const issue = panel.locator(".mars-check-issues li").filter({ hasText: `Missing ${missing} marker` });
     await issue.getByRole("button", { name: new RegExp(marker) }).press("Enter");
     await expectRevealedSource(panel, `2009-04-15 ${time}.000 UTC`);
+  }
+});
+
+test("links repeated eclipse markers to their exact records across pages", async ({ page }) => {
+  const panel = await openEditedCase(page, "repeated markers");
+  const issue = panel.locator(".mars-check-issues li").filter({ hasText: "Repeated start" });
+  const links = issue.getByRole("button", { name: "Show MAR_PENUMBRA_START at 00:42:57.000 UTC", exact: true });
+  await expect(links).toHaveCount(2);
+  const operations = panel.getByRole("region", { name: "Recorded operations" });
+  const status = operations.getByRole("status", { name: "Operation records" });
+
+  for (const [link, position, pageLabel] of [[1, 7, "Events 7–8 of 8"], [0, 6, "Events 1–6 of 8"]] as const) {
+    await links.nth(link).press("Enter");
+    await expectRevealedSource(panel, "2009-04-15 00:42:57.000 UTC");
+    await operations.getByRole("button", { name: "Events (8)" }).press("Enter");
+    await expect(status).toHaveText(pageLabel);
+    const record = operations.locator(`li[aria-posinset="${position}"]`).getByRole("button", { name: /MAR_PENUMBRA_START/ });
+    await expect(record).toHaveAccessibleDescription("Selected");
+    await operations.getByRole("button", { name: "Near selected time" }).press("Enter");
+    await expect(record).toBeFocused();
   }
 });
 

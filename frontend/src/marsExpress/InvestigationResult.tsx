@@ -288,7 +288,7 @@ export function InvestigationResult({ document, ref, guideTrigger, onOpenGuide }
 
   function inspectEvent(index: number) {
     const [time, label] = snapshot.events[index];
-    showSource({ kind: "event", time, label }, true);
+    showSource({ kind: "event", time, label, sourceIndex: index }, true);
   }
 
   function seek(time: number, track: TimelineTrack, toleranceMs: number) {

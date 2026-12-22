@@ -152,7 +152,7 @@ Changing the record type or page brings the records into view, including the who
 
 - **First**, **Earlier**, **Later** and **Last** change the page without moving the cursor.
 - **Near selected time** focuses the nearest record and reveals its page when space permits. If the record is too wide or tall to fit, the jump reveals its start so you can read from the UTC time. **Nearest** shows how much earlier or later a command or event occurred. When the cursor lies outside a pointing interval, the offset refers to the nearer boundary.
-- **Selected** marks the record you opened from the list. **Near selected time** returns to that record even when intervals overlap or entries share a timestamp and label. A command or event opened from a plot is marked **Selected** only if its timestamp and label identify a single entry.
+- **Selected** marks the record you opened from the list or an eclipse marker link. **Near selected time** returns to that record even when intervals overlap or entries share a timestamp and label. A command or event opened from a plot is marked **Selected** only if its timestamp and label identify a single entry.
 - **At selected time** marks other commands and events at the cursor time and other pointing intervals that cover it. An interval includes its start and excludes its end. If you choose a time on the pointing plot, **Near selected time** focuses the first interval that covers it.
 - Selecting a command or event moves to its recorded time. Selecting a pointing interval moves to its start or the start of the view if the interval began earlier.
 
