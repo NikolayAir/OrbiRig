@@ -297,6 +297,7 @@ test.describe("zoomed source disclosure", () => {
         return {
           top, bottom: bounds.bottom - viewport.offsetTop, height: viewport.height,
           pageEnd: document.documentElement.scrollHeight - viewport.pageTop - viewport.height,
+          footerBottom: document.querySelector("footer")!.getBoundingClientRect().bottom - viewport.offsetTop,
           pageLeft: viewport.pageLeft,
         };
       });
@@ -314,10 +315,12 @@ test.describe("zoomed source disclosure", () => {
       const heightToEnd = after.height + after.pageEnd - after.top;
       if (scale === 1.5) {
         expect(heightToEnd).toBeLessThanOrEqual(after.height);
-        expect(after.pageEnd).toBeLessThanOrEqual(1);
+        expect(after.footerBottom).toBeLessThanOrEqual(after.height);
+        // The integer document height and fractional visual viewport can round independently.
+        expect(after.pageEnd).toBeLessThanOrEqual(2);
       } else {
         expect(heightToEnd).toBeGreaterThan(after.height);
-        expect(after.pageEnd).toBeGreaterThan(1);
+        expect(after.pageEnd).toBeGreaterThan(2);
       }
     });
   }

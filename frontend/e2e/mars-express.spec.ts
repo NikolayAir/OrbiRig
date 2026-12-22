@@ -1125,15 +1125,15 @@ test.describe("zoomed recorded operations", () => {
     await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
     await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(2);
     await commands.evaluate(button => {
-      button.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+      // Centre the actual control so different font widths cannot pan it off screen.
+      button.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
       button.focus({ preventScroll: true });
     });
-    await page.mouse.move(90, 200);
-    await page.mouse.wheel(420, 0);
     await expect.poll(async () => {
       const { pageLeft, left, right, top, bottom } = await commands.evaluate(visualViewportBounds);
-      return pageLeft > 150 && Math.min(left, right, top, bottom) >= 1;
+      return pageLeft > 0 && Math.min(left, right, top, bottom) >= 1;
     }).toBe(true);
+    expect((await operations.getByRole("group", { name: "Record type" }).evaluate(visualViewportBounds)).left).toBeLessThan(0);
     const { pageLeft, ...before } = await commands.evaluate(visualViewportBounds);
     expect(Math.min(...Object.values(before))).toBeGreaterThanOrEqual(0);
     await page.keyboard.press("Enter");
