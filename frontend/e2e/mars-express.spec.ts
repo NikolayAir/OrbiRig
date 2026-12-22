@@ -1320,6 +1320,48 @@ test.describe("zoomed recorded operations", () => {
     await expect(operations.getByRole("status")).toHaveText("Commands 319–319 of 319");
     await expect(operations.getByText(/^Selected time/)).toHaveText(time);
   });
+
+  test("keeps mobile operation pagination and its shortcuts visible at pinch zoom", async ({ page, context }) => {
+    await page.setViewportSize({ width: 393, height: 640 });
+    const { panel } = await openCase(page);
+    await openDayTimeline(panel);
+    const operations = panel.getByRole("region", { name: "Recorded operations" });
+    await operations.getByRole("button", { name: /^Commands/ }).press("Enter");
+    const selected = operations.getByText(/^Selected time/);
+    const time = await selected.innerText();
+    const session = await context.newCDPSession(page);
+    await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
+    await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(2);
+    for (const [name, status] of [
+      ["Later", "Commands 7–12 of 319"], ["Last", "Commands 319–319 of 319"],
+      ["Earlier", "Commands 313–318 of 319"], ["First", "Commands 1–6 of 319"],
+    ]) {
+      const action = operations.getByRole("button", { name, exact: true });
+      await action.evaluate(button => {
+        button.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+        button.focus({ preventScroll: true });
+      });
+      const { pageLeft, ...before } = await action.evaluate(visualViewportBounds);
+      expect(Math.min(...Object.values(before))).toBeGreaterThanOrEqual(0);
+      await page.keyboard.press("Enter");
+      const jump = operations.getByRole("button", { name: "Go to records" });
+      await expect(action).toBeFocused();
+      await expect(operations.getByRole("status")).toHaveText(status);
+      for (const control of [action, jump]) {
+        const { pageLeft: after, ...gaps } = await control.evaluate(visualViewportBounds);
+        expect(after).toBe(pageLeft);
+        expect(Math.min(...Object.values(gaps))).toBeGreaterThanOrEqual(0);
+      }
+      await expect(selected).toHaveText(time);
+      await page.keyboard.press("Tab");
+      await expect(jump).toBeFocused();
+      const { pageLeft: shortcutPan, ...shortcutGaps } = await jump.evaluate(visualViewportBounds);
+      expect(shortcutPan).toBe(pageLeft);
+      expect(Math.min(...Object.values(shortcutGaps))).toBeGreaterThanOrEqual(0);
+      await page.keyboard.press("Enter");
+      await expect(operations.getByRole("listitem").first().getByRole("button")).toBeFocused();
+    }
+  });
 });
 
 test.describe("touch operation navigation", () => {

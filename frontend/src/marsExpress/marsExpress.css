@@ -1157,6 +1157,10 @@
   cursor: default;
 }
 
+.mars-operation-page-shortcut {
+  display: contents;
+}
+
 .mars-operation-records {
   padding-inline-start: 2.5em;
   margin: 0;
@@ -1226,6 +1230,13 @@
     width: 100%;
     justify-content: space-between;
     column-gap: 0.25rem;
+  }
+
+  /* At pinch zoom, leave the pagination controls in their existing positions. */
+  .mars-operation-page-shortcut:has(> .result-jump[data-zoomed]) {
+    display: flex;
+    flex: 0 0 100%;
+    order: 1;
   }
 
   .mars-operation-records,

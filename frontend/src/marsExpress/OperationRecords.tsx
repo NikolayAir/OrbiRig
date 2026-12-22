@@ -108,7 +108,7 @@ function OperationPage({
             <Fragment key={action}>
               <button type="button" className="mars-text-button" aria-disabled={next === page}
                 onClick={event => onPage(next, action, event.currentTarget)}>{action}</button>
-              {shortcutAfter === action && shortcut}
+              {shortcutAfter === action && shortcut && <div className="mars-operation-page-shortcut">{shortcut}</div>}
             </Fragment>
           ))}
         </div>}

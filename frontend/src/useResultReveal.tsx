@@ -9,7 +9,10 @@ type Destination = {
 // Pinch zoom can leave the start of the row off screen. Fit the shortcut
 // beside its trigger without changing the horizontal pan.
 function fitShortcutToRow(button: HTMLButtonElement, control: HTMLElement, viewport: VisualViewport, clearance: number) {
-  const parent = button.parentElement;
+  button.dataset.zoomed = "";
+  // Some controls reserve a separate row only in the magnified layout.
+  const wrapper = button.parentElement;
+  const parent = wrapper && getComputedStyle(wrapper).display === "contents" ? wrapper.parentElement : wrapper;
   if (!parent) return;
 
   const row = parent.getBoundingClientRect();
@@ -60,6 +63,7 @@ export function useResultReveal(measure: () => Destination, label: string, goToR
       const button = shortcut.current;
       if (!button) return;
       button.style.maxInlineSize = "";
+      delete button.dataset.zoomed;
       delete button.dataset.ownRow;
       button.style.marginInlineStart = "";
       button.style.scrollMarginBlockEnd = "";
