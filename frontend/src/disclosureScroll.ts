@@ -28,7 +28,14 @@ export function revealOpenedDisclosure(event: MouseEvent<HTMLElement>, includePa
     // Include the footer only if reaching the page end keeps the heading visible.
     const pageEnd = document.documentElement.scrollHeight - window.scrollY;
     if (includePageEnd && Math.ceil(pageEnd - top) <= areaHeight) {
-      window.scrollBy({ top: Math.ceil(pageEnd - areaTop - areaHeight), behavior: "instant" });
+      // Scrolling the window alone stops at the layout viewport's limit
+      // when pinch zoom can still move the visible area further down.
+      const main = section.closest("main");
+      if (viewport && viewport.scale > 1 && main) {
+        main.scrollIntoView({ block: "end", inline: "nearest", behavior: "instant" });
+      } else {
+        window.scrollBy({ top: Math.ceil(pageEnd - areaTop - areaHeight), behavior: "instant" });
+      }
       return;
     }
 

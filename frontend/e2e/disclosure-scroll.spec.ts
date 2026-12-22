@@ -268,3 +268,57 @@ test("reveals the footer with Source and licence only when both fit", async ({ p
   await expect(section).toBeInViewport({ ratio: 1 });
   await expect(page.locator("footer")).not.toBeInViewport({ ratio: 1 });
 });
+
+test.describe("zoomed source disclosure", () => {
+  test.skip(({ browserName }) => browserName !== "chromium", "Pinch zoom uses Chromium's DevTools Protocol.");
+  test.use({ viewport: { width: 1024, height: 1366 }, isMobile: true, hasTouch: true });
+
+  for (const scale of [1.5, 2]) {
+    test(`reveals Source and licence with the available page space at ${scale}× zoom`, async ({ page, context }) => {
+      await page.goto("/");
+      await page.getByRole("button", { name: "Show Telemetry investigation" }).click();
+      await page.getByRole("button", { name: "Open recorded case" }).click();
+      const summary = page.locator("summary").filter({ hasText: /^Source and licence$/ });
+      await expect(summary).toBeVisible();
+      const session = await context.newCDPSession(page);
+      await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: scale });
+      await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(scale);
+      await summary.evaluate(node => {
+        node.scrollIntoView({ block: "end", inline: "start", behavior: "instant" });
+        node.focus({ preventScroll: true });
+      });
+
+      const geometry = () => summary.evaluate(node => {
+        const viewport = window.visualViewport!;
+        const bounds = node.parentElement!.getBoundingClientRect();
+        const style = getComputedStyle(node);
+        const outset = style.outlineStyle === "none" ? 0 : parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+        const top = node.getBoundingClientRect().top - outset - viewport.offsetTop;
+        return {
+          top, bottom: bounds.bottom - viewport.offsetTop, height: viewport.height,
+          pageEnd: document.documentElement.scrollHeight - viewport.pageTop - viewport.height,
+          pageLeft: viewport.pageLeft,
+        };
+      });
+      const before = await geometry();
+      expect(before.bottom).toBeGreaterThan(before.height - 8);
+      expect(before.bottom).toBeLessThanOrEqual(before.height + 1);
+      await page.keyboard.press("Enter");
+      await expect(summary.locator("..")).toHaveJSProperty("open", true);
+      await scrollAfterLayout(page);
+      await expect(summary).toBeFocused();
+      const after = await geometry();
+      expect(after.pageLeft).toBe(before.pageLeft);
+      expect(after.top).toBeGreaterThanOrEqual(0);
+      expect(after.bottom).toBeLessThanOrEqual(after.height);
+      const heightToEnd = after.height + after.pageEnd - after.top;
+      if (scale === 1.5) {
+        expect(heightToEnd).toBeLessThanOrEqual(after.height);
+        expect(after.pageEnd).toBeLessThanOrEqual(1);
+      } else {
+        expect(heightToEnd).toBeGreaterThan(after.height);
+        expect(after.pageEnd).toBeGreaterThan(1);
+      }
+    });
+  }
+});
