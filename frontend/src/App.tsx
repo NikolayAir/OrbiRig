@@ -354,11 +354,8 @@ export function App() {
               <h1>{activeWorkflow === "telemetry" ? "Investigate Mars Express telemetry" : "Verify spacecraft behaviour"}</h1>
               {activeWorkflow === "verification" && (
                 <p>
-                  <span className="guidance-detail">
-                    Check a simplified spacecraft model. NOMINAL is the normal operating mode. SAFE is the protective mode.
-                  </span>
-                  <span className="guidance-compact">
-                    Check a simplified spacecraft model with normal (NOMINAL) and protective (SAFE) modes.
+                  <span>
+                    Compare command observations to chosen scenario expectations. NOMINAL (normal), SAFE (protective).
                   </span>
                 </p>
               )}

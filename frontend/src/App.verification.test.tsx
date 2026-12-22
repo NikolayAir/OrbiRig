@@ -40,11 +40,10 @@ describe("App verification", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        /^Check a simplified spacecraft model\./,
+        "Compare command observations to chosen scenario expectations. NOMINAL (normal), SAFE (protective).",
+        { exact: true },
       ),
-    ).toHaveTextContent(
-      "NOMINAL is the normal operating mode. SAFE is the protective mode.",
-    );
+    ).toBeInTheDocument();
     expect(screen.getByText(/^The browser sends submitted JSON and simulation requests to the server for checking\./))
       .toHaveTextContent("On the public site, use only non-sensitive example data.");
 

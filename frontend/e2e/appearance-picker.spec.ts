@@ -178,6 +178,119 @@ test("Scenario and Fault profile lists match the appearance lists and support th
   await expect(page.getByText(hint, { exact: true })).toBeVisible();
 });
 
+test("scenario names stay readable with enlarged text", async ({ page }) => {
+  await page.goto("/");
+  const root = page.locator("html");
+  const scenario = page.getByRole("combobox", { name: "Scenario", exact: true });
+  const label = page.locator(".scenario-select-label");
+  const names = ["Select a supported scenario", "NOMINAL to SAFE", "NOMINAL to NOMINAL rejection", "SAFE to NOMINAL"];
+
+  for (const [width, height, size, scale, font] of [
+    [800, 900, "medium", 100, "Verdana, sans-serif"],
+    [860, 900, "medium", 100, "Verdana, sans-serif"],
+    [1700, 900, "medium", 200, "monospace"],
+    [1750, 900, "medium", 200, "monospace"],
+    [744, 1133, "large", 100, ""],
+    [320, 640, "medium", 200, ""],
+    [320, 640, "large", 200, ""],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.getByRole("combobox", { name: "Text size", exact: true }).selectOption(size);
+    await root.evaluate((element, { scale, font }) => {
+      element.style.fontSize = `calc(${scale}% * var(--text-scale))`;
+      element.style.fontFamily = font;
+    }, { scale, font });
+    await scenario.selectOption("nominal_to_nominal_rejection");
+    await expect(scenario).toHaveValue("nominal_to_nominal_rejection");
+    expect(await scenario.getByRole("option").allTextContents()).toEqual(names);
+    expect(await root.evaluate(element => element.scrollWidth)).toBe(width);
+
+    const chosen = await scenario.evaluate((element: HTMLSelectElement) => {
+      const style = getComputedStyle(element);
+      const canvas = document.createElement("canvas");
+      const context = canvas.getContext("2d")!;
+      context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const textWidth = context.measureText(element.selectedOptions[0].textContent!).width;
+      const availableWidth = element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      return {
+        enhanced: style.appearance === "base-select",
+        availableWidth,
+        textWidth,
+        contentHeight: element.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom),
+        fontSize: parseFloat(style.fontSize),
+        overflow: element.scrollWidth - element.clientWidth,
+        colour: style.color,
+      };
+    });
+    // A clipped single-line trigger can have no scroll overflow. Its content
+    // must also have enough height for at least the number of lines required.
+    expect(chosen.overflow).toBeLessThanOrEqual(1);
+    expect(chosen.contentHeight).toBeGreaterThanOrEqual(
+      Math.ceil(chosen.textWidth / chosen.availableWidth) * chosen.fontSize - 1,
+    );
+
+    if (chosen.enhanced) {
+      await expect(label).toBeHidden();
+      await scenario.press("Space");
+      await expect.poll(() => isPickerOpen(scenario)).toBe(true);
+      const options = await scenario.evaluate((element: HTMLSelectElement) => Array.from(element.options, option => {
+        const range = document.createRange();
+        range.selectNodeContents(option);
+        const box = option.getBoundingClientRect();
+        return {
+          left: box.left,
+          right: box.right,
+          overflow: option.scrollWidth - option.clientWidth,
+          textFits: [...range.getClientRects()].every(rect =>
+            rect.left >= box.left - 1 && rect.right <= box.right + 1
+            && rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1),
+        };
+      }));
+      for (const option of options) {
+        expect(option.left).toBeGreaterThanOrEqual(0);
+        expect(option.right).toBeLessThanOrEqual(width);
+        expect(option.overflow).toBeLessThanOrEqual(1);
+        expect(option.textFits).toBe(true);
+      }
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("Enter");
+    } else {
+      await expect(label).toHaveAttribute("aria-hidden", "true");
+      await expect(label).toHaveText(names[2]);
+      await expect(label).toBeVisible();
+      expect(chosen.colour).toBe("rgba(0, 0, 0, 0)");
+      const textFits = await label.evaluate(element => {
+        const style = getComputedStyle(element);
+        const box = element.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return [...range.getClientRects()].every(rect =>
+          rect.left >= box.left + parseFloat(style.paddingLeft)
+          && rect.right <= box.right - parseFloat(style.paddingRight) + 1
+          && rect.top >= box.top && rect.bottom <= box.bottom);
+      });
+      expect(textFits).toBe(true);
+      // Firefox on macOS leaves arrow-key handling to the native menu.
+      await scenario.press("End");
+    }
+    await expect(scenario).toHaveValue("safe_to_nominal_mode");
+    await expect(scenario).toBeFocused();
+    if (!chosen.enhanced) await expect(label).toHaveText(names[3]);
+  }
+
+  await page.emulateMedia({ forcedColors: "active" });
+  if (await page.evaluate(() => matchMedia("(forced-colors: active)").matches)) {
+    await scenario.selectOption("nominal_to_nominal_rejection");
+    await expect(label).toBeVisible();
+    await expect(label).toHaveText(names[2]);
+    await expect(scenario).toHaveCSS("text-indent", "100%");
+    const arrow = await label.evaluate(element => getComputedStyle(element.parentElement!, "::after").borderRightStyle);
+    expect(arrow).toBe("solid");
+    await scenario.focus();
+    await expect(scenario).toHaveCSS("outline-style", "solid");
+  }
+});
+
 async function formList(select: Locator, enhanced: boolean) {
   if (!enhanced) return null;
   const original = await select.inputValue();

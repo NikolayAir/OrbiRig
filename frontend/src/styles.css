@@ -1490,6 +1490,15 @@ fieldset {
   }
 }
 
+/* Give long scenario names more room once the editor can spare it. */
+@container (34rem <= width < 46rem) {
+  .verification-form,
+  .inspection-form {
+    gap: 1rem;
+    grid-template-columns: minmax(min(18rem, 50% - 0.625rem), 1fr) minmax(0, 1.35fr);
+  }
+}
+
 /* The editor takes the right half. The left half includes the column gap. */
 @container (min-width: 64rem) {
   .verification-form,
@@ -1697,6 +1706,102 @@ select {
   padding-right: 2.5rem;
 }
 
+.scenario-select {
+  --scenario-padding-start: 0.875rem;
+  --scenario-padding-end: 2.5rem;
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+#verification-scenario {
+  grid-area: 1 / 1;
+  padding-inline: var(--scenario-padding-start) var(--scenario-padding-end);
+}
+
+@container (34rem <= width < 46rem) {
+  .scenario-select {
+    --scenario-padding-start: 0.375rem;
+    --scenario-padding-end: 1.625rem;
+  }
+
+  #verification-scenario {
+    background-position: right 0.375rem center;
+  }
+}
+
+@container (width < 18rem) {
+  .scenario-select {
+    --scenario-padding-start: 0.25rem;
+    --scenario-padding-end: 1.375rem;
+  }
+
+  #verification-scenario {
+    background-position: right 0.25rem center;
+    background-size: 0.75rem;
+  }
+}
+
+/* Native select buttons cannot wrap their selected text. Mirror the label
+   at every width because font metrics can vary independently of the layout. */
+#verification-scenario {
+  color: transparent;
+}
+
+:where(#verification-scenario) option {
+  color: var(--ink);
+}
+
+.scenario-select-label {
+  align-self: center;
+  border: 1px solid transparent;
+  display: block;
+  font-size: 1rem;
+  grid-area: 1 / 1;
+  overflow-wrap: anywhere;
+  padding: 0.75rem var(--scenario-padding-end) 0.75rem var(--scenario-padding-start);
+  pointer-events: none;
+}
+
+.scenario-select:has(select:disabled) .scenario-select-label {
+  color: var(--disabled-ink);
+}
+
+@media (forced-colors: active) {
+  #verification-scenario {
+    appearance: none;
+    text-indent: 100%;
+  }
+
+  #verification-scenario option {
+    text-indent: 0;
+  }
+
+  /* The native arrow can disappear with indented text in forced colours. */
+  .scenario-select::after {
+    align-self: center;
+    border-block-end: 2px solid ButtonText;
+    border-inline-end: 2px solid ButtonText;
+    content: "";
+    grid-area: 1 / 1;
+    height: 0.4rem;
+    justify-self: end;
+    margin-inline-end: 0.5rem;
+    pointer-events: none;
+    transform: rotate(45deg);
+    width: 0.4rem;
+  }
+
+  .scenario-select-label {
+    color: ButtonText;
+    forced-color-adjust: none;
+  }
+
+  .scenario-select:has(select:disabled) .scenario-select-label {
+    color: GrayText;
+  }
+}
+
 @media (forced-colors: active) {
   select {
     appearance: auto;
@@ -1709,10 +1814,28 @@ select {
     /* Every select shares the palette, spacing and keyboard behaviour of the appearance lists. */
     select {
       appearance: base-select;
-      /* Keep the chosen label on one line, as the native control does, at narrow widths and large text. */
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+
+    /* Both the chosen scenario and the options need room for the full name. */
+    #verification-scenario,
+    #verification-scenario option {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    #verification-scenario {
+      color: inherit;
+    }
+
+    #verification-scenario:disabled {
+      color: var(--disabled-ink);
+    }
+
+    .scenario-select-label {
+      display: none;
     }
 
     select::picker-icon {

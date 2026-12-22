@@ -71,6 +71,9 @@ export function VerificationPanel({
   onLoadExample: loadVerificationExample, onSubmit: verifyObservation, onCancel: cancelVerification,
 }: Props) {
   const { executionId, executedAt, scenarioId, observationEvidence } = input;
+  const scenarioPlaceholder = "Select a supported scenario";
+  const scenarioLabel = SUPPORTED_SCENARIOS.find(scenario => scenario.value === scenarioId)?.label
+    ?? scenarioPlaceholder;
   const {
     executionId: executionIdInputRef,
     executedAt: executedAtInputRef,
@@ -208,29 +211,32 @@ export function VerificationPanel({
                 for NOMINAL when the mode is already NOMINAL.
               </FieldHelp>
             </div>
-            <select
-              id="verification-scenario"
-              ref={scenarioInputRef}
-              aria-describedby={describedBy(
-                "scenario-help-description",
-                verificationRequiredErrors.scenarioId
-                  ? "verification-scenario-error"
-                  : undefined,
-              )}
-              aria-invalid={
-                verificationRequiredErrors.scenarioId ? true : undefined
-              }
-              value={scenarioId}
-              onChange={(event) => onInputChange("scenarioId", event.target.value as ScenarioId | "")}
-              required
-            >
-              <option value="">Select a supported scenario</option>
-              {SUPPORTED_SCENARIOS.map((scenario) => (
-                <option key={scenario.value} value={scenario.value}>
-                  {scenario.label}
-                </option>
-              ))}
-            </select>
+            <div className="scenario-select">
+              <select
+                id="verification-scenario"
+                ref={scenarioInputRef}
+                aria-describedby={describedBy(
+                  "scenario-help-description",
+                  verificationRequiredErrors.scenarioId
+                    ? "verification-scenario-error"
+                    : undefined,
+                )}
+                aria-invalid={
+                  verificationRequiredErrors.scenarioId ? true : undefined
+                }
+                value={scenarioId}
+                onChange={(event) => onInputChange("scenarioId", event.target.value as ScenarioId | "")}
+                required
+              >
+                <option value="">{scenarioPlaceholder}</option>
+                {SUPPORTED_SCENARIOS.map((scenario) => (
+                  <option key={scenario.value} value={scenario.value}>
+                    {scenario.label}
+                  </option>
+                ))}
+              </select>
+              <span className="scenario-select-label" aria-hidden="true">{scenarioLabel}</span>
+            </div>
             {verificationRequiredErrors.scenarioId && (
               <p
                 className="field-error"
