@@ -824,6 +824,7 @@
 .mars-source-links a:focus-visible,
 .mars-extra-pointing summary:focus-visible,
 .mars-jump-target:focus,
+.mars-operation-pages [role="status"]:focus,
 .mars-observations h4:focus,
 .mars-checks h5:focus,
 .mars-provenance summary:focus-visible {
@@ -1113,8 +1114,20 @@
   align-items: stretch;
 }
 
-.mars-operation-categories button {
+.mars-operation-choice {
   flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  min-inline-size: 0;
+}
+
+.mars-operation-choice > .result-jump {
+  /* The shortcut must not widen the choice or move it outside a panned viewport. */
+  contain: inline-size;
+}
+
+.mars-operation-categories button {
   padding: 0.375rem 0.625rem;
 }
 
@@ -1129,6 +1142,10 @@
   justify-content: space-between;
 }
 
+.mars-operation-pages [role="status"] {
+  scroll-margin-block: 0.5rem;
+}
+
 .mars-operation-pages button {
   font-size: inherit;
   min-width: var(--touch-target);
@@ -1138,6 +1155,10 @@
   color: var(--disabled-ink);
   text-decoration: none;
   cursor: default;
+}
+
+.mars-operation-page-shortcut {
+  display: contents;
 }
 
 .mars-operation-records {
@@ -1161,7 +1182,7 @@
   text-align: start;
   vertical-align: middle;
   text-decoration: none;
-  scroll-margin-block: 0.5rem;
+  scroll-margin: 0.5rem;
 }
 
 .mars-operation-time {
@@ -1209,6 +1230,13 @@
     width: 100%;
     justify-content: space-between;
     column-gap: 0.25rem;
+  }
+
+  /* At pinch zoom, leave the pagination controls in their existing positions. */
+  .mars-operation-page-shortcut:has(> .result-jump[data-zoomed]) {
+    display: flex;
+    flex: 0 0 100%;
+    order: 1;
   }
 
   .mars-operation-records,

@@ -2,7 +2,7 @@ import type { MouseEvent } from "react";
 
 import { scrollDeltaToReveal } from "./helpSectionScroll";
 
-export function revealOpenedDisclosure(event: MouseEvent<HTMLElement>) {
+export function revealOpenedDisclosure(event: MouseEvent<HTMLElement>, includePageEnd = false) {
   const summary = event.currentTarget;
   const section = summary.parentElement;
   if (event.defaultPrevented || !(section instanceof HTMLDetailsElement) || section.open) return;
@@ -23,17 +23,27 @@ export function revealOpenedDisclosure(event: MouseEvent<HTMLElement>) {
       : Math.max(0, parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset));
     const top = Math.min(bounds.top, heading.top - outline);
 
-    // A long section only needs enough movement to show its opening content.
-    const sectionFits = bounds.height <= areaHeight;
-    const bottom = sectionFits
-      ? bounds.bottom
-      : summary.nextElementSibling?.getBoundingClientRect().bottom ?? heading.bottom;
-    if (top >= areaTop && bottom <= areaTop + areaHeight) return;
+    if (top >= areaTop && bounds.bottom <= areaTop + areaHeight) return;
 
-    const revealHeight = bottom - top;
+    // Include the footer only if reaching the page end keeps the heading visible.
+    const pageEnd = document.documentElement.scrollHeight - window.scrollY;
+    if (includePageEnd && Math.ceil(pageEnd - top) <= areaHeight) {
+      // Scrolling the window alone stops at the layout viewport's limit
+      // when pinch zoom can still move the visible area further down.
+      const main = section.closest("main");
+      if (viewport && viewport.scale > 1 && main) {
+        main.scrollIntoView({ block: "end", inline: "nearest", behavior: "instant" });
+      } else {
+        window.scrollBy({ top: Math.ceil(pageEnd - areaTop - areaHeight), behavior: "instant" });
+      }
+      return;
+    }
+
+    // Show a tall section from its heading. Reduce the margin only when
+    // both ends fit but there is little room for the focus outline.
+    const revealHeight = bounds.bottom - top;
     const spare = areaHeight - revealHeight;
-    // Keep room at the top even if the opening paragraph is too tall to fit.
-    const margin = !sectionFits && spare < 0 ? 4 : Math.min(4, Math.max(0, spare / 2));
+    const margin = bounds.height > areaHeight ? 8 : Math.min(4, Math.max(0, spare / 2));
     const reveal = scrollDeltaToReveal({
       areaTop, areaHeight, sectionTop: top, sectionHeight: revealHeight, margin, preferBottomClearance: false,
     });

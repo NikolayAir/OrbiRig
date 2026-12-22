@@ -9,7 +9,10 @@ type Destination = {
 // Pinch zoom can leave the start of the row off screen. Fit the shortcut
 // beside its trigger without changing the horizontal pan.
 function fitShortcutToRow(button: HTMLButtonElement, control: HTMLElement, viewport: VisualViewport, clearance: number) {
-  const parent = button.parentElement;
+  button.dataset.zoomed = "";
+  // Some controls reserve a separate row only in the magnified layout.
+  const wrapper = button.parentElement;
+  const parent = wrapper && getComputedStyle(wrapper).display === "contents" ? wrapper.parentElement : wrapper;
   if (!parent) return;
 
   const row = parent.getBoundingClientRect();
@@ -38,9 +41,14 @@ export function useResultReveal(measure: () => Destination, label: string, goToR
   const shortcut = useRef<HTMLButtonElement>(null);
   const [needsShortcut, setNeedsShortcut] = useState(false);
 
+  // A new context can discard the old shortcut while a reveal is pending.
+  function clearShortcut() {
+    setNeedsShortcut(false);
+  }
+
   function requestReveal() {
     pending.current = true;
-    setNeedsShortcut(false);
+    clearShortcut();
   }
 
   useLayoutEffect(() => {
@@ -55,6 +63,7 @@ export function useResultReveal(measure: () => Destination, label: string, goToR
       const button = shortcut.current;
       if (!button) return;
       button.style.maxInlineSize = "";
+      delete button.dataset.zoomed;
       delete button.dataset.ownRow;
       button.style.marginInlineStart = "";
       button.style.scrollMarginBlockEnd = "";
@@ -86,8 +95,9 @@ export function useResultReveal(measure: () => Destination, label: string, goToR
     // Adding the shortcut can move the control. Measure both again after layout.
     const controlTop = control.getBoundingClientRect().top - outline;
     const destination = (button ?? result).getBoundingClientRect();
-    const fitsHorizontally = !zoomed || (destination.left >= viewport.offsetLeft
-      && destination.right <= viewport.offsetLeft + viewport.width);
+    const fitsInWidth = (bounds: DOMRect) => !zoomed || (bounds.left >= viewport.offsetLeft
+      && bounds.right <= viewport.offsetLeft + viewport.width);
+    const fitsHorizontally = fitsInWidth(destination);
     // Round towards the inside of the viewport, including the focus outline.
     const maxScrollDelta = Math.floor(controlTop - top);
     const minScrollDelta = Math.ceil(destination.bottom - (top + height));
@@ -100,18 +110,24 @@ export function useResultReveal(measure: () => Destination, label: string, goToR
     const bottomGap = button || minScrollDelta > 0 ? clearance : 0;
     let delta = Math.min(maxScrollDelta, Math.max(0, minScrollDelta + bottomGap));
 
-    // Keep the whole selector above the results if the first row or plot still fits.
-    if (!button && !zoomed && context?.start) {
+    // Keep the whole selector above the results if it fits across the visible
+    // width and the first row or plot still fits below it.
+    if (!button && context?.start && fitsInWidth(context.start.getBoundingClientRect())) {
       const start = context.start.getBoundingClientRect().top - top;
       const margin = Math.max(clearance, parseFloat(style.scrollMarginBlockStart) || 0);
-      const offset = Math.floor(start - margin);
+      const limit = Math.min(Math.floor(start), maxScrollDelta);
+      let offset = Math.min(Math.floor(start - margin), limit);
+      let revealsMore = false;
       // In a stacked layout a later result can be several screens away.
-      // Move only if aligning the controls would bring another result into view.
-      const revealsMore = Array.from(context.results).some(item => {
-        const overflow = item.getBoundingClientRect().bottom - (top + height);
-        return overflow > 0 && overflow <= offset;
-      });
-      if (offset >= minScrollDelta && (start < outline || revealsMore)) {
+      // Reduce the preferred top margin when another result fits without it.
+      for (const item of context.results) {
+        const bounds = item.getBoundingClientRect();
+        const overflow = Math.ceil(bounds.bottom - (top + height));
+        if (!fitsInWidth(bounds) || overflow > limit) continue;
+        offset = Math.max(offset, overflow);
+        revealsMore ||= overflow > 0;
+      }
+      if (offset >= minScrollDelta && (start < 0 || revealsMore)) {
         delta = offset;
       }
     }
@@ -128,6 +144,7 @@ export function useResultReveal(measure: () => Destination, label: string, goToR
 
   return {
     requestReveal,
+    clearShortcut,
     shortcut: needsShortcut && (
       <button ref={shortcut} className="result-jump" type="button" onClick={goToResult}>{label}</button>
     ),

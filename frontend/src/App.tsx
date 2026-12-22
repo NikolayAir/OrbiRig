@@ -337,7 +337,7 @@ export function App() {
 
   return (
     <main>
-      <header className="page-header">
+      <header id="page-top" tabIndex={-1} className="page-header">
         <div className="header-layout">
           <div className="header-toolbar">
             <p className="brand">
@@ -556,6 +556,19 @@ export function App() {
             </svg>
             Source code
           </DocLink>
+          <a href="#page-top" onClick={event => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            document.getElementById("page-top")?.focus({ preventScroll: true });
+            const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            // Reveal the actual page start, including the visual viewport at pinch zoom.
+            event.currentTarget.closest("main")?.scrollIntoView({
+              block: "start", inline: "start", behavior: reduced ? "instant" : "smooth",
+            });
+          }}>
+            <OutlineIcon name="arrow-up" className="doc-link-icon" />
+            Back to top
+          </a>
         </p>
       </footer>
     </main>

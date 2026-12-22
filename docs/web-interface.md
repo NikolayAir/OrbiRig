@@ -6,6 +6,8 @@ The browser sends submitted JSON and simulation requests to the server for check
 
 The introduction follows the selected workflow. When you switch workflows, the page brings the first action into view if it fits alongside your selection. If space is limited, choose **Go to controls** to move directly to that action.
 
+Choose **Back to top** in the footer to return to the page header. The current workflow keeps its inputs, results and selection.
+
 The header shows the OrbiRig version beside its name. **Color theme** defaults to **System**, which follows your device's light or dark setting. Choose **Day** or **Night** to keep a fixed palette. **Text size** offers **Small**, **Medium** and **Large**, with **Medium** selected by default. Changing the text size also scales the icons in workflow controls and results.
 
 Your browser remembers both choices when it allows local storage. When storage is unavailable, the choices apply for the current page. Changing either setting preserves your current inputs and results.
@@ -13,6 +15,8 @@ Your browser remembers both choices when it allows local storage. When storage i
 On narrow screens or when the labels cannot fit beside the OrbiRig name, the controls show only icons. Choose the half-filled circle for **Color theme** and **Aa** for **Text size**.
 
 On narrow screens, **Open JSON file** appears as a folder icon beside the JSON field.
+
+When you expand a result section, the page reveals the full section if it fits. Longer sections open with their heading near the top of the visible area. A section that is already fully visible stays in place.
 
 ## Simulation Lab
 
@@ -140,8 +144,10 @@ Choose a phase boundary or **Show supporting axis angles** to move focus to **So
 
 Follow **Recorded operations** below the selected record, then choose **Pointing**, **Commands** or **Events**. Each count covers the current view. An interval appears if any part of it falls within that view. The list opens near the cursor and keeps the original record order.
 
+Changing the record type or page brings the records into view, including the whole page when there is room. If the initiating control and first record cannot fit together, choose **Go to records** beside that control. For an empty list, **Go to status** takes you to the message explaining why there are no records.
+
 - **First**, **Earlier**, **Later** and **Last** change the page without moving the cursor.
-- **Near selected time** focuses the nearest record. **Nearest** shows how much earlier or later a command or event occurred. When the cursor lies outside a pointing interval, the offset refers to the nearer boundary.
+- **Near selected time** focuses the nearest record and reveals its page when space permits. If the record is too wide or tall to fit, the jump reveals its start so you can read from the UTC time. **Nearest** shows how much earlier or later a command or event occurred. When the cursor lies outside a pointing interval, the offset refers to the nearer boundary.
 - **Selected** marks the record you opened from the list. **Near selected time** returns to that record even when intervals overlap or entries share a timestamp and label. A command or event opened from a plot is marked **Selected** only if its timestamp and label identify a single entry.
 - **At selected time** marks other commands and events at the cursor time and other pointing intervals that cover it. An interval includes its start and excludes its end. If you choose a time on the pointing plot, **Near selected time** focuses the first interval that covers it.
 - Selecting a command or event moves to its recorded time. Selecting a pointing interval moves to its start or the start of the view if the interval began earlier.
@@ -164,7 +170,7 @@ These checks describe the archived records. **Verify observation** and **Simulat
 
 ### Check the source and reopen an investigation
 
-**Source and licence** gives the archive name, checksums, attribution and links to the dataset and licence. On 15 April 2009, the archive’s LTDATA daily eclipse duration is 40 min 4 s. Python calculates 159 min 16 s by adding the portions of complete EVTF Mars penumbra intervals that fall within that UTC day. The reason for the difference is unknown.
+**Source and licence** gives the archive name, checksums, attribution and links to the dataset and licence. When opening it requires scrolling, the page also reveals the footer if both fit. On 15 April 2009, the archive’s LTDATA daily eclipse duration is 40 min 4 s. Python calculates 159 min 16 s by adding the portions of complete EVTF Mars penumbra intervals that fall within that UTC day. The reason for the difference is unknown.
 
 Choose **Download JSON** to save the observations and calculated results together. **Open JSON** sends the original UTF-8 text to Python for rechecking. Files can be up to 512 KiB. **Snapshot identity** in **Source and licence** reports whether the saved observations match the bundled excerpt. A failed or cancelled open leaves the previous investigation available. Switching workflows cancels pending file reads and requests.
 

@@ -111,6 +111,16 @@ export function ContextualGuide<Category extends string>({
     selectTab(next);
   }
 
+  function scrollToGuideEdge(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.target !== event.currentTarget || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.key !== "Home" && event.key !== "End") return;
+    const scroller = scrollWholeDialog ? dialog.current : content.current;
+    if (!scroller) return;
+    // Finish the jump before Tab can move focus to a link in its path.
+    event.preventDefault();
+    scroller.scrollTop = event.key === "Home" ? 0 : scroller.scrollHeight;
+  }
+
   return (
     <dialog ref={dialog} className={["workflow-help-dialog", "contextual-guide", className].filter(Boolean).join(" ")}
       data-scroll-whole={scrollWholeDialog} aria-labelledby={`${id}-title`}
@@ -156,7 +166,8 @@ export function ContextualGuide<Category extends string>({
         </div>
         {categories.map(({ id: topic, content }) => (
           <div key={topic} className="workflow-help-instructions" role="tabpanel"
-            id={`${id}-${topic}-panel`} aria-labelledby={`${id}-${topic}-tab`} hidden={category !== topic} tabIndex={0}>
+            id={`${id}-${topic}-panel`} aria-labelledby={`${id}-${topic}-tab`} hidden={category !== topic} tabIndex={0}
+            onKeyDown={scrollToGuideEdge}>
             {content}
           </div>
         ))}

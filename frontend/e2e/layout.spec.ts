@@ -978,3 +978,151 @@ for (const { name, family } of [
     await expect(page.getByLabel("Evidence JSON", { exact: true })).not.toHaveValue("");
   });
 }
+
+test.describe("footer navigation", () => {
+  test.use({ hasTouch: true });
+
+  test("keeps both footer links together and returns focus to the current page", async ({ page }) => {
+    await page.addInitScript(() => {
+      const scroll = Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView = function(options) {
+        if (this.matches("main") && typeof options === "object") {
+          document.documentElement.dataset.returnMotion = options.behavior;
+        }
+        scroll.call(this, options);
+      };
+    });
+    await page.goto("/");
+    const footer = page.locator("footer");
+    const back = footer.getByRole("link", { name: "Back to top" });
+    const theme = page.getByRole("combobox", { name: "Color theme" });
+    for (const [workflow, width] of [
+      ["Verify observation", 1440], ["Inspect evidence", 768],
+      ["Simulation Lab", 393], ["Telemetry investigation", 320],
+    ] as const) {
+      await page.setViewportSize({ width, height: 720 });
+      await page.emulateMedia({ reducedMotion: width === 393 ? "no-preference" : "reduce" });
+      await theme.selectOption(width < 768 ? "night" : "day");
+      const choice = page.getByRole("button", { name: "Show " + workflow });
+      await choice.click();
+      if (width === 320) {
+        await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+        await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+      }
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await expect(back).toBeInViewport({ ratio: 1 });
+      await expect(footer.getByRole("link", { name: /^Source code/ })).toBeInViewport({ ratio: 1 });
+      const [credit, source, top] = await footer.evaluate(node =>
+        [...node.querySelectorAll("div, a")].map(el => el.getBoundingClientRect()));
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      expect(Math.min(source.height, top.height)).toBeGreaterThanOrEqual(44);
+      if (width >= 393) {
+        expect(top.top).toBeCloseTo(source.top, 0);
+        expect(top.left).toBeGreaterThan(source.right);
+        if (width === 393) expect(top.top).toBeGreaterThanOrEqual(credit.bottom - 1);
+        if (width === 1440) expect(top.top).toBeLessThan(credit.bottom);
+      }
+      if (width === 393) await back.tap();
+      else await back.press("Enter");
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+      await expect(page.locator("html")).toHaveAttribute("data-return-motion", width === 393 ? "smooth" : "instant");
+      await expect(page.locator("header.page-header")).toBeFocused();
+      await expect(choice).toHaveAttribute("aria-pressed", "true");
+      await page.keyboard.press("Tab");
+      await expect(theme).toBeFocused();
+    }
+  });
+});
+
+test("Back to top retains completed results and selected readings in every workflow", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const back = page.getByRole("link", { name: "Back to top" });
+  async function returnToHeader() {
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(back).toBeInViewport({ ratio: 1 });
+    await back.press("Enter");
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+    await expect(page.locator("header.page-header")).toBeFocused();
+  }
+
+  await chooseExample(page);
+  await page.getByRole("button", { name: "Verify observation", exact: true }).click();
+  const verification = page.getByRole("region", { name: "Verified execution", exact: true });
+  await expect(verification.getByText("Verification outcome: PASS")).toBeVisible();
+  const observation = page.getByRole("textbox", { name: "Observation evidence JSON" });
+  const observationText = await observation.inputValue();
+  await returnToHeader();
+  await expect(verification.getByText("Verification outcome: PASS")).toBeVisible();
+  await expect(observation).toHaveValue(observationText);
+
+  await page.getByRole("button", { name: "Show Inspect evidence" }).click();
+  await page.getByRole("radio", { name: "Verified execution", exact: true }).check();
+  await chooseExample(page, "Failing example");
+  await page.getByRole("button", { name: "Inspect evidence", exact: true }).click();
+  await expect(page.getByText("Inspection completed. Evidence is valid. Saved outcome: FAIL.", { exact: true })).toBeVisible();
+  const evidence = page.getByRole("textbox", { name: "Evidence JSON", exact: true });
+  const evidenceText = await evidence.inputValue();
+  await returnToHeader();
+  await expect(evidence).toHaveValue(evidenceText);
+  await expect(page.getByText("Inspection completed. Evidence is valid. Saved outcome: FAIL.", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Show Simulation Lab" }).click();
+  const lab = page.getByRole("region", { name: "Simulation Lab" });
+  const run = lab.getByRole("button", { name: "Run simulation" });
+  await run.click();
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  await lab.getByLabel("Fault profile").selectOption("payload_stuck_on");
+  await run.click();
+  await expect(lab.getByRole("link", { name: "Verification FAIL" })).toBeVisible();
+  const requirement = lab.getByRole("button", { name: /PWR-004.*FAIL/ });
+  await requirement.click();
+  const compare = lab.getByRole("checkbox", { name: "Compare with baseline" });
+  await compare.check();
+  const simulationTime = lab.getByRole("slider", { name: "Simulation time" });
+  await expect(simulationTime).toHaveValue("2400");
+  await returnToHeader();
+  await expect(simulationTime).toHaveValue("2400");
+  await expect(compare).toBeChecked();
+  await expect(requirement).toHaveAttribute("aria-pressed", "true");
+  await expect(lab.getByRole("link", { name: "Verification FAIL" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Show Telemetry investigation" }).click();
+  const mars = page.getByRole("region", { name: "Telemetry investigation", exact: true });
+  await mars.getByRole("button", { name: "Open recorded case" }).click();
+  await mars.getByRole("button", { name: "Day timeline" }).click();
+  const channel = mars.getByRole("combobox", { name: "Thermal current channel" });
+  await channel.selectOption("1");
+  const sample = mars.getByRole("slider", { name: "Current sample" });
+  await sample.press("ArrowRight");
+  await expect(sample).toHaveAttribute("aria-valuetext", "2009-04-15 00:04:24.438 UTC");
+  const operations = mars.getByRole("region", { name: "Recorded operations" });
+  await operations.getByRole("button", { name: /^Commands/ }).press("Enter");
+  await operations.getByRole("button", { name: "Later" }).press("Enter");
+  await returnToHeader();
+  await expect(mars.getByRole("button", { name: "Day timeline" })).toHaveAttribute("aria-pressed", "true");
+  await expect(channel).toHaveValue("1");
+  await expect(sample).toHaveAttribute("aria-valuetext", "2009-04-15 00:04:24.438 UTC");
+  await expect(operations.getByRole("status")).toHaveText("Commands 7–12 of 319");
+});
+
+test.describe("zoomed footer navigation", () => {
+  test.skip(({ browserName }) => browserName !== "chromium", "Pinch zoom uses Chromium's DevTools Protocol.");
+  test.use({ viewport: { width: 393, height: 640 }, isMobile: true, hasTouch: true });
+
+  test("Back to top reaches the visible page header when magnified", async ({ page, context }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    const session = await context.newCDPSession(page);
+    await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
+    await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(2);
+    const back = page.getByRole("link", { name: "Back to top" });
+    await back.evaluate(link => link.scrollIntoView({ block: "center", inline: "center", behavior: "instant" }));
+    await expect.poll(() => page.evaluate(() => window.visualViewport!.pageTop)).toBeGreaterThan(0);
+    await back.press("Enter");
+    await expect.poll(() => page.evaluate(() => window.visualViewport!.pageTop)).toBe(0);
+    await expect(page.locator("header.page-header")).toBeFocused();
+    await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(2);
+  });
+});
