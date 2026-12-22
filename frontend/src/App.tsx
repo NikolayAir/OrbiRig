@@ -354,11 +354,8 @@ export function App() {
               <h1>{activeWorkflow === "telemetry" ? "Investigate Mars Express telemetry" : "Verify spacecraft behaviour"}</h1>
               {activeWorkflow === "verification" && (
                 <p>
-                  <span className="guidance-detail">
-                    Check a recorded command observation against selected scenario expectations. NOMINAL is normal. SAFE is protective.
-                  </span>
-                  <span className="guidance-compact">
-                    Check a recorded command observation against selected scenario expectations. NOMINAL (normal), SAFE (protective).
+                  <span>
+                    Compare command observations to chosen scenario expectations. NOMINAL (normal), SAFE (protective).
                   </span>
                 </p>
               )}
