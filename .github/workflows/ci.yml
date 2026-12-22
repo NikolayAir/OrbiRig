@@ -11,6 +11,39 @@ permissions:
   contents: read
 
 jobs:
+  compatibility-scope:
+    name: Select compatibility checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      macos: ${{ steps.scope.outputs.macos }}
+
+    steps:
+      - name: Check out pull request merge commit
+        if: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/') }}
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - name: Identify changes requiring macOS
+        if: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/') }}
+        id: scope
+        shell: bash
+        run: |
+          # Compare the PR merge commit with its base parent. Treat renames as
+          # deletions and additions so both paths contribute to the decision.
+          git diff --name-only --no-renames -z HEAD^1 HEAD > "$RUNNER_TEMP/changed-paths"
+          macos=false
+          while IFS= read -r -d '' changed_file; do
+            case "$changed_file" in
+              frontend/*|docs/*.md|docs/images/*|README.md|CONTRIBUTING.md|SECURITY.md|.github/workflows/ci.yml)
+                # Full platform checks still run for releases and manual runs.
+                ;;
+              *) macos=true; break ;;
+            esac
+          done < "$RUNNER_TEMP/changed-paths"
+          echo "macos=$macos" >> "$GITHUB_OUTPUT"
+
   checks:
     name: Python 3.12
     runs-on: ubuntu-latest
@@ -124,6 +157,7 @@ jobs:
 
   compatibility:
     name: Python ${{ matrix.python-version }} / ${{ matrix.os }}
+    needs: compatibility-scope
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
 
@@ -142,11 +176,14 @@ jobs:
           # The required Python 3.12 check already covers this combination.
           - os: ubuntu-latest
             python-version: "3.12"
-        # Add platform checks for PRs; pushes to main stay on Ubuntu.
+        # Ordinary PRs always check Windows. Select macOS for changes outside
+        # the frontend, documentation and Checks workflow allowlist.
         include: >-
           ${{ fromJSON(
-            github.event_name == 'pull_request'
-            && '[{"os":"macos-latest","python-version":"3.12"},{"os":"windows-latest","python-version":"3.12"}]'
+            (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/'))
+            && (needs.compatibility-scope.outputs.macos == 'false'
+              && '[{"os":"windows-latest","python-version":"3.12"}]'
+              || '[{"os":"macos-latest","python-version":"3.12"},{"os":"windows-latest","python-version":"3.12"}]')
             || '[]'
           ) }}
 
