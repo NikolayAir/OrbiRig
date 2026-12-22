@@ -75,6 +75,10 @@ For the available profiles and how to read their results, see the [Simulation La
 3. Choose **Eclipse 4** to follow a current reading to its matched solar angle and the recorded operations on the shared UTC timeline. Use **Day timeline** to explore the whole day.
 4. Choose **Download JSON** to save the investigation, then **Open JSON** to recheck its observations and findings.
 
+![Eclipse 4 current, solar-angle and operations plots beside the selected current sample and its matched solar angle](docs/images/orbirig-mars-express-timeline.png)
+
+*At 21:44:40.437 UTC, channel NPWD2372 recorded 0.001821 A. The matched solar-angle sample was taken 29.437 s earlier.*
+
 Follow the [Eclipse 4 walkthrough](docs/web-interface.md#follow-a-comparison-to-a-reading) for the original reading, its matched angle and the nearest recorded command. See the [Mars Express analysis guide](docs/mars-express.md#analyse-the-recorded-eclipses) for the source and interpretation of the measurements and the [investigation architecture](docs/architecture.md#recorded-mars-express-investigations) for how Python rebuilds saved evidence.
 
 ### Verify a file from the command line
