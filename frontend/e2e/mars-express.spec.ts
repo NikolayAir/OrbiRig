@@ -1175,6 +1175,61 @@ test.describe("zoomed recorded operations", () => {
     expect(Math.min(...Object.values(gaps))).toBeGreaterThanOrEqual(-1);
   });
 
+  test("reveals the last operation record when the page just fits at pinch zoom", async ({ page, context }) => {
+    await page.setViewportSize({ width: 1920, height: 1100 });
+    const { panel } = await openCase(page);
+    await openDayTimeline(panel);
+    const operations = panel.getByRole("region", { name: "Recorded operations" });
+    await operations.getByRole("button", { name: /^Commands/ }).press("Enter");
+    const records = operations.getByRole("listitem");
+    const selected = operations.getByText(/^Selected time/);
+    const time = await selected.innerText();
+    const later = operations.getByRole("button", { name: "Later", exact: true });
+    const scale = 1.25;
+    const required = await operations.evaluate(section =>
+      section.querySelector(".mars-operation-records > li:last-child")!.getBoundingClientRect().bottom
+      - section.getBoundingClientRect().top);
+    // Leave room for the heading and records, with less space than the usual focus clearance.
+    await page.setViewportSize({ width: 1920, height: Math.ceil((required + 2) * scale) });
+    const session = await context.newCDPSession(page);
+    await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: scale });
+    await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(scale);
+    await operations.evaluate(section => section.scrollIntoView({ block: "center", inline: "center", behavior: "instant" }));
+    await records.first().evaluate(record => {
+      record.scrollIntoView({ block: "end", inline: "nearest", behavior: "instant" });
+      window.scrollBy({ top: 32, behavior: "instant" });
+    });
+    await later.evaluate(button => button.focus({ preventScroll: true }));
+    const before = await operations.evaluate(visualViewportBounds);
+    const first = await records.first().evaluate(visualViewportBounds);
+    const last = await records.last().evaluate(visualViewportBounds);
+    expect(before.pageLeft).toBeGreaterThan(0);
+    expect(Math.min(before.left, before.right)).toBeGreaterThanOrEqual(0);
+    expect(Math.min(first.left, first.right, first.top, first.bottom)).toBeGreaterThanOrEqual(0);
+    expect(last.bottom).toBeLessThan(0);
+    expect(before.top + last.bottom).toBeGreaterThanOrEqual(1);
+    expect(before.top + last.bottom).toBeLessThan(4);
+    await page.keyboard.press("Enter");
+
+    await expect(operations.getByRole("status")).toHaveText("Commands 7–12 of 319");
+    await expect(later).toBeFocused();
+    await expect(selected).toHaveText(time);
+    expect((await operations.evaluate(visualViewportBounds)).top).toBeGreaterThanOrEqual(0);
+    const after = await records.last().evaluate(visualViewportBounds);
+    expect(after.pageLeft).toBe(before.pageLeft);
+    expect(Math.min(after.left, after.right, after.top, after.bottom)).toBeGreaterThanOrEqual(0);
+
+    const earlier = operations.getByRole("button", { name: "Earlier", exact: true });
+    await earlier.evaluate(button => button.focus({ preventScroll: true }));
+    const position = await page.evaluate(() => [window.visualViewport!.pageLeft, window.visualViewport!.pageTop]);
+    await page.keyboard.press("Enter");
+    await expect(operations.getByRole("status")).toHaveText("Commands 1–6 of 319");
+    await expect(earlier).toBeFocused();
+    await expect(selected).toHaveText(time);
+    expect(await page.evaluate(() => [window.visualViewport!.pageLeft, window.visualViewport!.pageTop])).toEqual(position);
+    expect((await records.last().evaluate(visualViewportBounds)).bottom).toBeGreaterThanOrEqual(0);
+  });
+
   test("reveals the time of the nearest record after horizontal panning", async ({ page, context }) => {
     const { panel } = await openCase(page);
     await openDayTimeline(panel);

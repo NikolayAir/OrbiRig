@@ -111,15 +111,19 @@ export function useResultReveal(measure: () => Destination, label: string, goToR
     if (!button && context?.start && fitsInWidth(context.start.getBoundingClientRect())) {
       const start = context.start.getBoundingClientRect().top - top;
       const margin = Math.max(clearance, parseFloat(style.scrollMarginBlockStart) || 0);
-      const offset = Math.floor(start - margin);
+      const limit = Math.min(Math.floor(start), maxScrollDelta);
+      let offset = Math.min(Math.floor(start - margin), limit);
+      let revealsMore = false;
       // In a stacked layout a later result can be several screens away.
-      // Move only if aligning the controls would bring another result into view.
-      const revealsMore = Array.from(context.results).some(item => {
+      // Reduce the preferred top margin when another result fits without it.
+      for (const item of context.results) {
         const bounds = item.getBoundingClientRect();
-        const overflow = bounds.bottom - (top + height);
-        return fitsInWidth(bounds) && overflow > 0 && overflow <= offset;
-      });
-      if (offset >= minScrollDelta && (start < outline || revealsMore)) {
+        const overflow = Math.ceil(bounds.bottom - (top + height));
+        if (!fitsInWidth(bounds) || overflow > limit) continue;
+        offset = Math.max(offset, overflow);
+        revealsMore ||= overflow > 0;
+      }
+      if (offset >= minScrollDelta && (start < 0 || revealsMore)) {
         delta = offset;
       }
     }
