@@ -36,7 +36,8 @@ jobs:
           macos=false
           while IFS= read -r -d '' changed_file; do
             case "$changed_file" in
-              frontend/*|docs/*.md|docs/images/*|README.md|CONTRIBUTING.md|SECURITY.md|.github/workflows/ci.yml)
+              frontend/*|docs/*.md|docs/images/*|README.md|CONTRIBUTING.md|SECURITY.md|\
+              .github/workflows/ci.yml|scripts/allure/package.json|scripts/allure/package-lock.json)
                 # Full platform checks still run for releases and manual runs.
                 ;;
               *) macos=true; break ;;
@@ -177,7 +178,7 @@ jobs:
           - os: ubuntu-latest
             python-version: "3.12"
         # Ordinary PRs always check Windows. Select macOS for changes outside
-        # the frontend, documentation and Checks workflow allowlist.
+        # the frontend, documentation, Checks workflow and Allure npm allowlist.
         include: >-
           ${{ fromJSON(
             (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/'))

@@ -240,7 +240,7 @@ The [Checks workflow](.github/workflows/ci.yml) selects this matrix:
 | Manual `workflow_dispatch` | Python 3.12–3.15 on Ubuntu, macOS and Windows | Ubuntu and macOS | 19 |
 | Push to `main` | Python 3.12–3.15 on Ubuntu | Ubuntu | 10 |
 
-For ordinary pull requests, the scope check compares the merged changes with the base commit. It omits macOS when changes are limited to `frontend/`, documentation Markdown and images, the root README, contribution or security guides, and the Checks workflow itself. Changes to Python, examples, packaging, dependencies outside the frontend and other paths retain the Python 3.12 macOS check. Release pull requests and manual runs always select the full matrix.
+For ordinary pull requests, the scope check compares the merged changes with the base commit. It omits macOS when changes are limited to `frontend/`, documentation Markdown and images, the root README, contribution or security guides, the Checks workflow itself, or `scripts/allure/package.json` and `scripts/allure/package-lock.json`. The dedicated Windows Allure job checks locked npm installation and report generation for Allure dependency updates. Other changes retain the Python 3.12 macOS check. Release pull requests and manual runs always select the full matrix.
 
 Totals include the compatibility scope job, 3 Ubuntu browser jobs, the .NET interoperability jobs shown above and the final `CI passed` job. The scope job has a 5-minute timeout, Python and .NET jobs 10 minutes, browser jobs 60 minutes and `CI passed` 1 minute. Playwright allows 45 minutes per engine in CI and 20 minutes for all 3 engines in a local run. Individual test and assertion timeouts are unchanged.
 
