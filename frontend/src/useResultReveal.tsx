@@ -91,8 +91,9 @@ export function useResultReveal(measure: () => Destination, label: string, goToR
     // Adding the shortcut can move the control. Measure both again after layout.
     const controlTop = control.getBoundingClientRect().top - outline;
     const destination = (button ?? result).getBoundingClientRect();
-    const fitsHorizontally = !zoomed || (destination.left >= viewport.offsetLeft
-      && destination.right <= viewport.offsetLeft + viewport.width);
+    const fitsInWidth = (bounds: DOMRect) => !zoomed || (bounds.left >= viewport.offsetLeft
+      && bounds.right <= viewport.offsetLeft + viewport.width);
+    const fitsHorizontally = fitsInWidth(destination);
     // Round towards the inside of the viewport, including the focus outline.
     const maxScrollDelta = Math.floor(controlTop - top);
     const minScrollDelta = Math.ceil(destination.bottom - (top + height));
@@ -105,16 +106,18 @@ export function useResultReveal(measure: () => Destination, label: string, goToR
     const bottomGap = button || minScrollDelta > 0 ? clearance : 0;
     let delta = Math.min(maxScrollDelta, Math.max(0, minScrollDelta + bottomGap));
 
-    // Keep the whole selector above the results if the first row or plot still fits.
-    if (!button && !zoomed && context?.start) {
+    // Keep the whole selector above the results if it fits across the visible
+    // width and the first row or plot still fits below it.
+    if (!button && context?.start && fitsInWidth(context.start.getBoundingClientRect())) {
       const start = context.start.getBoundingClientRect().top - top;
       const margin = Math.max(clearance, parseFloat(style.scrollMarginBlockStart) || 0);
       const offset = Math.floor(start - margin);
       // In a stacked layout a later result can be several screens away.
       // Move only if aligning the controls would bring another result into view.
       const revealsMore = Array.from(context.results).some(item => {
-        const overflow = item.getBoundingClientRect().bottom - (top + height);
-        return overflow > 0 && overflow <= offset;
+        const bounds = item.getBoundingClientRect();
+        const overflow = bounds.bottom - (top + height);
+        return fitsInWidth(bounds) && overflow > 0 && overflow <= offset;
       });
       if (offset >= minScrollDelta && (start < outline || revealsMore)) {
         delta = offset;

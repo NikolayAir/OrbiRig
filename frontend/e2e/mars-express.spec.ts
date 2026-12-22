@@ -1081,6 +1081,100 @@ test.describe("zoomed recorded operations", () => {
   test.skip(({ browserName }) => browserName !== "chromium", "Pinch zoom uses Chromium's DevTools Protocol.");
   test.use({ viewport: { width: 768, height: 1024 }, isMobile: true, hasTouch: true });
 
+  test("reveals the whole operation page when it fits after panning", async ({ page, context }) => {
+    await page.setViewportSize({ width: 1920, height: 1100 });
+    const { panel } = await openCase(page);
+    await openDayTimeline(panel);
+    const operations = panel.getByRole("region", { name: "Recorded operations" });
+    await operations.getByRole("button", { name: /^Commands/ }).press("Enter");
+    const time = await operations.getByText(/^Selected time/).innerText();
+    const near = operations.getByRole("button", { name: "Near selected time" });
+    const session = await context.newCDPSession(page);
+    await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1.25 });
+    await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(1.25);
+    await near.evaluate(button => {
+      button.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+      button.focus({ preventScroll: true });
+    });
+    const before = await operations.evaluate(section => {
+      const bounds = section.getBoundingClientRect();
+      const viewport = window.visualViewport!;
+      return { spaceX: viewport.width - bounds.width, spaceY: viewport.height - bounds.height };
+    });
+    expect(before.spaceX).toBeGreaterThanOrEqual(0);
+    expect(before.spaceY).toBeGreaterThanOrEqual(0);
+    await expect.poll(async () => (await operations.evaluate(visualViewportBounds)).left).toBeLessThan(0);
+    const { pageLeft, ...controlGaps } = await near.evaluate(visualViewportBounds);
+    expect(Math.min(...Object.values(controlGaps))).toBeGreaterThanOrEqual(-1);
+    await page.keyboard.press("Enter");
+    await expect(operations.getByRole("button", { name: "00:06:49.000 UTC ASSSF06A0", exact: true })).toBeFocused();
+    await expect.poll(async () => {
+      const { pageLeft, ...gaps } = await operations.evaluate(visualViewportBounds);
+      return Math.min(...Object.values(gaps));
+    }).toBeGreaterThanOrEqual(-1);
+    await expect(operations.getByText(/^Selected time/)).toHaveText(time);
+  });
+
+  test("reveals the whole operation page after changing page or category at pinch zoom", async ({ page, context }) => {
+    await page.setViewportSize({ width: 1920, height: 1100 });
+    const { panel } = await openCase(page);
+    await openDayTimeline(panel);
+    const operations = panel.getByRole("region", { name: "Recorded operations" });
+    await operations.getByRole("button", { name: /^Commands/ }).press("Enter");
+    const records = operations.getByRole("listitem");
+    const selected = operations.getByText(/^Selected time/);
+    const time = await selected.innerText();
+    const session = await context.newCDPSession(page);
+    await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1.25 });
+    await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(1.25);
+
+    for (const { name, status } of [
+      { name: /^Later$/, status: "Commands 7–12 of 319" },
+      { name: /^Pointing/, status: "Pointing 1–6 of 29" },
+    ]) {
+      const action = operations.getByRole("button", { name });
+      await operations.evaluate(section => section.scrollIntoView({ block: "center", inline: "center", behavior: "instant" }));
+      // Leave the first record visible with later records below the viewport.
+      await records.first().evaluate(record => {
+        record.scrollIntoView({ block: "end", inline: "nearest", behavior: "instant" });
+        window.scrollBy({ top: 32, behavior: "instant" });
+      });
+      await action.evaluate(button => button.focus({ preventScroll: true }));
+      const { pageLeft, left, right, top, bottom } = await operations.evaluate(visualViewportBounds);
+      expect(pageLeft).toBeGreaterThan(0);
+      expect(Math.min(left, right)).toBeGreaterThanOrEqual(0);
+      expect(top + bottom).toBeGreaterThan(16);
+      const { pageLeft: beforeAction, ...actionGaps } = await action.evaluate(visualViewportBounds);
+      expect(beforeAction).toBe(pageLeft);
+      expect(Math.min(...Object.values(actionGaps))).toBeGreaterThanOrEqual(0);
+      const firstGaps = await records.first().evaluate(visualViewportBounds);
+      expect(Math.min(firstGaps.left, firstGaps.right, firstGaps.top, firstGaps.bottom)).toBeGreaterThanOrEqual(0);
+      expect((await records.last().evaluate(visualViewportBounds)).bottom).toBeLessThan(0);
+      await page.keyboard.press("Enter");
+
+      await expect(operations.getByRole("status")).toHaveText(status);
+      await expect(action).toBeFocused();
+      await expect(selected).toHaveText(time);
+      await expect(operations.getByRole("button", { name: "Go to records" })).toHaveCount(0);
+      await expect.poll(async () => {
+        const { pageLeft: after, ...gaps } = await operations.evaluate(visualViewportBounds);
+        expect(after).toBe(pageLeft);
+        return Math.min(...Object.values(gaps));
+      }).toBeGreaterThanOrEqual(-1);
+    }
+
+    const later = operations.getByRole("button", { name: "Later", exact: true });
+    await later.evaluate(button => button.focus({ preventScroll: true }));
+    const position = await page.evaluate(() => [window.visualViewport!.pageLeft, window.visualViewport!.pageTop]);
+    await page.keyboard.press("Enter");
+    await expect(operations.getByRole("status")).toHaveText("Pointing 7–12 of 29");
+    await expect(later).toBeFocused();
+    await expect(selected).toHaveText(time);
+    expect(await page.evaluate(() => [window.visualViewport!.pageLeft, window.visualViewport!.pageTop])).toEqual(position);
+    const { pageLeft, ...gaps } = await operations.evaluate(visualViewportBounds);
+    expect(Math.min(...Object.values(gaps))).toBeGreaterThanOrEqual(-1);
+  });
+
   test("reveals the time of the nearest record after horizontal panning", async ({ page, context }) => {
     const { panel } = await openCase(page);
     await openDayTimeline(panel);
