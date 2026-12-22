@@ -216,6 +216,40 @@ test("keeps the model guide link visible when only the window height changes", a
   await expectFocusedControlFullyVisible(source);
 });
 
+test("keeps the model guide link visible when Tab follows End", async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const lab = await openLab(page);
+  await page.getByRole("combobox", { name: "Color theme" }).selectOption("night");
+  await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+  await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); font-family: Verdana, sans-serif; }" });
+  await lab.getByRole("button", { name: "Model guidance" }).press("Enter");
+  const guide = lab.getByRole("dialog", { name: GUIDE_TITLE });
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("End");
+  await page.keyboard.press("Tab");
+  const limits = guide.getByRole("tabpanel", { name: "Model limits" });
+  const source = limits.getByRole("link", { name: /EPS simulator guide/ });
+  await expect(limits).toBeFocused();
+  await page.keyboard.press("Home");
+  const content = guide.locator(".workflow-help-content");
+  await expect.poll(() => content.evaluate(node => node.scrollTop)).toBe(0);
+
+  // Tab can reach a visible link before the browser finishes scrolling to the end.
+  await source.evaluate(link => link.scrollIntoView({ block: "center", behavior: "instant" }));
+  await expect(source).toBeInViewport({ ratio: 1 });
+  await expect(limits).toBeFocused();
+  expect(await content.evaluate(node => node.scrollHeight - node.clientHeight - node.scrollTop)).toBeGreaterThan(0);
+  const pageScroll = await page.evaluate(() => window.scrollY);
+  await page.keyboard.press("End");
+  await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
+  await source.evaluate(async () => {
+    // Allow time for any keyboard scrolling to finish before checking focus.
+    for (let frame = 0; frame < 30; frame++) await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+  });
+  await expectFocusedControlFullyVisible(source);
+  expect(await page.evaluate(() => window.scrollY)).toBe(pageScroll);
+});
+
 test("keeps the start of oversized focused guide controls visible", async ({ page, browserName }) => {
   await page.setViewportSize({ width: 393, height: 640 });
   const lab = await openLab(page);
