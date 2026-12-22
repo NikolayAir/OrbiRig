@@ -183,12 +183,14 @@ uv sync --locked --extra web
 cd frontend
 npm ci
 npx playwright install chromium firefox webkit
-uv run --no-sync npm run test:e2e
+uv run --no-sync npm run test:e2e -- --project=chromium --global-timeout=2700000
+uv run --no-sync npm run test:e2e -- --project=firefox --global-timeout=2700000
+uv run --no-sync npm run test:e2e -- --project=webkit --global-timeout=2700000
 ```
 
 On Linux, use `npx playwright install --with-deps chromium firefox webkit` to install system dependencies as well. `uv run --no-sync` finds the project from `frontend/` and puts its Python environment on `PATH`, including for the FastAPI subprocess started by Playwright.
 
-Run 1 engine with `uv run --no-sync npm run test:e2e -- --project=firefox`, substituting `chromium` or `webkit` as needed. The default uses 1 worker, no automatic retries and a 20-minute timeout covering setup and tests across all 3 engines.
+Run the three complete browser suites in sequence. Each command above allows 45 minutes for setup and tests, matching the per-engine timeout in CI. Playwright uses 1 worker and no automatic retries. For shorter local runs, the default timeout is 20 minutes. Use `--project` and `--grep` to select an engine and relevant tests.
 
 ### Coverage and limits
 
@@ -223,11 +225,13 @@ The runner starts FastAPI at `127.0.0.1:18000` and Vite at `127.0.0.1:15173`, wa
 
 On macOS and Linux, `SIGTERM` sent to Playwright uses the same teardown as `SIGINT`. Vitest checks runner shutdown using temporary Node.js servers without Python or installed browsers.
 
-To check repeatability across all 3 engines, use a 60-minute timeout from `frontend/`:
+To check repeatability, run each engine three times, allowing 60 minutes for the selected suite. From `frontend/`, use:
 
 ```bash
-uv run --no-sync npm run test:e2e -- --repeat-each=3 --global-timeout=3600000
+uv run --no-sync npm run test:e2e -- --project=chromium --repeat-each=3 --global-timeout=3600000
 ```
+
+Repeat the command with `--project=firefox` and `--project=webkit`, adjusting the timeout if needed.
 
 The HTML report is saved in `frontend/playwright-report/`. Failed tests retain traces, screenshots and videos in `frontend/test-results/`. From `frontend/`, open the report with `npx playwright show-report`.
 
