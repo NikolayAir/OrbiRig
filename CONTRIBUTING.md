@@ -39,7 +39,7 @@ An existing `.venv` can keep an older patch of its interpreter. To switch patche
 
 ## Frontend environment
 
-Use Node.js **26 LTS**. [`.node-version`](.node-version) pins **26.13.0** for local development and CI. The frontend's `@types/node` dependency uses the same major version.
+Use Node.js **26 LTS**. [`.node-version`](.node-version) pins **26.15.1** for local development and CI. The frontend's `@types/node` dependency uses the same major version.
 
 Select that runtime in each shell used for frontend commands. With [nvm on macOS or Linux](https://github.com/nvm-sh/nvm#usage), run `nvm install "$(cat .node-version)"` from the repository root to install and select it. nvm does not read `.node-version` automatically. Check that the active version matches `.node-version`, then install the locked frontend dependencies:
 
@@ -52,9 +52,9 @@ cd ..
 
 See the [web-interface guide](docs/web-interface.md#run-locally) for running FastAPI and Vite or serving a production build.
 
-On macOS, official Node.js 26 binaries require [version 13.5 or later](https://github.com/nodejs/node/blob/v26.13.0/BUILDING.md#platform-list); [Playwright browser tests](https://playwright.dev/docs/intro#system-requirements) require macOS 14 or later.
+On macOS, official Node.js 26 binaries require [version 13.5 or later](https://github.com/nodejs/node/blob/v26.15.1/BUILDING.md#platform-list); [Playwright browser tests](https://playwright.dev/docs/intro#system-requirements) require macOS 14 or later.
 
-On Linux, official Node.js 26 binaries require the [`libatomic` runtime](https://github.com/nodejs/node/blob/v26.13.0/BUILDING.md#official-binary-platforms-and-toolchains), usually packaged as `libatomic1` on Debian and Ubuntu. The Python core and CLI remain usable without Node.js.
+On Linux, official Node.js 26 binaries require the [`libatomic` runtime](https://github.com/nodejs/node/blob/v26.15.1/BUILDING.md#official-binary-platforms-and-toolchains), usually packaged as `libatomic1` on Debian and Ubuntu. The Python core and CLI remain usable without Node.js.
 
 ## Python checks
 
