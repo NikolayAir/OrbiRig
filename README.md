@@ -176,6 +176,14 @@ The [Python stateful target](docs/stateful-target.md) and optional [C#/.NET 10 t
 | Set up development and run tests | [Contributing and development](CONTRIBUTING.md) |
 | Generate local test reports | [Optional Allure test reports](CONTRIBUTING.md#optional-allure-test-reports) |
 
+## Roadmap
+
+- **[v0.15.0 — Workflow usability and accessibility](https://github.com/NikolayAir/OrbiRig/milestone/15).** Clarify guidance, refine responsive layouts and improve the readability of step diagrams.
+- **[v0.16.0 — Schematic eclipse replay](https://github.com/NikolayAir/OrbiRig/milestone/16).** Show the configured eclipse scenario and observed spacecraft state in sync with Simulation Lab's replay.
+- **[v0.17.0 — Verification campaigns](https://github.com/NikolayAir/OrbiRig/milestone/17).** Run repeatable plans of command and simulation cases, inspect their evidence and compare outcomes.
+
+See the [GitHub milestones](https://github.com/NikolayAir/OrbiRig/milestones) for the current scope and progress. Planned versions may evolve as the work is assessed.
+
 ## Releases and support
 
 See [GitHub Releases](https://github.com/NikolayAir/OrbiRig/releases) for release notes. Read the documentation at the matching tag for your version.
