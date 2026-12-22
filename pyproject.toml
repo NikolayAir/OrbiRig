@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "orbirig"
-version = "0.13.0"
-description = "Verification harness for simplified spacecraft command results and simulation telemetry"
+version = "0.14.0"
+description = "Non-operational verification harness for simplified spacecraft scenarios and archived telemetry analysis"
 requires-python = ">=3.12,<3.16"
 # The core uses only Python's standard library and needs no extra packages to run.
 # The web extra lists the optional packages needed for the HTTP server.

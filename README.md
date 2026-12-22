@@ -76,10 +76,10 @@ The [Eclipse 4 walkthrough](docs/web-interface.md#follow-a-comparison-to-a-readi
 
 Install [Git](https://git-scm.com/downloads) and [uv](https://docs.astral.sh/uv/getting-started/installation/), which can use an installed Python 3.12–3.15 interpreter or download one if needed.
 
-In a terminal, clone the repository at v0.13.0, install OrbiRig and verify the included observation file.
+In a terminal, clone the repository at v0.14.0, install OrbiRig and verify the included observation file.
 
 ```bash
-git clone --branch v0.13.0 https://github.com/NikolayAir/OrbiRig.git
+git clone --branch v0.14.0 https://github.com/NikolayAir/OrbiRig.git
 cd OrbiRig
 uv sync --locked
 uv run --no-sync orbirig verify-observation docs/examples/nominal-to-safe.json \
