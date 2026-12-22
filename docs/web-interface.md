@@ -422,9 +422,9 @@ Content-type checks run before body-size checks. The server enforces the size li
 
 ## Render deployment configuration
 
-[`render.yaml`](../render.yaml) declares a Python web service built from `main`, using uv `0.13.4`, `npm ci` and a frontend build. It sets `PYTHON_VERSION=3.12.16`, uses `/` for its health check and declares `autoDeployTrigger: checksPass`.
+[`render.yaml`](../render.yaml) declares a Python web service built from `main`, using uv `0.13.17`, `npm ci` and a frontend build. It sets `PYTHON_VERSION=3.12.16`, uses `/` for its health check and declares `autoDeployTrigger: checksPass`.
 
-Render's [native Python runtime also provides Node.js and npm](https://render.com/docs/native-runtimes#tools-and-utilities) for building the frontend. The Blueprint sets `NODE_VERSION=26.15.1` for these build tools. This [setting takes precedence](https://render.com/docs/node-version) over the root `.node-version`; keep the two values aligned. Confirm the applied setting and selected Node.js version in the service's build logs after a Blueprint sync.
+Render's [native Python runtime also provides Node.js and npm](https://render.com/docs/native-runtimes#tools-and-utilities) for building the frontend. The Blueprint sets `NODE_VERSION=26.15.1` for these build tools. This [setting takes precedence](https://render.com/docs/node-version) over the root `.node-version`. Keep the two values aligned. The build prints the selected uv and Node.js versions before installing dependencies. Check these values in the service's build logs after a Blueprint sync.
 
 The Python installation uses `uv sync --locked` with only the `web` extra and no default dependency groups. A missing or out-of-date `uv.lock` fails the build rather than being updated. OrbiRig is installed in editable mode in `.venv`, so it can serve the assets subsequently built into `src/orbirig/static`. The start command runs `.venv/bin/python` directly, using the installed environment without resolving dependencies again. This installation also supplies the EPS target for Simulation Lab.
 

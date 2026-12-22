@@ -7,7 +7,8 @@ services:
     branch: main
     # Select Render's interpreter explicitly instead of the local .python-version.
     buildCommand: >-
-      uv sync --locked --no-default-groups --extra web --python "$PYTHON_VERSION" --no-python-downloads
+      uv --version && node --version
+      && uv sync --locked --no-default-groups --extra web --python "$PYTHON_VERSION" --no-python-downloads
       && cd frontend && npm ci && npm run build
     startCommand: .venv/bin/python -m uvicorn orbirig.web:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /
@@ -18,7 +19,7 @@ services:
         value: "3.12.16"
       - key: UV_VERSION
         # Match the uv version used in CI.
-        value: "0.13.4"
+        value: "0.13.17"
       - key: NODE_VERSION
         # Keep the frontend build on the same Node.js LTS release as .node-version.
         value: "26.15.1"

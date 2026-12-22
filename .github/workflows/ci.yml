@@ -63,7 +63,7 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.13.4"
+          version: "0.13.17"
           # Keep uv on the CI-selected interpreter instead of the local .python-version default.
           python-version: ${{ steps.python.outputs.python-path }}
 
@@ -201,7 +201,7 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.13.4"
+          version: "0.13.17"
           python-version: ${{ steps.python.outputs.python-path }}
 
       - name: Install project and test dependencies
@@ -253,7 +253,7 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.13.4"
+          version: "0.13.17"
           python-version: ${{ steps.python.outputs.python-path }}
 
       - name: Set up .NET 10 SDK
@@ -319,7 +319,7 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.13.4"
+          version: "0.13.17"
           python-version: ${{ steps.python.outputs.python-path }}
 
       - name: Install project and web dependencies
