@@ -342,6 +342,8 @@ The build uses [Vite 8's default browser targets](https://v8.vite.dev/guide/buil
 
 Use `POST /api/simulation/eps/run` to start an eclipse simulation and `POST /api/simulation/eps/inspect` to recheck a saved run. Their response codes and request limits are in the [simulation HTTP guide](simulation-verification.md#http).
 
+Use `GET /api/telemetry/mars-express/example` to open the bundled Mars Express investigation and `POST /api/telemetry/mars-express/inspect` to recheck saved investigation evidence. The inspection route accepts UTF-8 `application/json` up to 512 KiB. See the [Mars Express HTTP guide](mars-express.md#use-the-http-endpoints) for the response codes and request limits.
+
 The following `POST` routes handle recorded command observations and their evidence.
 
 | Endpoint | Request content type | Body |

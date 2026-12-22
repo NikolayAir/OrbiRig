@@ -1,6 +1,6 @@
 # Evidence format reference
 
-**Evidence** is JSON that stores what a program reported or what OrbiRig found when checking it. A verified record adds the scenario, execution details, checks and outcome to the observation. The readers in `orbirig.evidence` validate each submitted document. Each form has a version field.
+**Evidence** is JSON that stores observations and, where applicable, the results of checking them. This reference covers the three forms of command evidence that the readers in `orbirig.evidence` validate. A verified execution adds the scenario, execution details, checks and outcome to the observation.
 
 Validation checks a document's format and whether any saved results agree with its inputs. [Verification](verification.md) compares an observation with a chosen scenario and gives a `PASS` or `FAIL` result.
 
@@ -12,7 +12,7 @@ Choose the reader for the form of evidence you have. The version fields describe
 | Verified execution | `schema_version` | `1` | `VerifiedExecutionRecord` |
 | Verified execution sequence | `schema_version` | `1` | `VerifiedExecutionSequence` |
 
-The [simulation-run format](simulation-verification.md#versioned-run-evidence) covers telemetry and checks from Simulation Lab.
+Simulation Lab and the Mars Express investigation have their own versioned formats and readers. See [simulation-run evidence](simulation-verification.md#versioned-run-evidence) for the recorded telemetry and requirement checks, and [Mars Express investigation evidence](mars-express.md#save-and-recheck-an-investigation) for archived observations, analysis settings and findings.
 
 ## What validation establishes
 

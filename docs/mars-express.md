@@ -92,9 +92,10 @@ separately and uses the EVTF boundaries to place the current readings.
 The analysis compares the ten minutes before penumbra entry, full shadow and
 the ten minutes after penumbra exit. Each interval includes its start and
 excludes its end. For each channel, the sample count, mean, median, minimum
-and maximum use the available readings in amperes. Gaps and missing readings
-are left as recorded. A channel with no readings has a count of zero and
-`null` statistics.
+and maximum use the available readings in amperes. The arithmetic mean gives
+each available reading equal weight, regardless of the interval between samples.
+Gaps and missing readings are left as recorded. A channel with no readings has
+a count of zero and `null` statistics.
 
 Coverage is unavailable when all three channels lack readings for the
 interval. When there are readings, coverage is partial if a row has a missing
@@ -111,8 +112,10 @@ nearest hundredth of a degree can change its squared cosine by at most
 three angles combined.
 
 The analysis reports missing panel-normal angles (`sa`) and values outside
-0–180° separately. Neither affects the spacecraft-axis check. For each
-reported problem, **Recorded data checks** links to the first affected record.
+0–180° separately. Neither affects the spacecraft-axis check. In **Recorded
+data checks**, each panel-angle finding links to its first affected record.
+The spacecraft-axis check links to the earliest record supporting its overall
+result when such a record is available.
 
 Each current reading within the UTC day is matched to the nearest solar-angle
 record with at least one measured angle, within 30 seconds in either direction.
@@ -131,8 +134,19 @@ reviewing changes in current.
 
 The installed Python package can generate and reopen investigation JSON
 offline. The saved file contains the observations, their source, analysis
-settings and results. Its document type is `mars_express_investigation`.
-The file format and analysis rules each have their own version.
+settings and results. The file format, embedded snapshot and analysis rules
+have their own versions, independent of the OrbiRig package version.
+
+| Top-level field | Meaning |
+| --- | --- |
+| `schema_version` | Integer `1`, the investigation file format. |
+| `document_type` | `mars_express_investigation`. |
+| `analysis_version` | Integer `1`, the analysis rules. |
+| `configuration` | Analysis settings, including comparison windows, time-matching and data-gap thresholds. |
+| `snapshot` | The observations, source metadata and selection window, with `snapshot_version` set to integer `1`. |
+| `snapshot_sha256` | SHA-256 digest of the canonical snapshot JSON. |
+| `matches_bundled_snapshot` | Boolean recording whether that digest matches the packaged checksum. |
+| `results` | Calculated eclipse statistics, coverage, alignment and recorded data checks. |
 
 ```python
 from pathlib import Path
@@ -150,6 +164,9 @@ the embedded observations and checks the entire saved document against the
 rebuilt result. Valid evidence can contain inconsistent or incomplete
 observations. Malformed files and results that disagree with the recalculation
 raise `InvestigationEvidenceError`.
+
+The [investigation architecture](architecture.md#recorded-mars-express-investigations)
+shows both the bundled example and the saved evidence reconstruction paths.
 
 The `matches_bundled_snapshot` field reports a separate comparison between the
 recomputed SHA-256 and the packaged checksum. A match identifies the bundled
