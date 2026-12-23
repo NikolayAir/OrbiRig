@@ -51,7 +51,12 @@ function matchedAngleReading(
   if (angleTime === null || offset === null) return "No solar-angle measurement within " + numberText(limitMs / 1000) + " s.";
   const signedOffset = (offset > 0 ? "+" : "") + numberText(offset / 1000, 3);
   const relation = offset === 0 ? "same time" : offset > 0 ? "after current sample" : "before current sample";
-  return <><RecordedTimestamp time={angleTime} />{" · "}{signedOffset}&nbsp;s ({relation})</>;
+  return (
+    <>
+      <RecordedTimestamp time={angleTime} />{" · "}{signedOffset}&nbsp;s{" "}
+      <span className="mars-time-part">{`(${relation})`}</span>
+    </>
+  );
 }
 
 function Readings({ document, selection, channelIndex }: {

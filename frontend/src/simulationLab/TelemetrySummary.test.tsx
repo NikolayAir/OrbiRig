@@ -36,7 +36,8 @@ describe("Telemetry summary", () => {
   it("shows energy in Wh with the complete power balance and baseline differences", () => {
     render(<TelemetrySummary sample={stuck} baselineSample={nominal} configuration={configuration} />);
 
-    expect(screen.getByText("Measured and reported at 50:00. Net power applies until 51:00.")).toBeVisible();
+    expect(screen.getByText("Measured and reported at 50:00.")).toBeVisible();
+    expect(screen.getByText("Net power applies until 51:00.")).toBeVisible();
     expect(screen.getByLabelText("Telemetry measured at 50:00")).toBeVisible();
     expect(metric("Battery energy").getByText("Simulation time 50:00")).toBeInTheDocument();
     expect(metric("Battery energy").getByText("26.3 Wh")).toBeVisible();
@@ -81,7 +82,8 @@ describe("Telemetry summary", () => {
     const last = { ...nominal, t_s: time, sampled_at_s: time, battery_energy_j: 132_000 };
     render(<TelemetrySummary sample={last} baselineSample={undefined} configuration={configuration} />);
 
-    expect(screen.getByText("Measured and reported at 60:00. Final record of this run.")).toBeVisible();
+    expect(screen.getByText("Measured and reported at 60:00.")).toBeVisible();
+    expect(screen.getByText("Final record of this run.")).toBeVisible();
     expect(metric("Battery energy").getByText("36.7 Wh", { exact: true })).toBeVisible();
     expect(metric("Net power").getByText("+50 W", { exact: true })).toBeVisible();
     expect(metric("Net power").getByText("Power surplus", { exact: true })).toBeVisible();

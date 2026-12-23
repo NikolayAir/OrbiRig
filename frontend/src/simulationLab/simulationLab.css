@@ -493,9 +493,13 @@ input.lab-scrubber[type="range"]:focus {
   outline-offset: 3px;
 }
 
+.lab-sample-status,
+.lab-held-note {
+  margin: 0 0 0.625rem;
+}
+
 .lab-held-note {
   font-size: 0.875rem;
-  margin: 0 0 0.45rem;
   text-wrap: balance;
 }
 
@@ -621,7 +625,13 @@ input.lab-scrubber[type="range"]:focus {
 .lab-sample-status {
   color: var(--muted);
   font-size: 0.8rem;
-  margin: 0 0 0.45rem;
+}
+
+/* Break between sentences first, then within a sentence on narrow screens. */
+.lab-sample-status > span {
+  display: inline-block;
+  max-inline-size: 100%;
+  text-wrap: balance;
 }
 
 .lab-scenario {

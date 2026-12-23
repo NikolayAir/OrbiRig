@@ -1037,6 +1037,11 @@ test("returns from the fourth eclipse to the comparison and the same instant in 
   await expect(plot).toBeInViewport({ ratio: 1 });
   await expect(source.getByText("0.001821 A", { exact: true })).toBeInViewport({ ratio: 1 });
   await expect(source.getByText("2009-04-15 21:44:11.000 UTC · -29.437 s (before current sample)")).toBeVisible();
+  expect(await source.getByText("(before current sample)", { exact: true }).evaluate(node => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    return range.getClientRects().length;
+  })).toBe(1);
 
   await panel.getByRole("link", { name: "Recorded operations" }).press("Enter");
   const operations = panel.getByRole("region", { name: "Recorded operations" });

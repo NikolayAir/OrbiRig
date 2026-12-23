@@ -2175,3 +2175,29 @@ test("says the service is unreachable instead of reporting incompatible evidence
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
   await expect(lab.getByRole("alert")).toHaveCount(0);
 });
+
+test("keeps the completed run readable and wraps timing between sentences", async ({ page }) => {
+  const lab = await openLab(page);
+  const run = lab.getByRole("button", { name: "Run simulation" });
+  await run.click();
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  for (const theme of ["day", "night"]) {
+    await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+    await run.hover();
+    expect((await run.evaluateAll(visibleTextContrast))[0]).toBeGreaterThanOrEqual(4.5);
+    await page.mouse.down();
+    expect((await run.evaluateAll(visibleTextContrast))[0]).toBeGreaterThanOrEqual(4.5);
+    await page.mouse.up();
+  }
+
+  const slider = lab.getByRole("slider", { name: "Simulation time" });
+  await slider.fill("2340");
+  await expect(lab.locator(".lab-sample-status")).toHaveText("Measured and reported at 39:00. Net power applies until 40:00.");
+  for (const width of [393, 1024]) {
+    await page.setViewportSize({ width, height: 852 });
+    const [measurement, interval] = await lab.locator(".lab-sample-status span").evaluateAll(nodes =>
+      nodes.map(node => node.getBoundingClientRect()));
+    if (width === 393) expect(interval.top).toBeGreaterThanOrEqual(measurement.bottom - 1);
+    else expect(interval.top).toBeCloseTo(measurement.top);
+  }
+});
