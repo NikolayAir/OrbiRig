@@ -1708,15 +1708,17 @@ for (const { width, parameterColumns } of [
           // A narrow timeline segment omits its label even on a wide viewport
           // when enlarged text or a wider system font leaves insufficient space.
           if (selector.includes(".lab-state-segment")) {
-            const segmentsFit = await lab.locator(selector).evaluateAll(labels => labels.some(label => {
+            const segments = await lab.locator(selector).evaluateAll(labels => labels.map(label => {
               const segment = label.parentElement!;
               const style = getComputedStyle(segment);
               const contentWidth = segment.getBoundingClientRect().width
                 - parseFloat(style.borderLeftWidth) - parseFloat(style.borderRightWidth);
               const minimum = 3.95 * parseFloat(getComputedStyle(document.documentElement).fontSize);
-              return contentWidth > minimum + 1;
+              return { fits: contentWidth > minimum + 1, visible: getComputedStyle(label).display !== "none" && getComputedStyle(label).visibility === "visible" };
             }));
-            if (segmentsFit) expect(ratios.length, selector).toBeGreaterThan(0);
+            for (const [index, segment] of segments.entries()) {
+              if (segment.fits) expect(segment.visible, `${selector} segment ${index}`).toBe(true);
+            }
           } else {
             expect(ratios.length, selector).toBeGreaterThan(0);
           }
