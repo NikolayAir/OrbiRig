@@ -13,7 +13,7 @@ const FIRST_ECLIPSE_SPAN_MS = 3_604_000;
 async function openCase(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "Show Telemetry investigation" }).click();
-  const panel = page.getByRole("region", { name: "Telemetry investigation", exact: true });
+  const panel = page.getByRole("region", { name: "Mars Express", exact: true });
   const reply = page.waitForResponse(response => response.url().endsWith(EXAMPLE) && response.ok());
   await panel.getByRole("button", { name: "Open recorded case", exact: true }).click();
   await expect(panel.getByRole("heading", { name: "15 April 2009 UTC" })).toBeVisible();
@@ -83,7 +83,7 @@ for (const input of ["click", "tap"] as const) {
         await page.emulateMedia({ reducedMotion: motion });
         await page.goto("/");
         await page.getByRole("button", { name: "Show Telemetry investigation" }).click();
-        const panel = page.getByRole("region", { name: "Telemetry investigation", exact: true });
+        const panel = page.getByRole("region", { name: "Mars Express", exact: true });
         const evidence = await page.request.get(EXAMPLE);
         await expect(evidence).toBeOK();
         const choosing = page.waitForEvent("filechooser");
@@ -152,15 +152,21 @@ test("keeps the reader's place when focus leaves a pending case", async ({ page 
   await page.goto("/");
   const workflow = page.getByRole("button", { name: "Show Telemetry investigation" });
   await workflow.click();
-  const panel = page.locator("#telemetry-workflow");
+  const panel = page.getByRole("region", { name: "Mars Express", exact: true });
+  const heading = panel.getByRole("heading", { name: "Mars Express", level: 2, exact: true });
+  await expect(heading).toHaveCount(1);
   try {
     await panel.getByRole("button", { name: "Open recorded case" }).press("Enter");
     await expect(panel.getByText("Opening recorded case…")).toBeVisible();
+    await expect(heading).toHaveCount(1);
     await workflow.focus();
   } finally {
     release();
   }
-  await expect(panel.getByRole("heading", { name: "Mars Express" })).toBeVisible();
+  // The panel heading exists before the case opens, so wait for the dated result.
+  await expect(panel.getByRole("heading", { name: "15 April 2009 UTC" })).toBeVisible();
+  await expect(heading).toBeVisible();
+  await expect(heading).toHaveCount(1);
   await expect(workflow).toBeFocused();
   await expect(workflow).toBeInViewport();
 });
@@ -3019,7 +3025,7 @@ test("keeps the first JSON file's reading label inside its button", async ({ pag
     :root { font-size: calc(200% * var(--text-scale)); }
     .mars-json-actions button span { letter-spacing: 0.12em; }
   ` });
-  const panel = page.getByRole("region", { name: "Telemetry investigation", exact: true });
+  const panel = page.getByRole("region", { name: "Mars Express", exact: true });
   const actions = panel.getByRole("group", { name: "Investigation JSON" });
   await expect(actions.getByRole("button")).toHaveCount(1);
   const open = actions.getByRole("button", { name: "Open JSON", exact: true });

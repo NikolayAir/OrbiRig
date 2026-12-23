@@ -199,7 +199,7 @@ test("reveals source and licence after a mouse click and keeps the selected read
   await page.setViewportSize({ width: 393, height: 640 });
   await page.goto("/");
   await page.getByRole("button", { name: "Show Telemetry investigation" }).click();
-  const panel = page.getByRole("region", { name: "Telemetry investigation", exact: true });
+  const panel = page.getByRole("region", { name: "Mars Express", exact: true });
   await panel.getByRole("button", { name: "Open recorded case" }).click();
   const channel = panel.getByRole("combobox", { name: "Thermal current channel" });
   await channel.selectOption("1");

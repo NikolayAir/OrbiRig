@@ -1089,7 +1089,7 @@ test("Back to top retains completed results and selected readings in every workf
   await expect(lab.getByRole("link", { name: "Verification FAIL" })).toBeVisible();
 
   await page.getByRole("button", { name: "Show Telemetry investigation" }).click();
-  const mars = page.getByRole("region", { name: "Telemetry investigation", exact: true });
+  const mars = page.getByRole("region", { name: "Mars Express", exact: true });
   await mars.getByRole("button", { name: "Open recorded case" }).click();
   await mars.getByRole("button", { name: "Day timeline" }).click();
   const channel = mars.getByRole("combobox", { name: "Thermal current channel" });

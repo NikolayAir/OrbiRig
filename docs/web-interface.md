@@ -90,7 +90,7 @@ See the [EPS simulation verification guide](simulation-verification.md) for the 
 
 ## Telemetry investigation
 
-Open **Telemetry investigation** and choose **Open recorded case** for the Mars Express observations from 15 April 2009 UTC. **Thermal current channel** selects one of three spacecraft thermal power lines. The readings are electrical currents in amperes (A).
+Open **Telemetry investigation** and choose **Open recorded case** in the **Mars Express** panel for the observations from 15 April 2009 UTC. **Thermal current channel** selects one of three spacecraft thermal power lines. The readings are electrical currents in amperes (A).
 
 When you first open the recorded case, the page scrolls to the investigation controls if the first eclipse row fits below them. Otherwise, it scrolls straight to the comparison table and gives it keyboard focus. If you move to another control while the case loads, the page keeps your place. The transition follows your device’s reduced motion setting.
 
