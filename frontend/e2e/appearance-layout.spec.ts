@@ -103,7 +103,7 @@ test("introductory guidance follows the width and text size without duplicating 
         const inspectionVariant = compact ? 1 : 0;
         await expect(inspection).toHaveAccessibleDescription(inspectionDescriptions[inspectionVariant]);
         await expect(inspection.getByText(inspectionDescriptions[inspectionVariant], { exact: true })).toBeVisible();
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
       });
     }
   }
@@ -126,7 +126,7 @@ for (const width of [320, 375, 393, 440, 480, 481, 768, 1024, 1440]) {
     for (const textSize of ["small", "medium", "large"]) {
       await test.step(textSize, async () => {
         await sizeSelect.selectOption(textSize);
-        const { brand, controls: [theme, size], available, rem, pageWidth } = await page.locator(".header-toolbar")
+        const { brand, controls: [theme, size], available, rem, pageOverflow } = await page.locator(".header-toolbar")
           .evaluate(toolbar => ({
             brand: toolbar.querySelector(".brand")!.getBoundingClientRect().toJSON(),
             controls: Array.from(toolbar.querySelectorAll("select"), select => ({
@@ -136,14 +136,14 @@ for (const width of [320, 375, 393, 440, 480, 481, 768, 1024, 1440]) {
             })),
             available: toolbar.querySelector(".appearance-settings")!.getBoundingClientRect().width,
             rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
-            pageWidth: document.documentElement.scrollWidth,
+            pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
           }));
         const iconOnly = available < 15 * rem;
         if (width <= 480) expect(iconOnly).toBe(true);
         if (width >= 768 || width === 481 && textSize === "medium") {
           expect(iconOnly).toBe(false);
         }
-        expect(pageWidth).toBe(width);
+        expect(pageOverflow).toBe(0);
         expect(theme.top >= brand.bottom || theme.left >= brand.right).toBe(true);
         expect(size.top >= theme.bottom || size.left >= theme.right).toBe(true);
         for (const control of [theme, size]) {
@@ -171,7 +171,7 @@ for (const width of [320, 375, 393, 440, 480, 481, 768, 1024, 1440]) {
           await expect(panel.getByRole("heading", { name: workflow, level: 2, exact: true })).toBeVisible();
           await expectWorkflowHeadingLayout(panel);
         }
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
       });
     }
     await expect(themeSelect).toHaveValue("system");
@@ -366,7 +366,7 @@ test("settings and example options stay reachable at 320px with Large and double
     })).toBe(true);
     await page.keyboard.press("Escape");
     await expect(example).toBeFocused();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   }
 });
 

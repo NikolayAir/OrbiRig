@@ -289,7 +289,7 @@ test.describe("touch operation tracks", () => {
     await jump.tap();
     await expect(command).toHaveAccessibleDescription("Selected");
     await expect(command).toHaveAttribute("aria-current", "true");
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   });
 
   test("selects visible operation marks on narrow full-day tracks", async ({ page }) => {
@@ -1537,7 +1537,7 @@ test("keeps simultaneous pointing intervals and track labels distinct", async ({
       if (width === 320) expect(boxes.labelBottom).toBeLessThanOrEqual(boxes.plotTop);
       expect(boxes.width).toBeCloseTo(alignedWidth, 0);
     }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   }
 
   await panel.getByRole("button", { name: "Day timeline" }).click();
@@ -1657,7 +1657,7 @@ test("aligns UTC and value ticks without clipping at narrow widths", async ({ pa
             expect((await chart.boundingBox())!.width).toBeGreaterThan(available * 0.78);
           }
           await expect.poll(issues).toEqual([]);
-          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
         });
       }
     }
@@ -1716,7 +1716,7 @@ test("compares all three means on one scale and scrolls only when extra digits n
         await page.setViewportSize({ width, height });
         expect(await table.locator("caption, th, td").evaluateAll(wordsSplitAcrossLines)).toEqual([]);
         expect(await table.locator("td").evaluateAll(comparisonValuesSplitAcrossLines)).toEqual([]);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
         await expect.poll(() => comparison.evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0);
         await expect(panel.getByText(hint, { exact: true })).toHaveCount(0);
         const bars = await table.locator(".mars-mean-scale").evaluateAll(elements => elements.map(scale => ({
@@ -2697,7 +2697,7 @@ test("browses operation pages near a reading without moving the cursor", async (
   await jump.press("Enter");
   await expect(event).toBeFocused();
   await expect(time).toHaveAttribute("datetime", "2009-04-15T21:44:40.437Z");
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   await event.press("Enter");
   await expect(source.getByRole("heading")).toBeFocused();
   await expect(time).toHaveAttribute("datetime", "2009-04-15T21:45:25.000Z");
@@ -2923,7 +2923,7 @@ test("keeps the investigation usable with enlarged text and keyboard input", asy
     await expect(page.locator("html")).toHaveAttribute("data-theme", colour);
     for (const size of ["small", "medium", "large"]) {
       await text.selectOption(size);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
       await expect(panel.getByRole("combobox", { name: "Thermal current channel" })).toBeVisible();
       expect(await actionButtons.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
       for (const action of await actionButtons.all()) {
@@ -2961,7 +2961,7 @@ test("keeps the investigation usable with enlarged text and keyboard input", asy
       for (const entry of await entries.all()) {
         expect(await entry.evaluate(label => label.scrollWidth <= label.clientWidth)).toBe(true);
       }
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
       await text.selectOption("medium");
       await expect.poll(entrySize).toBe(mediumSize);
 
@@ -2974,7 +2974,7 @@ test("keeps the investigation usable with enlarged text and keyboard input", asy
         expect(box.x + box.width).toBeLessThanOrEqual(320);
         expect(await label.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
       }
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
       await comparison.press("Enter");
       await expect(timeline).toHaveCount(0);
     });
@@ -3015,7 +3015,7 @@ test("keeps the investigation usable with enlarged text and keyboard input", asy
   expect((await timeline.boundingBox())!.y).toBeLessThan((await records.boundingBox())!.y);
   expect((await records.boundingBox())!.y).toBeLessThan((await statistics.boundingBox())!.y);
   expect(await statistics.locator(".mars-summary dd").evaluateAll(wordsSplitAcrossLines)).toEqual([]);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 
   await panel.getByRole("button", { name: "Reload recorded case" }).focus();
   await page.keyboard.press(tab);
@@ -3027,10 +3027,10 @@ test("keeps the investigation usable with enlarged text and keyboard input", asy
 
   await page.setViewportSize({ width: 768, height: 1024 });
   await expect(eclipse).toHaveAttribute("aria-pressed", "true");
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(768);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   await page.setViewportSize({ width: 320, height: 800 });
   await expect(slider).toHaveAttribute("aria-valuetext", "2009-04-15 14:51:20.433 UTC");
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
 
 test("keeps the JSON actions readable when their labels need more space", async ({ page }) => {
@@ -3053,7 +3053,7 @@ test("keeps the JSON actions readable when their labels need more space", async 
       expect(box.x + box.width).toBeLessThanOrEqual(width);
       expect(await button.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
     }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   }
 
   await expectReadableActions(393);
@@ -3110,7 +3110,7 @@ test("keeps the first JSON file's reading label inside its button", async ({ pag
   expect(await reading.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
   const [icon, label] = await Promise.all([reading.locator("svg").boundingBox(), reading.locator("span").boundingBox()]);
   expect(icon!.y + icon!.height).toBeLessThanOrEqual(label!.y);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 
   await releaseRead();
   await expect(panel.getByRole("status", { name: "Investigation status" })).toHaveText("Investigation evidence rechecked.");

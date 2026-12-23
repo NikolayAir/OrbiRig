@@ -154,7 +154,7 @@ for (const width of [1440, 768, 320]) {
       await expect(trigger).toBeFocused();
       await chooseExample(page);
       await expect(confirmation).toHaveCount(0);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
     });
   }
 }

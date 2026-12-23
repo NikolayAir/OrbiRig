@@ -571,7 +571,7 @@ export function App() {
 
       <footer className="page-footer">
         <div>
-          <p>Built with a Python verification core, FastAPI, React and TypeScript.</p>
+          <p>Python verification core · FastAPI · React · TypeScript</p>
         </div>
         <p>
           <DocLink href={LINKS.source}>

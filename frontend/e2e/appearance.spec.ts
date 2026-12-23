@@ -329,7 +329,7 @@ test("keeps sequence and member status icons readable across themes and text siz
         expect(width).toBeGreaterThan(labelSize);
         await expect(badge.locator("span.visually-hidden")).toHaveText(/: (PASS|FAIL)$/);
       }
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1280);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
     }
   }
 });

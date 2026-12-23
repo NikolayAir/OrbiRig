@@ -537,7 +537,7 @@ test("keeps a shortcut to a reopened comparison with enlarged text", async ({ pa
       return quantity.getClientRects().length;
     })).toBe(1);
     await expect(lab.locator(".lab-parameter-list")).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   }
 });
 
@@ -586,7 +586,7 @@ test("keeps the evidence buttons together when comparison needs its own row", as
       expect(control.left).toBeGreaterThanOrEqual(0);
       expect(control.right).toBeLessThanOrEqual(width);
     }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   }
 });
 
@@ -663,7 +663,7 @@ test("opens and exports a diagnostic by keyboard with enlarged text in both them
   await expect(error).toContainText("The file contains no JSON text.");
   await expect(openButton).toHaveAccessibleDescription(/The file contains no JSON text/);
   await expect(openButton).toBeFocused();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 
   const choosing = page.waitForEvent("filechooser");
   const checked = page.waitForResponse(reply => new URL(reply.url()).pathname === OPEN_PATH);
@@ -713,7 +713,7 @@ test("opens and exports a diagnostic by keyboard with enlarged text in both them
         expect(box.left).toBeGreaterThanOrEqual(0);
         expect(box.right).toBeLessThanOrEqual(320);
       }
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
     }
   }
   await expect(result.getByRole("heading", { name: "Reopened run" })).toBeFocused();
@@ -1080,7 +1080,7 @@ test("keeps model guidance, requirement names and statuses readable with enlarge
     await expect(title).toBeInViewport({ ratio: 1 });
     await expectRequirementStatus("PWR-001", "UNAVAILABLE");
     await expectRequirementStatus("PWR-003", "FAIL");
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 
     const readable = title.or(intro).or(run).or(actionLabels).or(resultLabels).or(modelAccess.getByRole("button")).or(modelAccess.locator("p"));
     expect(await readable.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
@@ -1112,7 +1112,7 @@ test("keeps a signed baseline difference with its unit at 320px with Large text"
     return new Set([...range.getClientRects()].map(rect => Math.round(rect.top))).size;
   });
   expect(lines).toBe(1);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
 
 test("aligns state tracks, simultaneous events and replay markers across viewport sizes", async ({ page }) => {
@@ -1259,7 +1259,7 @@ test("keeps delivery times visible while scrolling and seeks to a supporting row
   const narrow = await scrollToNetPower();
   expect(narrow.delivered).toBeLessThan(narrow.left);
   expect(narrow.header).toBeCloseTo(narrow.top, 1);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
 
 test("keeps a focused delivery below the sticky table headings", async ({ page, browserName }) => {
@@ -1358,7 +1358,7 @@ for (const scale of [100, 200]) {
           expect(lab.rowHeight).toBeGreaterThan(1);
           expect(lab.introTop).toBeGreaterThan(lab.contentTop);
           for (const choice of choices) expect(choice.right).toBeLessThanOrEqual(width);
-          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 
           await verifyChoice.click();
           const verification = await workflowPanelLayout(page.getByRole("region", { name: "Verify observation" }));
@@ -1407,7 +1407,7 @@ test("shows the Lab guidance that fits as the viewport and text size change", as
       const expectedIntro = labDetail ? fullIntro : compactIntro;
       await expect(introduction).toHaveText(expectedIntro, { useInnerText: true });
       await expect(introduction).toMatchAriaSnapshot(`- paragraph: ${expectedIntro}`);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
     });
   }
 });
@@ -1562,7 +1562,7 @@ test("keeps Lab controls usable with enlarged text and exposes help by keyboard"
   await lab.getByRole("button", { name: "Run simulation" }).click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
   await expect(lab.getByRole("button", { name: "Export evidence" })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   const telemetry = lab.getByLabel("Telemetry measured at 60:00", { exact: true });
   await expect(telemetry).toBeVisible();
   const readings = telemetry.locator("dt, dd");
@@ -1665,7 +1665,7 @@ for (const { width, parameterColumns } of [
       await expect(page.locator("html")).toHaveAttribute("data-theme", scheme === "dark" ? "night" : "day");
       for (const textSize of ["small", "medium", "large"]) {
         await size.selectOption(textSize);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
         const layout = await parameters.evaluate(list => ({
           columns: getComputedStyle(list).gridTemplateColumns.split(" ").length,
           width: list.getBoundingClientRect().width,

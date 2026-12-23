@@ -162,7 +162,7 @@ for (const workflow of ["Verify observation", "Inspect evidence"] as const) {
       expect(popup.y + popup.height).toBeLessThanOrEqual(height + 0.5);
       await options.getByRole("button").last().scrollIntoViewIfNeeded();
       await expect(options.getByRole("button").last()).toBeInViewport();
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
       const after = await layout();
       for (const part of Object.keys(before) as (keyof typeof before)[]) {
         for (const edge of ["left", "right", "top", "bottom"] as const) {

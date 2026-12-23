@@ -32,8 +32,8 @@ async function downloadFile(page: Page, filename: string, activate: () => Promis
   return readFileSync((await download.path())!);
 }
 
-async function expectResultLayout(result: Locator, width: number, stacked: boolean) {
-  const { overview, title, action, badge, description, pageWidth } = await result.evaluate(section => {
+async function expectResultLayout(result: Locator, stacked: boolean) {
+  const { overview, title, action, badge, description, pageOverflow } = await result.evaluate(section => {
     const bounds = (selector: string) => section.querySelector(selector)?.getBoundingClientRect().toJSON();
     return {
       overview: bounds(".result-overview")!,
@@ -41,11 +41,11 @@ async function expectResultLayout(result: Locator, width: number, stacked: boole
       action: bounds(".result-actions button")!,
       badge: bounds(".result-title > .outcome-badge"),
       description: bounds(".result-description")!,
-      pageWidth: document.documentElement.scrollWidth,
+      pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     };
   });
   if (badge) await expect(result.locator(".result-title > .outcome-badge .status-icon")).toBeVisible();
-  expect(pageWidth).toBe(width);
+  expect(pageOverflow).toBe(0);
   expect(action.width).toBeGreaterThanOrEqual(44);
   expect(action.height).toBeGreaterThanOrEqual(44);
   expect(action.left).toBeGreaterThanOrEqual(overview.left);
@@ -157,7 +157,7 @@ for (const width of [1440, 320]) {
       expect(previous.right).toBeLessThan(centre);
       expect(next.left).toBeGreaterThan(centre);
     }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
     const saved = await downloadFile(page, "orbirig-verified-execution-sequence.json",
       () => page.getByRole("button", { name: DOWNLOAD, exact: true }).click());
     expect(saved.equals(source)).toBe(true);
@@ -203,7 +203,7 @@ for (const [type, endpoint, heading, example, outcome, width] of [
       await expect(result.getByText(outcome, { exact: true })).toBeVisible();
     }
     await expect(action).toBeVisible();
-    await expectResultLayout(result, width, width < 1440);
+    await expectResultLayout(result, width < 1440);
     await expect(resultHeading).toBeFocused();
     await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
     await expect(action).toBeFocused();
@@ -238,7 +238,7 @@ for (const [type, endpoint, heading, example, outcome, width] of [
       await expect(result.locator(".sequence-page-status")).toHaveText("Showing members 1–25 of 100.");
       await page.setViewportSize({ width: 320, height: 900 });
       await enlargeNightText(page);
-      await expectResultLayout(result, 320, true);
+      await expectResultLayout(result, true);
       await expect(result.locator(".sequence-member .outcome-badge .status-icon").first()).toBeVisible();
     }
     await expect(action).toBeEnabled();
@@ -266,7 +266,7 @@ for (const [type, stackedWidth, inlineWidth] of [
 
     for (const [width, stacked] of [[stackedWidth, true], [inlineWidth, false]] as const) {
       await page.setViewportSize({ width, height: 900 });
-      const { title, badge } = await expectResultLayout(result, width, stacked);
+      const { title, badge } = await expectResultLayout(result, stacked);
       expect(badge.left).toBeGreaterThan(title.right);
       expect(badge.top).toBeLessThan(title.bottom);
       expect(badge.bottom).toBeGreaterThan(title.top);
@@ -293,7 +293,7 @@ test("keeps sequence check status badges clear of observed values with enlarged 
     badgeTop: values.querySelector(".outcome-badge")!.getBoundingClientRect().top,
   }));
   expect(badgeTop).toBeGreaterThanOrEqual(actualBottom);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(600);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
 
 test.describe("Inspect evidence download by touch", () => {

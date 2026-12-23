@@ -1,5 +1,6 @@
 :root {
   color-scheme: light;
+  scrollbar-gutter: stable;
 
   --ink: #213547;
   --heading: #153e56;
@@ -134,11 +135,19 @@ body {
 }
 
 main {
+  --footer-text-size: 0.875rem;
+  --footer-link-padding: calc((var(--touch-target) - var(--footer-text-size) * 1.5) / 2);
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
   margin: 0 auto;
   max-width: 90.5rem;
+  min-height: 100vh;
   overflow-wrap: anywhere; /* Long IDs and JSON values must not widen the page. */
-  padding: 1rem 2rem 4rem;
+  padding: 1rem 2rem;
+  /* The footer links extend below their text to preserve their touch targets. */
+  padding-bottom: max(0.75rem, var(--footer-link-padding));
+  width: 100%;
 }
 
 .page-header {
@@ -1111,6 +1120,7 @@ h2 {
 
 .workflow-layout {
   container: workflow-layout / inline-size;
+  margin-bottom: 2rem;
 }
 
 .workflow-switcher {
@@ -2498,15 +2508,14 @@ button:disabled,
 }
 
 .page-footer {
-  --link-padding: calc((var(--touch-target) - 1.5em) / 2);
   border-top: 1px solid var(--line);
   color: var(--muted);
   display: flex;
   flex-wrap: wrap;
-  font-size: 0.875rem;
-  gap: var(--link-padding) 1.5rem;
+  font-size: var(--footer-text-size);
+  gap: var(--footer-link-padding) 1.5rem;
   justify-content: space-between;
-  margin-top: 2rem;
+  margin-top: auto;
   padding-top: 1rem;
 }
 
@@ -2528,7 +2537,7 @@ button:disabled,
 
 .page-footer > p {
   /* Extend the link targets into the space around the text. */
-  margin-block: calc(-1 * var(--link-padding));
+  margin-block: calc(-1 * var(--footer-link-padding));
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem 1rem;

@@ -358,7 +358,7 @@ test("form lists stay within narrow viewports and respond to touch with enlarged
     }
     await fault.getByRole("option", { name: "Stale telemetry", exact: true }).tap();
     await expect(fault).toHaveValue("stale_telemetry");
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   } finally {
     await context.close();
   }

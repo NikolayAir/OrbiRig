@@ -377,11 +377,11 @@ for (const { width, scale, inline } of [
         title: bounds(".result-title h2"),
         badge: bounds(".result-title > .outcome-badge"),
         splitWords,
-        pageWidth: document.documentElement.scrollWidth,
+        pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       };
     });
-    const { button, description, details, overview, title, badge, splitWords, pageWidth } = layout;
-    expect(pageWidth).toBe(width);
+    const { button, description, details, overview, title, badge, splitWords, pageOverflow } = layout;
+    expect(pageOverflow).toBe(0);
     expect(overview.left).toBeGreaterThanOrEqual(0);
     expect(overview.right).toBeLessThanOrEqual(width);
     expect(splitWords).toEqual([]);

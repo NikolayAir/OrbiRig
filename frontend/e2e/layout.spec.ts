@@ -149,7 +149,7 @@ test("the compact check flow wraps cleanly with doubled text at 320px", async ({
   }));
   expect(rows).toBeGreaterThan(1);
   expect(scrollWidth).toBe(contentWidth);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
 
 test("tablet and wide layouts enlarge card text and keep both forms compact", async ({ page }) => {
@@ -372,9 +372,9 @@ for (const viewport of [
       });
       expect(introductionLines).toBe(1);
     }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
     const appBounds = (await page.locator("main").boundingBox())!;
-    expect(appBounds.width).toBe(Math.min(viewport.width, 1448));
+    expect(appBounds.width).toBe(Math.min(await page.evaluate(() => document.documentElement.clientWidth), 1448));
     const executionId = page.getByLabel("Execution ID", { exact: true });
     const editor = page.getByLabel("Observation evidence JSON", { exact: true });
     const action = page.getByRole("button", { name: "Verify observation", exact: true });
@@ -391,7 +391,7 @@ for (const viewport of [
       const tooltip = page.getByRole("tooltip");
       await expect(tooltip).toBeVisible();
       await expectWithinWidth(tooltip, viewport.width);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
       await page.keyboard.press("Escape");
       await expect(tooltip).toBeHidden();
     }
@@ -495,7 +495,7 @@ for (const viewport of [
     await expect(boundary.getByText("NOMINAL", { exact: true })).toBeVisible();
     await expectWithinWidth(inspected.locator("dd, code, .outcome-badge"), viewport.width);
     expect(await inspected.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   });
 }
 
@@ -927,7 +927,7 @@ for (const { width, scale } of [
       expect(await clicks.jsonValue()).toEqual([true]);
       await expect(input).toBeFocused();
       await expect(input).toHaveValue("preserved-through-heading-hover");
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
     });
   }
 }
@@ -997,7 +997,7 @@ for (const { name, family } of [
       expect(await element.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
     }
 
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
     await page.getByRole("button", { name: "About Observation evidence JSON", exact: true }).focus();
     await expectWithinWidth(page.getByRole("tooltip"), 320);
     await page.keyboard.press("Escape");
@@ -1009,7 +1009,7 @@ for (const { name, family } of [
     const cardText = page.locator(".evidence-types label > span > span, .evidence-types label small");
     await expect(cardText).toHaveCount(6);
     expect(await cardText.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 
     const sequence = page.getByRole("radio", { name: "Verified execution sequence", exact: true });
     await sequence.check();
@@ -1018,6 +1018,67 @@ for (const { name, family } of [
     await expect(page.getByLabel("Evidence JSON", { exact: true })).not.toHaveValue("");
   });
 }
+
+test("places the footer after content and near the bottom of short pages", async ({ page }) => {
+  await page.goto("/");
+  for (const [width, height, size, scale, theme] of [
+    [1440, 1400, "medium", 100, "day"], [1440, 900, "large", 100, "night"],
+    [393, 1200, "small", 100, "night"], [320, 640, "large", 200, "day"],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.getByRole("combobox", { name: "Text size" }).selectOption(size);
+    await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+    await page.locator("html").evaluate((root, scale) => {
+      root.style.fontSize = `calc(${scale}% * var(--text-scale))`;
+    }, scale);
+    for (const workflow of ["Verify observation", "Inspect evidence", "Simulation Lab", "Telemetry investigation"]) {
+      await page.getByRole("button", { name: "Show " + workflow }).click();
+      const layout = await page.evaluate(() => {
+        const footer = document.querySelector("footer")!.getBoundingClientRect();
+        const content = document.querySelector(".workflow-layout")!.getBoundingClientRect();
+        const main = document.querySelector("main")!;
+        return {
+          gap: footer.top - content.bottom,
+          bottom: footer.bottom + scrollY,
+          height: document.documentElement.scrollHeight,
+          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          padding: parseFloat(getComputedStyle(main).paddingBottom),
+          minimumGap: parseFloat(getComputedStyle(document.querySelector(".workflow-layout")!).marginBottom),
+          position: getComputedStyle(document.querySelector("footer")!).position,
+        };
+      });
+      expect(layout.position).toBe("static");
+      expect(layout.gap).toBeGreaterThanOrEqual(layout.minimumGap - 1);
+      expect(layout.overflow).toBe(0);
+      expect(Math.abs(layout.height - layout.bottom - layout.padding)).toBeLessThanOrEqual(1);
+      expect(layout.height).toBeGreaterThanOrEqual(height);
+      if (layout.gap > layout.minimumGap + 1) expect(layout.height).toBe(height);
+    }
+  }
+});
+
+test("aligns the footer across initial workflows without extra scrolling", async ({ page }) => {
+  await page.goto("/");
+  for (const [size, height] of [["small", 820], ["medium", 820], ["large", 1000]] as const) {
+    await page.setViewportSize({ width: 1440, height });
+    await page.getByRole("combobox", { name: "Text size" }).selectOption(size);
+    const positions = [];
+    for (const workflow of ["Inspect evidence", "Verify observation", "Simulation Lab", "Telemetry investigation"]) {
+      await page.getByRole("button", { name: "Show " + workflow }).click();
+      const position = await page.locator("footer").evaluate(footer => ({
+        top: footer.getBoundingClientRect().top + scrollY,
+        bottom: footer.getBoundingClientRect().bottom + scrollY,
+        documentHeight: document.documentElement.scrollHeight,
+      }));
+      expect(position.documentHeight).toBe(height);
+      positions.push(position);
+    }
+    for (const position of positions.slice(1)) {
+      expect(position.top).toBeCloseTo(positions[0].top, 0);
+      expect(position.bottom).toBeCloseTo(positions[0].bottom, 0);
+    }
+  }
+});
 
 test.describe("footer navigation", () => {
   test.use({ hasTouch: true });
@@ -1054,7 +1115,7 @@ test.describe("footer navigation", () => {
       await expect(footer.getByRole("link", { name: /^Source code/ })).toBeInViewport({ ratio: 1 });
       const [credit, source, top] = await footer.evaluate(node =>
         [...node.querySelectorAll("div, a")].map(el => el.getBoundingClientRect()));
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
       expect(Math.min(source.height, top.height)).toBeGreaterThanOrEqual(44);
       if (width >= 393) {
         expect(top.top).toBeCloseTo(source.top, 0);

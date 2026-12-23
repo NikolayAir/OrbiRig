@@ -210,7 +210,7 @@ for (const viewport of [
       await expect(trigger).toBeFocused();
       await expect(trigger).toHaveCSS("outline-style", "solid");
       const initialScrollY = await page.evaluate(() => window.scrollY);
-      const initialScrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 
       await page.keyboard.press("Enter");
       await expect(help).toBeVisible();
@@ -386,7 +386,7 @@ for (const viewport of [
       }
       expect(await firstParagraph.evaluate((element) => getComputedStyle(element).userSelect)).not.toBe("none");
       expect(await help.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(initialScrollWidth);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 
       await activePanel.evaluate((element) => { element.scrollTop = element.scrollHeight; });
       if (viewport.width <= 390) {

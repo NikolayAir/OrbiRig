@@ -257,7 +257,7 @@ test("help below the verification diagram keeps visual and keyboard order aligne
           await expect(icon).toHaveCSS("inline-size", `${iconRem * rem}px`);
         }
       }
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 
       await browser.focus();
       for (const [key, control] of [[next, cli], [next, documentation], [previous, cli], [previous, browser]] as const) {
@@ -299,7 +299,7 @@ for (const textSize of ["small", "medium", "large"]) {
           root.style.fontSize = enlarged ? "calc(200% * var(--text-scale))" : "";
           root.style.fontFamily = font;
         }, { enlarged, font });
-        const { toolbar, brand, settings, selectors, flow, help, headingVisible, controls, pageWidth } = await header.evaluate(element => {
+        const { toolbar, brand, settings, selectors, flow, help, headingVisible, controls, pageOverflow } = await header.evaluate(element => {
           const bounds = (selector: string) => element.querySelector(selector)!.getBoundingClientRect().toJSON();
           return {
             toolbar: bounds(".header-toolbar"),
@@ -317,11 +317,11 @@ for (const textSize of ["small", "medium", "large"]) {
                 iconVisible: control.querySelector("svg")!.getClientRects().length > 0,
                 fits: control.scrollWidth <= control.clientWidth && control.scrollHeight <= control.clientHeight,
               })),
-            pageWidth: document.documentElement.scrollWidth,
+            pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
           };
         });
 
-        expect(pageWidth).toBe(width);
+        expect(pageOverflow).toBe(0);
         expect(controls).toHaveLength(3);
         expect(headingVisible).toBe(headingShown);
         for (const control of controls) {
@@ -534,7 +534,7 @@ test.describe("help with a touch-only pointer", () => {
           expect(link.right).toBeCloseTo(helpBox!.x + helpBox!.width, 0);
         }
       }
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
     }
 
     await page.setViewportSize({ width: 880, height: 900 });
@@ -1220,7 +1220,7 @@ for (const { height, textScale, fontFamily } of [
       await expect(help).toBeHidden();
       await expect(trigger).toBeFocused();
       await expect(page.getByLabel("Execution ID", { exact: true })).toHaveValue("preserved-through-scaling");
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
     });
   });
 }
