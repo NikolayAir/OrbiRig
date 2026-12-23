@@ -188,6 +188,11 @@ test("help below the verification diagram keeps visual and keyboard order aligne
   for (const { width, scale } of sizes) {
     await test.step(`at ${width}px with ${scale}% text`, async () => {
       await page.setViewportSize({ width, height: 852 });
+      // The 641px case exercises the wider heading row at its content width.
+      if (width === 641) {
+        const gutter = await page.evaluate(() => innerWidth - document.documentElement.offsetWidth);
+        await page.setViewportSize({ width: width + gutter, height: 852 });
+      }
       await page.locator("html").evaluate((element, scale) => { element.style.fontSize = `${scale}%`; }, scale);
       await expect(documentation).toHaveCount(1);
       const headingShown = width === 641 && scale === 100;
@@ -295,6 +300,8 @@ for (const textSize of ["small", "medium", "large"]) {
     for (const { width, mode, enlarged = false, font = "", headingShown = false } of widths) {
       await test.step(`at ${width}px with ${enlarged ? 200 : 100}% text${font ? " and a wider font" : ""}`, async () => {
         await page.setViewportSize({ width, height: 900 });
+        const gutter = await page.evaluate(() => innerWidth - document.documentElement.offsetWidth);
+        await page.setViewportSize({ width: width + gutter, height: 900 });
         await page.locator("html").evaluate((root, { enlarged, font }) => {
           root.style.fontSize = enlarged ? "calc(200% * var(--text-scale))" : "";
           root.style.fontFamily = font;

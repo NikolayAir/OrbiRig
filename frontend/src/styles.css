@@ -733,7 +733,8 @@ h2 {
   overscroll-behavior: contain;
   padding: 0;
   position: fixed;
-  width: min(80.0625rem, calc(100% - 2rem));
+  width: min(80.0625rem, calc(100% - min(2rem, 6vw)));
+  max-width: 100%;
 }
 
 .workflow-help-dialog::backdrop {
