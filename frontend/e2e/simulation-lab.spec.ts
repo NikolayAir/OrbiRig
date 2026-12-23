@@ -386,7 +386,10 @@ test("distinguishes illumination, overlays and scientific plot markings in both 
       await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
       await page.emulateMedia({ forcedColors: "active", colorScheme: scheme });
       const canvas = await page.evaluate(systemCanvas);
+      const cursor = await plots.locator(".lab-cursor-line").first().evaluate(element => getComputedStyle(element).stroke);
       for (const plot of await plots.locator(".lab-plot").all()) await expect(plot).toHaveCSS("background-color", canvas);
+      await expect(plots.locator(".lab-cursor-key")).toHaveCSS("border-block-start-color", cursor);
+      await expect(plots.locator(".lab-state-cursor").first()).toHaveCSS("background-color", cursor);
     }
   }
 });
@@ -461,6 +464,45 @@ test("keeps the Night baseline distinct over highlighted base load in sunlight",
   // The supporting slot at eclipse exit extends into sunlight, where the
   // base-load fill creates the brightest background beneath the baseline.
   expect(contrast.paints[0].ratios[2]).toBeGreaterThanOrEqual(3.2);
+});
+
+test("distinguishes telemetry age bars and legend keys in forced colours", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active", colorScheme: "light" });
+  test.skip(!await page.evaluate(() => matchMedia("(forced-colors: active)").matches),
+    "This browser does not emulate forced colours");
+  const { lab, time } = await openComparison(page, "stale_telemetry");
+  await lab.getByRole("button", { name: /PWR-001.*UNAVAILABLE/ }).click();
+  await time.fill("2460");
+  const age = lab.getByRole("figure", { name: "Telemetry age at delivery (s)" });
+  const within = '.lab-series-bar[data-over-limit="false"]';
+  const above = '.lab-series-bar[data-over-limit="true"]';
+  const withinKey = age.locator('.lab-legend-swatch[data-series="age"]');
+  const aboveKey = age.locator('.lab-legend-swatch[data-series="over-limit"]');
+  await expect(age.getByRole("listitem")).toHaveText(["Within the limit", "Above the limit", "60 s limit"]);
+  await expect(age.locator(within)).toHaveCount(1);
+  await expect(age.locator(above)).toHaveCount(2);
+  for (const [theme, scheme] of [["night", "light"], ["day", "dark"]] as const) {
+    await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+    await page.emulateMedia({ forcedColors: "active", colorScheme: scheme });
+    const canvas = await page.evaluate(systemCanvas);
+    const ink = await age.locator(within).evaluate(bar => getComputedStyle(bar).fill);
+    expect(ink).not.toBe(canvas);
+    await expect(withinKey).toHaveCSS("background-color", ink);
+    await expect(aboveKey).toHaveCSS("background-color", canvas);
+    await expect(aboveKey).toHaveCSS("border-top-color", ink);
+    for (const bar of await age.locator(above).all()) {
+      await expect(bar).toHaveCSS("fill", canvas);
+      await expect(bar).toHaveCSS("stroke", ink);
+      await expect(bar).toHaveCSS("vector-effect", "non-scaling-stroke");
+      expect(await bar.evaluate(element => parseFloat(getComputedStyle(element).strokeWidth))).toBeGreaterThanOrEqual(1);
+    }
+    const contrast = await age.evaluate(plotPaintContrast, {
+      surface: ".lab-plot",
+      phases: [".lab-eclipse-band", ".lab-held-band", ".lab-evidence-band"],
+      strokes: [above], fills: [within],
+    });
+    for (const paint of contrast.paints) for (const ratio of paint.ratios) expect(ratio).toBeGreaterThanOrEqual(3);
+  }
 });
 
 test("reveals baseline readings only when explicitly enabled and out of view", async ({ page }) => {

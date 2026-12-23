@@ -2027,6 +2027,15 @@ input.lab-scrubber[type="range"]:focus {
     border-color: CanvasText;
   }
 
+  .lab-cursor-key {
+    border-block-start-color: CanvasText;
+  }
+
+  .lab-mode-key,
+  .lab-reference-key {
+    border-block-start-color: GrayText;
+  }
+
   .lab-series-line,
   .lab-cursor-line {
     stroke: CanvasText;
@@ -2062,12 +2071,30 @@ input.lab-scrubber[type="range"]:focus {
     border-color: CanvasText;
   }
 
+  /* Explicit system colours keep the filled and outlined age keys aligned
+     with their bars even when the browser overrides HTML backgrounds. */
+  .lab-legend-swatch:is([data-series="age"], [data-series="over-limit"]) {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+  }
+
+  .lab-legend-swatch[data-series="age"] {
+    background: CanvasText;
+  }
+
   .lab-series-bar {
     fill: CanvasText;
   }
 
+  .lab-legend-swatch[data-series="over-limit"] {
+    background: Canvas;
+  }
+
   .lab-series-bar[data-over-limit="true"] {
-    fill: Highlight;
+    fill: Canvas;
+    stroke: CanvasText;
+    stroke-width: 1.25;
+    vector-effect: non-scaling-stroke;
   }
 
   .lab-state-segment {
@@ -2075,7 +2102,7 @@ input.lab-scrubber[type="range"]:focus {
   }
 
   .lab-state-cursor {
-    background: Highlight;
+    background: CanvasText;
   }
 
   .lab-telemetry-table tr[aria-current="true"] {
