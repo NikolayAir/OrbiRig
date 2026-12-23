@@ -203,7 +203,10 @@ export function InvestigationResult({ document, ref, guideTrigger, onOpenGuide }
     return {
       control: selectedButton(),
       result: results?.[0],
-      context: results && { start: controls.current, results },
+      context: results && {
+        start: controls.current, results,
+        complete: comparing ? undefined : workspace.current?.querySelector(".mars-exploration"),
+      },
     };
   }, comparing ? "Go to table" : "Go to plot", () => {
     const target = workspace.current?.querySelector<HTMLElement>(comparing ? ".mars-table-scroll" : ".mars-panel");

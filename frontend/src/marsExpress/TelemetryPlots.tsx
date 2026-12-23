@@ -12,7 +12,7 @@ const OPERATION_HEIGHT = 18;
 const VISIBLE_POINTING_LANES = 8;
 const SNAP_RADIUS_PX = 6;
 const MAX_SNAP_MS = 60_000;
-const BANDS = [["mars-penumbra", "Penumbra"], ["mars-umbra", "Umbra"], ["mars-gap", "Data gap"]] as const;
+const BANDS = [["mars-sunlight", "Sunlight"], ["mars-penumbra", "Penumbra"], ["mars-umbra", "Umbra"], ["mars-gap", "Data gap"]] as const;
 const ANGLES = ["Panel normal", "Body X", "Body Y", "Body Z"];
 type OperationTrack = "pointing" | "command" | "event";
 
