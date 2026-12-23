@@ -257,7 +257,7 @@ test("help below the verification diagram keeps visual and keyboard order aligne
           await expect(icon).toHaveCSS("inline-size", `${iconRem * rem}px`);
         }
       }
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
 
       await browser.focus();
       for (const [key, control] of [[next, cli], [next, documentation], [previous, cli], [previous, browser]] as const) {
@@ -317,7 +317,7 @@ for (const textSize of ["small", "medium", "large"]) {
                 iconVisible: control.querySelector("svg")!.getClientRects().length > 0,
                 fits: control.scrollWidth <= control.clientWidth && control.scrollHeight <= control.clientHeight,
               })),
-            pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            pageOverflow: document.documentElement.scrollWidth - document.documentElement.offsetWidth,
           };
         });
 
@@ -534,7 +534,7 @@ test.describe("help with a touch-only pointer", () => {
           expect(link.right).toBeCloseTo(helpBox!.x + helpBox!.width, 0);
         }
       }
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
     }
 
     await page.setViewportSize({ width: 880, height: 900 });
@@ -1220,7 +1220,7 @@ for (const { height, textScale, fontFamily } of [
       await expect(help).toBeHidden();
       await expect(trigger).toBeFocused();
       await expect(page.getByLabel("Execution ID", { exact: true })).toHaveValue("preserved-through-scaling");
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
     });
   });
 }

@@ -103,7 +103,7 @@ test("introductory guidance follows the width and text size without duplicating 
         const inspectionVariant = compact ? 1 : 0;
         await expect(inspection).toHaveAccessibleDescription(inspectionDescriptions[inspectionVariant]);
         await expect(inspection.getByText(inspectionDescriptions[inspectionVariant], { exact: true })).toBeVisible();
-        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
       });
     }
   }
@@ -136,7 +136,7 @@ for (const width of [320, 375, 393, 440, 480, 481, 768, 1024, 1440]) {
             })),
             available: toolbar.querySelector(".appearance-settings")!.getBoundingClientRect().width,
             rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
-            pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            pageOverflow: document.documentElement.scrollWidth - document.documentElement.offsetWidth,
           }));
         const iconOnly = available < 15 * rem;
         if (width <= 480) expect(iconOnly).toBe(true);
@@ -171,7 +171,7 @@ for (const width of [320, 375, 393, 440, 480, 481, 768, 1024, 1440]) {
           await expect(panel.getByRole("heading", { name: workflow, level: 2, exact: true })).toBeVisible();
           await expectWorkflowHeadingLayout(panel);
         }
-        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
       });
     }
     await expect(themeSelect).toHaveValue("system");
@@ -200,7 +200,7 @@ test("page headings identify each workflow at narrow and wide text sizes", async
       await choice.click();
       await expect(choice).toHaveAttribute("aria-pressed", "true");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
     }
   }
 });
@@ -237,7 +237,7 @@ test("panel headings grow proportionally with text preferences and enlargement",
               font: parseFloat(getComputedStyle(element).fontSize),
               root: parseFloat(getComputedStyle(document.documentElement).fontSize),
               left: bounds.left, right: bounds.right, panelLeft: panel.left, panelRight: panel.right,
-              split, overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+              split, overflow: document.documentElement.scrollWidth - document.documentElement.offsetWidth,
             };
           });
           expect(layout.font / layout.root).toBeCloseTo(1.35, 2);
@@ -366,7 +366,7 @@ test("settings and example options stay reachable at 320px with Large and double
     })).toBe(true);
     await page.keyboard.press("Escape");
     await expect(example).toBeFocused();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
   }
 });
 
@@ -526,7 +526,7 @@ test("keeps full workflow diagrams stable while allowing text to grow", async ({
         };
       }, id);
       positions.push(position);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
     }
     if (stable) {
       for (const [index, position] of positions.entries()) {
@@ -536,4 +536,26 @@ test("keeps full workflow diagrams stable while allowing text to grow", async ({
       }
     }
   }
+});
+
+test("detects horizontal overflow inside a reserved scrollbar gutter", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto("/");
+  const overflow = () => page.evaluate(() =>
+    document.documentElement.scrollWidth - document.documentElement.offsetWidth);
+  await expect.poll(overflow).toBe(0);
+
+  // The root's client width can include an unused scrollbar gutter in headless
+  // Chromium. Even overflow smaller than the gutter must fail the layout check.
+  const probe = await page.evaluateHandle(() => {
+    const element = document.createElement("div");
+    element.style.width = `${document.documentElement.offsetWidth + 7}px`;
+    element.style.height = "10px";
+    document.body.append(element);
+    return element;
+  });
+  await expect.poll(overflow).toBe(7);
+  await probe.evaluate(element => element.remove());
+  await probe.dispose();
+  await expect.poll(overflow).toBe(0);
 });

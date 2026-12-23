@@ -73,7 +73,7 @@ for (const { scale, widths } of [
           focusFits: box.left >= outline && box.right + outline <= window.innerWidth,
           fragmented,
           labelLines: range.getClientRects().length,
-          pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          pageOverflow: document.documentElement.scrollWidth - document.documentElement.offsetWidth,
         };
       });
       expect(position.width).toBeGreaterThanOrEqual(44);
@@ -338,7 +338,7 @@ for (const [workflow, field] of [
     await expect(open).toHaveCSS("outline-style", "solid");
     await expect(open.locator("svg")).toHaveAttribute("aria-hidden", "true");
     expect(await open.evaluate(button => button.scrollWidth <= button.clientWidth)).toBe(true);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
 
     const file = fixture("accepted.json");
     const confirmation = page.getByRole("dialog", { name: `Replace ${field}?`, exact: true });

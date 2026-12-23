@@ -413,7 +413,7 @@ for (const { width, height, size, theme, zoom, font } of [
     const trigger = lab.getByRole("button", { name: "Model guidance" });
     await trigger.scrollIntoViewIfNeeded();
     expect(await trigger.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
     await trigger.press("Enter");
     const guide = lab.getByRole("dialog", { name: GUIDE_TITLE });
     await expect(guide.getByRole("button", { name: "Close" })).toBeFocused();

@@ -57,7 +57,7 @@ for (const { width, scale, layout } of [
       expect(after.action.top).toBeGreaterThan(after.editor.bottom);
       expect(after.action.left).toBeGreaterThanOrEqual(after.editor.left);
       expect(after.action.right).toBeLessThanOrEqual(after.editor.right + 0.5);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
     }
   });
 }
@@ -146,7 +146,7 @@ test("adapts the default editor height to the adjacent fields", async ({ page })
         await editor.press("Space");
         await expect(editor).toHaveValue(jsonText + " ");
       }
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
     }
     await page.locator("html").evaluate(root => { root.style.fontSize = ""; });
   }
@@ -245,6 +245,6 @@ test("aligns wide verification labels without narrowing their controls excessive
     await expect(executionId).toHaveValue("run-eclipse-2026-12-23-001");
     await expect(executionTime).toHaveValue("2026-12-23T13:00:00Z");
     await expect(scenario).toHaveValue("nominal_to_nominal_rejection");
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
   }
 });

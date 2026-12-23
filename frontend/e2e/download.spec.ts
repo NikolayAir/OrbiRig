@@ -377,7 +377,7 @@ for (const { width, scale, inline } of [
         title: bounds(".result-title h2"),
         badge: bounds(".result-title > .outcome-badge"),
         splitWords,
-        pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        pageOverflow: document.documentElement.scrollWidth - document.documentElement.offsetWidth,
       };
     });
     const { button, description, details, overview, title, badge, splitWords, pageOverflow } = layout;

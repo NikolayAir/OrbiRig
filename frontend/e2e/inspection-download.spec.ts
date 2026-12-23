@@ -41,7 +41,7 @@ async function expectResultLayout(result: Locator, stacked: boolean) {
       action: bounds(".result-actions button")!,
       badge: bounds(".result-title > .outcome-badge"),
       description: bounds(".result-description")!,
-      pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      pageOverflow: document.documentElement.scrollWidth - document.documentElement.offsetWidth,
     };
   });
   if (badge) await expect(result.locator(".result-title > .outcome-badge .status-icon")).toBeVisible();
@@ -157,7 +157,7 @@ for (const width of [1440, 320]) {
       expect(previous.right).toBeLessThan(centre);
       expect(next.left).toBeGreaterThan(centre);
     }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
     const saved = await downloadFile(page, "orbirig-verified-execution-sequence.json",
       () => page.getByRole("button", { name: DOWNLOAD, exact: true }).click());
     expect(saved.equals(source)).toBe(true);
@@ -293,7 +293,7 @@ test("keeps sequence check status badges clear of observed values with enlarged 
     badgeTop: values.querySelector(".outcome-badge")!.getBoundingClientRect().top,
   }));
   expect(badgeTop).toBeGreaterThanOrEqual(actualBottom);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
 });
 
 test.describe("Inspect evidence download by touch", () => {

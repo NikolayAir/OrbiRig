@@ -88,7 +88,7 @@ test("keeps the selected workflow and its first action in reach", async ({ page 
         const button = await action.evaluate(node => node.getBoundingClientRect());
         const extent = Math.max(title.bottom, button.bottom) - Math.min(title.top, button.top);
         if (extent <= height - 8) await expect(heading).toBeInViewport({ ratio: 1 });
-        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
       });
     }
   }
@@ -149,7 +149,7 @@ test("the compact check flow wraps cleanly with doubled text at 320px", async ({
   }));
   expect(rows).toBeGreaterThan(1);
   expect(scrollWidth).toBe(contentWidth);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
 });
 
 test("tablet and wide layouts enlarge card text and keep both forms compact", async ({ page }) => {
@@ -183,7 +183,7 @@ test("tablet and wide layouts enlarge card text and keep both forms compact", as
           resize: style.resize,
           besideFields: bounds.left > fields.right,
           horizontalFields: !!scenario && scenario.left > fields.left + 1,
-          pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          pageOverflow: document.documentElement.scrollWidth - document.documentElement.offsetWidth,
         };
       });
       expect(layout, `${width} × ${height}`).toMatchObject({
@@ -220,6 +220,12 @@ for (const { scale, widths } of [
   test(`verification fields stay in order at ${width}px with ${scale}% text`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
+    const boundary = scale === 100 ? firstTwoColumnWidth : firstTwoColumnWidthWithDoubledText;
+    if (width === boundary || width === boundary - 1) {
+      // Exercise both sides of the layout boundary even with a reserved gutter.
+      const gutter = await page.evaluate(() => innerWidth - document.documentElement.offsetWidth);
+      await page.setViewportSize({ width: width + gutter, height: 900 });
+    }
     if (scale === 200) {
       const font = width === 320 || width === 820 ? "monospace" : 'Verdana, "DejaVu Sans", sans-serif';
       await page.addStyleTag({ content: `:root { font-size: 200%; font-family: ${font}; }` });
@@ -237,7 +243,7 @@ for (const { scale, widths } of [
         action: bounds("button[type=submit]"),
         heading: bounds(".workflow-heading h2"),
         examples: bounds(".workflow-input-actions"),
-        pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        pageOverflow: document.documentElement.scrollWidth - document.documentElement.offsetWidth,
         rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
       };
     });
@@ -254,7 +260,7 @@ for (const { scale, widths } of [
     const twoColumns = editor.top < metadata.bottom;
     // The browser's default monospace size can put 820px on either side of the breakpoint.
     if (width !== 820 || scale !== 200) {
-      expect(twoColumns).toBe(width >= (scale === 100 ? firstTwoColumnWidth : firstTwoColumnWidthWithDoubledText));
+      expect(twoColumns).toBe(await page.evaluate(() => document.documentElement.offsetWidth) >= (scale === 100 ? firstTwoColumnWidth : firstTwoColumnWidthWithDoubledText));
     }
     if (twoColumns) {
       expect(editor.left).toBeGreaterThan(metadata.right);
@@ -293,6 +299,12 @@ for (const { scale, widths } of [
   test(`workflow input groups share their spacing below the divider at ${width}px with ${scale}% text`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
+    const boundary = scale === 100 ? firstTwoColumnWidth : firstTwoColumnWidthWithDoubledText;
+    if (width === boundary || width === boundary - 1) {
+      // Exercise both sides of the layout boundary even with a reserved gutter.
+      const gutter = await page.evaluate(() => innerWidth - document.documentElement.offsetWidth);
+      await page.setViewportSize({ width: width + gutter, height: 900 });
+    }
     if (scale === 200) {
       const font = width === 320 ? "monospace" : 'Verdana, "DejaVu Sans", sans-serif';
       await page.addStyleTag({ content: `:root { font-size: 200%; font-family: ${font}; }` });
@@ -333,12 +345,12 @@ for (const { scale, widths } of [
       expect(Math.abs(verification.labelCentreOffset)).toBeLessThanOrEqual(1);
       expect(inspection.group).toBeCloseTo(verification.fieldTop!, 0);
     }
-    const twoColumns = width >= (scale === 100 ? firstTwoColumnWidth : firstTwoColumnWidthWithDoubledText);
+    const twoColumns = await page.evaluate(() => document.documentElement.offsetWidth) >= (scale === 100 ? firstTwoColumnWidth : firstTwoColumnWidthWithDoubledText);
     for (const layout of [verification, inspection]) {
       expect(layout.sideBySide).toBe(twoColumns);
       if (twoColumns) expect(layout.editor).toBeCloseTo(layout.group, 0);
     }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
   });
 }
 
@@ -372,15 +384,16 @@ for (const viewport of [
       });
       expect(introductionLines).toBe(1);
     }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
+    const availableWidth = await page.evaluate(() => document.documentElement.offsetWidth);
     const appBounds = (await page.locator("main").boundingBox())!;
-    expect(appBounds.width).toBe(Math.min(await page.evaluate(() => document.documentElement.clientWidth), 1448));
+    expect(appBounds.width).toBe(Math.min(await page.evaluate(() => document.documentElement.offsetWidth), 1448));
     const executionId = page.getByLabel("Execution ID", { exact: true });
     const editor = page.getByLabel("Observation evidence JSON", { exact: true });
     const action = page.getByRole("button", { name: "Verify observation", exact: true });
     const editorBounds = (await editor.boundingBox())!;
     const actionBounds = (await action.boundingBox())!;
-    if (viewport.width < firstTwoColumnWidth) {
+    if (availableWidth < firstTwoColumnWidth) {
       await expectFiveVisibleEditorLines(editor);
     } else {
       expect(editorBounds.height).toBeGreaterThanOrEqual(viewport.width >= 1280 ? 112 : 176);
@@ -391,7 +404,7 @@ for (const viewport of [
       const tooltip = page.getByRole("tooltip");
       await expect(tooltip).toBeVisible();
       await expectWithinWidth(tooltip, viewport.width);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
       await page.keyboard.press("Escape");
       await expect(tooltip).toBeHidden();
     }
@@ -456,13 +469,13 @@ for (const viewport of [
       if (viewport.width >= 1200) expect(bounds.height).toBeLessThanOrEqual(104);
       previousCardBottom = bounds.y + bounds.height;
     }
-    if (viewport.width < firstTwoColumnWidth) {
+    if (availableWidth < firstTwoColumnWidth) {
       await expectFiveVisibleEditorLines(inspectionEditor);
     } else {
       expect(inspectionEditorBounds.height).toBeGreaterThanOrEqual(112);
     }
     expect(inspectionAction.y).toBeGreaterThanOrEqual(inspectionEditorBounds.y + inspectionEditorBounds.height);
-    if (viewport.width >= firstTwoColumnWidth) {
+    if (availableWidth >= firstTwoColumnWidth) {
       expect(inspectionEditorBounds.x).toBeGreaterThan(types.x + types.width);
       expect(inspectionEditorBounds.y).toBeLessThan(types.y + types.height);
       expect(inspectionEditorBounds.width).toBeGreaterThanOrEqual(225);
@@ -495,7 +508,7 @@ for (const viewport of [
     await expect(boundary.getByText("NOMINAL", { exact: true })).toBeVisible();
     await expectWithinWidth(inspected.locator("dd, code, .outcome-badge"), viewport.width);
     expect(await inspected.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
   });
 }
 
@@ -927,7 +940,7 @@ for (const { width, scale } of [
       expect(await clicks.jsonValue()).toEqual([true]);
       await expect(input).toBeFocused();
       await expect(input).toHaveValue("preserved-through-heading-hover");
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
     });
   }
 }
@@ -997,7 +1010,7 @@ for (const { name, family } of [
       expect(await element.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
     }
 
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
     await page.getByRole("button", { name: "About Observation evidence JSON", exact: true }).focus();
     await expectWithinWidth(page.getByRole("tooltip"), 320);
     await page.keyboard.press("Escape");
@@ -1009,7 +1022,7 @@ for (const { name, family } of [
     const cardText = page.locator(".evidence-types label > span > span, .evidence-types label small");
     await expect(cardText).toHaveCount(6);
     expect(await cardText.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
 
     const sequence = page.getByRole("radio", { name: "Verified execution sequence", exact: true });
     await sequence.check();
@@ -1041,7 +1054,7 @@ test("places the footer after content and near the bottom of short pages", async
           gap: footer.top - content.bottom,
           bottom: footer.bottom + scrollY,
           height: document.documentElement.scrollHeight,
-          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          overflow: document.documentElement.scrollWidth - document.documentElement.offsetWidth,
           padding: parseFloat(getComputedStyle(main).paddingBottom),
           minimumGap: parseFloat(getComputedStyle(document.querySelector(".workflow-layout")!).marginBottom),
           position: getComputedStyle(document.querySelector("footer")!).position,
@@ -1115,7 +1128,7 @@ test.describe("footer navigation", () => {
       await expect(footer.getByRole("link", { name: /^Source code/ })).toBeInViewport({ ratio: 1 });
       const [credit, source, top] = await footer.evaluate(node =>
         [...node.querySelectorAll("div, a")].map(el => el.getBoundingClientRect()));
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
       expect(Math.min(source.height, top.height)).toBeGreaterThanOrEqual(44);
       if (width >= 393) {
         expect(top.top).toBeCloseTo(source.top, 0);
@@ -1285,7 +1298,7 @@ for (const [workflow, primary, secondary] of [
         else if (space > 1) await expect(label, `${layout}, ${space}px`).toBeVisible();
         await expect(second.locator("svg")).toBeVisible();
         await expect(second).toHaveAccessibleName(secondary);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), layout).toBe(0);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth), layout).toBe(0);
       }
     }
   });

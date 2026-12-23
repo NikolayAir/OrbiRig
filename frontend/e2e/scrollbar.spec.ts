@@ -20,7 +20,7 @@ test("keeps the page width stable when a run needs a scrollbar", async ({ page }
       main: { left: main.left, width: main.width },
       selector: { left: selector.left, width: selector.width },
       height: document.documentElement.scrollHeight,
-      overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      overflow: document.documentElement.scrollWidth > document.documentElement.offsetWidth,
     };
   });
   const before = await measure();
@@ -56,7 +56,7 @@ test("reflows enlarged panel headings within a classic scrollbar gutter", async 
     const layout = await page.evaluate(() => ({
       viewport: window.innerWidth,
       content: document.documentElement.clientWidth,
-      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      overflow: document.documentElement.scrollWidth - document.documentElement.offsetWidth,
     }));
     expect(layout.content).toBeLessThan(layout.viewport);
     expect(layout.overflow).toBe(0);
