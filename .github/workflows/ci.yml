@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   compatibility-scope:
-    name: Select compatibility checks
+    name: Select compatibility and browser checks
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -20,6 +20,9 @@ jobs:
         ${{ (github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/')
           || (github.event_name == 'pull_request' && steps.scope.outputs.macos != 'false'))
           && 'true' || 'false' }}
+      browser: >-
+        ${{ (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/')
+          && steps.browser_scope.outputs.browser == 'false') && 'false' || 'true' }}
 
     steps:
       - name: Check out pull request merge commit
@@ -47,6 +50,42 @@ jobs:
             esac
           done < "$RUNNER_TEMP/changed-paths"
           echo "macos=$macos" >> "$GITHUB_OUTPUT"
+
+      - name: Identify changes requiring browser tests
+        if: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/') }}
+        id: browser_scope
+        shell: bash
+        run: |
+          browser=false
+          while IFS= read -r -d '' changed_file; do
+            case "$changed_file" in
+              docs/examples/*) browser=true; break ;;
+              docs/*.md|docs/images/*|README.md|CONTRIBUTING.md|SECURITY.md|\
+              .github/dependabot.yml|.github/workflows/allure.yml|scripts/run_allure.py|\
+              scripts/allure/package.json|scripts/allure/package-lock.json)
+                ;;
+              .github/workflows/ci.yml)
+                # Compare the workflow after removing only independent jobs.
+                # Expand YAML aliases before comparison. If the dependencies
+                # change or the comparison fails, run the browser matrix.
+                filter='explode(.)
+                  | select(.jobs.browser.needs == "compatibility-scope" and .jobs."compatibility-scope".needs == null)
+                  | del(.jobs.compatibility, .jobs."macos-compatibility", .jobs.dotnet)'
+                if git show HEAD^1:.github/workflows/ci.yml > "$RUNNER_TEMP/ci-base.yml" &&
+                  git show HEAD:.github/workflows/ci.yml > "$RUNNER_TEMP/ci-head.yml" &&
+                  yq --yaml-fix-merge-anchor-to-spec=true -e -o=json -I=0 "$filter" "$RUNNER_TEMP/ci-base.yml" > "$RUNNER_TEMP/ci-base.json" &&
+                  yq --yaml-fix-merge-anchor-to-spec=true -e -o=json -I=0 "$filter" "$RUNNER_TEMP/ci-head.yml" > "$RUNNER_TEMP/ci-head.json" &&
+                  cmp -s "$RUNNER_TEMP/ci-base.json" "$RUNNER_TEMP/ci-head.json"; then
+                  :
+                else
+                  browser=true
+                  break
+                fi
+                ;;
+              *) browser=true; break ;;
+            esac
+          done < "$RUNNER_TEMP/changed-paths"
+          echo "browser=$browser" >> "$GITHUB_OUTPUT"
 
   checks:
     name: Python 3.12
@@ -350,6 +389,8 @@ jobs:
 
   browser:
     name: ${{ matrix.name }} / Ubuntu
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
     runs-on: ubuntu-latest
     # Allow time for setup and diagnostic uploads outside the Playwright timeout.
     timeout-minutes: 60
@@ -442,6 +483,7 @@ jobs:
           MACOS_RESULT: ${{ needs.macos-compatibility.result }}
           CHECKS_RESULT: ${{ needs.checks.result }}
           COMPATIBILITY_RESULT: ${{ needs.compatibility.result }}
+          BROWSER_SELECTED: ${{ needs.compatibility-scope.outputs.browser }}
           BROWSER_RESULT: ${{ needs.browser.result }}
           DOTNET_RESULT: ${{ needs.dotnet.result }}
         run: |
@@ -463,10 +505,13 @@ jobs:
             exit 1
           fi
 
-          if [[ "$BROWSER_RESULT" != "success" ]]; then
-            echo "::error::Browser matrix checks ended with $BROWSER_RESULT"
-            exit 1
-          fi
+          case "$BROWSER_SELECTED:$BROWSER_RESULT" in
+            true:success|false:skipped) ;;
+            *)
+              echo "::error::Browser matrix selection: $BROWSER_SELECTED; result: $BROWSER_RESULT"
+              exit 1
+              ;;
+          esac
 
           if [[ "$COMPATIBILITY_RESULT" != "success" ]]; then
             echo "::error::Compatibility checks ended with $COMPATIBILITY_RESULT"
