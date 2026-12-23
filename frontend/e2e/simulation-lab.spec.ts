@@ -58,7 +58,9 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   // Running the same deterministic profile again would only repeat the result.
   await expect(run).toHaveAttribute("aria-disabled", "true");
   await expect(run).toHaveCSS("cursor", "not-allowed");
-  await expect(lab.getByText(/^The same fault profile produces the same telemetry\./)).toBeVisible();
+  await expect(run).toHaveAccessibleDescription(
+    "Repeating this run produces identical telemetry. Choose another fault profile to run again.",
+  );
   // Playwright waits for aria-disabled controls to become enabled, so force the attempted repeat.
   await run.click({ force: true });
   await run.press("Enter");
@@ -241,8 +243,17 @@ test("replaces old run feedback when the browser rejects a file", async ({ page 
     await (await chooser).setFiles({ name: "run.json", mimeType: "application/json", buffer });
   }
 
+  await choose(Buffer.alloc(128 * 1024 + 1, 32));
+  await expect(alert).toContainText("exceeds 128 KiB");
+  const submit = lab.getByRole("button", { name: "Run simulation" });
+  const primary = (await submit.boundingBox())!;
+  const secondary = (await open.boundingBox())!;
+  expect(secondary.x).toBeGreaterThan(primary.x + primary.width);
+  expect(secondary.y).toBeLessThan(primary.y + primary.height);
+  expect((await alert.boundingBox())!.y).toBeGreaterThanOrEqual(secondary.y + secondary.height);
+
   const run = page.waitForResponse("**" + RUN_PATH);
-  await lab.getByRole("button", { name: "Run simulation" }).click();
+  await submit.click();
   const original = await (await run).body();
   await expect(status).toHaveText("Simulation completed. Verification PASS.");
 
@@ -550,6 +561,8 @@ test("keeps the evidence buttons together when comparison needs its own row", as
   await expect(labels).toHaveCount(2);
 
   for (const { width, height, size } of [
+    { width: 320, height: 852, size: "medium" },
+    { width: 393, height: 852, size: "large" },
     { width: 393, height: 852, size: "small" },
     { width: 393, height: 852, size: "medium" },
     { width: 440, height: 956, size: "medium" },
@@ -562,7 +575,10 @@ test("keeps the evidence buttons together when comparison needs its own row", as
     expect(open.right, layout).toBeLessThanOrEqual(save.left);
     expect(Math.max(open.top, save.top)).toBeLessThan(Math.min(open.bottom, save.bottom));
     expect(compare.top).toBeGreaterThanOrEqual(Math.max(open.bottom, save.bottom));
-    for (const label of await labels.all()) await expect(label).toBeVisible();
+    const compact = width === 320 || size === "large";
+    if (compact) await expect(labels.first()).toBeHidden();
+    else await expect(labels.first()).toBeVisible();
+    await expect(labels.last()).toBeVisible();
     expect(await labels.evaluateAll(wordsSplitAcrossLines), layout).toEqual([]);
     for (const control of [open, save, compare]) {
       expect(control.width).toBeGreaterThanOrEqual(44);
@@ -677,11 +693,20 @@ test("opens and exports a diagnostic by keyboard with enlarged text in both them
     await expect(page.locator("html")).toHaveAttribute("data-theme", palette);
     for (const size of ["medium", "large"]) {
       await textSize.selectOption(size);
-      for (const label of await labels.all()) await expect(label).toBeVisible();
+      await expect(openButton).toBeVisible();
+      await expect(openButton.getByText("Open evidence", { exact: true })).toBeHidden();
+      await expect(openButton.locator("svg")).toBeVisible();
+      await expect(openButton).toHaveAccessibleName("Open evidence");
+      await expect(openButton).toHaveAttribute("title", "Open evidence");
+      await expect(exportButton.getByText("Export evidence", { exact: true })).toBeVisible();
+      await expect(exportButton).toHaveAccessibleName("Export evidence");
       expect(await labels.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
       const [openBox, exportBox] = await actions.getByRole("button").evaluateAll(buttons =>
         buttons.map(button => button.getBoundingClientRect().toJSON()));
-      expect(openBox.bottom).toBeLessThanOrEqual(exportBox.top);
+      const stacked = openBox.bottom <= exportBox.top;
+      const adjacent = openBox.right <= exportBox.left
+        && Math.max(openBox.top, exportBox.top) < Math.min(openBox.bottom, exportBox.bottom);
+      expect(stacked || adjacent).toBe(true);
       for (const box of [openBox, exportBox]) {
         expect(box.width).toBeGreaterThanOrEqual(44);
         expect(box.height).toBeGreaterThanOrEqual(44);
@@ -1357,7 +1382,7 @@ test("shows the Lab guidance that fits as the viewport and text size change", as
   const size = page.getByRole("combobox", { name: "Text size" });
   const introduction = lab.locator(".lab-description");
   const compactIntro = "Trace checks to simulated readings.";
-  const fullIntro = "Trace requirement results to supporting readings and compare compatible runs with a passing baseline.";
+  const fullIntro = "Examine the telemetry behind each requirement check and compare compatible simulation runs with a passing baseline.";
 
   for (const { width, textSize, choiceDetail, labDetail, enlarged } of [
     { width: 393, textSize: "medium", choiceDetail: false, labDetail: false },
@@ -1424,6 +1449,109 @@ test("keeps the fault hint below its control in the two-column form", async ({ p
       expect(hintBox.top - control.bottom).toBeCloseTo(rowGap, 1);
       expect(run.top - hintBox.bottom).toBeCloseTo(rowGap + runMargin, 1);
     }
+  }
+});
+
+test("aligns run controls and uses the available width with or without a result", async ({ page }) => {
+  const lab = await openLab(page);
+  const run = lab.getByRole("button", { name: "Run simulation" });
+  const profile = lab.getByLabel("Fault profile");
+  const evidence = lab.getByRole("group", { name: "Run evidence" });
+  const size = page.getByRole("combobox", { name: "Text size" });
+  const theme = page.getByRole("combobox", { name: "Color theme" });
+  const viewportCases = [
+    { width: 1440, preference: "medium", scheme: "day", scale: 100 },
+    { width: 1280, preference: "large", scheme: "night", scale: 100 },
+    { width: 1024, preference: "medium", scheme: "night", scale: 100 },
+    { width: 744, preference: "small", scheme: "day", scale: 100 },
+    { width: 744, preference: "large", scheme: "night", scale: 100 },
+    { width: 393, preference: "medium", scheme: "day", scale: 100 },
+    { width: 360, preference: "medium", scheme: "night", scale: 100 },
+    { width: 320, preference: "medium", scheme: "day", scale: 100 },
+    { width: 320, preference: "large", scheme: "night", scale: 200 },
+  ];
+
+  for (const completed of [false, true]) {
+    if (completed) {
+      await run.click();
+      await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+      await profile.selectOption("payload_stuck_on");
+      await run.click();
+      await expect(lab.getByRole("link", { name: "Verification FAIL" })).toBeVisible();
+      await expect(evidence.getByRole("checkbox", { name: "Compare with baseline" })).toBeChecked();
+    }
+
+    for (const { width, preference, scheme, scale } of viewportCases) {
+      await test.step(`${completed ? "Completed" : "Initial"}, ${width}px, ${preference}, ${scale}%`, async () => {
+        await page.setViewportSize({ width, height: 900 });
+        await size.selectOption(preference);
+        await theme.selectOption(scheme);
+        await page.locator("html").evaluate((root, scale) => {
+          root.style.fontSize = `calc(${scale}% * var(--text-scale))`;
+        }, scale);
+        const layout = await lab.locator(".lab-run-controls").evaluate(form => {
+          const field = form.querySelector(".lab-field > span")!;
+          const scenarioText = document.createRange();
+          scenarioText.selectNodeContents(field);
+          const box = (selector: string) => form.querySelector(selector)!.getBoundingClientRect().toJSON();
+          return {
+            scenario: field.getBoundingClientRect().toJSON(),
+            scenarioField: box("p.lab-field"),
+            scenarioLabel: box("p.lab-field strong"),
+            scenarioText: scenarioText.getBoundingClientRect().toJSON(),
+            profile: box("select"),
+            hint: box(".lab-fault-hint"),
+            run: box(".primary-action"),
+          };
+        });
+        const { scenario, scenarioField, scenarioLabel, scenarioText, profile: select, hint, run: submit } = layout;
+        expect(hint.left).toBeCloseTo(select.left, 1);
+        expect(hint.right).toBeCloseTo(select.right, 1);
+        expect(hint.top).toBeGreaterThanOrEqual(select.bottom);
+        // The fixed scenario name should occupy only the width it needs in
+        // the multi-column layout, leaving room for the fault profile.
+        if (scenario.right < select.left) {
+          expect(scenario.width - scenarioText.width).toBeLessThan(2);
+        }
+        if (width === 393 || width === 360) {
+          expect(scenarioLabel.left).toBeCloseTo(scenarioField.left, 1);
+          expect(scenarioText.right).toBeCloseTo(scenarioField.right, 1);
+          expect(scenarioText.left).toBeGreaterThan(scenarioLabel.right);
+          expect(scenarioText.top).toBeLessThan(scenarioLabel.bottom);
+        } else if (width === 320) {
+          expect(scenarioText.left).toBeCloseTo(scenarioLabel.left, 1);
+          expect(scenarioText.top).toBeGreaterThanOrEqual(scenarioLabel.bottom);
+        }
+        if (submit.left >= select.right) {
+          expect(submit.top).toBeCloseTo(select.top, 0);
+          expect(submit.bottom).toBeCloseTo(select.bottom, 0);
+        }
+        const boxes = await evidence.locator("button, .lab-compare-toggle").evaluateAll(controls =>
+          controls.map(control => control.getBoundingClientRect().toJSON()));
+        for (const box of [select, submit, ...boxes]) {
+          expect(box.width).toBeGreaterThanOrEqual(44);
+          expect(box.height).toBeGreaterThanOrEqual(44);
+          expect(box.left).toBeGreaterThanOrEqual(0);
+          expect(box.right).toBeLessThanOrEqual(width);
+        }
+        const ordered = completed ? boxes : [submit, ...boxes];
+        for (let index = 1; index < ordered.length; index++) {
+          const previous = ordered[index - 1];
+          const current = ordered[index];
+          if (current.left >= previous.right) {
+            expect(current.top).toBeCloseTo(previous.top, 0);
+            expect(current.bottom).toBeCloseTo(previous.bottom, 0);
+          } else {
+            expect(current.top).toBeGreaterThanOrEqual(previous.bottom);
+          }
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+      });
+    }
+    // Restore the ordinary viewport before starting the next run.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await size.selectOption("medium");
+    await page.locator("html").evaluate(root => { root.style.fontSize = ""; });
   }
 });
 

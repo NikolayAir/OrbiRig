@@ -3019,6 +3019,14 @@ test("keeps the JSON actions readable when their labels need more space", async 
   expect(openBox.x + openBox.width).toBeLessThanOrEqual(downloadBox.x);
 
   await page.setViewportSize({ width: 320, height: 900 });
+  await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+  await expect(openFile.locator(".evidence-file-action-label")).toBeHidden();
+  await expect(openFile).toHaveAccessibleName("Open JSON");
+  await expect(openFile).toHaveAttribute("title", "Open JSON");
+  await expectReadableActions(320);
+  const [compactOpen, compactDownload] = await openFile.or(download).evaluateAll(actionBounds);
+  expect(compactOpen.y).toBeCloseTo(compactDownload.y, 0);
+  expect(compactOpen.x + compactOpen.width).toBeLessThanOrEqual(compactDownload.x);
   await page.addStyleTag({ content: ":root { font-size: 200%; }" });
   await expectReadableActions(320);
   const [wrappedOpen, wrappedDownload] = await openFile.or(download).evaluateAll(actionBounds);

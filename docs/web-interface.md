@@ -40,7 +40,7 @@ When you turn on **Compare with baseline**, the page brings the selected time an
 
 When you reopen a version 1 run, the Lab flags an unresolved PWR-002 check with gaps in telemetry. [Version 1 could miss premature SAFE entry](simulation-verification.md#version-compatibility) even when later readings established a violation.
 
-On narrow screens, **Open evidence** and **Export evidence** share a row when there is room. At larger text sizes the labels can wrap, and **Compare with baseline** can appear below the file actions.
+Before the first run, **Open evidence** appears beside **Run simulation** when both fit. Once a result is available, **Open evidence** and **Export evidence** share a row when there is room. When space is limited, the file-opening action can use its folder icon and **Compare with baseline** can appear below the file actions.
 
 If the browser rejects a file before sending it, the file error replaces the previous request message. Any previous run remains visible and available to export.
 

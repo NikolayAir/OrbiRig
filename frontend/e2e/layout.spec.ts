@@ -1166,3 +1166,66 @@ test.describe("zoomed footer navigation", () => {
     await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(2);
   });
 });
+
+for (const [workflow, primary, secondary] of [
+  ["Simulation Lab", "Run simulation", "Open evidence"],
+  ["Telemetry investigation", "Open recorded case", "Open JSON"],
+]) {
+  test(`${workflow} keeps its initial actions together when both fit`, async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Show " + workflow }).click();
+    const first = page.getByRole("button", { name: primary, exact: true });
+    const second = page.getByRole("button", { name: secondary, exact: true });
+    const size = page.getByRole("combobox", { name: "Text size" });
+    const theme = page.getByRole("combobox", { name: "Color theme" });
+    const label = second.locator(".evidence-file-action-label");
+    await expect(second).toHaveAttribute("title", secondary);
+    for (const colour of ["day", "night"]) {
+      await theme.selectOption(colour);
+      for (const [width, height, preference, scale] of [
+        [320, 640, "large", 200], [320, 800, "medium", 100],
+        [360, 800, "small", 100], [360, 800, "medium", 100],
+        [393, 852, "medium", 100], [393, 852, "large", 100],
+        [440, 956, "large", 100], [640, 360, "medium", 100], [641, 360, "medium", 100],
+        [744, 1133, "medium", 100], [768, 1024, "large", 100], [800, 600, "medium", 100],
+        [1024, 768, "medium", 100], [1060, 790, "medium", 100], [1440, 900, "large", 100],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        await size.selectOption(preference);
+        await page.locator("html").evaluate((root, scale) => {
+          root.style.fontSize = `calc(${scale}% * var(--text-scale))`;
+        }, scale);
+        // Measure the related controls in the same frame while responsive scrolling settles.
+        const [a, b] = await first.evaluate(button => {
+          const file = button.closest(".workflow-panel")!.querySelector(".evidence-file-action")!;
+          return [button.getBoundingClientRect().toJSON(), file.getBoundingClientRect().toJSON()];
+        });
+        const layout = `${width}px, ${preference}, ${scale}%, ${colour}`;
+        for (const box of [a, b]) {
+          expect(box.width, layout).toBeGreaterThanOrEqual(44);
+          expect(box.height, layout).toBeGreaterThanOrEqual(44);
+          expect(box.left, layout).toBeGreaterThanOrEqual(0);
+          expect(box.right, layout).toBeLessThanOrEqual(width);
+        }
+        if (scale !== 200 || b.top < a.bottom) {
+          expect(b.left, layout).toBeGreaterThan(a.right);
+          expect(Math.max(a.top, b.top), layout).toBeLessThan(Math.min(a.bottom, b.bottom));
+        }
+        const space = await second.evaluate(button => {
+          const panel = button.closest(".workflow-panel")!;
+          const bounds = panel.getBoundingClientRect();
+          const style = getComputedStyle(panel);
+          const available = bounds.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+            - parseFloat(style.borderLeftWidth) - parseFloat(style.borderRightWidth);
+          return available - 18.5 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+        });
+        // Container queries and DOM rectangles can round a fractional width differently.
+        if (space < -1) await expect(label, `${layout}, ${space}px`).toBeHidden();
+        else if (space > 1) await expect(label, `${layout}, ${space}px`).toBeVisible();
+        await expect(second.locator("svg")).toBeVisible();
+        await expect(second).toHaveAccessibleName(secondary);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), layout).toBe(0);
+      }
+    }
+  });
+}
