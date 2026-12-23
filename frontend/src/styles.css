@@ -20,12 +20,22 @@
   --control-hover: #4e7693;
   --disabled-surface: #e1e9ef;
   --disabled-ink: #4d6272;
+  --action-raised: inset 0 1px 0 rgb(255 255 255 / 14%), 0 1px 2px rgb(var(--shadow-rgb) / 22%);
+  --action-pressed: inset 0 1px 2px rgb(var(--shadow-rgb) / 25%);
+  --secondary-surface: color-mix(in srgb, var(--surface) 87%, var(--accent));
+  --secondary-hover: color-mix(in srgb, var(--surface) 82%, var(--accent));
+  --secondary-pressed: color-mix(in srgb, var(--surface) 76%, var(--accent));
+  --secondary-border: color-mix(in srgb, var(--control-line) 75%, var(--accent-strong));
+  --secondary-raised: inset 0 1px 0 rgb(255 255 255 / 21%), 0 1px 2px rgb(var(--shadow-rgb) / 28%);
+  --field-inset: inset 0 1px 2px rgb(var(--shadow-rgb) / 10%);
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23243f53' stroke-width='1.5'/%3E%3C/svg%3E");
 
   --switcher-surface: #e3edf5;
   --switcher-hover: #dbe7f1;
   --selected-soft: #daf2f8;
   --selected-ink: #155267;
+  --selected-hover: color-mix(in srgb, var(--selected-soft) 80%, var(--surface-hover));
+  --selected-pressed: color-mix(in srgb, var(--selected-soft) 75%, var(--surface-pressed));
   --tooltip-surface: #1e3545;
   --tooltip-ink: #fff;
   --dialog-backdrop: rgb(23 43 58 / 48%);
@@ -1111,6 +1121,10 @@ h2 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+:root[data-theme="night"] .workflow-switcher {
+  background: color-mix(in srgb, var(--canvas) 60%, var(--surface));
+}
+
 button {
   border: 1px solid transparent;
   border-radius: 0.375rem;
@@ -1118,6 +1132,15 @@ button {
   font: inherit;
   font-weight: 650;
   line-height: 1.2;
+}
+
+summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+summary:active {
+  background: var(--surface-pressed);
 }
 
 .result-jump {
@@ -1845,6 +1868,11 @@ textarea {
   width: 100%;
 }
 
+/* A closed selector or editable field has a flatter, slightly recessed surface. */
+:is(input:not([type="radio"], [type="checkbox"], [type="range"], [type="file"]), select, textarea):not(:disabled, :focus-visible) {
+  box-shadow: var(--field-inset);
+}
+
 /* Native macOS select styling can ignore padding when sizing its menu button. */
 select {
   appearance: none;
@@ -2201,17 +2229,18 @@ textarea[aria-invalid="true"] {
 /* Solid blue gives submission more emphasis than the pale secondary actions. */
 .form-actions .primary-action {
   background: var(--accent);
-  box-shadow: 0 1px 1px rgb(var(--shadow-rgb) / 18%);
+  box-shadow: var(--action-raised);
   color: var(--on-accent);
   border-radius: 0.5rem;
   min-height: max(44px, 2.875rem);
   padding: 0.8rem 1.25rem;
 }
 
-.form-actions .primary-action:disabled {
+.form-actions .primary-action:is(:disabled, [aria-disabled="true"]) {
   background: var(--disabled-surface);
   box-shadow: none;
   color: var(--disabled-ink);
+  cursor: wait;
   opacity: 1;
 }
 
@@ -2228,34 +2257,55 @@ textarea[aria-invalid="true"] {
   outline-offset: 4px;
 }
 
-.form-actions .primary-action:hover:not(:disabled) {
+.form-actions .primary-action:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--accent-hover);
 }
 
-.form-actions .primary-action:focus-visible {
-  box-shadow: var(--focus-ring), 0 1px 1px rgb(var(--shadow-rgb) / 18%);
+.form-actions .primary-action:focus-visible:not(:disabled, [aria-disabled="true"]) {
+  box-shadow: var(--focus-ring), var(--action-raised);
 }
 
-.form-actions .primary-action:active:not(:disabled) {
+.form-actions .primary-action:active:not(:disabled, [aria-disabled="true"]) {
   background: var(--accent-strong);
+  box-shadow: var(--action-pressed);
+}
+
+.form-actions .primary-action:active:focus:not(:disabled, [aria-disabled="true"]) {
+  box-shadow: var(--focus-ring), var(--action-pressed);
 }
 
 .secondary-action {
-  background: var(--soft);
+  background: var(--surface);
   border-color: var(--control-line);
-  color: var(--accent);
+  color: var(--ink);
   min-height: var(--touch-target);
   padding: 0.7rem 1rem;
 }
 
-.secondary-action:hover:not(:disabled) {
+/* Menu options and persistent view selections retain their flat surfaces. */
+.secondary-action:where(:not(.example-option, [aria-pressed])) {
+  background: var(--secondary-surface);
+  border-color: var(--secondary-border);
+  box-shadow: var(--secondary-raised);
+}
+
+.secondary-action:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--surface-hover);
   border-color: var(--control-hover);
 }
 
-.secondary-action:active:not(:disabled) {
+.secondary-action:where(:not(.example-option, [aria-pressed])):hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--secondary-hover);
+}
+
+.secondary-action:active:not(:disabled, [aria-disabled="true"]) {
   background: var(--surface-pressed);
   border-color: var(--accent);
+}
+
+.secondary-action:where(:not(.example-option, [aria-pressed])):active:not(:disabled, [aria-disabled="true"]) {
+  background: var(--secondary-pressed);
+  box-shadow: var(--action-pressed);
 }
 
 /* Match the FAIL palette on examples that lead to a FAIL outcome or rejected evidence. */
@@ -2265,14 +2315,37 @@ textarea[aria-invalid="true"] {
   color: var(--negative);
 }
 
-.secondary-action[data-tone="negative"]:hover:not(:disabled) {
+.secondary-action[data-tone="negative"]:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--negative-hover);
   border-color: var(--negative);
 }
 
-.secondary-action[data-tone="negative"]:active:not(:disabled) {
+.secondary-action[data-tone="negative"]:active:not(:disabled, [aria-disabled="true"]) {
   background: var(--negative-pressed);
   border-color: var(--negative);
+}
+
+.secondary-action:is(:disabled, [aria-disabled="true"]) {
+  background: var(--disabled-surface);
+  border-color: var(--control-line);
+  box-shadow: none;
+  color: var(--disabled-ink);
+  opacity: 1;
+}
+
+.secondary-action:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.secondary-action:where(:not(.example-option, [aria-pressed])):active:focus-visible:not(:disabled, [aria-disabled="true"]) {
+  box-shadow: var(--focus-ring), var(--action-pressed);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .primary-action,
+  .secondary-action:where(:not(.example-option, [aria-pressed])) {
+    transition: border-color 100ms ease-out;
+  }
 }
 
 button:disabled,
@@ -2339,6 +2412,18 @@ button:disabled,
   height: 1rem;
   margin: 0.2rem 0.625rem 0 0;
   width: 1rem;
+}
+
+/* Native unchecked radios can retain a neutral grey fill in Night.
+   The checked indicator and forced-colour rendering remain native. */
+@media (forced-colors: none) {
+  :root[data-theme="night"] .evidence-types input[type="radio"]:not(:checked, :disabled) {
+    appearance: none;
+    background-color: var(--surface);
+    border: 1px solid var(--control-line);
+    border-radius: 50%;
+    box-sizing: border-box;
+  }
 }
 
 .evidence-types label:has(input[type="radio"]:checked) {

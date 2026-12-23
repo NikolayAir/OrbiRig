@@ -97,6 +97,86 @@ async function expectReadable(control: Locator, backgroundSelector?: string) {
   expect(ratio).toBeGreaterThanOrEqual(4.5);
 }
 
+for (const size of ["small", "medium", "large"]) {
+  test(`keeps all field help readable and contained with ${size} text`, async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("combobox", { name: "Text size" }).selectOption(size);
+    for (const palette of ["day", "night"]) {
+      await page.getByRole("combobox", { name: "Color theme" }).selectOption(palette);
+      for (const [width, scale] of [[1440, 100], [393, 100], [320, 200]]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.locator("html").evaluate((root, scale) => {
+          root.style.fontSize = `calc(${scale}% * var(--text-scale))`;
+        }, scale);
+        for (const [workflow, fields] of [
+          ["Verify observation", ["Execution ID", "Execution time (UTC)", "Scenario", "Observation evidence JSON"]],
+          ["Inspect evidence", ["Evidence JSON"]],
+        ] as const) {
+          await page.getByRole("button", { name: `Show ${workflow}` }).click();
+          await page.mouse.move(0, 0);
+          for (const field of fields) {
+            const help = page.getByRole("button", { name: `About ${field}`, exact: true });
+            await help.focus();
+            const tooltip = page.getByRole("tooltip");
+            await expectReadable(tooltip);
+            await expect(tooltip).toHaveCSS("font-weight", "400");
+            const bounds = await tooltip.evaluate(element => ({
+              left: element.getBoundingClientRect().left,
+              right: element.getBoundingClientRect().right,
+              fits: element.scrollWidth <= element.clientWidth,
+            }));
+            expect(bounds.left).toBeGreaterThanOrEqual(0);
+            expect(bounds.right).toBeLessThanOrEqual(width);
+            expect(bounds.fits).toBe(true);
+            await page.keyboard.press("Escape");
+            await expect(tooltip).toHaveCount(0);
+            await expect(help).toBeFocused();
+          }
+        }
+      }
+    }
+  });
+}
+
+test("keeps workflow guidance, navigation and actions readable across themes", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/");
+  const workflows = [
+    ["Verify observation", "verification"], ["Inspect evidence", "inspection"],
+    ["Simulation Lab", "simulation"], ["Telemetry investigation", "telemetry"],
+  ] as const;
+  for (const palette of ["day", "night"]) {
+    await page.getByRole("combobox", { name: "Color theme" }).selectOption(palette);
+    for (const [workflow, id] of workflows) {
+      await page.getByRole("button", { name: "Show " + workflow }).click();
+      await page.mouse.move(0, 0);
+      const panel = page.locator("#" + id + "-workflow");
+      const readable = page.locator(
+        ".header-layout > .check-flow strong, .header-layout > .check-flow span, .workflow-choice > span, .workflow-choice > small",
+      );
+      const ratios = await readable.evaluateAll(visibleTextContrast);
+      expect(ratios).toHaveLength(16);
+      for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(4.5);
+
+      const active = page.locator('.workflow-choice[aria-pressed="true"]');
+      const colour = (element: Locator) => element.evaluate(node => getComputedStyle(node).backgroundColor);
+      expect(await colour(active)).toBe(await colour(panel));
+      expect(await colour(active)).not.toBe(await colour(page.locator(".workflow-switcher")));
+      const primary = panel.locator(".primary-action");
+      const secondary = panel.locator(".secondary-action").first();
+      await expectReadable(primary);
+      await expectReadable(secondary);
+      expect(await colour(primary)).not.toBe(await colour(secondary));
+      await secondary.hover();
+      await expectReadable(secondary);
+      await page.keyboard.press("Tab");
+      await secondary.focus();
+      await expectReadable(secondary);
+      await expect(secondary).toHaveCSS("outline-style", "solid");
+    }
+  }
+});
+
 for (const palette of ["day", "night"]) {
   test(`keeps the header, forms, help and evidence feedback readable in ${palette}`, async ({ page, browserName }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -178,6 +258,42 @@ for (const palette of ["day", "night"]) {
     await expect(result).toHaveCount(0);
   });
 }
+
+test("keeps Night radio outlines theme-matched and the selected indicator native", async ({ page }) => {
+  await page.goto("/");
+  const theme = page.getByRole("combobox", { name: "Color theme" });
+  await theme.selectOption("night");
+  await page.getByRole("button", { name: "Show Inspect evidence", exact: true }).click();
+  const group = page.getByRole("group", { name: "Evidence type", exact: true });
+  const observation = group.getByRole("radio", { name: "Observation", exact: true });
+  const execution = group.getByRole("radio", { name: "Verified execution", exact: true });
+  const sequence = group.getByRole("radio", { name: "Verified execution sequence", exact: true });
+  const editor = page.getByRole("textbox", { name: "Evidence JSON", exact: true });
+  const border = await editor.evaluate(element => getComputedStyle(element).borderTopColor);
+
+  await expect(observation).toBeChecked();
+  await expect(observation).toHaveCSS("appearance", "auto");
+  for (const radio of [execution, sequence]) {
+    await expect(radio).toHaveCSS("appearance", "none");
+    await expect(radio).toHaveCSS("border-top-color", border);
+    await expect(radio).toHaveCSS("background-color",
+      await radio.locator("..").evaluate(element => getComputedStyle(element).backgroundColor));
+  }
+  await observation.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(execution).toBeChecked();
+  await expect(execution).toBeFocused();
+  await expect(execution).toHaveCSS("appearance", "auto");
+  await expect(execution.locator("..")).toHaveCSS("outline-style", "solid");
+  await expect(observation).toHaveCSS("appearance", "none");
+
+  await theme.selectOption("day");
+  for (const radio of [observation, execution, sequence]) await expect(radio).toHaveCSS("appearance", "auto");
+  await theme.selectOption("night");
+  await page.emulateMedia({ forcedColors: "active" });
+  for (const radio of [observation, execution, sequence]) await expect(radio).toHaveCSS("appearance", "auto");
+  await expect(execution).toBeChecked();
+});
 
 test("keeps sequence and member status icons readable across themes and text sizes", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });

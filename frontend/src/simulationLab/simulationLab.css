@@ -75,10 +75,22 @@
   background: var(--surface-hover);
 }
 
+.lab-compare-toggle:active {
+  background: var(--surface-pressed);
+}
+
 .lab-compare-toggle:has(input:checked) {
   background: var(--selected-soft);
   border-color: var(--accent);
   color: var(--selected-ink);
+}
+
+.lab-compare-toggle:has(input:checked):hover {
+  background: var(--selected-hover);
+}
+
+.lab-compare-toggle:has(input:checked):active {
+  background: var(--selected-pressed);
 }
 
 .lab-compare-toggle:has(input:focus-visible) {
@@ -416,7 +428,12 @@
 }
 
 .lab-check[aria-pressed="true"]:hover {
-  background: var(--surface-hover);
+  background: var(--selected-hover);
+  border-color: var(--accent);
+}
+
+.lab-check[aria-pressed="true"]:active {
+  background: var(--selected-pressed);
 }
 
 .lab-telemetry-section {
@@ -637,6 +654,10 @@ input.lab-scrubber[type="range"]:focus {
 
 .lab-model-trigger:hover {
   background: var(--surface-hover);
+}
+
+.lab-model-trigger:active {
+  background: var(--surface-pressed);
 }
 
 .lab-model-trigger > svg {
@@ -1004,6 +1025,10 @@ input.lab-scrubber[type="range"]:focus {
 .lab-marker-button:hover {
   background: var(--surface-hover);
   border-color: var(--control-line);
+}
+
+.lab-marker-button:active {
+  background: var(--surface-pressed);
 }
 
 .lab-chart {
@@ -1508,6 +1533,10 @@ input.lab-scrubber[type="range"]:focus {
 .lab-check:hover {
   background: var(--surface-hover);
   border-color: var(--control-line);
+}
+
+.lab-check:active:not([aria-pressed="true"]) {
+  background: var(--surface-pressed);
 }
 
 .lab-check small,

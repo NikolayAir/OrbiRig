@@ -1066,8 +1066,12 @@
   overflow-wrap: anywhere;
 }
 
-.mars-text-button:hover {
+.mars-text-button:hover:not([aria-disabled="true"]) {
   background: var(--surface-hover);
+}
+
+.mars-text-button:active:not([aria-disabled="true"]) {
+  background: var(--surface-pressed);
 }
 
 .mars-phase p {
