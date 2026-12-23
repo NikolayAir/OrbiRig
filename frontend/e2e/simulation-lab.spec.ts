@@ -1174,10 +1174,10 @@ test("aligns state tracks, simultaneous events and replay markers across viewpor
         const band = track.querySelector(".lab-state-evidence")!.getBoundingClientRect();
         const transition = track.querySelector('[data-state="safe"], [data-state="off"]')?.getBoundingClientRect();
         return {
-          left: bounds.left, right: bounds.right, top: bounds.top, bottom: bounds.bottom,
+          left: bounds.left, right: bounds.right, top: bounds.top,
           timeStart: bounds.left + parseFloat(style.borderLeftWidth),
           timeEnd: bounds.right - parseFloat(style.borderRightWidth),
-          labelLeft: label.left, labelRight: label.right, labelBottom: label.bottom,
+          labelLeft: label.left, labelBottom: label.bottom,
           cursor: cursor.left + cursor.width / 2, bandLeft: band.left, bandRight: band.right,
           transition: transition?.left,
         };
@@ -1196,12 +1196,19 @@ test("aligns state tracks, simultaneous events and replay markers across viewpor
         expect(row.cursor, layout).toBeCloseTo(position(2400), 1);
         expect(row.bandLeft, layout).toBeCloseTo(position(2370), 1);
         expect(row.bandRight, layout).toBeCloseTo(position(2430), 1);
-        if (width <= 480) {
-          expect(row.labelLeft, layout).toBe(row.left);
-          expect(row.labelBottom, layout).toBeLessThan(row.top);
-        } else {
-          expect(row.labelRight, layout).toBeLessThan(row.left);
-          expect(row.labelBottom, layout).toBeLessThanOrEqual(row.bottom);
+        expect(row.labelLeft, layout).toBe(row.left);
+        expect(row.labelBottom, layout).toBeLessThan(row.top);
+      }
+      if (width >= 390) {
+        // Both numerical plots share the state time domain without widening their value axis.
+        const plotAxes = await lab.locator(".lab-plot").evaluateAll(plots => plots.map(plot => {
+          const svg = plot as SVGSVGElement;
+          const transform = svg.getScreenCTM()!;
+          return { start: transform.e, end: transform.e + transform.a * svg.viewBox.baseVal.width };
+        }));
+        for (const plot of plotAxes) {
+          expect(Math.abs(first.timeStart - plot.start), layout).toBeLessThanOrEqual(3);
+          expect(Math.abs(first.timeEnd - plot.end), layout).toBeLessThanOrEqual(3);
         }
       }
       expect(rows[1].transition, layout).toBeCloseTo(position(2400), 1);

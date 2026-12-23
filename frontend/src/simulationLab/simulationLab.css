@@ -1275,6 +1275,30 @@ input.lab-scrubber[type="range"]:focus {
   display: contents;
 }
 
+@supports (grid-template-columns: subgrid) {
+  @container (min-width: 16rem) {
+    /* Keep labels above their tracks to share the plot time axis without
+       enlarging the value-axis column. Very narrow layouts retain full-width tracks. */
+    .lab-state-timeline,
+    .lab-state-timeline .lab-state-rows {
+      display: grid;
+      grid-template-columns: subgrid;
+    }
+
+    .lab-state-timeline .lab-state-rows {
+      column-gap: normal;
+      grid-column: 1 / -1;
+    }
+
+    .lab-state-timeline .lab-state-row {
+      display: grid;
+      gap: 0.1rem;
+      grid-column: 2;
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
+
 .lab-state-label {
   color: var(--muted);
   font-size: 0.8rem;
