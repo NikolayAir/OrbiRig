@@ -16,7 +16,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      macos: ${{ steps.scope.outputs.macos }}
+      macos: >-
+        ${{ (github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/')
+          || (github.event_name == 'pull_request' && steps.scope.outputs.macos != 'false'))
+          && 'true' || 'false' }}
 
     steps:
       - name: Check out pull request merge commit
@@ -165,11 +168,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Release PRs and manual runs cover every Python/OS combination.
+        # Release PRs and manual runs cover all supported Python versions on Ubuntu and Windows.
         os: >-
           ${{ fromJSON(
             (github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/'))
-            && '["ubuntu-latest", "macos-latest", "windows-latest"]'
+            && '["ubuntu-latest", "windows-latest"]'
             || '["ubuntu-latest"]'
           ) }}
         python-version: ["3.12", "3.13", "3.14", "3.15"]
@@ -177,14 +180,11 @@ jobs:
           # The required Python 3.12 check already covers this combination.
           - os: ubuntu-latest
             python-version: "3.12"
-        # Ordinary PRs always check Windows. Select macOS for changes outside
-        # the frontend, documentation, Checks workflow and Allure npm allowlist.
+        # Ordinary PRs always check Windows with the minimum supported Python.
         include: >-
           ${{ fromJSON(
             (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/'))
-            && (needs.compatibility-scope.outputs.macos == 'false'
-              && '[{"os":"windows-latest","python-version":"3.12"}]'
-              || '[{"os":"macos-latest","python-version":"3.12"},{"os":"windows-latest","python-version":"3.12"}]')
+            && '[{"os":"windows-latest","python-version":"3.12"}]'
             || '[]'
           ) }}
 
@@ -219,6 +219,65 @@ jobs:
 
       - name: Run Behave scenarios
         run: uv run --no-sync python -m behave
+
+  macos-compatibility:
+    name: Python 3.12 and 3.15 / macOS
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.macos == 'true' }}
+    runs-on: macos-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up uv
+        id: uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.17"
+
+      - name: Set up Python 3.12
+        id: python312
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          check-latest: true
+
+      - name: Check Python 3.12
+        env:
+          UV_PYTHON: ${{ steps.python312.outputs.python-path }}
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/orbirig-python-3.12
+        shell: bash
+        run: |
+          uv sync --locked --no-editable --extra test --extra web
+          uv pip check --python "$UV_PROJECT_ENVIRONMENT"
+          uv run --no-sync python -c "import orbirig.evidence, orbirig.execution, orbirig.models, orbirig.reference_sut, orbirig.subprocess_collection, orbirig.verification, orbirig.web, orbirig.workflow; print('OrbiRig imports passed')"
+          uv run --no-sync python -m pytest -q --no-cov
+          uv run --no-sync python -m behave
+
+      # Check Python 3.15 even if Python 3.12 fails.
+      # A failed step still fails the job.
+      - name: Set up Python 3.15
+        if: ${{ !cancelled() && steps.uv.outcome == 'success' }}
+        id: python315
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+          check-latest: true
+
+      - name: Check Python 3.15
+        if: ${{ !cancelled() && steps.uv.outcome == 'success' && steps.python315.outcome == 'success' }}
+        env:
+          UV_PYTHON: ${{ steps.python315.outputs.python-path }}
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/orbirig-python-3.15
+        shell: bash
+        run: |
+          uv sync --locked --no-editable --extra test --extra web
+          uv pip check --python "$UV_PROJECT_ENVIRONMENT"
+          uv run --no-sync python -c "import orbirig.evidence, orbirig.execution, orbirig.models, orbirig.reference_sut, orbirig.subprocess_collection, orbirig.verification, orbirig.web, orbirig.workflow; print('OrbiRig imports passed')"
+          uv run --no-sync python -m pytest -q --no-cov
+          uv run --no-sync python -m behave
 
   # Isolate SDK setup from Python checks; this job opts into real-target tests.
   dotnet:
@@ -369,7 +428,7 @@ jobs:
   ci-passed:
     name: CI passed
     # Optional locally, the .NET example must still pass its dedicated CI check.
-    needs: [checks, compatibility, browser, dotnet]
+    needs: [compatibility-scope, checks, compatibility, macos-compatibility, browser, dotnet]
     # Report a failing summary even when an earlier job fails, is cancelled or is skipped.
     if: ${{ always() }}
     runs-on: ubuntu-latest
@@ -378,11 +437,27 @@ jobs:
     steps:
       - name: Check all job results
         env:
+          SCOPE_RESULT: ${{ needs.compatibility-scope.result }}
+          MACOS_SELECTED: ${{ needs.compatibility-scope.outputs.macos }}
+          MACOS_RESULT: ${{ needs.macos-compatibility.result }}
           CHECKS_RESULT: ${{ needs.checks.result }}
           COMPATIBILITY_RESULT: ${{ needs.compatibility.result }}
           BROWSER_RESULT: ${{ needs.browser.result }}
           DOTNET_RESULT: ${{ needs.dotnet.result }}
         run: |
+          if [[ "$SCOPE_RESULT" != "success" ]]; then
+            echo "::error::Compatibility scope check ended with $SCOPE_RESULT"
+            exit 1
+          fi
+
+          case "$MACOS_SELECTED:$MACOS_RESULT" in
+            true:success|false:skipped) ;;
+            *)
+              echo "::error::macOS compatibility selection: $MACOS_SELECTED; result: $MACOS_RESULT"
+              exit 1
+              ;;
+          esac
+
           if [[ "$CHECKS_RESULT" != "success" ]]; then
             echo "::error::Python 3.12 checks ended with $CHECKS_RESULT"
             exit 1
