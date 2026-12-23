@@ -25,12 +25,17 @@ for (const { width, scale, layout } of [
           label: box(".evidence-input label"),
           form: box("form"),
           action: box("button[type=submit]"),
+          scenario: element.querySelector("#verification-scenario")?.getBoundingClientRect(),
+          rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
         };
       });
 
       const before = await measure();
       expect(before.editor.left >= before.fields.right).toBe(layout !== "stacked");
       expect(before.label.left).toBeCloseTo(before.editor.left, 0);
+      if (before.scenario && before.scenario.left > before.fields.left + 1) {
+        expect(before.action.bottom - before.scenario.bottom).toBeLessThan(3 * before.rem);
+      }
       const midpoint = before.form.left + before.form.width / 2;
       if (layout === "centred") {
         expect(Math.abs(before.editor.width - before.form.width / 2)).toBeLessThan(1);
@@ -56,6 +61,133 @@ for (const { width, scale, layout } of [
     }
   });
 }
+
+test("adapts the default editor height to the adjacent fields", async ({ page }) => {
+  await page.goto("/");
+  for (const [workflow, label] of [
+    ["Verify observation", "Observation evidence JSON"], ["Inspect evidence", "Evidence JSON"],
+  ]) {
+    await page.getByRole("button", { name: "Show " + workflow }).click();
+    const panel = page.getByRole("region", { name: workflow, exact: true });
+    const editor = panel.getByRole("textbox", { name: label, exact: true });
+    const jsonText = JSON.stringify({ records: Array(20).fill("evidence") }, null, 2);
+    for (const [width, size, scale, theme] of [
+      [506, "medium", 100, "day"], [744, "large", 100, "night"], [1024, "medium", 100, "day"],
+      [1440, "small", 100, "night"], [1440, "medium", 100, "day"], [2560, "small", 200, "night"],
+      [320, "small", 100, "night"], [393, "medium", 100, "day"],
+      [393, "large", 100, "night"], [768, "large", 200, "day"], [320, "large", 200, "night"],
+    ] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.getByRole("combobox", { name: "Text size" }).selectOption(size);
+      await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+      await page.locator("html").evaluate((root, scale) => {
+        root.style.fontSize = `calc(${scale}% * var(--text-scale))`;
+      }, scale);
+      await editor.fill("");
+      const emptyHeight = (await editor.boundingBox())!.height;
+      await editor.fill(jsonText);
+      const layout = await editor.evaluate(element => {
+        const form = element.closest("form")!;
+        const fields = form.querySelector("fieldset")!.getBoundingClientRect();
+        const action = form.querySelector("button[type=submit]")!.getBoundingClientRect();
+        const bounds = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        return {
+          fields, action, editor: bounds, minimum: parseFloat(style.minHeight), resize: style.resize,
+          visibleLines: (element.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)) / parseFloat(style.lineHeight),
+          internalScroll: element.scrollHeight > element.clientHeight,
+          rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
+          scenario: form.querySelector("#verification-scenario")?.getBoundingClientRect(),
+          form: form.getBoundingClientRect(),
+        };
+      });
+      expect(layout.resize).toBe("vertical");
+      expect(layout.editor.height).toBeCloseTo(emptyHeight, 0);
+      expect(layout.editor.height).toBeGreaterThanOrEqual(layout.minimum - 0.1);
+      expect(layout.action.top).toBeGreaterThan(layout.editor.bottom);
+      expect(layout.action.top - layout.editor.bottom).toBeCloseTo(0.5 * layout.rem, 0);
+      if (layout.scenario && layout.scenario.left > layout.fields.left + 1) {
+        expect(layout.visibleLines).toBeGreaterThanOrEqual(4);
+        expect(layout.internalScroll).toBe(true);
+        expect(layout.action.bottom - layout.scenario.bottom).toBeLessThan(3 * layout.rem);
+      }
+      if (layout.editor.left >= layout.fields.right) {
+        if (workflow === "Inspect evidence") {
+          expect(layout.visibleLines).toBeGreaterThanOrEqual(4);
+          expect(layout.internalScroll).toBe(true);
+        }
+        expect(layout.action.bottom).toBeGreaterThanOrEqual(layout.fields.bottom - 1);
+        // When the right column needs more height even at the minimum editor
+        // size, the left column can finish earlier. Otherwise their ends align.
+        const minimumColumn = layout.action.bottom - layout.form.top - layout.editor.height + layout.minimum;
+        if (layout.fields.height >= minimumColumn) {
+          expect(layout.action.bottom).toBeCloseTo(layout.fields.bottom, 0);
+        } else {
+          expect(layout.editor.height).toBeCloseTo(layout.minimum, 0);
+        }
+      } else {
+        expect(layout.editor.top).toBeGreaterThan(layout.fields.bottom);
+        expect(layout.editor.height).toBeGreaterThan(layout.minimum);
+        expect(layout.visibleLines).toBeGreaterThan(4.8);
+        expect(layout.visibleLines).toBeLessThan(5.2);
+        expect(layout.internalScroll).toBe(true);
+      }
+      if (width === 393 && size === "medium") {
+        expect(await editor.evaluate(element => {
+          element.scrollTop = element.scrollHeight;
+          return element.scrollTop;
+        })).toBeGreaterThan(0);
+        await editor.press("ControlOrMeta+a");
+        expect(await editor.evaluate(element => {
+          const textarea = element as HTMLTextAreaElement;
+          return textarea.selectionEnd - textarea.selectionStart;
+        })).toBe(jsonText.length);
+        await editor.press("ArrowRight");
+        await editor.press("Space");
+        await expect(editor).toHaveValue(jsonText + " ");
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    }
+    await page.locator("html").evaluate(root => { root.style.fontSize = ""; });
+  }
+});
+
+for (const width of [1440, 393]) test(`allows manual vertical resizing at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 1100 });
+  await page.goto("/");
+  for (const [workflow, label] of [
+    ["Verify observation", "Observation evidence JSON"], ["Inspect evidence", "Evidence JSON"],
+  ]) {
+    await page.getByRole("button", { name: "Show " + workflow }).click();
+    const panel = page.getByRole("region", { name: workflow, exact: true });
+    const editor = panel.getByRole("textbox", { name: label, exact: true });
+
+    async function resizeBy(delta: number) {
+      await editor.evaluate(element => element.scrollIntoView({ block: "center" }));
+      const bounds = (await editor.boundingBox())!;
+      const x = bounds.x + bounds.width - 4;
+      const y = bounds.y + bounds.height - 4;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x, y + delta, { steps: 10 });
+      await page.mouse.up();
+    }
+
+    const initial = (await editor.boundingBox())!.height;
+    await resizeBy(120);
+    const enlarged = (await editor.boundingBox())!;
+    expect(enlarged.height).toBeGreaterThanOrEqual(initial + 100);
+    const action = (await panel.getByRole("button", { name: workflow, exact: true }).boundingBox())!;
+    expect(action.y).toBeGreaterThanOrEqual(enlarged.y + enlarged.height);
+    await resizeBy(-120);
+    const reduced = (await editor.boundingBox())!.height;
+    const minimum = await editor.evaluate(element => parseFloat(getComputedStyle(element).minHeight));
+    // Native resize behaviour can vary when the browser scrolls the
+    // handle into view. Shrinking must still respect the usable minimum.
+    expect(reduced).toBeLessThanOrEqual(initial + 1);
+    expect(reduced).toBeGreaterThanOrEqual(minimum - 1);
+  }
+});
 
 test("aligns wide verification labels without narrowing their controls excessively", async ({ page }) => {
   await page.goto("/");

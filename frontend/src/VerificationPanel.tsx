@@ -283,7 +283,7 @@ export function VerificationPanel({
             }}
             disabled={inputsLocked}
             spellCheck={false}
-            rows={8}
+            rows={7}
             required
           />
           {verificationRequiredErrors.observationEvidence && (

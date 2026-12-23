@@ -9,6 +9,15 @@ const sequence = readFileSync(new URL("./fixtures/discontinuous-sequence.json", 
 const firstTwoColumnWidth = 506;
 const firstTwoColumnWidthWithDoubledText = 1074;
 
+async function expectFiveVisibleEditorLines(editor: Locator) {
+  const visibleLines = await editor.evaluate(element => {
+    const style = getComputedStyle(element);
+    return (element.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)) / parseFloat(style.lineHeight);
+  });
+  expect(visibleLines).toBeGreaterThan(4.8);
+  expect(visibleLines).toBeLessThan(5.2);
+}
+
 test.describe("zoomed workflow selection", () => {
   test.skip(({ browserName }) => browserName !== "chromium", "Pinch zoom uses Chromium's DevTools Protocol.");
   test.use({ viewport: { width: 1440, height: 820 }, isMobile: true, hasTouch: true });
@@ -163,7 +172,9 @@ test("tablet and wide layouts enlarge card text and keep both forms compact", as
       await page.setViewportSize({ width, height });
       const layout = await editor.evaluate(element => {
         const bounds = element.getBoundingClientRect();
-        const fields = element.closest("form")!.querySelector("fieldset")!.getBoundingClientRect();
+        const form = element.closest("form")!;
+        const fields = form.querySelector("fieldset")!.getBoundingClientRect();
+        const scenario = form.querySelector("#verification-scenario")?.getBoundingClientRect();
         const style = getComputedStyle(element);
         const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
         return {
@@ -171,11 +182,13 @@ test("tablet and wide layouts enlarge card text and keep both forms compact", as
           minimumInRem: parseFloat(style.minHeight) / rem,
           resize: style.resize,
           besideFields: bounds.left > fields.right,
-          pageWidth: document.documentElement.scrollWidth,
+          horizontalFields: !!scenario && scenario.left > fields.left + 1,
+          pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         };
       });
       expect(layout, `${width} × ${height}`).toMatchObject({
-        minimumInRem: 11, resize: "vertical", besideFields: true, pageWidth: width,
+        minimumInRem: workflow === "Inspect evidence" || layout.horizontalFields ? 7 : 11,
+        resize: "vertical", besideFields: true, pageOverflow: 0,
       });
       return layout.height;
     }
@@ -367,7 +380,11 @@ for (const viewport of [
     const action = page.getByRole("button", { name: "Verify observation", exact: true });
     const editorBounds = (await editor.boundingBox())!;
     const actionBounds = (await action.boundingBox())!;
-    expect(editorBounds.height).toBeGreaterThanOrEqual(176);
+    if (viewport.width < firstTwoColumnWidth) {
+      await expectFiveVisibleEditorLines(editor);
+    } else {
+      expect(editorBounds.height).toBeGreaterThanOrEqual(viewport.width >= 1280 ? 112 : 176);
+    }
     expect(actionBounds.y).toBeGreaterThanOrEqual(editorBounds.y + editorBounds.height);
     for (const name of ["About Execution ID", "About Execution time (UTC)", "About Scenario", "About Observation evidence JSON"]) {
       await page.getByRole("button", { name, exact: true }).focus();
@@ -439,16 +456,21 @@ for (const viewport of [
       if (viewport.width >= 1200) expect(bounds.height).toBeLessThanOrEqual(104);
       previousCardBottom = bounds.y + bounds.height;
     }
-    expect(inspectionEditorBounds.height).toBeGreaterThanOrEqual(176);
+    if (viewport.width < firstTwoColumnWidth) {
+      await expectFiveVisibleEditorLines(inspectionEditor);
+    } else {
+      expect(inspectionEditorBounds.height).toBeGreaterThanOrEqual(112);
+    }
     expect(inspectionAction.y).toBeGreaterThanOrEqual(inspectionEditorBounds.y + inspectionEditorBounds.height);
     if (viewport.width >= firstTwoColumnWidth) {
       expect(inspectionEditorBounds.x).toBeGreaterThan(types.x + types.width);
       expect(inspectionEditorBounds.y).toBeLessThan(types.y + types.height);
       expect(inspectionEditorBounds.width).toBeGreaterThanOrEqual(225);
+      expect(inspectionAction.y + inspectionAction.height).toBeGreaterThanOrEqual(previousCardBottom - 1);
       expect(inspectionEditorBounds.width).toBeGreaterThan(types.width);
       expect(inspectionAction.x + inspectionAction.width).toBeCloseTo(inspectionEditorBounds.x + inspectionEditorBounds.width, 0);
       if (viewport.width > 640) expect(inspectionAction.width).toBeLessThan(inspectionEditorBounds.width);
-      expect(inspectionAction.y - (inspectionEditorBounds.y + inspectionEditorBounds.height)).toBeCloseTo(16, 0);
+      expect(inspectionAction.y - (inspectionEditorBounds.y + inspectionEditorBounds.height)).toBeCloseTo(8, 0);
       if (viewport.width >= 1280 && viewport.height >= 900) {
         expect(inspectionAction.y + inspectionAction.height).toBeLessThanOrEqual(viewport.height);
       }

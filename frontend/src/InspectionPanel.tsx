@@ -201,7 +201,7 @@ export function InspectionPanel({
             }}
             disabled={inputsLocked}
             spellCheck={false}
-            rows={8}
+            rows={7}
             required
           />
           {requiredError && <p className="field-error" id="inspection-evidence-error" role="alert">Evidence JSON is required.</p>}
