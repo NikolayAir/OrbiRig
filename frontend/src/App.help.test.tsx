@@ -857,7 +857,7 @@ describe("App help", () => {
     render(<App />);
 
     const help = screen.getByRole("button", { name: "About Scenario" });
-    const description = screen.getByText(/^Choose what you expect the command to do/);
+    const description = screen.getByText(/^Choose the scenario that defines the expected command behaviour/);
     const scenario = screen.getByLabelText("Scenario");
     const helpContainer = help.parentElement;
 
@@ -870,7 +870,7 @@ describe("App help", () => {
       "scenario-help-description",
     );
     expect(description).toHaveTextContent(
-      "The rejection scenario covers a request for NOMINAL when the mode is already NOMINAL.",
+      "The NOMINAL to NOMINAL rejection scenario expects a request for NOMINAL to be rejected when the system is already in NOMINAL.",
     );
 
     help.focus();
@@ -898,9 +898,7 @@ describe("App help", () => {
     render(<App />);
 
     const help = screen.getByRole("button", { name: "About Execution ID" });
-    const description = screen.getByText(
-      "A label you choose for this recorded command, such as run-001. It is saved with the result.",
-    );
+    const description = screen.getByText(/^An identifier you choose for the recorded command execution/);
     const executionId = screen.getByLabelText("Execution ID");
     const helpContainer = help.parentElement;
 
@@ -913,6 +911,10 @@ describe("App help", () => {
       "execution-id-help-description",
     );
     expect(description).toHaveAttribute("role", "tooltip");
+    expect(executionId).toHaveAccessibleDescription(
+      "An identifier you choose for the recorded command execution, such as run-001. It is saved with the result.",
+    );
+    expect(description.querySelector("code")).toHaveTextContent("run-001");
 
     help.focus();
     fireEvent.click(help);
@@ -960,7 +962,7 @@ describe("App help", () => {
     selectInspectionWorkflow();
     const help = screen.getByRole("button", { name: "About Evidence JSON" });
     const input = screen.getByLabelText("Evidence JSON", { exact: true });
-    const description = "Use Open JSON file (the folder icon) or paste the full document for the selected evidence type. Use Load example to choose a sample.";
+    const description = "Open a JSON file or paste the complete document for the selected evidence type. Use Load example to try a sample.";
     expect(help).toHaveAccessibleDescription(description);
     expect(input).toHaveAccessibleDescription(description);
     fireEvent.change(input, { target: { value: "preserved JSON" } });

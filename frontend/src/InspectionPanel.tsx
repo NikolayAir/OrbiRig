@@ -107,14 +107,17 @@ export function InspectionPanel({
   >
     <div className="workflow-heading">
       <h2 id="evidence-inspection">Inspect evidence</h2>
-      <ExamplePicker
-        options={options}
-        disabled={inputsLocked}
-        requiresConfirmation={requiresConfirmation}
-        onLoad={variant => {
-          if (filePicker.clearFeedback()) loadInspectionExample(variant);
-        }}
-      />
+      <EvidenceFilePicker picker={filePicker} fieldLabel="Evidence JSON" disabled={inspecting}
+        actionClassName="workflow-input-actions" rejectionContext={FILE_REJECTION_INPUT_CONTEXT}>
+        <ExamplePicker
+          options={options}
+          disabled={inputsLocked}
+          requiresConfirmation={requiresConfirmation}
+          onLoad={variant => {
+            if (filePicker.clearFeedback()) loadInspectionExample(variant);
+          }}
+        />
+      </EvidenceFilePicker>
     </div>
 
     <form className="inspection-form" noValidate onKeyDown={preventRepeatedRequestAction} onSubmit={event => {
@@ -177,14 +180,12 @@ export function InspectionPanel({
 
       <div className="inspection-evidence">
         <div className="form-field evidence-input">
-          <EvidenceFilePicker picker={filePicker} fieldLabel="Evidence JSON" disabled={inspecting}
-            rejectionContext={FILE_REJECTION_INPUT_CONTEXT}>
+          <div className="evidence-editor-heading">
             <label htmlFor="evidence">Evidence JSON</label>
             <FieldHelp control={evidenceHelp} label="Evidence JSON" helpId="inspection-evidence-hint">
-              Use Open JSON file (the folder icon) or paste the full document for the selected evidence type.
-              Use Load example to choose a sample.
+              Open a JSON file or paste the complete document for the selected evidence type. Use Load example to try a sample.
             </FieldHelp>
-          </EvidenceFilePicker>
+          </div>
           <textarea
             id="evidence"
             name="evidence"

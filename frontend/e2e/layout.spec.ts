@@ -45,8 +45,8 @@ test("keeps the selected workflow and its first action in reach", async ({ page 
   const workflows = [
     ["Simulation Lab", "#simulation-workflow select"],
     ["Telemetry investigation", "#telemetry-workflow .mars-open-controls > button"],
-    ["Inspect evidence", "#inspection-workflow .example-picker-trigger"],
-    ["Verify observation", "#verification-workflow .example-picker-trigger"],
+    ["Inspect evidence", "#inspection-workflow .workflow-input-actions > button"],
+    ["Verify observation", "#verification-workflow .workflow-input-actions > button"],
   ] as const;
   for (const [width, height] of [[1440, 820], [768, 1024], [393, 640], [320, 640], [320, 480], [320, 400]]) {
     await page.setViewportSize({ width, height });
@@ -72,7 +72,14 @@ test("keeps the selected workflow and its first action in reach", async ({ page 
           await expect(jump).toHaveCount(0);
         }
         await expect(action).toBeInViewport({ ratio: 1 });
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        const heading = page.getByRole("heading", {
+          name: name === "Telemetry investigation" ? "Mars Express" : name, level: 2, exact: true,
+        });
+        const title = await heading.evaluate(node => node.getBoundingClientRect());
+        const button = await action.evaluate(node => node.getBoundingClientRect());
+        const extent = Math.max(title.bottom, button.bottom) - Math.min(title.top, button.top);
+        if (extent <= height - 8) await expect(heading).toBeInViewport({ ratio: 1 });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
       });
     }
   }
@@ -489,8 +496,6 @@ for (const viewport of [
     await page.keyboard.press(tab);
     await expect(page.getByRole("button", { name: "About Evidence JSON", exact: true })).toBeFocused();
     await page.keyboard.press(tab);
-    await expect(page.getByRole("button", { name: "Open JSON file", exact: true })).toBeFocused();
-    await page.keyboard.press(tab);
     await expect(editor).toBeFocused();
     await editor.fill(sequence);
     await page.keyboard.press(tab);
@@ -525,7 +530,6 @@ for (const viewport of [
       page.getByRole("button", { name: "About Scenario", exact: true }),
       page.getByLabel("Scenario", { exact: true }),
       page.getByRole("button", { name: "About Observation evidence JSON", exact: true }),
-      page.getByRole("button", { name: "Open JSON file", exact: true }),
       page.getByLabel("Observation evidence JSON", { exact: true }),
       page.getByRole("button", { name: "Verify observation", exact: true }),
     ]) {
@@ -778,6 +782,7 @@ for (const [field, helpId] of [
     }
     await expect(help).toBeFocused();
     await expect(tooltip).toBeVisible();
+    await expect(tooltip).toHaveCSS("font-weight", "400");
     await page.keyboard.press("Escape");
     await expect(tooltip).toBeHidden();
     await expect(help).toBeFocused();
@@ -792,9 +797,7 @@ for (const [field, helpId] of [
     await expect(tooltip).toBeHidden();
     await expect(help).toBeFocused();
     await page.keyboard.press(tab);
-    const nextControl = field === "Evidence JSON" || field === "Observation evidence JSON"
-      ? page.getByRole("button", { name: "Open JSON file", exact: true })
-      : page.getByLabel(field, { exact: true });
+    const nextControl = page.getByLabel(field, { exact: true });
     await expect(nextControl).toBeFocused();
     await page.keyboard.press(optionTab ? "Alt+Shift+Tab" : "Shift+Tab");
     await expect(help).toBeFocused();

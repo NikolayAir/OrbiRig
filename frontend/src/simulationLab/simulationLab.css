@@ -1668,22 +1668,8 @@ input.lab-scrubber[type="range"]:focus {
   }
 }
 
-/* Use more of the panel width when enlarged text leaves little room for whole words. */
+/* Keep the controls readable after the shared panel inset has narrowed. */
 @container (max-width: 9rem) {
-  .lab-description,
-  .lab-evidence-actions,
-  .lab-scenario,
-  .lab-telemetry-table,
-  .lab-evidence-layout {
-    margin-inline: clamp(-1rem, (100cqi - 9rem) / 2, 0px);
-  }
-
-  .lab-run-controls,
-  .lab-telemetry-section,
-  .lab-result-header {
-    margin-inline: clamp(-1.25rem, (100cqi - 9rem) / 2, 0px);
-  }
-
   .lab-evidence-actions > :is(button, .lab-compare-toggle),
   .lab-evidence-actions > .evidence-editor-heading > button {
     flex-wrap: wrap;
@@ -1755,11 +1741,6 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 @container (max-width: 5rem) {
-  /* Let the scenario controls and values use the same available width. */
-  .lab-scenario {
-    margin-inline: -1.25rem;
-  }
-
   .lab-scenario-parameters {
     padding-inline: 0.125rem;
   }

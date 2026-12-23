@@ -148,7 +148,7 @@ describe("App examples", () => {
     expect(screen.getByRole("button", { name: "Load example" })).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByRole("group", { name: "Verification input" })).toBeInTheDocument();
     expect(screen.getByLabelText("Observation evidence JSON")).toHaveAccessibleDescription(
-      "Include the command, whether it was accepted (acknowledgement), the operating mode before and after the command was handled, and the separately reported mode (telemetry).",
+      "Include the command, its acknowledgement (accepted or rejected), the operating mode before and after execution, and the separately reported mode (telemetry).",
     );
     chooseStandardExample();
 

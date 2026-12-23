@@ -953,7 +953,8 @@ test("keeps Simulation Lab time axes aligned and readable at enlarged text sizes
     name: "wide-value-labels.json", mimeType: "application/json", buffer: evidence,
   });
   await expect(lab.getByRole("heading", { name: "Reopened run" })).toBeVisible();
-  await expectAxes(320, 200, ["0", "60"]);
+  // The compact panel inset leaves room for the midpoint even with wide value labels.
+  await expectAxes(320, 200, ["0", "30", "60"]);
 
   // The plot can be less than two CSS pixels wide per minute. A click on
   // the isolated 21-minute reading must still select that reading.
@@ -1327,24 +1328,19 @@ for (const scale of [100, 200]) {
             expect(choice.left).toBeCloseTo(firstRow[index % columns].left, 1);
             expect(choice.width).toBeCloseTo(firstRow[0].width, 0);
           }
-          if (columns < 4) {
-            expect(lab.rowPosition).toBe("absolute");
-            expect(lab.rowClip).not.toBe("auto");
-            expect(lab.rowHeight).toBeLessThanOrEqual(1);
-            expect(lab.introTop).toBeCloseTo(lab.contentTop, 1);
-          } else {
-            expect(lab.rowClip).toBe("auto");
-            expect(lab.introTop).toBeGreaterThan(lab.contentTop);
-          }
+          expect(lab.rowClip).toBe("auto");
+          expect(lab.rowPosition).not.toBe("absolute");
+          expect(lab.rowHeight).toBeGreaterThan(1);
+          expect(lab.introTop).toBeGreaterThan(lab.contentTop);
           for (const choice of choices) expect(choice.right).toBeLessThanOrEqual(width);
           expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
 
           await verifyChoice.click();
           const verification = await workflowPanelLayout(page.getByRole("region", { name: "Verify observation" }));
           expect(lab.frame).toEqual(verification.frame);
+          expect(lab.headingSize).toBe(verification.headingSize);
           if (columns === 4) {
             expect(lab.headingInset).toBeCloseTo(verification.headingInset, 1);
-            expect(lab.headingSize).toBe(verification.headingSize);
             expect(lab.divider).toBeCloseTo(verification.divider, 1);
           }
           await labChoice.click();

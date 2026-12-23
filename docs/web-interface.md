@@ -4,7 +4,7 @@ In the [OrbiRig web interface](https://orbirig-evidence-inspector.onrender.com/)
 
 The browser sends submitted JSON and simulation requests to the server for checking. On the public site, use only non-sensitive example data.
 
-The page heading and step diagram change to explain the selected workflow. When you switch workflows, the page brings the first action into view if it fits alongside your selection. If space is limited, choose **Go to controls** to move directly to that action.
+The page heading and step diagram change to explain the selected workflow. When you switch workflows, the page brings the first action into view if it fits alongside your selection. If space is limited, choose **Go to controls** to focus that action. The panel heading stays in view with it when space permits.
 
 Choose **Back to top** in the footer to return to the page header. The current workflow keeps its inputs, results and selection.
 
@@ -14,7 +14,7 @@ Your browser remembers both choices when it allows local storage. When storage i
 
 On narrow screens or when the labels cannot fit beside the OrbiRig name, the controls show only icons. Choose the half-filled circle for **Color theme** and **Aa** for **Text size**.
 
-On narrow screens, **Open JSON file** appears as a folder icon beside the JSON field.
+**Open JSON file** and **Load example** share the panel heading. On narrow screens, **Open JSON file** appears as a folder icon.
 
 When you expand a result section, the page reveals the full section if it fits. Longer sections open with their heading near the top of the visible area. A section that is already fully visible stays in place.
 

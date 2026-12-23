@@ -17,7 +17,7 @@ for (const { scale, widths } of [
   { scale: 100, widths: [...mobileWidths, 1440] },
   { scale: 200, widths: [...mobileWidths, 1440, 2560] },
 ]) for (const width of widths) {
-  test(`Open JSON file fits both editors at ${width}px with ${scale}% text`, async ({ page, browserName }) => {
+  test(`Open JSON file fits both panel headers at ${width}px with ${scale}% text`, async ({ page, browserName }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
     if (scale === 200) {
@@ -32,6 +32,7 @@ for (const { scale, widths } of [
       }
       const open = page.getByRole("button", { name: "Open JSON file", exact: true });
       const text = open.locator(".evidence-file-action-label");
+      await expect(open).toHaveAttribute("title", "Open JSON file");
       await expect(open.locator("svg")).toBeVisible();
       if (width === 320 || (scale === 200 && mobileWidths.includes(width))) {
         await expect(text).toBeHidden();
@@ -39,14 +40,18 @@ for (const { scale, widths } of [
       if (wide) {
         await expect(text).toBeVisible();
       }
-      await page.getByRole("button", { name: `About ${field}`, exact: true }).focus();
-      await expect(page.getByRole("tooltip")).toBeVisible();
+      const example = page.getByRole("button", { name: "Load example", exact: true });
+      await open.focus();
       await page.keyboard.press(tab);
+      await expect(example).toBeFocused();
+      await page.keyboard.press(`Shift+${tab}`);
       await expect(open).toBeFocused();
       await expect(open).toHaveCSS("outline-style", "solid");
       const position = await open.evaluate(button => {
-        const heading = button.parentElement!;
-        const label = heading.querySelector("label")!;
+        const group = button.closest(".workflow-input-actions")!;
+        const panel = group.closest(".workflow-panel")!;
+        const editorHeading = panel.querySelector(".evidence-editor-heading")!;
+        const label = editorHeading.querySelector("label")!;
         const text = label.firstChild!;
         const range = document.createRange();
         const fragmented = Array.from(text.textContent!.matchAll(/\S+/g)).some(word => {
@@ -55,35 +60,33 @@ for (const { scale, widths } of [
           return range.getClientRects().length > 1;
         });
         range.selectNodeContents(label);
-        const labelLines = range.getClientRects().length;
         const box = button.getBoundingClientRect();
-        const reference = label.getBoundingClientRect();
-        const help = heading.querySelector(".field-help-button")!.getBoundingClientRect();
-        const tooltip = heading.querySelector('[role="tooltip"]')!.getBoundingClientRect();
+        const example = group.querySelector(".example-picker-trigger")!.getBoundingClientRect();
         const style = getComputedStyle(button);
         const outline = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
         return {
           width: box.width,
           height: box.height,
-          beside: box.left >= reference.right - 0.5 && box.top < reference.bottom && box.bottom > reference.top,
-          below: box.top >= reference.bottom,
-          besideHelp: box.left >= help.right - 0.5 && box.top < help.bottom && box.bottom > help.top,
+          beside: box.right <= example.left + 0.5 && box.top < example.bottom && box.bottom > example.top,
+          above: box.bottom <= example.top,
           focusFits: box.left >= outline && box.right + outline <= window.innerWidth,
-          tooltipClearsButton: tooltip.top >= box.bottom,
           fragmented,
-          labelLines,
-          scrollWidth: document.documentElement.scrollWidth,
+          labelLines: range.getClientRects().length,
+          pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         };
       });
       expect(position.width).toBeGreaterThanOrEqual(44);
       expect(position.height).toBeGreaterThanOrEqual(44);
-      expect(position.beside || (scale === 200 && position.below)).toBe(true);
-      if (scale === 100 || width === 320) expect(position.besideHelp).toBe(true);
+      expect(position.beside || position.above).toBe(true);
+      if (wide) expect(position.beside).toBe(true);
       expect(position.focusFits).toBe(true);
-      expect(position.tooltipClearsButton).toBe(true);
       expect(position.fragmented).toBe(false);
       if (wide) expect(position.labelLines).toBe(1);
-      expect(position.scrollWidth).toBe(width);
+      expect(position.pageOverflow).toBe(0);
+      await page.getByRole("button", { name: `About ${field}`, exact: true }).focus();
+      await expect(page.getByRole("tooltip")).toBeVisible();
+      await page.keyboard.press(tab);
+      await expect(page.getByRole("textbox", { name: field, exact: true })).toBeFocused();
     }
   });
 }
@@ -278,13 +281,15 @@ for (const [workflow, field] of [
     const open = page.getByRole("button", { name: "Open JSON file", exact: true });
     const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
     await input.fill("edited draft");
-    await page.getByRole("button", { name: `About ${field}`, exact: true }).focus();
+    await open.focus();
     await page.keyboard.press(tab);
+    await expect(page.getByRole("button", { name: "Load example", exact: true })).toBeFocused();
+    await page.keyboard.press(`Shift+${tab}`);
     await expect(open).toBeFocused();
     await expect(open).toHaveCSS("outline-style", "solid");
     await expect(open.locator("svg")).toHaveAttribute("aria-hidden", "true");
     expect(await open.evaluate(button => button.scrollWidth <= button.clientWidth)).toBe(true);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 
     const file = fixture("accepted.json");
     const confirmation = page.getByRole("dialog", { name: `Replace ${field}?`, exact: true });
@@ -318,8 +323,10 @@ for (const [workflow, field] of [
     const open = page.getByRole("button", { name: "Open JSON file", exact: true });
     await input.fill("edited draft");
     const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
-    await page.getByRole("button", { name: `About ${field}`, exact: true }).focus();
+    await open.focus();
     await page.keyboard.press(tab);
+    await expect(page.getByRole("button", { name: "Load example", exact: true })).toBeFocused();
+    await page.keyboard.press(`Shift+${tab}`);
     await expect(open).toBeFocused();
     await chooseFile(page, fixture("accepted.json"), button => button.press("Enter"));
     const confirmation = page.getByRole("dialog", { name: `Replace ${field}?`, exact: true });

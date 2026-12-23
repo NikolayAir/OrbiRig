@@ -106,14 +106,17 @@ export function VerificationPanel({
   >
     <div className="workflow-heading">
       <h2 id="observation-verification">Verify observation</h2>
-      <ExamplePicker
-        options={verificationExamples}
-        disabled={inputsLocked}
-        requiresConfirmation={verificationNeedsConfirmation}
-        onLoad={variant => {
-          if (filePicker.clearFeedback()) loadVerificationExample(variant);
-        }}
-      />
+      <EvidenceFilePicker picker={filePicker} fieldLabel="Observation evidence JSON" disabled={verifying}
+        actionClassName="workflow-input-actions" rejectionContext={FILE_REJECTION_INPUT_CONTEXT}>
+        <ExamplePicker
+          options={verificationExamples}
+          disabled={inputsLocked}
+          requiresConfirmation={verificationNeedsConfirmation}
+          onLoad={variant => {
+            if (filePicker.clearFeedback()) loadVerificationExample(variant);
+          }}
+        />
+      </EvidenceFilePicker>
     </div>
 
     <form
@@ -138,7 +141,7 @@ export function VerificationPanel({
                 Execution ID
               </label>
               <FieldHelp control={fieldHelp.executionId} label="Execution ID" helpId="execution-id-help-description">
-                A label you choose for this recorded command, such as run-001.
+                An identifier you choose for the recorded command execution, such as <code>run-001</code>.
                 It is saved with the result.
               </FieldHelp>
             </div>
@@ -174,7 +177,7 @@ export function VerificationPanel({
             <div className="field-label">
               <label htmlFor="verification-executed-at">Execution time (UTC)</label>
               <FieldHelp control={fieldHelp.executedAt} label="Execution time (UTC)" helpId="execution-time-help-description">
-                Enter the UTC time when the command ran, for example <code>2026-10-21T10:00:00Z</code>.
+                Enter the time of command execution in UTC, for example <code>2026-10-21T10:00:00Z</code>.
               </FieldHelp>
             </div>
             <input
@@ -207,8 +210,8 @@ export function VerificationPanel({
             <div className="field-label">
               <label htmlFor="verification-scenario">Scenario</label>
               <FieldHelp control={fieldHelp.scenario} label="Scenario" helpId="scenario-help-description">
-                Choose what you expect the command to do. The rejection scenario covers a request
-                for NOMINAL when the mode is already NOMINAL.
+                Choose the scenario that defines the expected command behaviour. The NOMINAL to NOMINAL rejection
+                scenario expects a request for NOMINAL to be rejected when the system is already in NOMINAL.
               </FieldHelp>
             </div>
             <div className="scenario-select">
@@ -252,14 +255,13 @@ export function VerificationPanel({
 
       <div className="verification-evidence">
         <div className="form-field evidence-input">
-          <EvidenceFilePicker picker={filePicker} fieldLabel="Observation evidence JSON" disabled={verifying}
-            rejectionContext={FILE_REJECTION_INPUT_CONTEXT}>
+          <div className="evidence-editor-heading">
             <label htmlFor="verification-observation-evidence">Observation evidence JSON</label>
             <FieldHelp control={fieldHelp.observationEvidence} label="Observation evidence JSON" helpId="verification-observation-hint">
-              Include the command, whether it was accepted (acknowledgement), the operating mode before and after
-              the command was handled, and the separately reported mode (telemetry).
+              Include the command, its acknowledgement (accepted or rejected), the operating mode before and after
+              execution, and the separately reported mode (telemetry).
             </FieldHelp>
-          </EvidenceFilePicker>
+          </div>
           <textarea
             id="verification-observation-evidence"
             ref={observationEvidenceInputRef}

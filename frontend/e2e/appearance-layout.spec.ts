@@ -23,7 +23,7 @@ async function expectWorkflowHeadingLayout(panel: Locator) {
     return {
       row: headingRow.getBoundingClientRect().toJSON(),
       title: heading.getBoundingClientRect().toJSON(),
-      button: headingRow.querySelector("button")!.getBoundingClientRect().toJSON(),
+      button: headingRow.querySelector(".workflow-input-actions")!.getBoundingClientRect().toJSON(),
       words,
       fullTitleWidth,
       gap: parseFloat(getComputedStyle(headingRow).columnGap),
@@ -200,7 +200,56 @@ test("page headings identify each workflow at narrow and wide text sizes", async
       await choice.click();
       await expect(choice).toHaveAttribute("aria-pressed", "true");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    }
+  }
+});
+
+test("panel headings grow proportionally with text preferences and enlargement", async ({ page }) => {
+  await page.goto("/");
+  const workflows = [
+    ["Verify observation", "Verify observation"], ["Inspect evidence", "Inspect evidence"],
+    ["Simulation Lab", "Simulation Lab"], ["Telemetry investigation", "Mars Express"],
+  ] as const;
+  for (const width of [320, 393, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const preference of ["small", "medium", "large"]) {
+      await page.getByRole("combobox", { name: "Text size" }).selectOption(preference);
+      for (const [workflow, heading] of workflows) {
+        await page.getByRole("button", { name: "Show " + workflow, exact: true }).click();
+        const title = page.getByRole("heading", { name: heading, level: 2, exact: true });
+        const sizes = [];
+        for (const scale of [100, 200]) {
+          await page.locator("html").evaluate((root, scale) => {
+            root.style.fontSize = `calc(${scale}% * var(--text-scale))`;
+          }, scale);
+          const layout = await title.evaluate(element => {
+            const bounds = element.getBoundingClientRect();
+            const panel = element.closest(".workflow-panel")!.getBoundingClientRect();
+            const range = document.createRange();
+            const text = element.firstChild as Text;
+            const split = [...text.data.matchAll(/\S+/g)].filter(word => {
+              range.setStart(text, word.index);
+              range.setEnd(text, word.index + word[0].length);
+              return range.getClientRects().length > 1;
+            }).map(word => word[0]);
+            return {
+              font: parseFloat(getComputedStyle(element).fontSize),
+              root: parseFloat(getComputedStyle(document.documentElement).fontSize),
+              left: bounds.left, right: bounds.right, panelLeft: panel.left, panelRight: panel.right,
+              split, overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            };
+          });
+          expect(layout.font / layout.root).toBeCloseTo(1.35, 2);
+          expect(layout.left).toBeGreaterThanOrEqual(layout.panelLeft);
+          expect(layout.right).toBeLessThanOrEqual(layout.panelRight);
+          expect(layout.split).toEqual([]);
+          expect(layout.overflow).toBe(0);
+          sizes.push(layout.font);
+        }
+        expect(sizes[1]).toBeCloseTo(2 * sizes[0], 1);
+        await page.locator("html").evaluate(root => { root.style.fontSize = ""; });
+      }
     }
   }
 });
