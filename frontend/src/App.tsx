@@ -47,8 +47,8 @@ const WORKFLOW_STEPS: Record<Workflow, Step[]> = {
   inspection: [
     { label: "Evidence type", shortLabel: "Type", description: "Choose an observation or verified evidence." },
     { label: "Document", description: "Open a file or paste the saved JSON." },
-    { label: "Checks", description: "Validate fields and values, and recalculate saved checks." },
-    { label: "Inspection", description: "A saved FAIL can be valid if checks agree." },
+    { label: "Checks", description: "Validate fields and values, then recheck saved results." },
+    { label: "Inspection", description: "A saved FAIL can be valid if checks and outcome match recalculation." },
   ],
   simulation: [
     { label: "Fault profile", shortLabel: "Profile", description: "Run the scenario with or without a fault." },

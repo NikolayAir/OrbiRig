@@ -23,7 +23,8 @@ describe("page introduction", () => {
     expect(header).toHaveTextContent("Choose a scenario to set expectations.");
     selectInspectionWorkflow();
     expect(within(header).getByRole("heading", { level: 1 })).toHaveTextContent("Inspect saved evidence");
-    expect(header).toHaveTextContent("A saved FAIL can be valid if checks agree.");
+    expect(header).toHaveTextContent("Validate fields and values, then recheck saved results.");
+    expect(header).toHaveTextContent("A saved FAIL can be valid if checks and outcome match recalculation.");
     expect(header).toHaveTextContent("Validate a JSON observation or recheck saved verification results.");
     expect(header).toHaveTextContent("Invalid evidence produces an input error.");
     fireEvent.click(screen.getByRole("button", { name: "Show Simulation Lab" }));
