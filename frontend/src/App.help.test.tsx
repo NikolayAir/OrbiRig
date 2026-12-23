@@ -815,7 +815,7 @@ describe("App help", () => {
 
   it.each([
     ["Verify observation", "observation-verification", "Check a command result against a scenario."],
-    ["Inspect evidence", "evidence-inspection", "Validate JSON and recalculate saved results."],
+    ["Inspect evidence", "evidence-inspection", "Validate JSON and recheck saved results."],
   ])("keeps %s headings and instructions accessible without introduction help", (title, headingId, guidance) => {
     render(<App />);
     if (title === "Inspect evidence") selectInspectionWorkflow();

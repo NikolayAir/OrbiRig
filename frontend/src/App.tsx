@@ -449,7 +449,7 @@ export function App() {
                 Inspect evidence
               </span>
               <small id="inspection-workflow-description">
-                <span className="guidance-detail">Validate JSON and recalculate saved results.</span>
+                <span className="guidance-detail">Validate JSON and recheck saved results.</span>
                 <span className="guidance-compact">Check JSON and any saved results.</span>
               </small>
             </button>
@@ -472,7 +472,7 @@ export function App() {
                 Simulation Lab
               </span>
               <small id="simulation-workflow-description">
-                <span className="simulation-choice-detail">Run and replay an eclipse simulation.</span>
+                <span className="simulation-choice-detail">Run and replay an eclipse power simulation.</span>
                 <span className="simulation-choice-compact">Run an eclipse power simulation.</span>
               </small>
             </button>

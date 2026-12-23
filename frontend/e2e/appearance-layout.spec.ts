@@ -65,7 +65,7 @@ test("introductory guidance follows the width and text size without duplicating 
     "The server checks submitted JSON and simulation requests. On the public site, use only non-sensitive example data.",
   ] as const;
   const inspectionDescriptions = [
-    "Validate JSON and recalculate saved results.",
+    "Validate JSON and recheck saved results.",
     "Check JSON and any saved results.",
   ] as const;
   await page.goto("/");
@@ -372,7 +372,7 @@ test("the orbital illustration stays clear of the header copy and controls", asy
   await expect(satellite).not.toHaveCSS("stroke", dayStroke);
 
   let previousArtworkWidth = Infinity;
-  for (const width of [1440, 1120, 1040]) {
+  for (const width of [1440, 1366, 1280, 1120, 1040]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(diagram).toBeVisible();
     const { copy, artwork, toolbar, flow } = await page.locator(".page-header").evaluate(header => {
@@ -388,7 +388,7 @@ test("the orbital illustration stays clear of the header copy and controls", asy
     expect(artwork.top).toBeGreaterThan(toolbar.bottom);
     expect(artwork.bottom).toBeLessThan(flow.top);
     expect(artwork.height).toBeLessThanOrEqual(copy.height);
-    expect(artwork.width).toBeLessThan(previousArtworkWidth);
+    expect(artwork.width).toBeLessThanOrEqual(previousArtworkWidth);
     previousArtworkWidth = artwork.width;
   }
 
@@ -397,4 +397,94 @@ test("the orbital illustration stays clear of the header copy and controls", asy
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.locator("html").evaluate(element => { element.style.fontSize = "200%"; });
   await expect(diagram).toBeHidden();
+});
+
+test("keeps full workflow diagrams stable while allowing text to grow", async ({ page }) => {
+  await page.goto("/");
+  const workflows = [
+    ["Verify observation", "verification"], ["Inspect evidence", "inspection"],
+    ["Simulation Lab", "simulation"], ["Telemetry investigation", "telemetry"],
+  ] as const;
+  const layouts = [
+    { width: 1440, size: "small", scale: 100, stable: true },
+    { width: 1440, size: "medium", scale: 100, stable: true },
+    { width: 1280, size: "medium", scale: 100, stable: true },
+    { width: 1366, size: "medium", scale: 100, stable: true },
+    { width: 1440, size: "large", scale: 100, stable: true },
+    { width: 1920, size: "large", scale: 100, stable: true },
+    { width: 2560, size: "small", scale: 200, stable: true },
+    { width: 2560, size: "medium", scale: 200, stable: true },
+    { width: 1024, size: "medium", scale: 100, stable: false },
+    { width: 744, size: "large", scale: 100, stable: false },
+    { width: 393, size: "medium", scale: 100, stable: false },
+    { width: 320, size: "large", scale: 200, stable: false },
+  ] as const;
+
+  for (const { width, size, scale, stable } of layouts) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.getByRole("combobox", { name: "Text size" }).selectOption(size);
+    await page.locator("html").evaluate((root, scale) => {
+      root.style.fontSize = `calc(${scale}% * var(--text-scale))`;
+    }, scale);
+
+    const positions = [];
+    for (const [workflow, id] of workflows) {
+      await page.getByRole("button", { name: "Show " + workflow }).click();
+      // Measure the rendered layout after resize and workflow selection.
+      await page.evaluate(() => new Promise<void>(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      const flow = page.getByRole("list", {
+        name: id === "telemetry" ? "How an investigation works" : "How a check works",
+      });
+      await expect(flow.getByRole("listitem")).toHaveCount(4);
+      const cards = await flow.getByRole("listitem").evaluateAll(items => items.map(card => {
+        const description = card.querySelector("span")!;
+        const text = document.createRange();
+        text.selectNodeContents(description);
+        const box = card.getBoundingClientRect();
+        const content = description.getBoundingClientRect();
+        return {
+          descriptionHeight: content.height,
+          lineHeight: parseFloat(getComputedStyle(description).lineHeight),
+          containsText: [...text.getClientRects()].every(rect =>
+            rect.left >= box.left - 1 && rect.right <= box.right + 1
+            && rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1),
+          compact: getComputedStyle(description).display === "none",
+        };
+      }));
+      for (const card of cards) {
+        expect(card.containsText).toBe(true);
+        if (width <= 393) {
+          expect(card.compact).toBe(true);
+          expect(card.descriptionHeight).toBe(0);
+        } else {
+          expect(card.compact).toBe(false);
+          expect(card.descriptionHeight).toBeGreaterThanOrEqual(2 * card.lineHeight - 0.1);
+        }
+      }
+      const position = await page.evaluate(id => {
+        const top = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().top + scrollY;
+        const panel = document.getElementById(id + "-workflow")!;
+        const headingText = document.createRange();
+        headingText.selectNodeContents(panel.querySelector("h2")!);
+        const divider = id === "telemetry"
+          ? panel.querySelector(".mars-intro")!.getBoundingClientRect().top + 1
+          : panel.querySelector(".workflow-heading")!.getBoundingClientRect().bottom;
+        return {
+          pageHeading: top("h1"), introduction: top(".header-intro p"), diagram: top(".header-layout > .check-flow"),
+          selectorLabel: top("#workflow-selector-label"), selector: top(".workflow-switcher"), panel: top("#" + id + "-workflow"),
+          panelHeading: headingText.getBoundingClientRect().top + scrollY, divider: divider + scrollY,
+        };
+      }, id);
+      positions.push(position);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    }
+    if (stable) {
+      for (const [index, position] of positions.entries()) {
+        for (const key of Object.keys(position) as (keyof typeof position)[]) {
+          expect(position[key], `${width}px, ${size}, ${scale}%, ${workflows[index][0]}: ${key}`).toBeCloseTo(positions[0][key], 0);
+        }
+      }
+    }
+  }
 });

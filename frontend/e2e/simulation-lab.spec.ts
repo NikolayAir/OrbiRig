@@ -1381,7 +1381,7 @@ test("shows the Lab guidance that fits as the viewport and text size change", as
         root.style.fontSize = doubled ? "calc(200% * var(--text-scale))" : "";
       }, Boolean(enlarged));
       await expect(choice).toHaveAccessibleDescription(choiceDetail
-        ? "Run and replay an eclipse simulation."
+        ? "Run and replay an eclipse power simulation."
         : "Run an eclipse power simulation.");
       const expectedIntro = labDetail ? fullIntro : compactIntro;
       await expect(introduction).toHaveText(expectedIntro, { useInnerText: true });

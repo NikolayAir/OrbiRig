@@ -33,8 +33,12 @@ describe("pre-release regressions", () => {
       .toHaveAccessibleDescription("Check a command result against a scenario.");
     expect(screen.getByRole("button", { name: "Show Inspect evidence" }))
       .toHaveAccessibleDescription(expect.stringContaining(
-        "Validate JSON and recalculate saved results.",
+        "Validate JSON and recheck saved results.",
       ));
+    expect(screen.getByRole("button", { name: "Show Simulation Lab" }))
+      .toHaveAccessibleDescription(expect.stringContaining("Run and replay an eclipse power simulation."));
+    expect(screen.getByRole("button", { name: "Show Telemetry investigation" }))
+      .toHaveAccessibleDescription("Compare archived Mars Express currents.");
     for (const name of ["About Verify observation", "About Inspect evidence"]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     }
