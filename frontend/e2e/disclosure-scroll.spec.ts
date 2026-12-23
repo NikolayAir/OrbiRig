@@ -31,8 +31,6 @@ async function focusScenarioSummary(lab: Locator, browserName: string) {
   await lab.getByRole("link", { name: "Verification PASS" }).focus();
   const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
   await lab.page().keyboard.press(tab);
-  await expect(lab.getByRole("button", { name: "Model guidance" })).toBeFocused();
-  await lab.page().keyboard.press(tab);
   await expect(summary).toBeFocused();
   await expect(summary).toHaveCSS("outline-style", "solid");
   return summary;

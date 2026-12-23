@@ -53,15 +53,23 @@ export function ScenarioParameters({ configuration }: { configuration: ScenarioC
     },
   ];
 
+  // Without a shared grid, place the guide first in both reading and focus
+  // order so opening the disclosure cannot push it below the settings.
+  const sharedGrid = globalThis.CSS?.supports?.("selector(details::details-content)")
+    && CSS.supports("grid-template-rows", "subgrid");
+  const guide = (
+    <div className="lab-model-access">
+      <button ref={guideTrigger} type="button" className="lab-model-trigger" aria-haspopup="dialog"
+        aria-describedby={noticeId} onClick={() => setGuideOpen(true)}>
+        <OutlineIcon name="info" /> <span>Model guidance</span>
+      </button>
+      <p id={noticeId} className="lab-muted">Simplified power model. Not for flight use.</p>
+    </div>
+  );
+
   return (
-    <div className="lab-scenario">
-      <div className="lab-model-access">
-        <button ref={guideTrigger} type="button" className="lab-model-trigger" aria-haspopup="dialog"
-          aria-describedby={noticeId} onClick={() => setGuideOpen(true)}>
-          <OutlineIcon name="info" /> <span>Model guidance</span>
-        </button>
-        <p id={noticeId} className="lab-muted">Simplified power model. Not for flight use.</p>
-      </div>
+    <div className={sharedGrid ? "lab-scenario lab-scenario-grid" : "lab-scenario"}>
+      {!sharedGrid && guide}
       <details className="lab-parameters lab-scenario-parameters">
         <summary onClick={revealOpenedDisclosure}>
           <OutlineIcon name="sliders" className="lab-section-icon" />Scenario parameters
@@ -81,6 +89,7 @@ export function ScenarioParameters({ configuration }: { configuration: ScenarioC
           ))}
         </dl>
       </details>
+      {sharedGrid && guide}
       {guideOpen && <ModelGuide configuration={configuration} onClose={() => {
         setGuideOpen(false);
         restoreButtonFocus(guideTrigger.current);

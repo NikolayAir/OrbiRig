@@ -673,7 +673,47 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-scenario-parameters {
-  margin-block-start: 0.25rem;
+  margin: 0;
+}
+
+.lab-model-access:first-child {
+  margin-bottom: 0.5rem;
+}
+
+/* The guide row reserves its own height even when the notice wraps. */
+.lab-scenario-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto;
+}
+
+.lab-scenario-grid > details {
+  display: grid;
+  grid-area: 1 / 1 / 4;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.lab-scenario-grid > details::details-content {
+  grid-row: 3;
+}
+
+.lab-scenario-grid > .lab-model-access {
+  grid-area: 2 / 1;
+  margin: 0 min(1rem, 3cqi) 0.5rem;
+}
+
+@container (width >= 48rem) {
+  .lab-scenario-grid summary {
+    inline-size: fit-content;
+    max-inline-size: 15rem;
+  }
+
+  .lab-scenario-grid > .lab-model-access {
+    grid-row: 1;
+    margin: 1px 1rem 1px 17rem;
+    justify-self: end;
+  }
 }
 
 .lab-parameters > p {
@@ -1631,6 +1671,22 @@ input.lab-scrubber[type="range"]:focus {
 
   .lab-parameter-list {
     --lab-parameter-columns: 1;
+  }
+
+  /* Keep a short value beside its label, with the explanation below.
+     Longer values can take the full row. */
+  .lab-parameter-list dt,
+  .lab-parameter-value {
+    display: inline-block;
+    max-inline-size: 100%;
+  }
+
+  .lab-parameter-list dt {
+    padding-inline-end: 0.5rem;
+  }
+
+  .lab-parameter-list dd {
+    display: inline;
   }
 
   .lab-parameter-list > :not(:first-child)::before {

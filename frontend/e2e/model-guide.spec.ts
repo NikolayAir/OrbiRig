@@ -516,3 +516,74 @@ print(serialize_simulation_run(run))
   await expect(heading).toBeFocused();
   await expect(heading).toBeInViewport();
 });
+
+test("keeps model guidance next to the disclosure and above its settings", async ({ page, browserName }) => {
+  const lab = await openLab(page);
+  const summary = lab.locator(".lab-scenario-parameters summary");
+  const guide = lab.getByRole("button", { name: "Model guidance" });
+  await expect(guide).toHaveAccessibleDescription("Simplified power model. Not for flight use.");
+  const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  await lab.getByRole("link", { name: "Verification PASS" }).focus();
+  await page.keyboard.press(tab);
+  await expect(summary).toBeFocused();
+  await page.keyboard.press(tab);
+  await expect(guide).toBeFocused();
+  for (const width of [1440, 393, 744, 1024]) {
+    await page.setViewportSize({ width, height: 852 });
+    for (const expanded of [false, true]) {
+      if (expanded) await summary.press("Enter");
+      const [heading, button, notice, content] = await lab.locator(".lab-scenario").evaluate(node =>
+        ["summary", "button", ".lab-model-access p", "details p"].map(selector =>
+          node.querySelector(selector)!.getBoundingClientRect()));
+      expect(button.height).toBeGreaterThanOrEqual(44);
+      expect(notice.height).toBeGreaterThan(0);
+      if (width >= 1024) {
+        expect(button.left).toBeGreaterThan(heading.right);
+        expect(button.top).toBeCloseTo(heading.top, 0);
+      } else {
+        expect(button.top).toBeGreaterThanOrEqual(heading.bottom - 0.1);
+      }
+      if (expanded) expect(content.top).toBeGreaterThanOrEqual(Math.max(button.bottom, notice.bottom));
+    }
+    await summary.click();
+  }
+});
+
+test("keeps guidance above open settings without details content styling", async ({ page }) => {
+  await page.addInitScript(() => {
+    const supports = CSS.supports.bind(CSS);
+    CSS.supports = (property: string, value?: string) => value === undefined
+      ? !property.includes("::details-content") && supports(property)
+      : supports(property, value);
+  });
+  await page.setViewportSize({ width: 393, height: 852 });
+  const lab = await openLab(page);
+  await page.addStyleTag({ content: ":root { font-size: 200%; }" });
+  const summary = lab.locator(".lab-scenario-parameters summary");
+  const guide = lab.getByRole("button", { name: "Model guidance" });
+  await summary.press("Enter");
+  await expect(lab.locator(".lab-parameter-list")).toBeVisible();
+  const notice = lab.getByText("Simplified power model. Not for flight use.", { exact: true });
+  const heading = (await summary.boundingBox())!;
+  for (const control of [guide, notice]) {
+    const box = (await control.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(heading.y);
+  }
+  await guide.click();
+  await expect(lab.getByRole("dialog", { name: GUIDE_TITLE })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(guide).toBeFocused();
+  await expect(lab.locator(".lab-parameter-list")).toBeVisible();
+});
+
+test("uses one line for short scenario parameters on phones", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  const lab = await openLab(page);
+  await lab.getByText("Scenario parameters", { exact: true }).click();
+  const capacity = lab.locator(".lab-parameter-list").getByText("Battery capacity", { exact: true }).locator("..");
+  const [label, value, detail] = await capacity.evaluate(node =>
+    ["dt", "strong", ".lab-parameter-detail"].map(selector => node.querySelector(selector)!.getBoundingClientRect()));
+  expect(value.left).toBeGreaterThanOrEqual(label.right - 0.1);
+  expect(value.top).toBeLessThan(label.bottom);
+  expect(detail.top).toBeGreaterThanOrEqual(value.bottom - 1);
+});
