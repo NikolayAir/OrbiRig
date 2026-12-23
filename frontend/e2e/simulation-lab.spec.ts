@@ -1397,6 +1397,9 @@ test("shows the Lab guidance that fits as the viewport and text size change", as
   ]) {
     await test.step(`${width}px, ${textSize}${enlarged ? " at 200%" : ""}`, async () => {
       await page.setViewportSize({ width, height: 1024 });
+      // These cases exercise the guidance variants at their content widths.
+      const gutter = await page.evaluate(() => innerWidth - document.documentElement.offsetWidth);
+      await page.setViewportSize({ width: width + gutter, height: 1024 });
       await size.selectOption(textSize);
       await page.locator("html").evaluate((root, doubled) => {
         root.style.fontSize = doubled ? "calc(200% * var(--text-scale))" : "";
@@ -1702,8 +1705,21 @@ for (const { width, parameterColumns } of [
         await expect(lab.locator(".lab-eclipse-band").first()).toHaveCSS("fill", eclipseShade);
         for (const selector of readable) {
           const ratios = await lab.locator(selector).evaluateAll(visibleTextContrast);
-          // Narrow timeline segments leave their labels out on phones.
-          if (width > 390 || !selector.includes("sunlight")) expect(ratios.length, selector).toBeGreaterThan(0);
+          // A narrow timeline segment omits its label even on a wide viewport
+          // when enlarged text or a wider system font leaves insufficient space.
+          if (selector.includes(".lab-state-segment")) {
+            const segmentsFit = await lab.locator(selector).evaluateAll(labels => labels.some(label => {
+              const segment = label.parentElement!;
+              const style = getComputedStyle(segment);
+              const contentWidth = segment.getBoundingClientRect().width
+                - parseFloat(style.borderLeftWidth) - parseFloat(style.borderRightWidth);
+              const minimum = 3.95 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+              return contentWidth > minimum + 1;
+            }));
+            if (segmentsFit) expect(ratios.length, selector).toBeGreaterThan(0);
+          } else {
+            expect(ratios.length, selector).toBeGreaterThan(0);
+          }
           for (const ratio of ratios) expect(ratio, `${selector} in ${palette} with ${textSize} text`).toBeGreaterThanOrEqual(4.5);
         }
         const actions = await lab.getByRole("group", { name: "Run evidence" }).locator("button, label")
