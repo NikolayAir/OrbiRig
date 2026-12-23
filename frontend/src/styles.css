@@ -1741,13 +1741,24 @@ label {
 /* The file-opening action becomes compact before related text actions
    need separate rows. While reading, retain the progress label.
    Completed Mars investigations have a wider action group. */
-@container (width < 18.5rem) {
-  :is(.lab-evidence-actions, .mars-json-actions:not(:has(> button))) .evidence-file-action:not([data-reading]) {
+@container (width < 21.5rem) {
+  :is(.lab-run-actions .lab-evidence-actions, .mars-json-actions:not(:has(> button))) .evidence-file-action:not([data-reading]) {
     min-inline-size: var(--touch-target);
     padding-inline: 0;
   }
 
-  :is(.lab-evidence-actions, .mars-json-actions:not(:has(> button))) .evidence-file-action:not([data-reading]) .evidence-file-action-label {
+  :is(.lab-run-actions .lab-evidence-actions, .mars-json-actions:not(:has(> button))) .evidence-file-action:not([data-reading]) .evidence-file-action-label {
+    display: none;
+  }
+}
+
+@container (width < 18.5rem) {
+  .lab-evidence-actions .evidence-file-action:not([data-reading]) {
+    min-inline-size: var(--touch-target);
+    padding-inline: 0;
+  }
+
+  .lab-evidence-actions .evidence-file-action:not([data-reading]) .evidence-file-action-label {
     display: none;
   }
 }

@@ -1269,7 +1269,9 @@ for (const [workflow, primary, secondary] of [
         await page.locator("html").evaluate((root, scale) => {
           root.style.fontSize = `calc(${scale}% * var(--text-scale))`;
         }, scale);
-        // Measure the related controls in the same frame while responsive scrolling settles.
+        // Let the new text preference and container query settle before measuring both controls.
+        await page.evaluate(() => new Promise<void>(resolve =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
         const [a, b] = await first.evaluate(button => {
           const file = button.closest(".workflow-panel")!.querySelector(".evidence-file-action")!;
           return [button.getBoundingClientRect().toJSON(), file.getBoundingClientRect().toJSON()];
@@ -1291,7 +1293,7 @@ for (const [workflow, primary, secondary] of [
           const style = getComputedStyle(panel);
           const available = bounds.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
             - parseFloat(style.borderLeftWidth) - parseFloat(style.borderRightWidth);
-          return available - 18.5 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+          return available - 21.5 * parseFloat(getComputedStyle(document.documentElement).fontSize);
         });
         // Container queries and DOM rectangles can round a fractional width differently.
         if (space < -1) await expect(label, `${layout}, ${space}px`).toBeHidden();

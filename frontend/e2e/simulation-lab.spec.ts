@@ -1499,6 +1499,7 @@ test("aligns run controls and uses the available width with or without a result"
             scenarioField: box("p.lab-field"),
             scenarioLabel: box("p.lab-field strong"),
             scenarioText: scenarioText.getBoundingClientRect().toJSON(),
+            scenarioGap: parseFloat(getComputedStyle(form.querySelector("p.lab-field")!).columnGap),
             profile: box("select"),
             hint: box(".lab-fault-hint"),
             run: box(".primary-action"),
@@ -1513,14 +1514,17 @@ test("aligns run controls and uses the available width with or without a result"
         if (scenario.right < select.left) {
           expect(scenario.width - scenarioText.width).toBeLessThan(2);
         }
-        if (width === 393 || width === 360) {
+        if (width <= 393) {
+          const fits = scenarioLabel.width + scenarioText.width + layout.scenarioGap <= scenarioField.width;
           expect(scenarioLabel.left).toBeCloseTo(scenarioField.left, 1);
-          expect(scenarioText.right).toBeCloseTo(scenarioField.right, 1);
-          expect(scenarioText.left).toBeGreaterThan(scenarioLabel.right);
-          expect(scenarioText.top).toBeLessThan(scenarioLabel.bottom);
-        } else if (width === 320) {
-          expect(scenarioText.left).toBeCloseTo(scenarioLabel.left, 1);
-          expect(scenarioText.top).toBeGreaterThanOrEqual(scenarioLabel.bottom);
+          if (fits) {
+            expect(scenarioText.right).toBeCloseTo(scenarioField.right, 1);
+            expect(scenarioText.left).toBeGreaterThan(scenarioLabel.right);
+            expect(scenarioText.top).toBeLessThan(scenarioLabel.bottom);
+          } else {
+            expect(scenarioText.left).toBeCloseTo(scenarioLabel.left, 1);
+            expect(scenarioText.top).toBeGreaterThanOrEqual(scenarioLabel.bottom);
+          }
         }
         if (submit.left >= select.right) {
           expect(submit.top).toBeCloseTo(select.top, 0);

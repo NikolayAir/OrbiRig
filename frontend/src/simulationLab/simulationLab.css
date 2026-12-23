@@ -1679,7 +1679,7 @@ input.lab-scrubber[type="range"]:focus {
   }
 
   .lab-evidence-actions {
-    column-gap: 0.375rem;
+    column-gap: 0.25rem;
   }
 
   .lab-evidence-actions > button,
