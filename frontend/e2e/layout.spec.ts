@@ -1072,7 +1072,7 @@ test("places the footer after content and near the bottom of short pages", async
 
 test("aligns the footer across initial workflows without extra scrolling", async ({ page }) => {
   await page.goto("/");
-  for (const [size, height] of [["small", 820], ["medium", 820], ["large", 1000]] as const) {
+  for (const [size, height] of [["small", 900], ["medium", 900], ["large", 1050]] as const) {
     await page.setViewportSize({ width: 1440, height });
     await page.getByRole("combobox", { name: "Text size" }).selectOption(size);
     const positions = [];

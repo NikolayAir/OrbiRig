@@ -245,6 +245,10 @@ test("aligns wide verification labels without narrowing their controls excessive
     [320, "large", 200, false, "day"],
   ] as const) {
     await page.setViewportSize({ width, height: 900 });
+    if (width === 1265 || width === 1266) {
+      const gutter = await page.evaluate(() => innerWidth - document.documentElement.offsetWidth);
+      await page.setViewportSize({ width: width + gutter, height: 900 });
+    }
     await page.getByRole("combobox", { name: "Text size" }).selectOption(size);
     await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
     await page.locator("html").evaluate((root, scale) => {

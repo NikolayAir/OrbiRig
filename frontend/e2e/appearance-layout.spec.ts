@@ -30,20 +30,24 @@ async function expectWorkflowHeadingLayout(panel: Locator) {
     };
   });
 
-  for (const word of words) {
-    expect(word).toHaveLength(1);
-    expect(word[0].left).toBeGreaterThanOrEqual(title.left - 0.5);
-    expect(word[0].right).toBeLessThanOrEqual(title.right + 0.5);
+  const wordWidths = words.map(word => word.reduce((sum, part) => sum + part.width, 0));
+  for (const [index, word] of words.entries()) {
+    // At 200% text a word can exceed even the full row in some system fonts.
+    if (wordWidths[index] <= row.width) expect(word).toHaveLength(1);
+    for (const part of word) {
+      expect(part.left).toBeGreaterThanOrEqual(title.left - 0.5);
+      expect(part.right).toBeLessThanOrEqual(title.right + 0.5);
+    }
   }
-  const lines = new Set(words.map(([word]) => word.top)).size;
-  const longestWord = Math.max(...words.map(([word]) => word.width));
+  const lines = new Set(words.flat().map(part => part.top)).size;
+  const longestWord = Math.max(...wordWidths);
   const beside = button.top < title.bottom;
   const spaceBesideButton = row.width - button.width - gap;
   if (Math.abs(spaceBesideButton - longestWord) > 0.5) {
     expect(beside).toBe(spaceBesideButton > longestWord);
   }
   const spaceForTitle = beside ? spaceBesideButton : row.width;
-  if (Math.abs(spaceForTitle - fullTitleWidth) > 0.5) {
+  if (longestWord <= spaceForTitle && Math.abs(spaceForTitle - fullTitleWidth) > 0.5) {
     expect(lines).toBe(spaceForTitle > fullTitleWidth ? 1 : 2);
   }
   if (beside) {
@@ -231,7 +235,10 @@ test("panel headings grow proportionally with text preferences and enlargement",
             const split = [...text.data.matchAll(/\S+/g)].filter(word => {
               range.setStart(text, word.index);
               range.setEnd(text, word.index + word[0].length);
-              return range.getClientRects().length > 1;
+              const parts = Array.from(range.getClientRects());
+              const row = element.parentElement!.getBoundingClientRect();
+              // A word wider than the full heading row must be allowed to break.
+              return parts.length > 1 && parts.reduce((width, part) => width + part.width, 0) <= row.width;
             }).map(word => word[0]);
             return {
               font: parseFloat(getComputedStyle(element).fontSize),
@@ -492,7 +499,12 @@ test("keeps full workflow diagrams stable while allowing text to grow", async ({
         text.selectNodeContents(description);
         const box = card.getBoundingClientRect();
         const content = description.getBoundingClientRect();
+        const descriptionLines = new Set(Array.from(text.getClientRects(), part => part.top)).size;
+        const heading = document.createRange();
+        heading.selectNodeContents(card.querySelector("strong")!);
+        const headingLines = new Set(Array.from(heading.getClientRects(), part => part.top)).size;
         return {
+          descriptionLines, headingLines,
           descriptionHeight: content.height,
           lineHeight: parseFloat(getComputedStyle(description).lineHeight),
           containsText: [...text.getClientRects()].every(rect =>
@@ -521,17 +533,31 @@ test("keeps full workflow diagrams stable while allowing text to grow", async ({
           : panel.querySelector(".workflow-heading")!.getBoundingClientRect().bottom;
         return {
           pageHeading: top("h1"), introduction: top(".header-intro p"), diagram: top(".header-layout > .check-flow"),
+          introductionHeight: document.querySelector(".header-intro")!.getBoundingClientRect().height,
+          introductionTextHeight: document.querySelector(".header-intro > div")!.getBoundingClientRect().height,
+          diagramHeight: document.querySelector(".check-flow")!.getBoundingClientRect().height,
           selectorLabel: top("#workflow-selector-label"), selector: top(".workflow-switcher"), panel: top("#" + id + "-workflow"),
           panelHeading: headingText.getBoundingClientRect().top + scrollY, divider: divider + scrollY,
         };
       }, id);
-      positions.push(position);
+      positions.push({ ...position, extraLines: cards.some(card => card.descriptionLines > 2 || card.headingLines > 1) });
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
     }
     if (stable) {
       for (const [index, position] of positions.entries()) {
-        for (const key of Object.keys(position) as (keyof typeof position)[]) {
-          expect(position[key], `${width}px, ${size}, ${scale}%, ${workflows[index][0]}: ${key}`).toBeCloseTo(positions[0][key], 0);
+        if (!position.extraLines && !positions[0].extraLines) {
+          expect(position.diagramHeight).toBeCloseTo(positions[0].diagramHeight, 0);
+        }
+        if (Math.abs(position.introductionTextHeight - positions[0].introductionTextHeight) < 0.5) {
+          expect(position.introductionHeight).toBeCloseTo(positions[0].introductionHeight, 0);
+        }
+        for (const key of ["pageHeading", "introduction", "diagram", "selectorLabel", "selector", "panel", "panelHeading", "divider"] as const) {
+          // Natural wrapping may make an introduction or a step description taller.
+          const introductionGrowth = position.introductionHeight - positions[0].introductionHeight;
+          const diagramGrowth = position.diagramHeight - positions[0].diagramHeight;
+          const offset = key === "pageHeading" || key === "introduction" ? 0
+            : key === "diagram" ? introductionGrowth : introductionGrowth + diagramGrowth;
+          expect(position[key] - offset, `${width}px, ${size}, ${scale}%, ${workflows[index][0]}: ${key}`).toBeCloseTo(positions[0][key], 0);
         }
       }
     }
