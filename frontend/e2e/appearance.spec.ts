@@ -12,8 +12,8 @@ test("uses System and Medium before React loads when stored choices are invalid"
 
   const root = page.locator("html");
   for (const [system, theme, background] of [
-    ["light", "day", "rgb(236, 242, 247)"],
-    ["dark", "night", "rgb(14, 25, 40)"],
+    ["light", "day", "rgb(240, 239, 245)"],
+    ["dark", "night", "rgb(16, 16, 25)"],
   ] as const) {
     await page.emulateMedia({ colorScheme: system });
     await page.goto("/");
@@ -50,7 +50,7 @@ test("tracks OS changes only while System is selected", async ({ page }) => {
   await expect(root).toHaveCSS("color-scheme", "dark");
   await page.route("**/src/main.tsx", route => route.abort());
   await page.reload();
-  await expect(root).toHaveCSS("background-color", "rgb(14, 25, 40)");
+  await expect(root).toHaveCSS("background-color", "rgb(16, 16, 25)");
   await expect(theme).toHaveCount(0);
   await page.unroute("**/src/main.tsx");
 
