@@ -654,6 +654,45 @@ async function expectComparisonInView(panel: Locator) {
   await expect(table.locator("tbody tr").first()).toBeInViewport({ ratio: 1 });
 }
 
+test("keeps the connected view choices in one desktop row and two mobile columns", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1400 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Show Telemetry investigation" }).click();
+  const panel = page.getByRole("region", { name: "Mars Express", exact: true });
+  await panel.getByRole("button", { name: "Open recorded case", exact: true }).click();
+  await expect(panel.getByRole("heading", { name: "15 April 2009 UTC" })).toBeVisible();
+  const views = panel.getByRole("group", { name: "Investigation view" });
+  for (const width of [1440, 393, 440]) {
+    await page.setViewportSize({ width, height: 1400 });
+    await views.getByRole("button", { name: "Comparison", exact: true }).click();
+    await views.getByRole("button", { name: "Day timeline", exact: true }).click();
+    const buttons = views.locator("button[aria-pressed]");
+    await expect(buttons).toHaveCount(6);
+    await expect(views.locator('button[aria-pressed="true"]')).toHaveAccessibleName("Day timeline");
+    const bounds = await buttons.evaluateAll(elements => elements.map(element => {
+      const { top, left, right, width, height } = element.getBoundingClientRect();
+      return { top, left, right, width, height };
+    }));
+    const rows: (typeof bounds)[] = [];
+    for (const box of bounds) {
+      const row = rows.find(row => Math.abs(row[0].top - box.top) < 1);
+      if (row) row.push(box);
+      else rows.push([box]);
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.right).toBeLessThanOrEqual(width);
+    }
+    expect(rows.map(row => row.length)).toEqual(width === 1440 ? [6] : [2, 2, 2]);
+    for (const row of rows) {
+      for (let index = 1; index < row.length; index++) {
+        expect(row[index].left - row[index - 1].right).toBeCloseTo(1, 0);
+      }
+      if (width !== 1440) expect(row[0].width).toBeCloseTo(row[1].width, 0);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  }
+});
+
 test("keeps the active view and its UTC range in sight across the recorded eclipses", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 820 });
   await page.emulateMedia({ reducedMotion: "reduce" });
