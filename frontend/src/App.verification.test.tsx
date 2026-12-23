@@ -20,7 +20,7 @@ describe("App verification", () => {
     render(<App />);
 
     const heading = screen.getByRole("heading", {
-      name: "Verify spacecraft behaviour",
+      name: "Verify recorded command results",
       level: 1,
     });
     const header = heading.closest("header")!;

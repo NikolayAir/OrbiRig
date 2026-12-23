@@ -287,9 +287,9 @@ export function SimulationLab({ active }: { active: boolean }) {
           </div>
           <p className="lab-description">
             <span className="lab-description-detail">
-              Run a simplified spacecraft power scenario and trace each verification result to the telemetry behind it.
+              Trace requirement results to supporting readings and compare compatible runs with a passing baseline.
             </span>
-            <span className="lab-description-compact">Trace verification results to simulated telemetry.</span>
+            <span className="lab-description-compact">Trace checks to simulated readings.</span>
           </p>
           <form className="lab-run-controls" onKeyDown={preventRepeatedRequestAction} onSubmit={submit}>
             <p className="lab-field">

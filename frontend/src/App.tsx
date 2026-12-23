@@ -28,32 +28,39 @@ import type {
   Workflow,
 } from "./workflowTypes";
 
+const WORKFLOW_HEADINGS: Record<Workflow, string> = {
+  verification: "Verify recorded command results",
+  inspection: "Inspect saved evidence",
+  simulation: "Simulate power during an eclipse",
+  telemetry: "Investigate Mars Express telemetry",
+};
+
 type Step = { label: string; shortLabel?: string; description: string };
 
 const WORKFLOW_STEPS: Record<Workflow, Step[]> = {
   verification: [
-    { label: "Expected behaviour", shortLabel: "Expected", description: "Choose a scenario that says what you expect." },
-    { label: "Observation", description: "Supply a recorded command result." },
-    { label: "Verification checks", shortLabel: "Checks", description: "Compare the expected and actual values." },
-    { label: "Outcome", description: "PASS or FAIL. A rejection can pass if the scenario expects it." },
+    { label: "Expected behaviour", shortLabel: "Expected", description: "Choose a scenario to set expectations." },
+    { label: "Observation", description: "Supply the recorded command and its result." },
+    { label: "Verification checks", shortLabel: "Checks", description: "Check modes, acknowledgement and telemetry consistency." },
+    { label: "Outcome", description: "PASS or FAIL. An expected command rejection can pass." },
   ],
   inspection: [
-    { label: "Evidence type", shortLabel: "Type", description: "Choose an observation, verified execution or sequence." },
+    { label: "Evidence type", shortLabel: "Type", description: "Choose an observation or verified evidence." },
     { label: "Document", description: "Open a file or paste the saved JSON." },
-    { label: "Checks", description: "Validate the evidence and recheck any saved results." },
-    { label: "Inspection", description: "A saved FAIL can be valid if the checks confirm it." },
+    { label: "Checks", description: "Validate fields and values, and recalculate saved checks." },
+    { label: "Inspection", description: "A saved FAIL can be valid if checks agree." },
   ],
   simulation: [
-    { label: "Fault profile", shortLabel: "Profile", description: "Run the eclipse scenario with or without a fault." },
-    { label: "Telemetry", description: "Follow simulated power, battery energy and operating mode." },
-    { label: "Requirements", shortLabel: "Checks", description: "Trace each check to its supporting readings." },
+    { label: "Fault profile", shortLabel: "Profile", description: "Run the scenario with or without a fault." },
+    { label: "Telemetry", description: "Follow power, battery energy and mode." },
+    { label: "Requirements", shortLabel: "Checks", description: "Trace checks to supporting readings." },
     { label: "Verdict", description: "PASS, FAIL or INCONCLUSIVE. Collection errors or invalid telemetry give no verdict." },
   ],
   telemetry: [
-    { label: "Recorded case", shortLabel: "Case", description: "Open archived Mars Express engineering telemetry." },
-    { label: "Channel", description: "Choose a thermal power line and compare currents in amperes." },
+    { label: "Recorded case", shortLabel: "Case", description: "Open the ESA case or a saved investigation." },
+    { label: "Channel", description: "Compare current by thermal power line." },
     { label: "Timeline", description: "Inspect an eclipse or the whole UTC day." },
-    { label: "Source records", shortLabel: "Records", description: "Trace data checks to the supporting observations." },
+    { label: "Source records", shortLabel: "Records", description: "Trace data checks to supporting records." },
   ],
 };
 
@@ -351,7 +358,7 @@ export function App() {
           </div>
           <div className="header-intro">
             <div>
-              <h1>{activeWorkflow === "telemetry" ? "Investigate Mars Express telemetry" : "Verify spacecraft behaviour"}</h1>
+              <h1>{WORKFLOW_HEADINGS[activeWorkflow]}</h1>
               {activeWorkflow === "verification" && (
                 <p>
                   <span>
@@ -360,17 +367,16 @@ export function App() {
                 </p>
               )}
               {activeWorkflow === "inspection" && (
-                <p>Inspect recorded observations and recheck saved verification results.
+                <p>Validate a JSON observation or recheck saved verification results.
                   Invalid evidence produces an input error.</p>
               )}
               {activeWorkflow === "simulation" && (
-                <p>Run a simplified eclipse power scenario and check its readings. PASS requires every check to pass.
-                  A failed requirement gives FAIL even if other checks are unavailable.
-                  With no failures, unavailable checks give INCONCLUSIVE.</p>
+                <p>Run a simplified scenario. All checks must pass for PASS. A failed check gives FAIL.
+                  Otherwise, unavailable checks give INCONCLUSIVE.</p>
               )}
               {activeWorkflow === "telemetry" && (
-                <p>Explore archived observations from ESA’s Mars Express orbiter.
-                  Data checks assess the consistency of the records. They give no verdict on spacecraft performance.</p>
+                <p>Compare archived current readings around eclipses on ESA’s Mars Express orbiter.
+                  Data checks assess record consistency.</p>
               )}
               <p className="field-hint">
                 <span className="guidance-detail">
@@ -420,7 +426,7 @@ export function App() {
                 </svg>
                 Verify observation
               </span>
-              <small id="verification-workflow-description">Compare a recorded result with a scenario.</small>
+              <small id="verification-workflow-description">Check a command result against a scenario.</small>
             </button>
             {activeWorkflow === "verification" && navigation.shortcut}
           </div>
@@ -443,8 +449,8 @@ export function App() {
                 Inspect evidence
               </span>
               <small id="inspection-workflow-description">
-                <span className="guidance-detail">Read a JSON document and check that any saved results match its data.</span>
-                <span className="guidance-compact">Check JSON evidence and recheck any saved results.</span>
+                <span className="guidance-detail">Validate JSON and recalculate saved results.</span>
+                <span className="guidance-compact">Check JSON and any saved results.</span>
               </small>
             </button>
             {activeWorkflow === "inspection" && navigation.shortcut}
@@ -466,7 +472,7 @@ export function App() {
                 Simulation Lab
               </span>
               <small id="simulation-workflow-description">
-                <span className="simulation-choice-detail">Run an eclipse simulation and investigate its telemetry.</span>
+                <span className="simulation-choice-detail">Run and replay an eclipse simulation.</span>
                 <span className="simulation-choice-compact">Run an eclipse power simulation.</span>
               </small>
             </button>
@@ -482,7 +488,7 @@ export function App() {
               onClick={() => selectWorkflow("telemetry")}
             >
               <span><OutlineIcon name="activity" /> Telemetry investigation</span>
-              <small id="telemetry-workflow-description">Explore recorded Mars Express eclipses.</small>
+              <small id="telemetry-workflow-description">Compare archived Mars Express currents.</small>
             </button>
             {activeWorkflow === "telemetry" && navigation.shortcut}
           </div>

@@ -65,7 +65,8 @@ export function VerificationHelpContent(props: HelpContentProps) {
       <p>
         An observation records the command, whether it was accepted, the operating mode before and after
         execution, and a separate telemetry report of the mode. OrbiRig checks the observation against
-        the expected behaviour defined by the selected scenario.
+        the expected behaviour defined by the selected scenario. Scenario expectations are independent of the
+        reference test target.
       </p>
       <p>
         To try a built-in example, open <strong>Load example</strong>, choose <strong>Standard example</strong> or{" "}
@@ -136,7 +137,8 @@ export function VerificationHelpContent(props: HelpContentProps) {
         </p>
         <p>
           <strong>FAIL</strong> means the observation is valid, but one or more verification
-          checks do not meet their expectations. Invalid input is reported as an error, not as a FAIL result.
+          checks do not meet their expectations. Invalid input, including a command that does not match the
+          scenario, produces an input error.
         </p>
         <p>
           After a completed result, change an input to run <strong>Verify observation</strong> again.
@@ -190,12 +192,13 @@ export function InspectionHelpContent(props: HelpContentProps) {
       >
         <p>
           Inspecting an observation validates its JSON by checking the format, fields and values.
-          To compare the reported result with a scenario, use <strong>Verify observation</strong>.
+          To obtain a verification outcome, use <strong>Verify observation</strong> with a selected scenario.
         </p>
         <p>
           For verified evidence, OrbiRig uses the scenario and observation saved for each execution.
           In a sequence, each continuity check compares
-          the ending mode of one record with the starting mode of the next.
+          the ending mode of one record with the starting mode of the next in saved order.
+          Confirming the origin of the records requires independent source information.
         </p>
         <p>
           After a successful inspection, change the JSON or evidence type to run{" "}
@@ -339,7 +342,9 @@ export function TelemetryHelpContent(props: HelpContentProps) {
         <p>
           <strong>Comparison</strong> shows the mean current and sample count for the selected channel in each window.
           Coverage spans all three channels. <strong>Show more digits</strong> displays the means from Python
-          without the table’s usual rounding. Extra digits do not indicate measurement accuracy.
+          without the table’s usual rounding. Extra digits do not indicate measurement accuracy. Determining total
+          spacecraft power consumption, battery state of charge or the cause of current changes requires
+          further measurements or context.
         </p>
         <p>
           Select an eclipse to see its boundaries and statistics. Returning to <strong>Comparison</strong> keeps

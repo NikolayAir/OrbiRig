@@ -96,6 +96,7 @@ describe("App help", () => {
 
     fireEvent.click(within(panel).getByText("Eclipse phases and current statistics"));
     expect(panel.querySelector("details[open]")).toHaveTextContent(/penumbra.*umbra.*selected channel.*all three channels/);
+    expect(panel.querySelector("details[open]")).toHaveTextContent(/total spacecraft power consumption, battery state of charge or the cause of current changes requires further measurements or context/);
     fireEvent.click(within(panel).getByText("Source records and operations"));
     expect(panel.querySelector("details[open]")).toHaveTextContent(/offset from the current sample.*Near selected time/);
     fireEvent.click(within(panel).getByText("Data checks, sources and further reading"));
@@ -375,13 +376,14 @@ describe("App help", () => {
     expect(verificationSteps.parentElement?.firstElementChild).toHaveTextContent(
       /An observation records the command.*accepted.*mode before and after execution.*separate telemetry report of the mode.*selected scenario/,
     );
+    expect(verificationSteps.parentElement?.firstElementChild).toHaveTextContent("Scenario expectations are independent of the reference test target.");
     expect(browserPanel.getByText(/^OrbiRig compares the mode/)).toHaveTextContent("mode reported by telemetry with the recorded final mode");
     expect(browserPanel.queryByText(/^The command line verifies an observation/)).not.toBeInTheDocument();
     expect(guidance.getByText(/means the recorded behaviour matches/)).toHaveTextContent(
       "PASS means the recorded behaviour matches the selected scenario. This can include a rejected command if rejection was expected.",
     );
     expect(guidance.getByText(/means the observation is valid/)).toHaveTextContent(
-      "FAIL means the observation is valid, but one or more verification checks do not meet their expectations. Invalid input is reported as an error, not as a FAIL result.",
+      "FAIL means the observation is valid, but one or more verification checks do not meet their expectations. Invalid input, including a command that does not match the scenario, produces an input error.",
     );
     expect(guidance.getByText(/^After a completed result/)).toHaveTextContent(
       "After a completed result, change an input to run Verify observation again. This clears the previous result.",
@@ -407,12 +409,13 @@ describe("App help", () => {
     );
     const observationInspection = guidance.getByText(/Inspecting an observation validates/);
     expect(observationInspection).toHaveTextContent(
-      "Inspecting an observation validates its JSON by checking the format, fields and values. To compare the reported result with a scenario, use Verify observation.",
+      "Inspecting an observation validates its JSON by checking the format, fields and values. To obtain a verification outcome, use Verify observation with a selected scenario.",
     );
     expect(observationInspection.querySelector("strong")).toHaveTextContent("Verify observation");
     expect(guidance.getByText(/^For verified evidence/)).toHaveTextContent(
-      "In a sequence, each continuity check compares the ending mode of one record with the starting mode of the next.",
+      "In a sequence, each continuity check compares the ending mode of one record with the starting mode of the next in saved order.",
     );
+    expect(guidance.getByText(/^For verified evidence/)).toHaveTextContent("Confirming the origin of the records requires independent source information.");
     expect(within(guidance.getByRole("tabpanel", { name: "Inspect evidence" })).getByText(/^After a successful inspection, change/)).toHaveTextContent(
       "After a successful inspection, change the JSON or evidence type to run Inspect evidence again. This clears the previous result.",
     );
@@ -811,8 +814,8 @@ describe("App help", () => {
   });
 
   it.each([
-    ["Verify observation", "observation-verification", "Compare a recorded result with a scenario."],
-    ["Inspect evidence", "evidence-inspection", "Read a JSON document and check that any saved results match its data."],
+    ["Verify observation", "observation-verification", "Check a command result against a scenario."],
+    ["Inspect evidence", "evidence-inspection", "Validate JSON and recalculate saved results."],
   ])("keeps %s headings and instructions accessible without introduction help", (title, headingId, guidance) => {
     render(<App />);
     if (title === "Inspect evidence") selectInspectionWorkflow();

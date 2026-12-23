@@ -1,10 +1,10 @@
 # Web interface
 
-In the [OrbiRig web interface](https://orbirig-evidence-inspector.onrender.com/), use **Verify observation** to check a recorded command result against a **scenario**, the behaviour you expect. Use **Inspect evidence** to review an **evidence** document, which is JSON containing an observation or saved verification results. **Simulation Lab** runs a bundled power simulation and traces its requirement results to the simulated telemetry. **Telemetry investigation** compares archived Mars Express observations around four recorded eclipses.
+In the [OrbiRig web interface](https://orbirig-evidence-inspector.onrender.com/), use **Verify observation** to check a recorded command result against a **scenario**, the behaviour you expect. Use **Inspect evidence** to review an **evidence** document, which is JSON containing an observation or saved verification results. **Simulation Lab** runs a simplified eclipse power scenario with or without a fault and traces requirement results to supporting readings. **Telemetry investigation** compares currents in three thermal power lines around four recorded Mars Express eclipses and links data checks to their source records.
 
 The browser sends submitted JSON and simulation requests to the server for checking. On the public site, use only non-sensitive example data.
 
-The introduction follows the selected workflow. When you switch workflows, the page brings the first action into view if it fits alongside your selection. If space is limited, choose **Go to controls** to move directly to that action.
+The page heading and step diagram change to explain the selected workflow. When you switch workflows, the page brings the first action into view if it fits alongside your selection. If space is limited, choose **Go to controls** to move directly to that action.
 
 Choose **Back to top** in the footer to return to the page header. The current workflow keeps its inputs, results and selection.
 
@@ -228,7 +228,7 @@ Opening a file reads it in the browser and fills **Evidence JSON**. Use UTF-8 wi
 
 | Type | What inspection shows and checks |
 | --- | --- |
-| Observation | The reported command, modes, acknowledgement and telemetry. OrbiRig checks the format. Use **Verify observation** for a scenario check. |
+| Observation | The reported command, modes, acknowledgement and telemetry. OrbiRig checks the supported format, fields and values. Use **Verify observation** with a selected scenario to obtain a verification outcome. |
 | Verified execution | The time, ID, scenario, observation, checks and outcome for one command run. OrbiRig recalculates the results and checks that they match the saved values. |
 | Verified execution sequence | The overall outcome, records in their saved order and continuity checks. OrbiRig recalculates each record's results and compares the ending mode of each record with the starting mode of the next. |
 
