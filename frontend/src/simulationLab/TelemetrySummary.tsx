@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { OutlineIcon, type OutlineIconName } from "../OutlineIcon";
 import type { ScenarioConfiguration, TelemetrySample } from "./contract";
 import {
@@ -14,10 +16,11 @@ interface TelemetrySummaryProps {
 interface Metric {
   label: string;
   icon: OutlineIconName;
+  batteryFraction?: number | null;
   comparisonTarget?: true;
   value: string;
-  detail?: string;
-  baseline?: string;
+  detail?: ReactNode;
+  baseline?: ReactNode;
   // Selected minus baseline; omitted for categories such as the operating mode.
   difference?: { value: bigint; text: string };
 }
@@ -42,13 +45,25 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
   const energyDifferenceJ = base && BigInt(sample.battery_energy_j) - BigInt(base.battery_energy_j);
   const load = totalLoadW(sample);
   const net = netPowerW(sample);
+  const batteryFraction = sample.battery_energy_j / configuration.battery_capacity_j;
+  // Out-of-range diagnostic readings cannot be represented as a physical fill.
+  const batteryFill = batteryFraction >= 0 && batteryFraction <= 1 ? batteryFraction : null;
+  const batteryDetail = batteryFill === null
+    ? batteryFraction < 0 ? "Below zero energy" : "Above battery capacity"
+    : `${formatPercent(sample.battery_energy_j, configuration.battery_capacity_j)} of capacity`;
   const metrics: Metric[] = [
     {
       label: "Battery energy",
       icon: "battery",
+      batteryFraction: batteryFill,
       comparisonTarget: true,
       value: formatWh(sample.battery_energy_j),
-      detail: `${formatJ(sample.battery_energy_j)} · ${formatPercent(sample.battery_energy_j, configuration.battery_capacity_j)} of capacity`,
+      detail: <>
+        {formatJ(sample.battery_energy_j)} ·{" "}
+        <span className="lab-reading-part">
+          {batteryDetail}
+        </span>
+      </>,
       baseline: base && formatWh(base.battery_energy_j),
       difference: energyDifferenceJ === undefined ? undefined : {
         value: energyDifferenceJ,
@@ -110,7 +125,7 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
         {metrics.map(metric => (
           <div key={metric.label} data-comparison-target={metric.comparisonTarget}>
             <dt>
-              <OutlineIcon name={metric.icon} className="lab-metric-icon" />
+              <OutlineIcon name={metric.icon} className="lab-metric-icon" batteryFraction={metric.batteryFraction} />
               {metric.label}
             </dt>
             <dd className="lab-metric-value">

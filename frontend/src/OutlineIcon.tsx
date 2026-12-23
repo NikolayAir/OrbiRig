@@ -51,13 +51,22 @@ const ICONS = {
 
 export type OutlineIconName = keyof typeof ICONS;
 
-export function OutlineIcon({ name, className }: { name: OutlineIconName; className?: string }) {
+export function OutlineIcon({ name, className, batteryFraction }: {
+  name: OutlineIconName;
+  className?: string;
+  batteryFraction?: number | null;
+}) {
   return (
     <svg className={className} width="18" height="18" viewBox="0 0 24 24" fill="none"
       stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
       style={name === "sun" ? { transform: "scale(1.12)" } : undefined}
       aria-hidden="true" focusable="false">
       {ICONS[name]}
+      {name === "battery" && (batteryFraction === null
+        ? <path d="M8 12h6" />
+        : batteryFraction !== undefined && (
+          <rect x="4" y="9" width={14 * batteryFraction} height="6" fill="currentColor" stroke="none" />
+        ))}
     </svg>
   );
 }

@@ -16,7 +16,7 @@ async function openLab(page: Page) {
   return page.getByRole("region", { name: "Simulation Lab" });
 }
 
-function withEditedDeliveries(evidence: Buffer, edits: Record<number, { copyFrom?: number; base_load_w?: number }>) {
+function withEditedDeliveries(evidence: Buffer, edits: Record<number, { copyFrom?: number; base_load_w?: number; battery_energy_j?: number }>) {
   // Python recomputes the checks for the edited observations before the browser opens the evidence.
   return execFileSync("python", ["-c", `
 from dataclasses import replace
@@ -35,6 +35,32 @@ for sample in original.samples:
 stdout.buffer.write(serialize_simulation_run(replace(original, samples=tuple(samples))).encode("utf-8"))
 `], { cwd: "../src", input: JSON.stringify({ evidence: evidence.toString("utf8"), edits }) });
 }
+
+test("distinguishes out-of-range stored energy in rechecked evidence", async ({ page }) => {
+  const lab = await openLab(page);
+  const original = page.waitForResponse(reply => new URL(reply.url()).pathname === RUN_PATH);
+  await lab.getByRole("button", { name: "Run simulation" }).click();
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  const evidence = withEditedDeliveries(await (await original).body(), {
+    600: { battery_energy_j: -1 }, 660: { battery_energy_j: 360_001 },
+  });
+  await lab.getByLabel("Run evidence file", { exact: true }).setInputFiles({
+    name: "out-of-range-energy.json", mimeType: "application/json", buffer: evidence,
+  });
+  await expect(lab.getByRole("heading", { name: "Reopened run" })).toBeVisible();
+  await expect(lab.getByRole("button", { name: /PWR-001.*FAIL/ })).toBeVisible();
+  const slider = lab.getByRole("slider", { name: "Simulation time" });
+  const battery = lab.locator(".lab-metrics > div").filter({ has: page.locator("dt").filter({ hasText: /^Battery energy$/ }) });
+  for (const [time, exact, detail] of [["600", "-1 J", "Below zero energy"], ["660", "360,001 J", "Above battery capacity"]]) {
+    await slider.fill(time);
+    await expect(battery).toContainText(exact);
+    await expect(battery.getByText(detail, { exact: true })).toBeVisible();
+    await expect(battery.getByText(/% of capacity/)).toHaveCount(0);
+    await expect(battery.locator("svg rect")).toHaveCount(0);
+    await expect(battery.locator('svg path[d="M8 12h6"]')).toHaveCount(1);
+    await expect(lab.getByRole("link", { name: "Verification FAIL" })).toBeVisible();
+  }
+});
 
 test("follows supporting readings, compares fault runs and reopens exported evidence", async ({ page }) => {
   const lab = await openLab(page);
@@ -735,12 +761,16 @@ test("replays recorded EPS measurements on the simulation timeline", async ({ pa
   await expect(timings).toHaveValue("3600");
   await expect(lab.getByLabel("Telemetry measured at 60:00")
     .getByText("132,000 J · 36.7% of capacity", { exact: true })).toBeVisible();
+  const fill = lab.locator(".lab-metrics dt").filter({ hasText: "Battery energy" }).locator("svg rect");
+  await expect.poll(async () => Number(await fill.getAttribute("width"))).toBeCloseTo(14 * 132_000 / 360_000);
   await timings.press("Home");
   await expect(timings).toHaveValue("0");
   await expect(lab.getByLabel("Telemetry measured at 00:00")
     .getByText("144,000 J · 40.0% of capacity", { exact: true })).toBeVisible();
+  await expect.poll(async () => Number(await fill.getAttribute("width"))).toBeCloseTo(5.6);
   await timings.press("ArrowRight");
   await expect(timings).toHaveAttribute("aria-valuetext", "1 minute elapsed (60 seconds)");
+  await expect.poll(async () => Number(await fill.getAttribute("width"))).toBeCloseTo(14 * 145_800 / 360_000);
 
   await timings.press("End");
   await expect(timings).toHaveValue("3600");
@@ -748,6 +778,10 @@ test("replays recorded EPS measurements on the simulation timeline", async ({ pa
   await expect(timings).not.toHaveValue("3600");
   await expect(timings).not.toHaveValue("0");
   await lab.getByRole("button", { name: "Pause replay" }).click();
+  const energyText = await lab.locator(".lab-metrics dt").filter({ hasText: "Battery energy" })
+    .locator("..").locator("dd").nth(1).innerText();
+  const energyJ = Number(energyText.split(/\s+J/)[0].replaceAll(",", ""));
+  expect(Number(await fill.getAttribute("width"))).toBeCloseTo(14 * energyJ / 360_000);
 });
 
 test("plots an isolated fresh energy reading before it is selected", async ({ page }) => {
