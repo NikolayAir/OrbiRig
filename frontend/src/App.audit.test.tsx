@@ -30,10 +30,10 @@ describe("pre-release regressions", () => {
   it("associates visible workflow descriptions with the controls and exposes badge text", () => {
     render(<App />);
     expect(screen.getByRole("button", { name: "Show Verify observation" }))
-      .toHaveAccessibleDescription("Compare a recorded result with a scenario.");
+      .toHaveAccessibleDescription("Check a command result against a scenario.");
     expect(screen.getByRole("button", { name: "Show Inspect evidence" }))
       .toHaveAccessibleDescription(expect.stringContaining(
-        "Read a JSON document and check that any saved results match its data.",
+        "Validate JSON and recalculate saved results.",
       ));
     for (const name of ["About Verify observation", "About Inspect evidence"]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();

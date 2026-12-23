@@ -65,8 +65,8 @@ test("introductory guidance follows the width and text size without duplicating 
     "The server checks submitted JSON and simulation requests. On the public site, use only non-sensitive example data.",
   ] as const;
   const inspectionDescriptions = [
-    "Read a JSON document and check that any saved results match its data.",
-    "Check JSON evidence and recheck any saved results.",
+    "Validate JSON and recalculate saved results.",
+    "Check JSON and any saved results.",
   ] as const;
   await page.goto("/");
   const size = page.getByRole("combobox", { name: "Text size" });
@@ -177,6 +177,33 @@ for (const width of [320, 375, 393, 440, 480, 481, 768, 1024, 1440]) {
     await expect(themeSelect).toHaveValue("system");
   });
 }
+
+test("page headings identify each workflow at narrow and wide text sizes", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const workflows = [
+    ["Verify observation", "Verify recorded command results"],
+    ["Inspect evidence", "Inspect saved evidence"],
+    ["Simulation Lab", "Simulate power during an eclipse"],
+    ["Telemetry investigation", "Investigate Mars Express telemetry"],
+  ] as const;
+  for (const [width, textSize, enlarged] of [
+    [320, "large", true], [768, "medium", false], [1440, "small", false],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.getByRole("combobox", { name: "Text size" }).selectOption(textSize);
+    await page.locator("html").evaluate((root, doubled) => {
+      root.style.fontSize = doubled ? "calc(200% * var(--text-scale))" : "";
+    }, enlarged);
+    for (const [workflow, heading] of workflows) {
+      const choice = page.getByRole("button", { name: "Show " + workflow, exact: true });
+      await choice.click();
+      await expect(choice).toHaveAttribute("aria-pressed", "true");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
+  }
+});
 
 test("the inline check flow adapts to the available space and text size", async ({ page }) => {
   const widestInlineViewport = 640;

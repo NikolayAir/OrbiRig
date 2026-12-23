@@ -103,6 +103,25 @@ afterEach(() => {
 });
 
 describe("MarsInvestigation", () => {
+  it("keeps the panel's visible heading and accessible name through opening a recorded case", async () => {
+    let respond!: (response: Response) => void;
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>(() => new Promise(resolve => { respond = resolve; })));
+    render(<MarsInvestigation active />);
+    const panel = screen.getByRole("region", { name: "Mars Express" });
+    const expectHeading = () => {
+      const heading = within(panel).getByRole("heading", { name: "Mars Express", level: 2 });
+      expect(heading).toHaveAttribute("id", panel.getAttribute("aria-labelledby"));
+      expect(panel).toHaveAccessibleName("Mars Express");
+    };
+    expectHeading();
+    fireEvent.click(within(panel).getByRole("button", { name: "Open recorded case" }));
+    expect(within(panel).getByText("Opening recorded case…")).toBeVisible();
+    expectHeading();
+    await act(async () => respond(new Response(JSON.stringify(investigation(true)))));
+    expect(await within(panel).findByRole("heading", { name: "15 April 2009 UTC" })).toBeVisible();
+    expectHeading();
+  });
+
   it.each([
     ["current", "This time is in a gap in the current readings."],
     ["angle", "This time is in a gap in the solar-angle readings."],

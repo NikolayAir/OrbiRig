@@ -1360,8 +1360,8 @@ test("shows the Lab guidance that fits as the viewport and text size change", as
   const choice = page.getByRole("button", { name: "Show Simulation Lab" });
   const size = page.getByRole("combobox", { name: "Text size" });
   const introduction = lab.locator(".lab-description");
-  const compactIntro = "Trace verification results to simulated telemetry.";
-  const fullIntro = "Run a simplified spacecraft power scenario and trace each verification result to the telemetry behind it.";
+  const compactIntro = "Trace checks to simulated readings.";
+  const fullIntro = "Trace requirement results to supporting readings and compare compatible runs with a passing baseline.";
 
   for (const { width, textSize, choiceDetail, labDetail, enlarged } of [
     { width: 393, textSize: "medium", choiceDetail: false, labDetail: false },
@@ -1381,7 +1381,7 @@ test("shows the Lab guidance that fits as the viewport and text size change", as
         root.style.fontSize = doubled ? "calc(200% * var(--text-scale))" : "";
       }, Boolean(enlarged));
       await expect(choice).toHaveAccessibleDescription(choiceDetail
-        ? "Run an eclipse simulation and investigate its telemetry."
+        ? "Run and replay an eclipse simulation."
         : "Run an eclipse power simulation.");
       const expectedIntro = labDetail ? fullIntro : compactIntro;
       await expect(introduction).toHaveText(expectedIntro, { useInnerText: true });
