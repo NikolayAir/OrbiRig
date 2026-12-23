@@ -87,8 +87,14 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
       label: "Total load",
       icon: "plug",
       value: formatW(load),
-      detail: `Base ${formatW(sample.base_load_w)} + payload ${formatW(sample.payload_power_w)}`,
-      baseline: base && `${formatW(totalLoadW(base))} (payload ${formatW(base.payload_power_w)})`,
+      detail: <>
+        <span className="lab-reading-part">Base {formatW(sample.base_load_w)}</span>{" "}
+        <span className="lab-reading-part">+ payload {formatW(sample.payload_power_w)}</span>
+      </>,
+      baseline: base && <>
+        {formatW(totalLoadW(base))}{" "}
+        <span className="lab-reading-part">{`(payload ${formatW(base.payload_power_w)})`}</span>
+      </>,
       difference: base && powerDifference(load - totalLoadW(base)),
     },
     {
@@ -142,10 +148,13 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
             )}
             {metric.baseline !== undefined && (
               <dd className="lab-metric-baseline">
-                Baseline {metric.baseline}
+                <span>
+                  Baseline {metric.baseline}
+                  {metric.difference && (!comparable || !metric.difference.value) && ","}
+                </span>
                 {metric.difference && (comparable && metric.difference.value
                   ? <> <span className="lab-metric-delta">{`Δ\u00a0${metric.difference.text}`}</span></>
-                  : <>, <span>{comparable ? "no difference" : "difference unavailable"}</span></>)}
+                  : <> <span>{comparable ? "no difference" : "difference unavailable"}</span></>)}
               </dd>
             )}
           </div>

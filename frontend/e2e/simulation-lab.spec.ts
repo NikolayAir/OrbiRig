@@ -2261,3 +2261,128 @@ test("keeps the completed run readable and wraps timing between sentences", asyn
     else expect(interval.top).toBeCloseTo(measurement.top);
   }
 });
+
+test("keeps telemetry text groups intact and aligns wrapped verdict explanations", async ({ page }) => {
+  test.setTimeout(90_000);
+  const lab = await openLab(page);
+  const run = lab.getByRole("button", { name: "Run simulation" });
+  const slider = lab.getByRole("slider", { name: "Simulation time" });
+  const compare = lab.getByRole("checkbox", { name: "Compare with baseline" });
+
+  async function expectReadingGroups() {
+    // Measure the rendered text, including groups with nested markup, against
+    // the space inside the card or supporting record. Allow wrapping when a
+    // complete phrase would be wider than that space.
+    const split = await lab.locator(".lab-metrics dd, .lab-sample-links .lab-muted").evaluateAll(elements => {
+      const patterns = [
+        /[+−-]?[\d,.]+\s+(?:Wh|W|J|s)\b/g,
+        /\(payload [\d,.]+\s+W\)/g,
+        /[\d,.]+% of capacity/g,
+        /(?:Base |\+ payload )[\d,.]+\s+W/g,
+        /Δ\s+[+−-]?[\d,.]+\s+(?:Wh|W|J)\b/g,
+        /no difference|difference unavailable/g,
+      ];
+      return elements.flatMap(element => {
+        const textNodes: Text[] = [];
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) textNodes.push(node as Text);
+        const text = textNodes.map(node => node.data).join("");
+        const available = element.getBoundingClientRect().width;
+        return patterns.flatMap(pattern => [...text.matchAll(pattern)].flatMap(match => {
+          const rects: DOMRect[] = [];
+          let offset = 0;
+          for (const node of textNodes) {
+            const start = Math.max(0, match.index - offset);
+            const end = Math.min(node.length, match.index + match[0].length - offset);
+            if (start < end) {
+              const range = document.createRange();
+              range.setStart(node, start);
+              range.setEnd(node, end);
+              rects.push(...range.getClientRects());
+            }
+            offset += node.length;
+          }
+          const lines = new Set(rects.map(rect => Math.round(rect.top)));
+          const width = rects.reduce((sum, rect) => sum + rect.width, 0);
+          return lines.size > 1 && width + 4 <= available ? [match[0]] : [];
+        }));
+      });
+    });
+    expect(split).toEqual([]);
+  }
+
+  async function expectVerdictLayout(sideBySide: boolean) {
+    const summary = lab.locator(".lab-requirements > .lab-check-hint:has(.lab-status)");
+    const { badge, lines } = await summary.evaluate(element => {
+      const badge = element.querySelector(".lab-status")!.getBoundingClientRect();
+      const explanation = element.querySelector(":scope > span")!;
+      const range = document.createRange();
+      range.selectNodeContents(explanation);
+      return { badge, lines: [...range.getClientRects()] };
+    });
+    expect(lines.length).toBeGreaterThan(0);
+    for (const line of lines) expect(line.left).toBeCloseTo(lines[0].left, 0);
+    if (sideBySide) {
+      expect(lines[0].left).toBeGreaterThan(badge.right);
+      expect(lines[0].top).toBeLessThan(badge.bottom);
+    } else {
+      expect(lines[0].top).toBeGreaterThanOrEqual(badge.bottom - 1);
+    }
+  }
+
+  const layouts = [
+    { width: 1440, size: "medium", scale: 100, theme: "day" },
+    { width: 1280, size: "large", scale: 100, theme: "night" },
+    { width: 1024, size: "medium", scale: 100, theme: "day" },
+    { width: 820, size: "large", scale: 100, theme: "night" },
+    { width: 744, size: "small", scale: 100, theme: "day" },
+    { width: 393, size: "medium", scale: 100, theme: "night" },
+    { width: 320, size: "large", scale: 200, theme: "day" },
+  ] as const;
+
+  for (const [profile, label] of [
+    ["none", "No fault"], ["payload_stuck_on", "Payload stuck on"], ["stale_telemetry", "Stale telemetry"],
+  ]) {
+    await lab.getByLabel("Fault profile").selectOption(profile);
+    await run.click();
+    await expect(lab.getByRole("link", { name: profile === "none" ? "Verification PASS" : "Verification FAIL" })).toBeVisible();
+    await expect(lab.getByLabel("Displayed run").getByText(label, { exact: true })).toBeVisible();
+    await lab.getByRole("button", { name: /PWR-004/ }).click();
+    for (const { width, size, scale, theme } of layouts) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.getByRole("combobox", { name: "Text size" }).selectOption(size);
+      await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+      await page.locator("html").evaluate((root, scale) => {
+        root.style.fontSize = `calc(${scale}% * var(--text-scale))`;
+      }, scale);
+      for (const time of profile === "stale_telemetry" ? [2400, 2460, 2520, 2640, 3600] : [2400, 2520, 3600]) {
+        await slider.fill(String(time));
+        const stale = profile === "stale_telemetry" && (time === 2460 || time === 2520);
+        await expect(lab.locator(".lab-metrics")).toHaveAttribute("data-state", stale ? "stale" : "fresh");
+        if (time === 3600) await expect(lab.getByText("Final record of this run.")).toBeVisible();
+        for (const checked of profile === "none" ? [false] : [false, true]) {
+          if (profile !== "none") await compare.setChecked(checked);
+          await expect(lab.locator(".lab-metric-baseline")).toHaveCount(checked ? 5 : 0);
+          await expectReadingGroups();
+          await expectVerdictLayout(scale === 100);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+        }
+      }
+    }
+    await page.locator("html").evaluate(root => { root.style.fontSize = ""; });
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
+
+  // The supported earlier rules can produce a genuine inconclusive result.
+  await lab.getByLabel("Run evidence file").setInputFiles({
+    name: "gap-60s.json", mimeType: "application/json",
+    buffer: await readFile(new URL("../../tests/fixtures/eps-v1/gap-60s.json", import.meta.url)),
+  });
+  await expect(lab.getByRole("link", { name: "Verification INCONCLUSIVE" })).toBeVisible();
+  for (const width of [1440, 393, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    if (width === 320) await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+    await expectVerdictLayout(width !== 320);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  }
+});

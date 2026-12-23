@@ -395,8 +395,22 @@
   text-wrap: balance;
 }
 
-.lab-requirements > .lab-check-hint .lab-status {
-  margin-inline-end: 0.3rem;
+/* The explanation wraps under its own first line. Stack the two when
+   there is too little space for a readable explanation beside the badge. */
+.lab-verdict-summary {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.55rem;
+}
+
+.lab-verdict-summary > .lab-status {
+  max-inline-size: 100%;
+}
+
+.lab-verdict-summary > span {
+  flex: 1 1 12ch;
+  min-inline-size: 0;
 }
 
 .lab-outcome-link {
@@ -541,6 +555,12 @@ input.lab-scrubber[type="range"]:focus {
   margin-block-start: 0.15em;
 }
 
+.lab-metric-icon {
+  block-size: 1.45em;
+  inline-size: 1.45em;
+  margin-block-start: 0.025em;
+}
+
 .lab-metrics dd {
   color: var(--muted);
   font-size: 0.8rem;
@@ -575,6 +595,19 @@ input.lab-scrubber[type="range"]:focus {
   border-block-start: 1px dashed var(--line);
   margin-block-start: 0.3rem;
   padding-block-start: 0.25rem;
+}
+
+/* Short phrases move as a unit, but can wrap within the available width
+   when a card or supporting record is very narrow. */
+.lab-reading-part {
+  display: inline-block;
+  max-inline-size: 100%;
+}
+
+.lab-metric-baseline > span,
+.lab-metric-flag {
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
 
 .lab-metric-delta {
@@ -798,8 +831,9 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-parameter-list .lab-parameter-icon {
-  block-size: 1.125em;
-  inline-size: 1.125em;
+  block-size: 1.25em;
+  inline-size: 1.25em;
+  vertical-align: -0.22em;
 }
 
 .lab-parameter-list dd {
