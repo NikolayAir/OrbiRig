@@ -376,7 +376,7 @@ export function App() {
               )}
               {activeWorkflow === "telemetry" && (
                 <p>Compare archived current readings around eclipses on ESA’s Mars Express orbiter.
-                  Data checks assess record consistency.</p>
+                  Data checks assess only record consistency.</p>
               )}
               <p className="field-hint">
                 <span className="guidance-detail">

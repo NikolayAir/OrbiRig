@@ -35,7 +35,7 @@ describe("page introduction", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show Telemetry investigation" }));
     expect(within(header).getByRole("heading", { level: 1 })).toHaveTextContent("Investigate Mars Express telemetry");
     expect(header).toHaveTextContent("archived current readings around eclipses on ESA’s Mars Express orbiter");
-    expect(header).toHaveTextContent("Data checks assess record consistency.");
+    expect(header).toHaveTextContent("Data checks assess only record consistency.");
     expect(header).not.toHaveTextContent(/PASS|FAIL|INCONCLUSIVE/);
     expect(header).toHaveTextContent("use only non-sensitive example data");
   });
