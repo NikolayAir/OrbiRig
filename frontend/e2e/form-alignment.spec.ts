@@ -152,8 +152,21 @@ test("adapts the default editor height to the adjacent fields", async ({ page })
   }
 });
 
-for (const width of [1440, 393]) test(`allows manual vertical resizing at ${width}px`, async ({ page }) => {
+for (const width of [1440, 393]) test(`allows manual vertical resizing at ${width}px`, async ({ page, browserName }) => {
   await page.setViewportSize({ width, height: 1100 });
+  // The headless Linux WebKit port may not implement the native resize gesture.
+  // Check an independent textarea before skipping any application interaction.
+  if (browserName === "webkit" && process.platform === "linux") {
+    await page.setContent('<textarea style="width: 240px; height: 120px; resize: vertical; overflow: auto"></textarea>');
+    const control = page.locator("textarea");
+    const box = (await control.boundingBox())!;
+    await page.mouse.move(box.x + box.width - 4, box.y + box.height - 4);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width - 4, box.y + box.height + 116, { steps: 10 });
+    await page.mouse.up();
+    test.skip((await control.boundingBox())!.height === box.height,
+      "Native textarea resizing is unavailable in this Linux WebKit port.");
+  }
   await page.goto("/");
   for (const [workflow, label] of [
     ["Verify observation", "Observation evidence JSON"], ["Inspect evidence", "Evidence JSON"],
@@ -186,6 +199,31 @@ for (const width of [1440, 393]) test(`allows manual vertical resizing at ${widt
     // handle into view. Shrinking must still respect the usable minimum.
     expect(reduced).toBeLessThanOrEqual(initial + 1);
     expect(reduced).toBeGreaterThanOrEqual(minimum - 1);
+  }
+});
+
+for (const width of [1440, 393]) test(`keeps submission below a resized editor at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 1100 });
+  await page.goto("/");
+  for (const [workflow, label] of [
+    ["Verify observation", "Observation evidence JSON"], ["Inspect evidence", "Evidence JSON"],
+  ]) {
+    await page.getByRole("button", { name: "Show " + workflow }).click();
+    const panel = page.getByRole("region", { name: workflow, exact: true });
+    const editor = panel.getByRole("textbox", { name: label, exact: true });
+    await expect(editor).toHaveCSS("resize", "vertical");
+    const initial = (await editor.boundingBox())!.height;
+    // A native resize changes the element's inline dimensions. Exercise the
+    // form's response independently of the platform's pointer resize handle.
+    await editor.evaluate((element, height) => {
+      element.style.height = `${height + 120}px`;
+    }, initial);
+    const enlarged = (await editor.boundingBox())!;
+    expect(enlarged.height).toBeGreaterThanOrEqual(initial + 100);
+    const action = (await panel.getByRole("button", { name: workflow, exact: true }).boundingBox())!;
+    expect(action.y).toBeGreaterThanOrEqual(enlarged.y + enlarged.height);
+    await editor.evaluate(element => { element.style.height = ""; });
+    expect((await editor.boundingBox())!.height).toBeCloseTo(initial, 0);
   }
 });
 
