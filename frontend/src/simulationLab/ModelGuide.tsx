@@ -37,7 +37,7 @@ function IntervalExample() {
   // Illustrative readings from the bundled No fault scenario, independent of the selected run.
   return (
     <figure className="lab-model-figure">
-      <figcaption>Example from the bundled No fault run</figcaption>
+      <figcaption>Example from the bundled No&nbsp;fault run</figcaption>
       <p>
         A 30&nbsp;W surplus during the first 10 minutes raises stored energy from 40.0&nbsp;Wh to its peak of
         {" "}45.0&nbsp;Wh. At 10:00, solar generation drops from 60&nbsp;W to 0&nbsp;W while the load stays at 30&nbsp;W.
@@ -86,7 +86,7 @@ export function ModelGuide({ configuration, onClose }: {
           Power is constant within each simulation interval. Eclipse boundaries coincide with sample times.
           Operating mode and payload power change only at sample times.
         </p>
-        <p>See <strong>Timing</strong> for an example of why battery energy peaks at eclipse entry in the bundled <strong>No fault</strong> run.</p>
+        <p>See <strong>Timing</strong> for an example of why battery energy peaks at eclipse entry in the bundled <strong>No&nbsp;fault</strong> run.</p>
       </>,
     },
     {
@@ -116,20 +116,6 @@ export function ModelGuide({ configuration, onClose }: {
           <span>× <var>Δt</var>,</span>{" "}
           <span>0, <var>E<sub>cap</sub></var>)</span>
         </div>
-        <p>
-          <var>E</var>(<var>t</var>) is the stored energy in joules at time <var>t</var> in seconds.
-          Multiplying net power at the start of the interval by its duration <var>Δt</var>
-          {" "}({formatS(configuration.sample_period_s)} in this run) gives the net energy balance.
-          One watt‑second is one joule.
-          One watt‑hour equals 3,600&nbsp;J.
-        </p>
-        <p>
-          The clamp function limits stored energy to the range from zero to the battery capacity
-          {" "}<var>E<sub>cap</sub></var> ({formatJ(configuration.battery_capacity_j)} or {formatWh(configuration.battery_capacity_j)}).
-          The actual energy gained or lost is limited by the remaining capacity when charging
-          and the energy available when discharging.
-          To find the percentage, divide stored energy by capacity, both in joules, and multiply by 100.
-        </p>
         <ul className="lab-model-balance-rules">
           <li><strong>Power surplus</strong> (positive net power) — generation exceeds the load.
             {" "}Stored energy increases unless the battery is already full.</li>
@@ -137,6 +123,23 @@ export function ModelGuide({ configuration, onClose }: {
             {" "}Stored energy decreases unless it is already zero.</li>
           <li><strong>Balanced</strong> (zero net power) — generation matches the load and stored energy stays unchanged.</li>
         </ul>
+        <details className="workflow-help-reference">
+          <summary>Equation details and units</summary>
+          <p>
+            <var>E</var>(<var>t</var>) is the stored energy in joules at time <var>t</var> in seconds.
+            Multiplying net power at the start of the interval by its duration <var>Δt</var>
+            {" "}({formatS(configuration.sample_period_s)} in this run) gives the net energy balance.
+            One watt‑second is one joule.
+            One watt‑hour equals 3,600&nbsp;J.
+          </p>
+          <p>
+            The clamp function limits stored energy to the range from zero to the battery capacity
+            {" "}<var>E<sub>cap</sub></var> ({formatJ(configuration.battery_capacity_j)} or {formatWh(configuration.battery_capacity_j)}).
+            The actual energy gained or lost is limited by the remaining capacity when charging
+            and the energy available when discharging.
+            To find the percentage, divide stored energy by capacity, both in joules, and multiply by 100.
+          </p>
+        </details>
       </>,
     },
     {

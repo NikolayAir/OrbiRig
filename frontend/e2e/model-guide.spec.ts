@@ -22,7 +22,7 @@ async function expectReadableGuide(guide: Locator) {
   const content = guide.locator(".workflow-help-content");
   const panel = guide.getByRole("tabpanel");
   const blocks = panel.locator(
-    "h3, p, figcaption, .lab-model-flow > li > :not(.lab-model-arrow, .lab-model-phase-label), "
+    "h3, p, summary, figcaption, .lab-model-flow > li > :not(.lab-model-arrow, .lab-model-phase-label), "
     + ".lab-model-phase-label > span, .lab-model-equation, .lab-model-balance-rules > li",
   );
   const text = guide.getByRole("heading").or(guide.getByRole("tab")).or(blocks);
@@ -130,6 +130,43 @@ test("opens model guidance without changing the selected reading or disclosures"
   await expect(time).toHaveValue("2460");
   await expect(lab.getByRole("button", { name: "Pause replay" })).toBeVisible();
   await page.clock.resume();
+});
+
+test("keeps equation details collapsed until requested and reveals them inside the guide", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 640 });
+  const lab = await openLab(page);
+  const trigger = lab.getByRole("button", { name: "Model guidance" });
+  await trigger.click();
+  const guide = lab.getByRole("dialog", { name: GUIDE_TITLE });
+  await guide.getByRole("tab", { name: "Power & energy" }).click();
+  const panel = guide.getByRole("tabpanel", { name: "Power & energy" });
+  const summary = panel.locator("summary", { hasText: "Equation details and units" });
+  const details = summary.locator("..");
+  await expect(details).not.toHaveAttribute("open");
+  await expect(details.locator("p").first()).toBeHidden();
+  await expect(panel.getByRole("math")).toHaveCount(2);
+  await expect(panel.getByText("Balanced", { exact: true })).toBeVisible();
+  for (const enlarged of [false, true]) {
+    if (enlarged) {
+      await page.setViewportSize({ width: 320, height: 640 });
+      await page.addStyleTag({ content: ":root { font-size: 200%; }" });
+    }
+    await page.keyboard.press("Tab");
+    await summary.focus();
+    await expectFocusedControlFullyVisible(summary);
+    const scrollY = await page.evaluate(() => window.scrollY);
+    await summary.press("Enter");
+    await expect(details).toHaveAttribute("open", "");
+    await expect(details.locator("p").first()).toBeInViewport();
+    await expectFocusedControlFullyVisible(summary);
+    await expectReadableGuide(guide);
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
+    await summary.press("Space");
+    await expect(details).not.toHaveAttribute("open");
+    await expectFocusedControlFullyVisible(summary);
+  }
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
 });
 
 test("illustrates the observed energy change at eclipse entry in a bundled No fault run", async ({ page }) => {
@@ -376,7 +413,7 @@ for (const { width, height, size, theme, zoom, font } of [
     const trigger = lab.getByRole("button", { name: "Model guidance" });
     await trigger.scrollIntoViewIfNeeded();
     expect(await trigger.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
     await trigger.press("Enter");
     const guide = lab.getByRole("dialog", { name: GUIDE_TITLE });
     await expect(guide.getByRole("button", { name: "Close" })).toBeFocused();

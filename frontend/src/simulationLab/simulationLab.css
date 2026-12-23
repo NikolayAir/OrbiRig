@@ -785,6 +785,10 @@ input.lab-scrubber[type="range"]:focus {
   font-size: 0.8rem;
 }
 
+.workflow-help-dialog.contextual-guide.lab-model-guide {
+  width: min(49rem, 94vw);
+}
+
 .workflow-help-dialog.lab-model-guide .workflow-help-heading {
   display: flex;
 }
@@ -805,7 +809,8 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-model-figure {
-  margin: 1rem 0;
+  margin: 1rem auto;
+  max-inline-size: 41rem;
 }
 
 .lab-model-figure > figcaption {
