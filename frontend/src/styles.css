@@ -47,7 +47,8 @@
   --eclipse-icon-disc: color-mix(in srgb, var(--eclipse-shade) 16%, black);
   --eclipse-icon-corona: color-mix(in srgb, var(--muted) 75%, var(--eclipse-shade));
   --eclipse-icon-ring: color-mix(in srgb, var(--eclipse-icon-corona) 65%, white);
-  --sun-icon-disc: color-mix(in srgb, var(--eclipse-icon-ring) 58%, white);
+  --sun-icon-disc: #fffbed;
+  --sun-icon-outline: var(--control-line);
 
   --focus: #00f3ff;
   --focus-edge: #007c91;
@@ -73,6 +74,13 @@
   font-size: calc(100% * var(--text-scale));
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;
   font-synthesis: none;
+}
+
+@media (forced-colors: active) {
+  :root {
+    --sun-icon-disc: Canvas;
+    --sun-icon-outline: CanvasText;
+  }
 }
 
 :root[data-theme="night"] {

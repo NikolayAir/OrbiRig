@@ -240,13 +240,28 @@
 }
 
 .lab-investigation {
-  --lab-eclipse: var(--eclipse-shade);
+  --lab-sunlight: var(--surface);
+  --lab-sunlight-track: #fffdf8;
+  --lab-sunlight-ink: var(--positive);
+  --lab-eclipse: #e5e4ed;
+  --lab-reference-ink: color-mix(in srgb, var(--muted) 75%, var(--ink));
   --lab-held: var(--control-line);
   --lab-evidence: var(--accent);
   --lab-plot-height: clamp(8rem, 15cqi, 10rem);
   font-variant-numeric: tabular-nums;
   margin-block-start: 1.1rem;
   min-inline-size: 0;
+}
+
+@media (forced-colors: none) {
+  .lab-investigation { --lab-sunlight-ink: #805018; }
+
+  :root[data-theme="night"] .lab-investigation {
+    --lab-sunlight: var(--surface-hover);
+    --lab-sunlight-track: var(--lab-sunlight);
+    --lab-sunlight-ink: #e0c18c;
+    --lab-eclipse: var(--canvas);
+  }
 }
 
 .lab-time-row,
@@ -324,6 +339,18 @@
 .lab-section-icon {
   block-size: 1.1em;
   inline-size: 1.1em;
+}
+
+.lab-chart .lab-section-icon {
+  block-size: 1.225em;
+  inline-size: 1.225em;
+  vertical-align: -0.22em;
+}
+
+.lab-state-icon {
+  block-size: 1.125em;
+  inline-size: 1.125em;
+  vertical-align: -0.2em;
 }
 
 .lab-attempt {
@@ -1043,6 +1070,10 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-eclipse-icon {
+  background: var(--lab-eclipse);
+  border: 1px solid var(--control-line);
+  border-radius: 0.15rem;
+  box-sizing: content-box;
   block-size: 1.2rem;
   flex: none;
   inline-size: 1.2rem;
@@ -1066,6 +1097,12 @@ input.lab-scrubber[type="range"]:focus {
   min-block-size: var(--touch-target);
   padding: 0.35rem 0.55rem;
   text-align: left;
+}
+
+.lab-timeline-key .lab-marker-button {
+  align-items: center;
+  display: inline-flex;
+  gap: 0.4rem;
 }
 
 .lab-marker-button:hover {
@@ -1099,7 +1136,7 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-chart [data-series="baseline"] {
-  --series-colour: var(--muted);
+  --series-colour: var(--lab-reference-ink);
   --series-dash: 6 4;
   --legend-pattern: dashed;
 }
@@ -1111,7 +1148,7 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-chart [data-series="baseline-load"] {
-  --series-colour: var(--muted);
+  --series-colour: var(--lab-reference-ink);
   --series-dash: 6 4;
   --legend-pattern: dashed;
 }
@@ -1126,7 +1163,7 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-legend-swatch[data-series="base"] {
-  background: color-mix(in srgb, var(--muted) 32%, transparent);
+  background: color-mix(in srgb, var(--muted) 16%, transparent);
   border-color: var(--muted);
 }
 
@@ -1135,7 +1172,7 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-series-area[data-series="base"] {
-  fill: color-mix(in srgb, var(--muted) 32%, transparent);
+  fill: color-mix(in srgb, var(--muted) 16%, transparent);
 }
 
 .lab-hatch-line {
@@ -1144,8 +1181,17 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-reference-key {
-  --series-colour: var(--control-line);
+  --series-colour: var(--lab-reference-ink);
   --legend-pattern: dotted;
+}
+
+.lab-mode-key {
+  --series-colour: var(--lab-reference-ink);
+  --legend-pattern: dashed;
+}
+
+.lab-cursor-key {
+  --series-colour: var(--heading);
 }
 
 .lab-chart-grid {
@@ -1189,7 +1235,7 @@ input.lab-scrubber[type="range"]:focus {
 .lab-plot {
   /* WebKit can miss the centre of a marker on the SVG boundary. Extend the
      click area past the axes without moving the plot or its labels. */
-  background: var(--soft) content-box;
+  background: var(--lab-sunlight) content-box;
   block-size: var(--lab-plot-height);
   box-sizing: content-box;
   cursor: crosshair;
@@ -1216,12 +1262,17 @@ input.lab-scrubber[type="range"]:focus {
 
 .lab-mode-line,
 .lab-reference-line {
-  stroke: var(--control-line);
-  stroke-dasharray: 3 3;
+  stroke: var(--lab-reference-ink);
 }
 
 .lab-mode-line {
+  stroke-dasharray: 7 4;
   stroke-width: 1.5;
+}
+
+.lab-reference-line {
+  stroke-dasharray: 2 3;
+  stroke-width: 1.25;
 }
 
 .lab-cursor-line {
@@ -1341,8 +1392,8 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-state-segment[data-state="sunlight"] {
-  background: color-mix(in srgb, var(--positive) 16%, var(--soft));
-  color: var(--positive);
+  background: var(--lab-sunlight-track);
+  color: var(--lab-sunlight-ink);
 }
 
 .lab-state-segment[data-state="eclipse"] {
@@ -1963,6 +2014,19 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 @media (forced-colors: active) {
+  .lab-investigation {
+    --lab-sunlight-track: Canvas;
+  }
+
+  .lab-plot {
+    background: Canvas content-box;
+  }
+
+  .lab-eclipse-icon {
+    background: color-mix(in srgb, Canvas 84%, Highlight);
+    border-color: CanvasText;
+  }
+
   .lab-series-line,
   .lab-cursor-line {
     stroke: CanvasText;
@@ -1979,6 +2043,10 @@ input.lab-scrubber[type="range"]:focus {
   .lab-eclipse-band,
   .lab-held-band {
     fill: Highlight;
+  }
+
+  .lab-eclipse-band {
+    fill-opacity: 0.16;
   }
 
   .lab-series-area[data-series="base"] {

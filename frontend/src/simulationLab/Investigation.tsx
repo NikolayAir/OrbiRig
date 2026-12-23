@@ -233,10 +233,12 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
             {changes.map(change => (
               <li key={change.t_s}>
                 <button type="button" className="lab-marker-button" onClick={() => seek(change.t_s)}>
-                  {change.mode} observed at {timeLabel(change.t_s)}
+                  <span className="lab-legend-line lab-mode-key" aria-hidden="true" />
+                  <span>{change.mode} observed at {timeLabel(change.t_s)}</span>
                 </button>
               </li>
             ))}
+            <li><span className="lab-legend-line lab-cursor-key" aria-hidden="true" />Selected time</li>
             {heldTimes.length > 0 && (
               <li><span className="lab-held-key" aria-hidden="true" />Stale records</li>
             )}

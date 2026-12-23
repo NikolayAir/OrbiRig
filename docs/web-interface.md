@@ -62,7 +62,7 @@ The battery curve breaks at each stale record. The power plot shows only interva
 
 The battery plot shows a single point for a fresh energy reading with no adjacent fresh reading. The Lab shows energy differences that would round to 0.0 Wh in joules. When space is tight, the plots show fewer time labels on their shared scale. Every delivery time remains selectable.
 
-The state timeline shows illumination from the scenario and the operating mode and payload power from fresh measurements. The payload track shows **Off** at zero power and displays any other recorded value. The mode and payload tracks mark intervals that begin with a stale record as **Not observed**.
+The state timeline shows illumination from the scenario and the operating mode and payload power from fresh measurements. The illumination track and plot backgrounds distinguish sunlight and eclipse categorically. The payload track shows **Off** at zero power and displays any other recorded value. The mode and payload tracks mark intervals that begin with a stale record as **Not observed**.
 
 **Telemetry samples** lists the delivery and measurement times, age, status and values for each record. Choose a time in the **Delivered** column to move replay there.
 

@@ -34,3 +34,62 @@ export function visibleTextContrast(elements: Element[], backgroundSelector?: st
     return (Math.max(foreground, surface) + 0.05) / (Math.min(foreground, surface) + 0.05);
   });
 }
+
+// Resolve SVG paints through the browser, including system colours and alpha.
+// Phase and overlay fills are composited in their painting order.
+export function plotPaintContrast(root: Element, options: {
+  surface: string; phases: string[]; strokes: string[]; fills?: string[];
+}) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1;
+  const context = canvas.getContext("2d", { willReadFrequently: true })!;
+  function colour(value: string) {
+    context.clearRect(0, 0, 1, 1);
+    context.fillStyle = value;
+    context.fillRect(0, 0, 1, 1);
+    return [...context.getImageData(0, 0, 1, 1).data].map(channel => channel / 255);
+  }
+  function composite(paint: number[], surface: number[], opacity: number) {
+    const alpha = paint[3] * opacity;
+    return paint.slice(0, 3).map((value, index) => value * alpha + surface[index] * (1 - alpha));
+  }
+  function luminance(channels: number[]) {
+    const [red, green, blue] = channels.map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  }
+  const background = colour(getComputedStyle(root.querySelector(options.surface)!).backgroundColor);
+  const surfaces = [background];
+  for (const selector of options.phases) {
+    const style = getComputedStyle(root.querySelector(selector)!);
+    surfaces.push(composite(colour(style.fill), surfaces[surfaces.length - 1], parseFloat(style.fillOpacity)));
+  }
+  const contrast = (selector: string, property: "stroke" | "fill") => [...root.querySelectorAll(selector)].map(element => {
+    const style = getComputedStyle(element);
+    const paint = colour(style[property]);
+    const opacity = parseFloat(property === "stroke" ? style.strokeOpacity : style.fillOpacity);
+    return {
+      selector,
+      ratios: surfaces.map(surface => {
+        const foreground = luminance(composite(paint, surface, opacity));
+        const background = luminance(surface);
+        return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
+      }),
+    };
+  });
+  return {
+    phaseLuminance: surfaces.map(luminance),
+    paints: [...options.strokes.flatMap(selector => contrast(selector, "stroke")),
+      ...(options.fills ?? []).flatMap(selector => contrast(selector, "fill"))],
+  };
+}
+
+// A forced-colours engine may leave the page's background colour unchanged.
+// Resolve the system Canvas colour directly instead of using the page theme.
+export function systemCanvas() {
+  const probe = document.createElement("div");
+  probe.style.backgroundColor = "Canvas";
+  document.body.append(probe);
+  const colour = getComputedStyle(probe).backgroundColor;
+  probe.remove();
+  return colour;
+}

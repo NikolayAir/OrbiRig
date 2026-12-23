@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { visibleTextContrast } from "./contrast-support";
+import { plotPaintContrast, systemCanvas, visibleTextContrast } from "./contrast-support";
 import { holdNextFileRead } from "./file-read-support";
 import { visualViewportBounds, wordsSplitAcrossLines } from "./text-layout-support";
 
@@ -353,6 +353,115 @@ async function openComparison(page: Page, fault: "payload_stuck_on" | "stale_tel
     value: lab.locator(".lab-metric-baseline").first(),
   };
 }
+
+test("distinguishes illumination, overlays and scientific plot markings in both themes", async ({ page }) => {
+  const { lab, toggle } = await openComparison(page, "stale_telemetry");
+  await toggle.check();
+  await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).click();
+  const plots = lab.locator(".lab-plots");
+  const strokes = [".lab-series-line", ".lab-cursor-line", ".lab-mode-line", ".lab-reference-line", ".lab-hatch-line"];
+  for (const theme of ["day", "night"]) {
+    await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+    // The base-load band is drawn only for fresh readings, so it cannot overlap stale shading.
+    for (const phases of [
+      [".lab-eclipse-band", ".lab-held-band", ".lab-evidence-band"],
+      [".lab-eclipse-band", ".lab-evidence-band", ".lab-series-area[data-series=base]"],
+    ]) {
+      const contrast = await plots.evaluate(plotPaintContrast, { surface: ".lab-plot", phases, strokes });
+      expect(contrast.phaseLuminance[0]).toBeGreaterThan(contrast.phaseLuminance[1]);
+      for (const paint of contrast.paints) for (const ratio of paint.ratios) {
+        expect(ratio, `${theme}: ${paint.selector} over ${phases.join(", ")}`).toBeGreaterThanOrEqual(3);
+      }
+    }
+    for (const ratio of await plots.locator(".lab-y-ticks, .lab-x-ticks, .lab-x-label, .lab-legend").evaluateAll(visibleTextContrast)) {
+      expect(ratio).toBeGreaterThanOrEqual(4.5);
+    }
+    const sunlight = theme === "day" ? "rgb(255, 253, 248)"
+      : await plots.locator(".lab-plot").first().evaluate(element => getComputedStyle(element).backgroundColor);
+    await expect(plots.locator('.lab-state-segment[data-state="sunlight"]').first()).toHaveCSS("background-color", sunlight);
+  }
+  await page.emulateMedia({ forcedColors: "active", colorScheme: "light" });
+  if (await page.evaluate(() => matchMedia("(forced-colors: active)").matches)) {
+    for (const [theme, scheme] of [["night", "light"], ["day", "dark"]] as const) {
+      await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+      await page.emulateMedia({ forcedColors: "active", colorScheme: scheme });
+      const canvas = await page.evaluate(systemCanvas);
+      for (const plot of await plots.locator(".lab-plot").all()) await expect(plot).toHaveCSS("background-color", canvas);
+    }
+  }
+});
+
+test("keeps sunlight symbols and phase labels readable in both themes", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const lab = await openLab(page);
+  await lab.getByRole("button", { name: "Run simulation" }).click();
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  await lab.getByText("Scenario parameters", { exact: true }).click();
+  await lab.getByText(/^Telemetry samples/).click();
+  const disc = 'circle[fill="var(--sun-icon-disc)"]';
+  const guide = lab.getByRole("button", { name: "Model guidance" });
+  const theme = page.getByRole("combobox", { name: "Color theme" });
+  for (const palette of ["day", "night"]) {
+    await theme.selectOption(palette);
+    for (const selector of [".lab-metrics", ".lab-parameter-list", ".lab-state-timeline", ".lab-telemetry-table"]) {
+      await expect(lab.locator(selector).locator(disc)).toHaveCSS("fill", "rgb(255, 251, 237)");
+    }
+    const paint = await lab.evaluate(plotPaintContrast, {
+      surface: ".lab-metrics > div", phases: [disc], strokes: [disc],
+    });
+    for (const icon of paint.paints) for (const ratio of icon.ratios) expect(ratio).toBeGreaterThanOrEqual(3);
+    const track = lab.locator('.lab-state-segment[data-state="sunlight"]');
+    const plotBackground = palette === "day" ? "rgb(255, 255, 255)" : "rgb(36, 57, 79)";
+    await expect(lab.locator(".lab-plot").first()).toHaveCSS("background-color", plotBackground);
+    await expect(track.first()).toHaveCSS("background-color", palette === "day" ? "rgb(255, 253, 248)" : plotBackground);
+    for (const ratio of await track.locator("span").evaluateAll(visibleTextContrast)) expect(ratio).toBeGreaterThanOrEqual(4.5);
+    await guide.click();
+    const dialog = page.getByRole("dialog", { name: "Model assumptions and limitations" });
+    await expect(dialog.locator(disc)).toHaveCount(2);
+    for (const icon of await dialog.locator(disc).all()) await expect(icon).toHaveCSS("fill", "rgb(255, 251, 237)");
+    await page.keyboard.press("Escape");
+  }
+  await page.emulateMedia({ forcedColors: "active", colorScheme: "light" });
+  if (await page.evaluate(() => matchMedia("(forced-colors: active)").matches)) {
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ forcedColors: "active", colorScheme: scheme });
+      const canvas = await page.evaluate(systemCanvas);
+      const cursor = await lab.locator(".lab-cursor-line").first().evaluate(node => getComputedStyle(node).stroke);
+      await expect(lab.locator('.lab-state-segment[data-state="sunlight"]').first()).toHaveCSS("background-color", canvas);
+      for (const icon of await lab.locator(disc).all()) {
+        await expect(icon).toHaveCSS("fill", canvas);
+        await expect(icon).toHaveCSS("stroke", cursor);
+      }
+    }
+  }
+});
+
+test("keeps the Night baseline distinct over highlighted base load in sunlight", async ({ page }) => {
+  const { lab, toggle, time } = await openComparison(page, "payload_stuck_on");
+  await toggle.check();
+  await page.getByRole("combobox", { name: "Color theme" }).selectOption("night");
+  await lab.getByRole("button", { name: /PWR-001.*PASS/ }).click();
+  await time.fill("3000");
+  const power = lab.getByRole("figure", { name: "Generated and consumed power (W)" });
+  const supporting = '.lab-evidence-band[data-evidence-time="3000"]';
+  await expect(power.locator(supporting)).toHaveCount(1);
+  const extendsIntoSunlight = await power.evaluate((figure, selector) => {
+    const band = figure.querySelector(selector) as SVGRectElement;
+    const eclipse = figure.querySelector(".lab-eclipse-band") as SVGRectElement;
+    return band.x.baseVal.value + band.width.baseVal.value > eclipse.x.baseVal.value + eclipse.width.baseVal.value;
+  }, supporting);
+  expect(extendsIntoSunlight).toBe(true);
+  const baseline = '.lab-series-line[data-series="baseline-load"]';
+  await expect(power.locator(baseline)).toHaveCount(1);
+  const contrast = await power.evaluate(plotPaintContrast, {
+    surface: ".lab-plot",
+    phases: [supporting, '.lab-series-area[data-series="base"]'],
+    strokes: [baseline],
+  });
+  // The supporting slot at eclipse exit extends into sunlight, where the
+  // base-load fill creates the brightest background beneath the baseline.
+  expect(contrast.paints[0].ratios[2]).toBeGreaterThanOrEqual(3.2);
+});
 
 test("reveals baseline readings only when explicitly enabled and out of view", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 820 });
@@ -1685,17 +1794,19 @@ for (const { width, parameterColumns } of [
     const eclipseLegend = lab.getByRole("list", { name: "Timeline markers" })
       .getByText("Eclipse 10:00–50:00", { exact: true });
     await expect(eclipseLegend.locator('svg[aria-hidden="true"][focusable="false"]')).toHaveCount(1);
+    await expect(lab.getByRole("list", { name: "Timeline markers" }).getByText("Selected time", { exact: true })).toBeVisible();
     const eclipseTrack = lab.locator('.lab-state-segment[data-state="eclipse"]');
     const tableHeadings = lab.locator('.lab-table-heading-icon[aria-hidden="true"][focusable="false"]');
     await expect(tableHeadings).toHaveCount(5);
     if (width === 390) await expect(tableHeadings.first()).toBeHidden();
     if (width === 1440) await expect(tableHeadings.first()).toBeVisible();
     const sizedIcons = [
-      { icon: metricIcons.first(), minimumRatio: 1.15 },
+      { icon: metricIcons.first(), minimumRatio: 1.4 },
       { icon: metaIcons.first(), minimumRatio: 1.15 },
       { icon: lab.locator(".lab-section-icon").first(), minimumRatio: 1.05 },
-      { icon: parameters.locator(".lab-parameter-icon").first(), minimumRatio: 1.08 },
-      { icon: lab.locator(".lab-state-icon").first(), minimumRatio: 0.95 },
+      { icon: parameters.locator(".lab-parameter-icon").first(), minimumRatio: 1.2 },
+      { icon: lab.locator(".lab-chart .lab-section-icon").first(), minimumRatio: 1.2 },
+      { icon: lab.locator(".lab-state-icon").first(), minimumRatio: 1.1 },
     ];
     if (width === 1440) sizedIcons.push({ icon: tableHeadings.first(), minimumRatio: 0.95 });
     let iconProportions: number[] = [];
@@ -1748,6 +1859,13 @@ for (const { width, parameterColumns } of [
         expect(metaSize.width).toBeLessThan(metricSize.width);
         const eclipseShade = await eclipseTrack.evaluate(segment => getComputedStyle(segment).backgroundColor);
         await expect(lab.locator(".lab-eclipse-band").first()).toHaveCSS("fill", eclipseShade);
+        await expect(eclipseLegend.locator("svg")).toHaveCSS("background-color", eclipseShade);
+        const [mode, reference, cursor] = await Promise.all(
+          [".lab-mode-line", ".lab-reference-line", ".lab-cursor-line"].map(selector =>
+            lab.locator(selector).first().evaluate(element => getComputedStyle(element).strokeDasharray),
+          ),
+        );
+        expect(new Set([mode, reference, cursor]).size).toBe(3);
         for (const selector of readable) {
           const ratios = await lab.locator(selector).evaluateAll(visibleTextContrast);
           // A narrow timeline segment omits its label even on a wide viewport
@@ -1772,6 +1890,28 @@ for (const { width, parameterColumns } of [
         const actions = await lab.getByRole("group", { name: "Run evidence" }).locator("button, label")
           .evaluateAll(elements => elements.map(element => element.getBoundingClientRect().right));
         for (const right of actions) expect(right).toBeLessThanOrEqual(width);
+      }
+    }
+
+    // Enlarging browser text preserves the proportions as well as the app preferences.
+    await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+    const iconGroups = [
+      { selector: ".lab-metric-icon", ratio: 1.45 },
+      { selector: ".lab-parameter-icon", ratio: 1.25 },
+      { selector: ".lab-chart .lab-section-icon", ratio: 1.225 },
+      { selector: ".lab-state-icon", ratio: 1.125 },
+    ];
+    for (const palette of ["day", "night"]) {
+      await theme.selectOption(palette);
+      for (const textSize of ["small", "medium", "large"]) {
+        await size.selectOption(textSize);
+        for (const { selector, ratio } of iconGroups) {
+          const proportions = await lab.locator(selector).evaluateAll(icons => icons.map(icon =>
+            parseFloat(getComputedStyle(icon).inlineSize) / parseFloat(getComputedStyle(icon.parentElement!).fontSize),
+          ));
+          for (const proportion of proportions) expect(proportion, selector).toBeCloseTo(ratio, 2);
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
       }
     }
 
