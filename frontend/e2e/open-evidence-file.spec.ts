@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { holdNextFileRead } from "./file-read-support";
 
 function fixture(name: string): Buffer {
   return readFileSync(new URL(`./fixtures/${name}`, import.meta.url));
@@ -157,6 +158,54 @@ for (const [workflow, field] of [
   ["Inspect evidence", "Evidence JSON"],
   ["Verify observation", "Observation evidence JSON"],
 ] as const) {
+  for (const { width, scale } of [{ width: 393, scale: 100 }, { width: 320, scale: 200 }]) {
+    test(`shows file-reading progress in ${workflow} at ${width}px with ${scale}% text`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/");
+      if (workflow === "Inspect evidence") {
+        await page.getByRole("button", { name: "Show Inspect evidence", exact: true }).click();
+      }
+      if (scale === 200) {
+        await page.addStyleTag({ content: ':root { font-size: 200%; font-family: Verdana, "DejaVu Sans", sans-serif; }' });
+      }
+
+      const open = page.getByRole("button", { name: "Open JSON file", exact: true });
+      await expect(open.locator(".evidence-file-action-label")).toBeHidden();
+      const file = fixture("accepted.json");
+      const finishRead = await holdNextFileRead(page);
+      await chooseFile(page, file, button => button.press("Enter"));
+      const reading = page.getByRole("button", { name: "Opening file…", exact: true });
+      const label = reading.locator(".evidence-file-action-label");
+      try {
+        await expect(reading).toBeDisabled();
+        await expect(reading).toBeFocused();
+        await expect(label).toBeVisible();
+        const bounds = await reading.evaluate(button => {
+          const label = button.querySelector(".evidence-file-action-label")!.getBoundingClientRect();
+          const box = button.getBoundingClientRect();
+          return {
+            labelFits: label.left >= box.left && label.right <= box.right
+              && label.top >= box.top && label.bottom <= box.bottom,
+            width: box.width,
+            height: box.height,
+            overflow: document.documentElement.scrollWidth - document.documentElement.offsetWidth,
+          };
+        });
+        expect(bounds.labelFits).toBe(true);
+        expect(bounds.width).toBeGreaterThanOrEqual(44);
+        expect(bounds.height).toBeGreaterThanOrEqual(44);
+        expect(bounds.overflow).toBe(0);
+        await expect(page.getByRole("button", { name: "Load example", exact: true })).toBeDisabled();
+      } finally {
+        await finishRead();
+      }
+      await expect(page.getByLabel(field, { exact: true })).toHaveValue(file.toString("utf8"));
+      await expect(open).toBeEnabled();
+      await expect(open).toBeFocused();
+      await expect(open.locator(".evidence-file-action-label")).toBeHidden();
+    });
+  }
+
   test(`distinguishes a rejected file from form inputs and results in ${workflow}`, async ({ page }) => {
     const inspecting = workflow === "Inspect evidence";
     const endpoint = inspecting ? "/api/inspect/verified-execution" : "/api/verify/observation";

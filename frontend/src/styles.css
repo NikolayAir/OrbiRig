@@ -1400,11 +1400,11 @@ summary:active {
 }
 
 @container (width < 32rem) {
-  .workflow-input-actions > button {
+  .workflow-input-actions > button:not([data-reading]) {
     padding: 0;
   }
 
-  .workflow-input-actions .evidence-file-action-label {
+  .workflow-input-actions > button:not([data-reading]) .evidence-file-action-label {
     display: none;
   }
 }
