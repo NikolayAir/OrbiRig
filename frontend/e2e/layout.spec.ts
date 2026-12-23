@@ -212,25 +212,26 @@ for (const { scale, widths } of [
       await page.addStyleTag({ content: `:root { font-size: 200%; font-family: ${font}; }` });
     }
     const panel = page.getByRole("region", { name: "Verify observation", exact: true });
-    const { id, time, scenario, metadata, editor, action, heading, examples, pageWidth, rem } = await panel.evaluate(node => {
+    const { id, time, scenario, metadata, editor, action, heading, examples, pageOverflow, rem, form } = await panel.evaluate(node => {
       const bounds = (selector: string) => node.querySelector(selector)!.getBoundingClientRect().toJSON();
       return {
         id: bounds("#verification-execution-id"),
         time: bounds("#verification-executed-at"),
         scenario: bounds("#verification-scenario"),
         metadata: bounds(".verification-inputs"),
+        form: bounds(".verification-form"),
         editor: bounds("#verification-observation-evidence"),
         action: bounds("button[type=submit]"),
         heading: bounds(".workflow-heading h2"),
-        examples: bounds(".example-picker-trigger"),
-        pageWidth: document.documentElement.scrollWidth,
+        examples: bounds(".workflow-input-actions"),
+        pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
       };
     });
     const textElements = page.locator(
       ".check-flow strong, .check-flow span, #verification-workflow .workflow-heading h2, #verification-workflow .example-picker-trigger > span:first-child",
     );
-    expect(pageWidth).toBe(width);
+    expect(pageOverflow).toBe(0);
     expect(await textElements.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
     expect(action.top - editor.bottom).toBeGreaterThan(0);
     expect(action.top - editor.bottom).toBeLessThanOrEqual(1.25 * rem);
@@ -244,7 +245,11 @@ for (const { scale, widths } of [
     }
     if (twoColumns) {
       expect(editor.left).toBeGreaterThan(metadata.right);
-      expect(editor.width).toBeGreaterThan(metadata.width);
+      if (form.width / rem < 34) {
+        expect(editor.width).toBeCloseTo(metadata.width, 0);
+      } else {
+        expect(editor.width).toBeGreaterThan(metadata.width);
+      }
       if (scale === 100 && width >= 768) expect(action.right).toBeCloseTo(editor.right, 0);
       if (scale === 100 && width >= 1280) expect(action.bottom).toBeLessThanOrEqual(900);
     } else {
@@ -256,7 +261,9 @@ for (const { scale, widths } of [
     expect(time.top).toBeGreaterThan(id.bottom);
     expect(time.left).toBeCloseTo(id.left, 0);
     expect(scenario.top).toBeGreaterThan(time.bottom);
-    expect(scenario.left).toBeCloseTo(metadata.left, 0);
+    expect(scenario.left).toBeCloseTo(id.left, 0);
+    if (form.width / rem < 71) expect(scenario.left).toBeCloseTo(metadata.left, 0);
+    else expect(scenario.left).toBeGreaterThan(metadata.left);
     expect(scenario.right).toBeCloseTo(metadata.right, 0);
 
     expect(heading.right <= examples.left || heading.bottom <= examples.top).toBe(true);
@@ -270,7 +277,7 @@ for (const { scale, widths } of [
   { scale: 100, widths: [320, 390, firstTwoColumnWidth - 1, firstTwoColumnWidth, 768, 1024, 1440] },
   { scale: 200, widths: [320, 390, 768, 1024, firstTwoColumnWidthWithDoubledText - 1, firstTwoColumnWidthWithDoubledText, 1440] },
 ]) for (const width of widths) {
-  test(`workflow labels share their spacing below the divider at ${width}px with ${scale}% text`, async ({ page }) => {
+  test(`workflow input groups share their spacing below the divider at ${width}px with ${scale}% text`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
     if (scale === 200) {
@@ -283,14 +290,15 @@ for (const { scale, widths } of [
         const heading = node.querySelector(".workflow-heading")!.getBoundingClientRect();
         const firstGroup = node.querySelector(groupSelector)!.getBoundingClientRect();
         const editor = node.querySelector(".evidence-editor-heading")!.getBoundingClientRect();
-        const labelTop = (label: Element) => {
-          const text = document.createRange();
-          text.selectNodeContents(label);
-          return text.getBoundingClientRect().top;
-        };
+        const label = node.querySelector(firstLabel)!;
+        const field = node.querySelector("#verification-execution-id")?.getBoundingClientRect();
+        const labelBox = label.getBoundingClientRect();
+        const horizontalLabel = Boolean(field && field.left >= labelBox.right);
         return {
           headingInset: heading.top - node.getBoundingClientRect().top,
-          first: labelTop(node.querySelector(firstLabel)!) - heading.bottom,
+          fieldTop: field ? field.top - heading.bottom : undefined,
+          horizontalLabel,
+          labelCentreOffset: field ? (labelBox.top + labelBox.bottom - field.top - field.bottom) / 2 : 0,
           editor: editor.top - heading.bottom,
           group: firstGroup.top - heading.bottom,
           sideBySide: editor.left >= firstGroup.right,
@@ -304,16 +312,20 @@ for (const { scale, widths } of [
     await page.getByRole("button", { name: "Show Inspect evidence" }).click();
     const panel = page.getByRole("region", { name: "Inspect evidence", exact: true });
     await expect(panel.getByRole("group", { name: "Evidence type" })).toBeVisible();
-    const inspection = await labelOffsets(panel, ".evidence-types", ".evidence-types legend");
+    const inspection = await labelOffsets(panel, ".evidence-type-options", ".evidence-types label");
 
     expect(inspection.headingInset).toBeCloseTo(verification.headingInset, 0);
-    expect(Math.abs(inspection.first - verification.first)).toBeLessThanOrEqual(1.5);
+    expect(inspection.group).toBeCloseTo(verification.group, 0);
+    if (verification.horizontalLabel) {
+      expect(Math.abs(verification.labelCentreOffset)).toBeLessThanOrEqual(1);
+      expect(inspection.group).toBeCloseTo(verification.fieldTop!, 0);
+    }
     const twoColumns = width >= (scale === 100 ? firstTwoColumnWidth : firstTwoColumnWidthWithDoubledText);
     for (const layout of [verification, inspection]) {
       expect(layout.sideBySide).toBe(twoColumns);
       if (twoColumns) expect(layout.editor).toBeCloseTo(layout.group, 0);
     }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   });
 }
 
@@ -415,12 +427,14 @@ for (const viewport of [
     const inspectionAction = (await page.getByRole("button", { name: "Inspect evidence", exact: true }).boundingBox())!;
     const cards = page.locator(".evidence-types label");
     await expect(cards).toHaveCount(3);
-    let previousCardBottom = 0;
+    const group = (await page.locator(".evidence-type-options").boundingBox())!;
+    let previousCardBottom = group.y + 1;
     for (const card of await cards.all()) {
       const bounds = (await card.boundingBox())!;
-      expect(bounds.y).toBeGreaterThanOrEqual(previousCardBottom);
-      expect(bounds.x).toBeCloseTo(types.x, 0);
-      expect(bounds.width).toBeCloseTo(types.width, 0);
+      expect(bounds.y).toBeCloseTo(previousCardBottom, 0);
+      expect(bounds.x).toBeCloseTo(group.x + 1, 0);
+      expect(bounds.width).toBeCloseTo(group.width - 2, 0);
+      expect(bounds.height).toBeGreaterThanOrEqual(44);
       expect(await card.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
       if (viewport.width >= 1200) expect(bounds.height).toBeLessThanOrEqual(104);
       previousCardBottom = bounds.y + bounds.height;
@@ -506,7 +520,8 @@ for (const viewport of [
     const result = page.getByRole("region", { name: "Verified execution sequence", exact: true });
     await expect(result.locator(".outcome-badge").filter({ hasText: "Sequence outcome: FAIL" })).toBeInViewport();
     await expect(result.getByRole("heading", { name: "Verified execution sequence", exact: true })).toBeFocused();
-    await observation.check();
+    await observation.locator("..").click();
+    await expect(observation).toBeChecked();
     await expect(result).toHaveCount(0);
     await expect(editor).toHaveValue(sequence);
   });

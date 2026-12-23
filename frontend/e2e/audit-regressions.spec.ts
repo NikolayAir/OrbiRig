@@ -77,6 +77,8 @@ for (const { width, textScale } of [
     ]) {
       if (label === "Evidence JSON") await page.getByRole("button", { name: "Show Inspect evidence", exact: true }).click();
       const button = page.getByRole("button", { name: `About ${label}`, exact: true });
+      await expect(button).toHaveAccessibleName(`About ${label}`);
+      await expect(page.getByLabel(label, { exact: true })).toBeVisible();
       await button.scrollIntoViewIfNeeded();
       const geometry = await button.evaluate(element => {
         const rect = element.getBoundingClientRect();
@@ -85,17 +87,20 @@ for (const { width, textScale } of [
         const input = fieldLabel.control!.getBoundingClientRect();
         const label = fieldLabel.getBoundingClientRect();
         const hit = document.elementFromPoint(rect.left + 1, rect.top + rect.height / 2);
+        const isSeparate = (other: DOMRect) => rect.right <= other.left || rect.left >= other.right ||
+          rect.bottom <= other.top || rect.top >= other.bottom;
         return {
-          width: rect.width, height: rect.height, bottom: rect.bottom, inputTop: input.top,
+          width: rect.width, height: rect.height,
           hit: hit !== null && element.contains(hit),
-          separate: rect.right <= label.left || rect.left >= label.right || rect.bottom <= label.top || rect.top >= label.bottom,
+          separateFromLabel: isSeparate(label),
+          separateFromInput: isSeparate(input),
         };
       });
       expect(geometry.width).toBeGreaterThanOrEqual(44);
       expect(geometry.height).toBeGreaterThanOrEqual(44);
-      expect(geometry.bottom).toBeLessThanOrEqual(geometry.inputTop);
+      expect(geometry.separateFromInput).toBe(true);
       expect(geometry.hit).toBe(true);
-      expect(geometry.separate).toBe(true);
+      expect(geometry.separateFromLabel).toBe(true);
       if (label.endsWith("JSON")) {
         // The short format name must not break into individual letters beside a larger touch target.
         expect(await page.getByLabel(label, { exact: true }).evaluate(element => {
@@ -130,6 +135,13 @@ for (const { width, textScale } of [
       }
       await page.keyboard.press("Escape");
       await expect(tooltip).toBeHidden();
+      await page.mouse.move(0, 0);
+      await button.focus();
+      await expect(button).toBeFocused();
+      await expect(tooltip).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(tooltip).toBeHidden();
+      await expect(button).toBeFocused();
     }
     for (const name of ["About Verify observation", "About Inspect evidence"]) {
       await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);

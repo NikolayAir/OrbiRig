@@ -188,6 +188,9 @@ test("scenario names stay readable with enlarged text", async ({ page }) => {
   for (const [width, height, size, scale, font] of [
     [800, 900, "medium", 100, "Verdana, sans-serif"],
     [860, 900, "medium", 100, "Verdana, sans-serif"],
+    [1266, 900, "medium", 100, "Verdana, sans-serif"],
+    [1440, 900, "large", 100, ""],
+    [2560, 1440, "medium", 200, "Verdana, sans-serif"],
     [1700, 900, "medium", 200, "monospace"],
     [1750, 900, "medium", 200, "monospace"],
     [744, 1133, "large", 100, ""],

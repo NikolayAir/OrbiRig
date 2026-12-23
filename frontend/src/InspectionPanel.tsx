@@ -128,54 +128,56 @@ export function InspectionPanel({
         className="evidence-types"
         disabled={inputsLocked}
       >
-        <legend>Evidence type</legend>
-        <label>
-          <input
-            type="radio"
-            name="evidence-type"
-            value="observation"
-            aria-labelledby="observation-type-label"
-            aria-describedby="observation-type-description"
-            checked={evidenceType === "observation"}
-            onChange={() => selectEvidenceType("observation")}
-          />
-          <span>
-            <span id="observation-type-label">Observation</span>
-            <small id="observation-type-description">A command and its reported result.</small>
-          </span>
-        </label>
-        <label>
-          <input
-            type="radio"
-            name="evidence-type"
-            value="verified-execution"
-            aria-labelledby="execution-type-label"
-            aria-describedby="execution-type-description"
-            checked={evidenceType === "verified-execution"}
-            onChange={() => selectEvidenceType("verified-execution")}
-          />
-          <span>
-            <span id="execution-type-label">Verified execution</span>
-            <small id="execution-type-description">One command run with its scenario and check results.</small>
-          </span>
-        </label>
-        <label>
-          <input
-            type="radio"
-            name="evidence-type"
-            value="verified-execution-sequence"
-            aria-labelledby="sequence-type-label"
-            aria-describedby="sequence-type-description"
-            checked={evidenceType === "verified-execution-sequence"}
-            onChange={() =>
-              selectEvidenceType("verified-execution-sequence")
-            }
-          />
-          <span>
-            <span id="sequence-type-label">Verified execution sequence</span>
-            <small id="sequence-type-description">Two or more verified records with checks between them.</small>
-          </span>
-        </label>
+        <legend className="visually-hidden">Evidence type</legend>
+        <div className="evidence-type-options">
+          <label>
+            <input
+              type="radio"
+              name="evidence-type"
+              value="observation"
+              aria-labelledby="observation-type-label"
+              aria-describedby="observation-type-description"
+              checked={evidenceType === "observation"}
+              onChange={() => selectEvidenceType("observation")}
+            />
+            <span>
+              <span id="observation-type-label">Observation</span>
+              <small id="observation-type-description">A command and its reported result.</small>
+            </span>
+          </label>
+          <label>
+            <input
+              type="radio"
+              name="evidence-type"
+              value="verified-execution"
+              aria-labelledby="execution-type-label"
+              aria-describedby="execution-type-description"
+              checked={evidenceType === "verified-execution"}
+              onChange={() => selectEvidenceType("verified-execution")}
+            />
+            <span>
+              <span id="execution-type-label">Verified execution</span>
+              <small id="execution-type-description">One command run with its scenario and check results.</small>
+            </span>
+          </label>
+          <label>
+            <input
+              type="radio"
+              name="evidence-type"
+              value="verified-execution-sequence"
+              aria-labelledby="sequence-type-label"
+              aria-describedby="sequence-type-description"
+              checked={evidenceType === "verified-execution-sequence"}
+              onChange={() =>
+                selectEvidenceType("verified-execution-sequence")
+              }
+            />
+            <span>
+              <span id="sequence-type-label">Verified execution sequence</span>
+              <small id="sequence-type-description">Two or more verified records with checks between them.</small>
+            </span>
+          </label>
+        </div>
       </fieldset>
 
       <div className="inspection-evidence">
