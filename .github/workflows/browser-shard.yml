@@ -88,7 +88,7 @@ jobs:
         if: ${{ failure() }}
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ inputs.browser }}-${{ inputs.shard }}-of-${{ inputs.total }}-failure-diagnostics
+          name: ${{ inputs.browser }}-${{ inputs.shard }}-of-${{ inputs.total }}-failure-diagnostics-attempt-${{ github.run_attempt }}
           path: |
             frontend/playwright-report/
             frontend/test-results/
