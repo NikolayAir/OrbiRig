@@ -578,20 +578,35 @@ test("the Inspection description keeps its final word with the preceding text", 
   await page.setViewportSize({ width: 768, height: 900 });
   await page.goto("/");
   await page.getByRole("button", { name: "Show Inspect evidence" }).click();
-  const description = page.getByRole("list", { name: "How a check works" }).getByRole("listitem").last()
-    .locator("span:not([aria-hidden])");
+  const steps = page.getByRole("list", { name: "How a check works" }).getByRole("listitem");
+  const description = steps.last().locator(".check-flow-description");
   await expect(description).toBeVisible();
-  for (const width of [768, 767, 769, 895, 896]) {
+  const finalWordsShareALine = () => description.evaluate(element => {
+    const text = element.firstChild!;
+    const words = [...text.textContent!.matchAll(/\S+/g)].slice(-2);
+    const range = document.createRange();
+    range.setStart(text, words[0].index);
+    range.setEnd(text, words[1].index + words[1][0].length);
+    return range.getClientRects().length === 1;
+  });
+  for (const width of [767, 768, 769]) {
     await page.setViewportSize({ width, height: 900 });
-    const finalWordsShareALine = await description.evaluate(element => {
-      const text = element.firstChild!;
-      const words = [...text.textContent!.matchAll(/\S+/g)].slice(-2);
-      const range = document.createRange();
-      range.setStart(text, words[0].index);
-      range.setEnd(text, words[1].index + words[1][0].length);
-      return range.getClientRects().length === 1;
-    });
-    expect(finalWordsShareALine, `Inspection card at ${width}px`).toBe(true);
+    expect(await finalWordsShareALine(), `Inspection card at ${width}px`).toBe(true);
+  }
+
+  for (const size of ["small", "medium", "large"]) {
+    await page.getByRole("combobox", { name: "Text size" }).selectOption(size);
+    const transition = await page.locator(".page-header").evaluate(header => Math.ceil(
+      innerWidth - header.getBoundingClientRect().width + 52 * parseFloat(getComputedStyle(document.documentElement).fontSize),
+    ));
+    // Exercise both layouts and the first few pixels of the narrower card measure.
+    for (const offset of [-1, 0, 1, 3]) {
+      const width = transition + offset;
+      await page.setViewportSize({ width, height: 900 });
+      const tops = await steps.evaluateAll(items => items.map(item => item.getBoundingClientRect().top));
+      expect(tops.filter(top => top === tops[0])).toHaveLength(offset < 0 ? 2 : 4);
+      expect(await finalWordsShareALine(), `Inspection card at ${width}px with ${size} text`).toBe(true);
+    }
   }
 });
 
