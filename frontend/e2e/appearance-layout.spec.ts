@@ -269,8 +269,9 @@ test("the inline check flow adapts to the available space and text size", async 
 
   const flow = page.getByRole("list", { name: "How a check works" });
   const labels = flow.locator("strong");
-  const arrow = await flow.locator("li").nth(1).evaluate(step => getComputedStyle(step, "::before").content);
-  expect(arrow).toContain("→");
+  const arrow = flow.locator("li").nth(1).locator(".check-flow-arrow");
+  await expect(arrow).toBeVisible();
+  await expect(arrow).toHaveAttribute("aria-hidden", "true");
   expect(await page.locator(".page-header").ariaSnapshot()).not.toContain("→");
   const full = ["Expected behaviour", "Observation", "Verification checks", "Outcome"];
   const compact = ["Expected", "Observation", "Checks", "Outcome"];
@@ -329,7 +330,7 @@ test("the inline check flow adapts to the available space and text size", async 
   await resize(1440);
   await expect(labels).toHaveText(full);
   await expect(flow).toHaveCSS("display", "grid");
-  const descriptions = flow.locator("li > span");
+  const descriptions = flow.locator("li > .check-flow-description");
   await expect(descriptions).toHaveCount(4);
   for (const description of await descriptions.all()) await expect(description).toBeVisible();
   expect(await page.locator(".page-header").ariaSnapshot()).not.toContain("→");
@@ -388,7 +389,7 @@ test("workflow steps stay readable across compact and card layouts", async ({ pa
           const cards = Array.from(list.children, card => {
             const box = card.getBoundingClientRect();
             const label = card.querySelector("strong")!;
-            const description = card.querySelector("span")!;
+            const description = card.querySelector(".check-flow-description")!;
             const lines = new Map<number, number>();
             let contained = true;
             let splitWord = false;
@@ -411,8 +412,7 @@ test("workflow steps stay readable across compact and card layouts", async ({ pa
               top: box.top, bottom: box.bottom, left: box.left, right: box.right,
               contained, splitWord, lines: [...lines.values()],
               labelScale: parseFloat(getComputedStyle(label).fontSize) / rootFont,
-              before: getComputedStyle(card, "::before").content.includes("→"),
-              after: getComputedStyle(card, "::after").content.includes("→"),
+              arrow: Boolean(card.querySelector(".check-flow-arrow")?.getClientRects().length),
             };
           });
           return { cards, left: listBox.left, right: listBox.right, overflow: root.scrollWidth - root.offsetWidth };
@@ -427,8 +427,7 @@ test("workflow steps stay readable across compact and card layouts", async ({ pa
           expect(card.left).toBeGreaterThanOrEqual(geometry.left - 0.5);
           expect(card.right).toBeLessThanOrEqual(geometry.right + 0.5);
           expect(card.labelScale).toBeCloseTo(0.875, 2);
-          expect(card.before).toBe(!columns && index > 0);
-          expect(card.after).toBe(Boolean(columns && sameRow));
+          expect(card.arrow).toBe(index > 0 && (!columns || index % columns !== 0));
           if (sameRow) {
             expect(next.left).toBeGreaterThan(card.right);
             if (columns) expect(next.bottom).toBeCloseTo(card.bottom, 0);
@@ -458,7 +457,7 @@ test("enlarged diagram text uses the header width at both card transitions", asy
     insets: innerWidth - header.getBoundingClientRect().width,
   }));
   const flow = page.getByRole("list", { name: "How a check works" });
-  for (const [minimum, columnsBelow, columnsAbove] of [[26.75, 0, 2], [40, 2, 4]]) {
+  for (const [minimum, columnsBelow, columnsAbove] of [[26.75, 0, 2], [52, 2, 4]]) {
     const transition = Math.ceil(minimum * rootFont + insets);
     for (const [width, columns] of [[transition - 1, columnsBelow], [transition, columnsAbove]]) {
       await page.setViewportSize({ width, height: 900 });
@@ -469,6 +468,130 @@ test("enlarged diagram text uses the header width at both card transitions", asy
         expect(tops.filter(top => top === tops[0])).toHaveLength(columns);
       }
     }
+  }
+});
+
+async function checkSpacedDiagram(flow: Locator, expectWholeWords: boolean) {
+  const geometry = await flow.evaluate(list => {
+    const root = document.documentElement;
+    const flowBox = list.getBoundingClientRect();
+    const arrows = [...list.querySelectorAll(".check-flow-arrow")].flatMap(arrow => [...arrow.getClientRects()]);
+    const outside: string[] = [];
+    const overlap: string[] = [];
+    const split: string[] = [];
+
+    for (const step of list.children) {
+      const box = step.getBoundingClientRect();
+      const css = getComputedStyle(step);
+      const left = box.left + parseFloat(css.borderLeftWidth) + parseFloat(css.paddingLeft);
+      const right = box.right - parseFloat(css.borderRightWidth) - parseFloat(css.paddingRight);
+      for (const element of step.querySelectorAll("strong, span:not([aria-hidden])")) {
+        const text = element.firstChild!;
+        for (const word of text.textContent!.matchAll(/\S+/g)) {
+          const range = document.createRange();
+          range.setStart(text, word.index);
+          range.setEnd(text, word.index + word[0].length);
+          const rects = [...range.getClientRects()];
+          if (rects.length > 1) split.push(word[0]);
+          for (const rect of rects) {
+            if (rect.left < Math.max(left, flowBox.left) - 0.5 || rect.right > Math.min(right, flowBox.right) + 0.5
+              || rect.top < box.top - 0.5 || rect.bottom > box.bottom + 0.5) {
+              outside.push(word[0]);
+            }
+            if (arrows.some(arrow => rect.left < arrow.right - 0.5 && rect.right > arrow.left + 0.5
+              && rect.top < arrow.bottom - 0.5 && rect.bottom > arrow.top + 0.5)) {
+              overlap.push(word[0]);
+            }
+          }
+        }
+      }
+    }
+    return { outside, overlap, split, arrows: arrows.length, overflow: root.scrollWidth - root.offsetWidth };
+  });
+  expect(geometry.outside).toEqual([]);
+  expect(geometry.arrows).toBeGreaterThan(0);
+  expect(geometry.overlap).toEqual([]);
+  expect(geometry.overflow).toBe(0);
+  if (expectWholeWords) expect(geometry.split).toEqual([]);
+  else expect(geometry.split).toContain("Observation");
+}
+
+const workflowTextSpacing = `
+  .check-flow strong, .check-flow li > span:not([aria-hidden]) {
+    line-height: 1.5;
+    letter-spacing: 0.12em;
+    word-spacing: 0.16em;
+  }
+`;
+
+test("spaced diagram descriptions stay within their cards and clear of arrows", async ({ page }) => {
+  await page.setViewportSize({ width: 704, height: 900 });
+  await page.goto("/");
+  await page.addStyleTag({ content: workflowTextSpacing });
+  const flow = page.getByRole("list", { name: "How a check works" });
+  await expect(flow.locator("span:not([aria-hidden])").filter({ hasText: "acknowledgement" })).toBeVisible();
+  await checkSpacedDiagram(flow, true);
+
+  await page.locator("html").evaluate(root => { root.style.fontFamily = "Verdana, sans-serif"; });
+  // Sample both the reported width and the move from two to four wider cards.
+  for (const width of [700, 704, 708, 895, 896, 912]) {
+    await page.setViewportSize({ width, height: 900 });
+    await checkSpacedDiagram(flow, true);
+  }
+});
+
+test("a spaced compact label fits whole before resorting to word breaking", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+  await page.locator("html").evaluate(root => {
+    root.style.fontSize = "calc(200% * var(--text-scale))";
+    root.style.fontFamily = "Verdana, sans-serif";
+  });
+  const spacing = await page.addStyleTag({ content: workflowTextSpacing });
+  const flow = page.getByRole("list", { name: "How a check works" });
+  const labels = flow.locator("strong");
+  const abbreviated = ["Expected", "Observation", "Checks", "Outcome"];
+  await expect(labels).toHaveText(abbreviated);
+  for (const width of [320, 328, 360]) {
+    await page.setViewportSize({ width, height: 900 });
+    await checkSpacedDiagram(flow, true);
+  }
+
+  // Tracking beyond the spacing preset makes Observation wider than the entire list.
+  await page.setViewportSize({ width: 320, height: 900 });
+  const extraTracking = await page.addStyleTag({ content: ".check-flow strong { letter-spacing: 0.35em; }" });
+  await checkSpacedDiagram(flow, false);
+  await extraTracking.evaluate(style => style.parentNode?.removeChild(style));
+
+  await page.setViewportSize({ width: 640, height: 900 });
+  await page.getByRole("combobox", { name: "Text size" }).selectOption("medium");
+  await page.locator("html").evaluate(root => {
+    root.style.removeProperty("font-size");
+    root.style.removeProperty("font-family");
+  });
+  await spacing.evaluate(style => style.parentNode?.removeChild(style));
+  await expect(labels).toHaveText(["Expected behaviour", "Observation", "Verification checks", "Outcome"]);
+});
+
+test("the Inspection description keeps its final word with the preceding text", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 900 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Show Inspect evidence" }).click();
+  const description = page.getByRole("list", { name: "How a check works" }).getByRole("listitem").last()
+    .locator("span:not([aria-hidden])");
+  await expect(description).toBeVisible();
+  for (const width of [768, 767, 769, 895, 896]) {
+    await page.setViewportSize({ width, height: 900 });
+    const finalWordsShareALine = await description.evaluate(element => {
+      const text = element.firstChild!;
+      const words = [...text.textContent!.matchAll(/\S+/g)].slice(-2);
+      const range = document.createRange();
+      range.setStart(text, words[0].index);
+      range.setEnd(text, words[1].index + words[1][0].length);
+      return range.getClientRects().length === 1;
+    });
+    expect(finalWordsShareALine, `Inspection card at ${width}px`).toBe(true);
   }
 });
 
@@ -631,7 +754,7 @@ test("keeps full workflow diagrams stable while allowing text to grow", async ({
       });
       await expect(flow.getByRole("listitem")).toHaveCount(4);
       const cards = await flow.getByRole("listitem").evaluateAll(items => items.map(card => {
-        const description = card.querySelector("span")!;
+        const description = card.querySelector(".check-flow-description")!;
         const text = document.createRange();
         text.selectNodeContents(description);
         const box = card.getBoundingClientRect();
