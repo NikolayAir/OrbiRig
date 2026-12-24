@@ -512,6 +512,13 @@ h2 {
     }
   }
 
+  /* Wider system fonts need more space just after the four-column transition. */
+  @container page-header (52rem <= width < 70rem) {
+    .check-flow li {
+      padding-inline: 0.375rem;
+    }
+  }
+
   @container page-header (70rem <= width < 80rem) {
     .check-flow li {
       padding-inline: 0.5rem;

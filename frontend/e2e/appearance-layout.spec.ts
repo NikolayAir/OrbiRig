@@ -594,6 +594,8 @@ test("the Inspection description keeps its final word with the preceding text", 
     expect(await finalWordsShareALine(), `Inspection card at ${width}px`).toBe(true);
   }
 
+  // A wider system font on Ubuntu can leave the final word alone at the transition.
+  await page.locator("html").evaluate(root => { root.style.fontFamily = '"DejaVu Sans", system-ui, sans-serif'; });
   for (const size of ["small", "medium", "large"]) {
     await page.getByRole("combobox", { name: "Text size" }).selectOption(size);
     const transition = await page.locator(".page-header").evaluate(header => Math.ceil(
