@@ -43,7 +43,8 @@ jobs:
           while IFS= read -r -d '' changed_file; do
             case "$changed_file" in
               frontend/*|docs/*.md|docs/images/*|README.md|CONTRIBUTING.md|SECURITY.md|\
-              .github/workflows/ci.yml|scripts/allure/package.json|scripts/allure/package-lock.json)
+              .github/workflows/ci.yml|.github/workflows/browser-shard.yml|\
+              scripts/allure/package.json|scripts/allure/package-lock.json)
                 # Full platform checks still run for releases and manual runs.
                 ;;
               *) macos=true; break ;;
@@ -59,17 +60,19 @@ jobs:
           browser=false
           while IFS= read -r -d '' changed_file; do
             case "$changed_file" in
-              docs/examples/*) browser=true; break ;;
+              docs/examples/*|.github/workflows/browser-shard.yml) browser=true; break ;;
               docs/*.md|docs/images/*|README.md|CONTRIBUTING.md|SECURITY.md|\
               .github/dependabot.yml|.github/workflows/allure.yml|scripts/run_allure.py|\
               scripts/allure/package.json|scripts/allure/package-lock.json)
                 ;;
               .github/workflows/ci.yml)
                 # Compare the workflow after removing only independent jobs.
-                # Expand YAML aliases before comparison. If the dependencies
-                # change or the comparison fails, run the browser matrix.
+                # Expand aliases and check that browser calls depend only on
+                # the scope job before excluding compatibility jobs.
                 filter='explode(.)
-                  | select(.jobs.browser.needs == "compatibility-scope" and .jobs."compatibility-scope".needs == null)
+                  | select(.jobs."compatibility-scope".needs == null)
+                  | select([.jobs[] | select(.uses == "./.github/workflows/browser-shard.yml")]
+                      | all_c(.needs == "compatibility-scope"))
                   | del(.jobs.compatibility, .jobs."macos-compatibility", .jobs.dotnet)'
                 if git show HEAD^1:.github/workflows/ci.yml > "$RUNNER_TEMP/ci-base.yml" &&
                   git show HEAD:.github/workflows/ci.yml > "$RUNNER_TEMP/ci-head.yml" &&
@@ -388,13 +391,9 @@ jobs:
           PY
 
   browser:
-    name: ${{ matrix.name }} / Ubuntu
+    name: ${{ matrix.name }}
     needs: compatibility-scope
     if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
-    runs-on: ubuntu-latest
-    # Allow time for setup and diagnostic uploads outside the Playwright timeout.
-    timeout-minutes: 60
-
     strategy:
       fail-fast: false
       matrix:
@@ -405,66 +404,11 @@ jobs:
             name: Firefox
           - browser: webkit
             name: WebKit
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7
-
-      - name: Set up Python 3.12
-        id: python
-        uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-          check-latest: true
-
-      - name: Set up uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: "0.13.17"
-          python-version: ${{ steps.python.outputs.python-path }}
-
-      - name: Install project and web dependencies
-        run: uv sync --locked --no-editable --extra web
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Install frontend dependencies
-        working-directory: frontend
-        run: npm ci
-
-      - name: Install Chromium headless shell and system dependencies
-        if: ${{ matrix.browser == 'chromium' }}
-        working-directory: frontend
-        run: npx playwright install --with-deps --only-shell chromium
-
-      - name: Install Firefox or WebKit and system dependencies
-        if: ${{ matrix.browser != 'chromium' }}
-        working-directory: frontend
-        run: npx playwright install --with-deps ${{ matrix.browser }}
-
-      - name: Type-check frontend and browser tests
-        working-directory: frontend
-        run: npm run typecheck
-
-      - name: Run ${{ matrix.name }} browser tests
-        working-directory: frontend
-        # Allow 45 minutes per browser on slower Ubuntu runners.
-        run: uv run --no-sync npm run test:e2e -- --project=${{ matrix.browser }} --global-timeout=2700000
-
-      - name: Upload browser reports, traces, screenshots and videos
-        if: ${{ failure() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: ${{ matrix.browser }}-failure-diagnostics
-          path: |
-            frontend/playwright-report/
-            frontend/test-results/
-          retention-days: 7
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: ${{ matrix.browser }}
+      shard: 1
+      total: 1
 
   ci-passed:
     name: CI passed
