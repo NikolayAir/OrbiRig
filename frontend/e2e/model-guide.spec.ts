@@ -562,9 +562,9 @@ test("keeps model guidance next to the disclosure and above its settings", async
   const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
   await lab.getByRole("link", { name: "Verification PASS" }).focus();
   await page.keyboard.press(tab);
-  await expect(summary).toBeFocused();
-  await page.keyboard.press(tab);
   await expect(guide).toBeFocused();
+  await page.keyboard.press(tab);
+  await expect(summary).toBeFocused();
   for (const width of [1440, 393, 744, 1024]) {
     await page.setViewportSize({ width, height: 852 });
     for (const expanded of [false, true]) {
@@ -580,10 +580,50 @@ test("keeps model guidance next to the disclosure and above its settings", async
       } else {
         expect(button.top).toBeGreaterThanOrEqual(heading.bottom - 0.1);
       }
-      if (expanded) expect(content.top).toBeGreaterThanOrEqual(Math.max(button.bottom, notice.bottom));
+      for (const control of [summary, guide]) {
+        await control.scrollIntoViewIfNeeded();
+        expect(await control.evaluate(element => {
+          const box = element.getBoundingClientRect();
+          const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+          return hit === element || element.contains(hit);
+        })).toBe(true);
+      }
+      if (expanded) {
+        await guide.focus();
+        await page.keyboard.press(tab);
+        await expect(summary).toBeFocused();
+        await page.keyboard.press(`Shift+${tab}`);
+        await expect(guide).toBeFocused();
+        expect(content.top).toBeGreaterThanOrEqual(Math.max(button.bottom, notice.bottom));
+        expect(await guide.evaluate(element => Boolean(element.compareDocumentPosition(
+          element.closest(".lab-scenario")!.querySelector(".lab-scenario-parameters")!
+        ) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+      }
     }
     await summary.click();
   }
+});
+
+test("keeps guidance before open parameters with enlarged text", async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  const lab = await openLab(page);
+  await page.addStyleTag({ content: ":root { font-size: 200%; }" });
+  const summary = lab.locator(".lab-scenario-parameters summary");
+  const guide = lab.getByRole("button", { name: "Model guidance" });
+  await summary.press("Enter");
+  await expect(lab.locator(".lab-parameter-list")).toBeVisible();
+  expect(await guide.evaluate(element => Boolean(element.compareDocumentPosition(
+    element.closest(".lab-scenario")!.querySelector(".lab-scenario-parameters")!
+  ) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  await guide.focus();
+  const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  await page.keyboard.press(tab);
+  await expect(summary).toBeFocused();
+  await guide.click();
+  await expect(lab.getByRole("dialog", { name: GUIDE_TITLE })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(guide).toBeFocused();
+  await expect(lab.locator(".lab-parameter-list")).toBeVisible();
 });
 
 test("keeps guidance above open settings without details content styling", async ({ page }) => {

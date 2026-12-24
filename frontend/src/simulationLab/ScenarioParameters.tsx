@@ -53,8 +53,8 @@ export function ScenarioParameters({ configuration }: { configuration: ScenarioC
     },
   ];
 
-  // Without a shared grid, place the guide first in both reading and focus
-  // order so opening the disclosure cannot push it below the settings.
+  // Keep guidance before the parameter content in reading order,
+  // regardless of browser support for the shared grid.
   const sharedGrid = globalThis.CSS?.supports?.("selector(details::details-content)")
     && CSS.supports("grid-template-rows", "subgrid");
   const guide = (
@@ -69,7 +69,7 @@ export function ScenarioParameters({ configuration }: { configuration: ScenarioC
 
   return (
     <div className={sharedGrid ? "lab-scenario lab-scenario-grid" : "lab-scenario"}>
-      {!sharedGrid && guide}
+      {guide}
       <details className="lab-parameters lab-scenario-parameters">
         <summary onClick={revealOpenedDisclosure}>
           <OutlineIcon name="sliders" className="lab-section-icon" />Scenario parameters
@@ -89,7 +89,6 @@ export function ScenarioParameters({ configuration }: { configuration: ScenarioC
           ))}
         </dl>
       </details>
-      {sharedGrid && guide}
       {guideOpen && <ModelGuide configuration={configuration} onClose={() => {
         setGuideOpen(false);
         restoreButtonFocus(guideTrigger.current);

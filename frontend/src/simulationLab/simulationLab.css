@@ -707,7 +707,7 @@ input.lab-scrubber[type="range"]:focus {
   margin: 0;
 }
 
-.lab-model-access:first-child {
+.lab-scenario:not(.lab-scenario-grid) > .lab-model-access {
   margin-bottom: 0.5rem;
 }
 
@@ -730,6 +730,8 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-scenario-grid > .lab-model-access {
+  /* The details grid spans this row; keep the guide clickable above it. */
+  z-index: 1;
   grid-area: 2 / 1;
   margin: 0 min(1rem, 3cqi) 0.5rem;
 }
