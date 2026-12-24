@@ -94,14 +94,18 @@ Python reporting group when needed.
 ```bash
 uv sync --locked --extra test --extra dev --extra web --group allure
 npm ci --prefix scripts/allure
-uv run --no-sync python scripts/run_allure.py -- tests/test_simulation_http.py
+uv run --no-sync python scripts/run_allure.py -- tests/test_simulation_http.py \
+  -k 'not test_http_rejects_an_unpaired_surrogate_in_the_run_timestamp'
 ```
 
-Omit the arguments after the script name to report the complete pytest suite.
-To include the independent C# target on macOS or Linux, set
-`ORBIRIG_TEST_DOTNET=1` and run the full suite or select
-`tests/test_dotnet_stateful_target.py`. Before running those tests, check the
-[.NET SDK and platform requirements](docs/dotnet-stateful-target.md#prerequisites-and-build).
+This report covers selected Simulation Lab HTTP tests. The filter excludes two
+cases because `allure-pytest` 2.16.2 cannot serialise parametrised tests with
+unpaired Unicode surrogates. The complete pytest verification suite, including
+those cases, runs with `uv run --no-sync python -m pytest`. To include the
+independent C# target on macOS or Linux, check the
+[.NET SDK and platform requirements](docs/dotnet-stateful-target.md#prerequisites-and-build)
+and set `ORBIRIG_TEST_DOTNET=1` for the pytest run. To run just those tests,
+select `tests/test_dotnet_stateful_target.py` with the same setting.
 
 Each launch prints its own directory under `build/allure/`. Replace
 `run-XXXXXX` with that directory's name to open the report on localhost.
@@ -133,11 +137,12 @@ in **Inspect evidence**, choose **Open JSON file**, select the file and choose
 
 To compare successive launches, pass `--previous-run run-XXXXXX` before `--` and
 use the same pytest options and environment. A completed report carries up to 20
-history entries. Raw results from each launch stay in their own directory. The
-runner preserves pytest's exit status when tests fail. If pytest passes and
-report generation fails, the runner exits with code 2 and prints the raw results
-path. The ordinary pytest command and the Behave and browser reports are
-available independently.
+history entries. Raw results from each launch stay in their own directory. An
+HTML report can exist after a failed test run or contain only the results
+collected before a reporting error. Check the command's exit status even if
+the HTML opens. The runner preserves a non-zero pytest exit status. If pytest
+passes and report generation fails, the runner exits with code 2 and prints
+the raw results path.
 
 The [Windows report check](.github/workflows/allure.yml) generates an Allure
 report for the payload fault case from a checkout path containing spaces. It
