@@ -76,6 +76,7 @@ function CheckFlow({ workflow }: { workflow: Workflow }) {
     if (!flow || !fullFlow) return;
 
     const updateLabels = () => {
+      // The hidden full row keeps the fit check independent of the visible abbreviations.
       setCompact(fullFlow.getBoundingClientRect().width > flow.getBoundingClientRect().width);
     };
 
