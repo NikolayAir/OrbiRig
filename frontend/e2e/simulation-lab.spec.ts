@@ -1492,7 +1492,10 @@ test("aligns run controls and uses the available width with or without a result"
         await page.locator("html").evaluate((root, scale) => {
           root.style.fontSize = `calc(${scale}% * var(--text-scale))`;
         }, scale);
-        const layout = await lab.locator(".lab-run-controls").evaluate(form => {
+        // Measure related controls together so their viewport coordinates
+        // describe the same layout state.
+        const layout = await lab.evaluate(region => {
+          const form = region.querySelector(".lab-run-controls")!;
           const field = form.querySelector(".lab-field > span")!;
           const scenarioText = document.createRange();
           scenarioText.selectNodeContents(field);
@@ -1506,6 +1509,8 @@ test("aligns run controls and uses the available width with or without a result"
             profile: box("select"),
             hint: box(".lab-fault-hint"),
             run: box(".primary-action"),
+            boxes: Array.from(region.querySelector('[role="group"][aria-label="Run evidence"]')!
+              .querySelectorAll("button, .lab-compare-toggle"), control => control.getBoundingClientRect().toJSON()),
           };
         });
         const { scenario, scenarioField, scenarioLabel, scenarioText, profile: select, hint, run: submit } = layout;
@@ -1533,8 +1538,7 @@ test("aligns run controls and uses the available width with or without a result"
           expect(submit.top).toBeCloseTo(select.top, 0);
           expect(submit.bottom).toBeCloseTo(select.bottom, 0);
         }
-        const boxes = await evidence.locator("button, .lab-compare-toggle").evaluateAll(controls =>
-          controls.map(control => control.getBoundingClientRect().toJSON()));
+        const { boxes } = layout;
         for (const box of [select, submit, ...boxes]) {
           expect(box.width).toBeGreaterThanOrEqual(44);
           expect(box.height).toBeGreaterThanOrEqual(44);
