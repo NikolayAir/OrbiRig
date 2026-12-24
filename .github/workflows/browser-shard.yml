@@ -1,0 +1,95 @@
+name: Browser shard
+
+on:
+  workflow_call:
+    inputs:
+      browser:
+        required: true
+        type: string
+      shard:
+        required: true
+        type: number
+      total:
+        required: true
+        type: number
+
+jobs:
+  test:
+    name: Ubuntu
+    runs-on: ubuntu-latest
+    # Allow time for setup and diagnostic uploads outside the Playwright timeout.
+    timeout-minutes: 60
+    env:
+      BROWSER: ${{ inputs.browser }}
+      SHARD: ${{ inputs.shard }}
+      TOTAL: ${{ inputs.total }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.12
+        id: python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          check-latest: true
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.17"
+          python-version: ${{ steps.python.outputs.python-path }}
+
+      - name: Install project and web dependencies
+        run: uv sync --locked --no-editable --extra web
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Install Chromium headless shell and system dependencies
+        if: ${{ inputs.browser == 'chromium' }}
+        working-directory: frontend
+        run: npx playwright install --with-deps --only-shell chromium
+
+      - name: Install Firefox or WebKit and system dependencies
+        if: ${{ inputs.browser != 'chromium' }}
+        working-directory: frontend
+        run: npx playwright install --with-deps "$BROWSER"
+
+      - name: Check that the shard selects tests
+        working-directory: frontend
+        run: |
+          uv run --no-sync npm run --silent test:e2e -- --project="$BROWSER" --shard="$SHARD/$TOTAL" --list --reporter=json > "$RUNNER_TEMP/browser-selection.json"
+          node - "$RUNNER_TEMP/browser-selection.json" <<'NODE'
+          const report = require(process.argv[2]);
+          const count = suites => suites.reduce((total, suite) => total
+            + (suite.specs || []).reduce((n, spec) => n + spec.tests.length, 0)
+            + count(suite.suites || []), 0);
+          const selected = count(report.suites || []);
+          if (selected === 0) throw new Error("Browser shard selected no tests");
+          console.log(`Browser shard selected ${selected} tests`);
+          NODE
+
+      - name: Run browser tests
+        working-directory: frontend
+        # Allow 45 minutes per shard on slower Ubuntu runners.
+        run: uv run --no-sync npm run --silent test:e2e -- --project="$BROWSER" --shard="$SHARD/$TOTAL" --global-timeout=2700000
+
+      - name: Upload browser reports, traces, screenshots and videos
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.browser }}-${{ inputs.shard }}-of-${{ inputs.total }}-failure-diagnostics-attempt-${{ github.run_attempt }}
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          retention-days: 7

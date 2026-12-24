@@ -10,6 +10,14 @@ on:
 permissions:
   contents: read
 
+# Reruns use their own group so they cannot displace an initial PR run.
+concurrency:
+  group: >-
+    ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.run_attempt == '1'
+      && format('pr-{0}', github.event.pull_request.number)
+      || format('run-{0}-{1}', github.run_id, github.run_attempt) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == '1' }}
+
 jobs:
   compatibility-scope:
     name: Select compatibility and browser checks
@@ -43,7 +51,8 @@ jobs:
           while IFS= read -r -d '' changed_file; do
             case "$changed_file" in
               frontend/*|docs/*.md|docs/images/*|README.md|CONTRIBUTING.md|SECURITY.md|\
-              .github/workflows/ci.yml|scripts/allure/package.json|scripts/allure/package-lock.json)
+              .github/workflows/ci.yml|.github/workflows/browser-shard.yml|\
+              scripts/allure/package.json|scripts/allure/package-lock.json)
                 # Full platform checks still run for releases and manual runs.
                 ;;
               *) macos=true; break ;;
@@ -59,17 +68,19 @@ jobs:
           browser=false
           while IFS= read -r -d '' changed_file; do
             case "$changed_file" in
-              docs/examples/*) browser=true; break ;;
+              docs/examples/*|.github/workflows/browser-shard.yml) browser=true; break ;;
               docs/*.md|docs/images/*|README.md|CONTRIBUTING.md|SECURITY.md|\
               .github/dependabot.yml|.github/workflows/allure.yml|scripts/run_allure.py|\
               scripts/allure/package.json|scripts/allure/package-lock.json)
                 ;;
               .github/workflows/ci.yml)
                 # Compare the workflow after removing only independent jobs.
-                # Expand YAML aliases before comparison. If the dependencies
-                # change or the comparison fails, run the browser matrix.
+                # Expand aliases and check that browser calls depend only on
+                # the scope job before excluding compatibility jobs.
                 filter='explode(.)
-                  | select(.jobs.browser.needs == "compatibility-scope" and .jobs."compatibility-scope".needs == null)
+                  | select(.jobs."compatibility-scope".needs == null)
+                  | select([.jobs[] | select(.uses == "./.github/workflows/browser-shard.yml")]
+                      | all_c(.needs == "compatibility-scope"))
                   | del(.jobs.compatibility, .jobs."macos-compatibility", .jobs.dotnet)'
                 if git show HEAD^1:.github/workflows/ci.yml > "$RUNNER_TEMP/ci-base.yml" &&
                   git show HEAD:.github/workflows/ci.yml > "$RUNNER_TEMP/ci-head.yml" &&
@@ -387,89 +398,134 @@ jobs:
               raise SystemExit("Unexpected .NET interoperability skips:\n" + "\n".join(unexpected))
           PY
 
-  browser:
-    name: ${{ matrix.name }} / Ubuntu
+  browser-chromium-1:
+    name: Chromium 1/3
     needs: compatibility-scope
     if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
-    runs-on: ubuntu-latest
-    # Allow time for setup and diagnostic uploads outside the Playwright timeout.
-    timeout-minutes: 60
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: chromium
+      shard: 1
+      total: 3
 
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - browser: chromium
-            name: Chromium
-          - browser: firefox
-            name: Firefox
-          - browser: webkit
-            name: WebKit
+  browser-chromium-2:
+    name: Chromium 2/3
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: chromium
+      shard: 2
+      total: 3
 
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7
+  browser-chromium-3:
+    name: Chromium 3/3
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: chromium
+      shard: 3
+      total: 3
 
-      - name: Set up Python 3.12
-        id: python
-        uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-          check-latest: true
+  browser-firefox-1:
+    name: Firefox 1/4
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: firefox
+      shard: 1
+      total: 4
 
-      - name: Set up uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: "0.13.17"
-          python-version: ${{ steps.python.outputs.python-path }}
+  browser-firefox-2:
+    name: Firefox 2/4
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: firefox
+      shard: 2
+      total: 4
 
-      - name: Install project and web dependencies
-        run: uv sync --locked --no-editable --extra web
+  browser-firefox-3:
+    name: Firefox 3/4
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: firefox
+      shard: 3
+      total: 4
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
+  browser-firefox-4:
+    name: Firefox 4/4
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: firefox
+      shard: 4
+      total: 4
 
-      - name: Install frontend dependencies
-        working-directory: frontend
-        run: npm ci
+  browser-webkit-1:
+    name: WebKit 1/5
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: webkit
+      shard: 1
+      total: 5
 
-      - name: Install Chromium headless shell and system dependencies
-        if: ${{ matrix.browser == 'chromium' }}
-        working-directory: frontend
-        run: npx playwright install --with-deps --only-shell chromium
+  browser-webkit-2:
+    name: WebKit 2/5
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: webkit
+      shard: 2
+      total: 5
 
-      - name: Install Firefox or WebKit and system dependencies
-        if: ${{ matrix.browser != 'chromium' }}
-        working-directory: frontend
-        run: npx playwright install --with-deps ${{ matrix.browser }}
+  browser-webkit-3:
+    name: WebKit 3/5
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: webkit
+      shard: 3
+      total: 5
 
-      - name: Type-check frontend and browser tests
-        working-directory: frontend
-        run: npm run typecheck
+  browser-webkit-4:
+    name: WebKit 4/5
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: webkit
+      shard: 4
+      total: 5
 
-      - name: Run ${{ matrix.name }} browser tests
-        working-directory: frontend
-        # Allow 45 minutes per browser on slower Ubuntu runners.
-        run: uv run --no-sync npm run test:e2e -- --project=${{ matrix.browser }} --global-timeout=2700000
-
-      - name: Upload browser reports, traces, screenshots and videos
-        if: ${{ failure() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: ${{ matrix.browser }}-failure-diagnostics
-          path: |
-            frontend/playwright-report/
-            frontend/test-results/
-          retention-days: 7
+  browser-webkit-5:
+    name: WebKit 5/5
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: webkit
+      shard: 5
+      total: 5
 
   ci-passed:
     name: CI passed
     # Optional locally, the .NET example must still pass its dedicated CI check.
-    needs: [compatibility-scope, checks, compatibility, macos-compatibility, browser, dotnet]
+    needs:
+      [compatibility-scope, checks, compatibility, macos-compatibility, dotnet,
+       browser-chromium-1, browser-chromium-2, browser-chromium-3,
+       browser-firefox-1, browser-firefox-2, browser-firefox-3, browser-firefox-4,
+       browser-webkit-1, browser-webkit-2, browser-webkit-3, browser-webkit-4, browser-webkit-5]
     # Report a failing summary even when an earlier job fails, is cancelled or is skipped.
     if: ${{ always() }}
     runs-on: ubuntu-latest
@@ -484,7 +540,19 @@ jobs:
           CHECKS_RESULT: ${{ needs.checks.result }}
           COMPATIBILITY_RESULT: ${{ needs.compatibility.result }}
           BROWSER_SELECTED: ${{ needs.compatibility-scope.outputs.browser }}
-          BROWSER_RESULT: ${{ needs.browser.result }}
+          BROWSER_RESULTS: |-
+            browser-chromium-1 ${{ needs.browser-chromium-1.result }}
+            browser-chromium-2 ${{ needs.browser-chromium-2.result }}
+            browser-chromium-3 ${{ needs.browser-chromium-3.result }}
+            browser-firefox-1 ${{ needs.browser-firefox-1.result }}
+            browser-firefox-2 ${{ needs.browser-firefox-2.result }}
+            browser-firefox-3 ${{ needs.browser-firefox-3.result }}
+            browser-firefox-4 ${{ needs.browser-firefox-4.result }}
+            browser-webkit-1 ${{ needs.browser-webkit-1.result }}
+            browser-webkit-2 ${{ needs.browser-webkit-2.result }}
+            browser-webkit-3 ${{ needs.browser-webkit-3.result }}
+            browser-webkit-4 ${{ needs.browser-webkit-4.result }}
+            browser-webkit-5 ${{ needs.browser-webkit-5.result }}
           DOTNET_RESULT: ${{ needs.dotnet.result }}
         run: |
           if [[ "$SCOPE_RESULT" != "success" ]]; then
@@ -505,13 +573,25 @@ jobs:
             exit 1
           fi
 
-          case "$BROWSER_SELECTED:$BROWSER_RESULT" in
-            true:success|false:skipped) ;;
+          case "$BROWSER_SELECTED" in
+            true) expected_browser_result=success ;;
+            false) expected_browser_result=skipped ;;
             *)
-              echo "::error::Browser matrix selection: $BROWSER_SELECTED; result: $BROWSER_RESULT"
+              echo "::error::Invalid browser selection: $BROWSER_SELECTED"
               exit 1
               ;;
           esac
+
+          browser_results_match=true
+          while read -r shard result; do
+            if [[ "$result" != "$expected_browser_result" ]]; then
+              echo "::error::${shard} ended with ${result:-no result} (expected $expected_browser_result)"
+              browser_results_match=false
+            fi
+          done <<< "$BROWSER_RESULTS"
+          if [[ "$browser_results_match" != "true" ]]; then
+            exit 1
+          fi
 
           if [[ "$COMPATIBILITY_RESULT" != "success" ]]; then
             echo "::error::Compatibility checks ended with $COMPATIBILITY_RESULT"
