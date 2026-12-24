@@ -22,7 +22,7 @@ async function expectReadableGuide(guide: Locator) {
   const content = guide.locator(".workflow-help-content");
   const panel = guide.getByRole("tabpanel");
   const blocks = panel.locator(
-    "h3, p, figcaption, .lab-model-flow > li > :not(.lab-model-arrow, .lab-model-phase-label), "
+    "h3, p, summary, figcaption, .lab-model-flow > li > :not(.lab-model-arrow, .lab-model-phase-label), "
     + ".lab-model-phase-label > span, .lab-model-equation, .lab-model-balance-rules > li",
   );
   const text = guide.getByRole("heading").or(guide.getByRole("tab")).or(blocks);
@@ -130,6 +130,43 @@ test("opens model guidance without changing the selected reading or disclosures"
   await expect(time).toHaveValue("2460");
   await expect(lab.getByRole("button", { name: "Pause replay" })).toBeVisible();
   await page.clock.resume();
+});
+
+test("keeps equation details collapsed until requested and reveals them inside the guide", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 640 });
+  const lab = await openLab(page);
+  const trigger = lab.getByRole("button", { name: "Model guidance" });
+  await trigger.click();
+  const guide = lab.getByRole("dialog", { name: GUIDE_TITLE });
+  await guide.getByRole("tab", { name: "Power & energy" }).click();
+  const panel = guide.getByRole("tabpanel", { name: "Power & energy" });
+  const summary = panel.locator("summary", { hasText: "Equation details and units" });
+  const details = summary.locator("..");
+  await expect(details).not.toHaveAttribute("open");
+  await expect(details.locator("p").first()).toBeHidden();
+  await expect(panel.getByRole("math")).toHaveCount(2);
+  await expect(panel.getByText("Balanced", { exact: true })).toBeVisible();
+  for (const enlarged of [false, true]) {
+    if (enlarged) {
+      await page.setViewportSize({ width: 320, height: 640 });
+      await page.addStyleTag({ content: ":root { font-size: 200%; }" });
+    }
+    await page.keyboard.press("Tab");
+    await summary.focus();
+    await expectFocusedControlFullyVisible(summary);
+    const scrollY = await page.evaluate(() => window.scrollY);
+    await summary.press("Enter");
+    await expect(details).toHaveAttribute("open", "");
+    await expect(details.locator("p").first()).toBeInViewport();
+    await expectFocusedControlFullyVisible(summary);
+    await expectReadableGuide(guide);
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
+    await summary.press("Space");
+    await expect(details).not.toHaveAttribute("open");
+    await expectFocusedControlFullyVisible(summary);
+  }
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
 });
 
 test("illustrates the observed energy change at eclipse entry in a bundled No fault run", async ({ page }) => {
@@ -376,7 +413,7 @@ for (const { width, height, size, theme, zoom, font } of [
     const trigger = lab.getByRole("button", { name: "Model guidance" });
     await trigger.scrollIntoViewIfNeeded();
     expect(await trigger.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
     await trigger.press("Enter");
     const guide = lab.getByRole("dialog", { name: GUIDE_TITLE });
     await expect(guide.getByRole("button", { name: "Close" })).toBeFocused();
@@ -515,4 +552,115 @@ print(serialize_simulation_run(run))
   const heading = lab.getByRole("heading", { name: "Reopened run" });
   await expect(heading).toBeFocused();
   await expect(heading).toBeInViewport();
+});
+
+test("keeps model guidance next to the disclosure and above its settings", async ({ page, browserName }) => {
+  const lab = await openLab(page);
+  const summary = lab.locator(".lab-scenario-parameters summary");
+  const guide = lab.getByRole("button", { name: "Model guidance" });
+  await expect(guide).toHaveAccessibleDescription("Simplified power model. Not for flight use.");
+  const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  await lab.getByRole("link", { name: "Verification PASS" }).focus();
+  await page.keyboard.press(tab);
+  await expect(guide).toBeFocused();
+  await page.keyboard.press(tab);
+  await expect(summary).toBeFocused();
+  for (const width of [1440, 393, 744, 1024]) {
+    await page.setViewportSize({ width, height: 852 });
+    for (const expanded of [false, true]) {
+      if (expanded) await summary.press("Enter");
+      const [heading, button, notice, content] = await lab.locator(".lab-scenario").evaluate(node =>
+        ["summary", "button", ".lab-model-access p", "details p"].map(selector =>
+          node.querySelector(selector)!.getBoundingClientRect()));
+      expect(button.height).toBeGreaterThanOrEqual(44);
+      expect(notice.height).toBeGreaterThan(0);
+      if (width >= 1024) {
+        expect(button.left).toBeGreaterThan(heading.right);
+        expect(button.top).toBeCloseTo(heading.top, 0);
+      } else {
+        expect(button.top).toBeGreaterThanOrEqual(heading.bottom - 0.1);
+      }
+      for (const control of [summary, guide]) {
+        await control.scrollIntoViewIfNeeded();
+        expect(await control.evaluate(element => {
+          const box = element.getBoundingClientRect();
+          const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+          return hit === element || element.contains(hit);
+        })).toBe(true);
+      }
+      if (expanded) {
+        await guide.focus();
+        await page.keyboard.press(tab);
+        await expect(summary).toBeFocused();
+        await page.keyboard.press(`Shift+${tab}`);
+        await expect(guide).toBeFocused();
+        expect(content.top).toBeGreaterThanOrEqual(Math.max(button.bottom, notice.bottom));
+        expect(await guide.evaluate(element => Boolean(element.compareDocumentPosition(
+          element.closest(".lab-scenario")!.querySelector(".lab-scenario-parameters")!
+        ) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+      }
+    }
+    await summary.click();
+  }
+});
+
+test("keeps guidance before open parameters with enlarged text", async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  const lab = await openLab(page);
+  await page.addStyleTag({ content: ":root { font-size: 200%; }" });
+  const summary = lab.locator(".lab-scenario-parameters summary");
+  const guide = lab.getByRole("button", { name: "Model guidance" });
+  await summary.press("Enter");
+  await expect(lab.locator(".lab-parameter-list")).toBeVisible();
+  expect(await guide.evaluate(element => Boolean(element.compareDocumentPosition(
+    element.closest(".lab-scenario")!.querySelector(".lab-scenario-parameters")!
+  ) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  await guide.focus();
+  const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  await page.keyboard.press(tab);
+  await expect(summary).toBeFocused();
+  await guide.click();
+  await expect(lab.getByRole("dialog", { name: GUIDE_TITLE })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(guide).toBeFocused();
+  await expect(lab.locator(".lab-parameter-list")).toBeVisible();
+});
+
+test("keeps guidance above open settings without details content styling", async ({ page }) => {
+  await page.addInitScript(() => {
+    const supports = CSS.supports.bind(CSS);
+    CSS.supports = (property: string, value?: string) => value === undefined
+      ? !property.includes("::details-content") && supports(property)
+      : supports(property, value);
+  });
+  await page.setViewportSize({ width: 393, height: 852 });
+  const lab = await openLab(page);
+  await page.addStyleTag({ content: ":root { font-size: 200%; }" });
+  const summary = lab.locator(".lab-scenario-parameters summary");
+  const guide = lab.getByRole("button", { name: "Model guidance" });
+  await summary.press("Enter");
+  await expect(lab.locator(".lab-parameter-list")).toBeVisible();
+  const notice = lab.getByText("Simplified power model. Not for flight use.", { exact: true });
+  const heading = (await summary.boundingBox())!;
+  for (const control of [guide, notice]) {
+    const box = (await control.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(heading.y);
+  }
+  await guide.click();
+  await expect(lab.getByRole("dialog", { name: GUIDE_TITLE })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(guide).toBeFocused();
+  await expect(lab.locator(".lab-parameter-list")).toBeVisible();
+});
+
+test("uses one line for short scenario parameters on phones", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  const lab = await openLab(page);
+  await lab.getByText("Scenario parameters", { exact: true }).click();
+  const capacity = lab.locator(".lab-parameter-list").getByText("Battery capacity", { exact: true }).locator("..");
+  const [label, value, detail] = await capacity.evaluate(node =>
+    ["dt", "strong", ".lab-parameter-detail"].map(selector => node.querySelector(selector)!.getBoundingClientRect()));
+  expect(value.left).toBeGreaterThanOrEqual(label.right - 0.1);
+  expect(value.top).toBeLessThan(label.bottom);
+  expect(detail.top).toBeGreaterThanOrEqual(value.bottom - 1);
 });

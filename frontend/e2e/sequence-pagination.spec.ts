@@ -102,7 +102,7 @@ for (const [width, withFailures] of [[1280, false], [390, true]] as const) {
     if (withFailures) {
       await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
     }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.offsetWidth)).toBe(true);
 
     // Enter submits an explicit page change; editing the number alone keeps focus and the current page.
     const navigation = result.getByRole("navigation", { name: "Sequence pages", exact: true }).first();
@@ -162,7 +162,7 @@ for (const [width, withFailures] of [[1280, false], [390, true]] as const) {
     } else {
       await expect(result.locator(".sequence-page-status")).toHaveText("No failed members or continuity checks.");
     }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.offsetWidth)).toBe(true);
     await heading.scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath("sequence-navigation.png") });
     // Switching panels must retain the filtered view, without resubmitting the large document.

@@ -13,7 +13,7 @@ import {
 
 setupAppTests();
 
-const timeHelp = "Enter the UTC time when the command ran, for example 2026-10-21T10:00:00Z.";
+const timeHelp = "Enter the time of command execution in UTC, for example 2026-10-21T10:00:00Z.";
 
 describe("App verification", () => {
   it("shows the product name and version with a decorative mark and a separate page title", () => {

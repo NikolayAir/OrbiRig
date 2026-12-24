@@ -147,15 +147,37 @@ export function App() {
     // first available action even when the running button still accepts focus.
     const panel = document.getElementById(activeWorkflow + "-workflow");
     return panel?.querySelector<HTMLElement>(
-      ':is(.example-picker-trigger, .lab-run-controls select, .form-actions button):enabled:not([aria-disabled="true"])',
+      ':is(.workflow-input-actions > button, .example-picker-trigger, .lab-run-controls select, .form-actions button):enabled:not([aria-disabled="true"])',
     );
   }
-  const navigation = useResultReveal(() => ({
-    control: switcher.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]'),
-    result: firstAction(),
-  }), "Go to controls", () => {
+  const navigation = useResultReveal(() => {
     const action = firstAction();
-    if (action) focusAndScrollToResult(action, action, { block: "center", smooth: false });
+    // A wrapped heading or input action group can extend below the first
+    // action. At pinch zoom the button remains the horizontal target.
+    const row = action?.closest(".workflow-heading");
+    const heading = row?.querySelector("h2");
+    const actions = row?.querySelector(".workflow-input-actions");
+    const last = actions && actions.getBoundingClientRect().bottom > (heading?.getBoundingClientRect().bottom ?? 0)
+      ? actions : heading;
+    const showHeading = action && last && (window.visualViewport?.scale ?? 1) === 1
+      && last.getBoundingClientRect().bottom > action.getBoundingClientRect().bottom;
+    return {
+      control: switcher.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]'),
+      result: showHeading ? last : action,
+    };
+  }, "Go to controls", () => {
+    const action = firstAction();
+    if (!action) return;
+    const heading = action.closest(".workflow-panel")?.querySelector("h2");
+    const viewport = window.visualViewport;
+    // At pinch zoom the heading and control can be in different horizontal slices.
+    const height = viewport?.height ?? window.innerHeight;
+    if (heading && (!viewport || viewport.scale === 1)
+      && action.getBoundingClientRect().bottom - heading.getBoundingClientRect().top + 8 <= height) {
+      focusAndScrollToResult(heading, action, { smooth: false });
+    } else {
+      focusAndScrollToResult(action, action, { block: "center", smooth: false });
+    }
   });
 
   function selectWorkflow(workflow: Workflow) {
@@ -449,7 +471,7 @@ export function App() {
                 Inspect evidence
               </span>
               <small id="inspection-workflow-description">
-                <span className="guidance-detail">Validate JSON and recalculate saved results.</span>
+                <span className="guidance-detail">Validate JSON and recheck saved results.</span>
                 <span className="guidance-compact">Check JSON and any saved results.</span>
               </small>
             </button>
@@ -472,7 +494,7 @@ export function App() {
                 Simulation Lab
               </span>
               <small id="simulation-workflow-description">
-                <span className="simulation-choice-detail">Run and replay an eclipse simulation.</span>
+                <span className="simulation-choice-detail">Run and replay an eclipse power simulation.</span>
                 <span className="simulation-choice-compact">Run an eclipse power simulation.</span>
               </small>
             </button>
@@ -549,7 +571,7 @@ export function App() {
 
       <footer className="page-footer">
         <div>
-          <p>Built with a Python verification core, FastAPI, React and TypeScript.</p>
+          <p>Python verification core · FastAPI · React · TypeScript</p>
         </div>
         <p>
           <DocLink href={LINKS.source}>

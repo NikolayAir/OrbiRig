@@ -40,8 +40,8 @@ export function ExamplePicker<Variant extends string>({
       list.dataset.side = above ? "above" : "below";
       list.style.setProperty("--example-available-height", `${above ? top : below}px`);
 
-      // Tab can scroll the page and give the list more room after the
-      // browser has already scrolled to the focused option.
+      // Keyboard focus can move without scrolling the page or resizing the
+      // list. Reveal the entire option and its outline whenever it fits.
       const focused = document.activeElement;
       if (!(focused instanceof HTMLButtonElement) || !list.contains(focused) || !focused.matches(":focus-visible")) return;
       const style = getComputedStyle(focused);
@@ -72,12 +72,14 @@ export function ExamplePicker<Variant extends string>({
     observer.observe(trigger);
     window.addEventListener("resize", position);
     window.addEventListener("scroll", position);
+    list.addEventListener("focusin", position);
     document.addEventListener("pointerdown", dismissFromOutside);
     document.addEventListener("keydown", dismissWithEscape);
     return () => {
       observer.disconnect();
       window.removeEventListener("resize", position);
       window.removeEventListener("scroll", position);
+      list.removeEventListener("focusin", position);
       document.removeEventListener("pointerdown", dismissFromOutside);
       document.removeEventListener("keydown", dismissWithEscape);
     };

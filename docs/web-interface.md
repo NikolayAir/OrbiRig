@@ -4,7 +4,7 @@ In the [OrbiRig web interface](https://orbirig-evidence-inspector.onrender.com/)
 
 The browser sends submitted JSON and simulation requests to the server for checking. On the public site, use only non-sensitive example data.
 
-The page heading and step diagram change to explain the selected workflow. When you switch workflows, the page brings the first action into view if it fits alongside your selection. If space is limited, choose **Go to controls** to move directly to that action.
+The page heading and step diagram change to explain the selected workflow. When you switch workflows, the page brings the first action into view if it fits alongside your selection. If space is limited, choose **Go to controls** to focus that action. The panel heading stays in view with it when space permits.
 
 Choose **Back to top** in the footer to return to the page header. The current workflow keeps its inputs, results and selection.
 
@@ -14,7 +14,7 @@ Your browser remembers both choices when it allows local storage. When storage i
 
 On narrow screens or when the labels cannot fit beside the OrbiRig name, the controls show only icons. Choose the half-filled circle for **Color theme** and **Aa** for **Text size**.
 
-On narrow screens, **Open JSON file** appears as a folder icon beside the JSON field.
+**Open JSON file** and **Load example** share the panel heading. On narrow screens, **Open JSON file** appears as a folder icon.
 
 When you expand a result section, the page reveals the full section if it fits. Longer sections open with their heading near the top of the visible area. A section that is already fully visible stays in place.
 
@@ -40,7 +40,7 @@ When you turn on **Compare with baseline**, the page brings the selected time an
 
 When you reopen a version 1 run, the Lab flags an unresolved PWR-002 check with gaps in telemetry. [Version 1 could miss premature SAFE entry](simulation-verification.md#version-compatibility) even when later readings established a violation.
 
-On narrow screens, **Open evidence** and **Export evidence** share a row when there is room. At larger text sizes the labels can wrap, and **Compare with baseline** can appear below the file actions.
+Before the first run, **Open evidence** appears beside **Run simulation** when both fit. Once a result is available, **Open evidence** and **Export evidence** share a row when there is room. When space is limited, the file-opening action can use its folder icon and **Compare with baseline** can appear below the file actions.
 
 If the browser rejects a file before sending it, the file error replaces the previous request message. Any previous run remains visible and available to export.
 
@@ -48,7 +48,7 @@ Switching away from Simulation Lab cancels an unfinished local file read. A requ
 
 For the selected time, the telemetry summary shows battery energy in Wh with the exact joule value and percentage of capacity, the operating mode, solar generation, total load split into base load and payload, and net power. In the power plot, the base load and payload bands add up to the total load line. **Scenario parameters** lists the timeline, battery values, power levels and telemetry age limit recorded in the run evidence.
 
-Choose **Model guidance** beside the scenario settings to open **Model assumptions and limitations**, even when **Scenario parameters** is collapsed. Its four topics explain eclipse transitions, power and stored energy, measurement timing and the simplified model's limits using the displayed run's recorded settings. The guide shows solar generation by phase, the net power and bounded energy equations, and a worked example from the bundled **No fault** run at eclipse entry. **Model limits** links to the EPS simulator guide for the full model assumptions. Use Left Arrow and Right Arrow to move between topics. When the topics form one column, Up Arrow and Down Arrow also move between them. Close the guide to return to the same point in the investigation. If a pending request replaces the result while the guide is open, the guide closes and focus moves to the new result.
+Choose **Model guidance** next to **Scenario parameters** to open **Model assumptions and limitations**, even when **Scenario parameters** is collapsed. Its four topics explain eclipse transitions, power and stored energy, measurement timing and the simplified model's limits using the displayed run's recorded settings. The guide shows solar generation by phase, the net power and bounded energy equations, and a worked example from the bundled **No fault** run at eclipse entry. In **Power & energy**, expand **Equation details and units** for variable definitions, units, interval calculations and capacity limits. **Model limits** links to the EPS simulator guide for the full model assumptions. Use Left Arrow and Right Arrow to move between topics. When the topics form one column, Up Arrow and Down Arrow also move between them. Close the guide to return to the same point in the investigation. If a pending request replaces the result while the guide is open, the guide closes and focus moves to the new result.
 
 ![Model guidance explaining power generation across the configured sunlight and eclipse phases](images/orbirig-simulation-lab-model-guidance.png)
 

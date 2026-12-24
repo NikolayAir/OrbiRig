@@ -654,7 +654,9 @@ describe("MarsInvestigation", () => {
     });
     await openDayTimeline();
     const records = within(screen.getByRole("region", { name: "Source records" }));
-    expect(records.getByText(/0 s \(same time\)/)).toBeVisible();
+    const relation = records.getByText("(same time)");
+    expect(relation).toBeVisible();
+    expect(relation.closest("dd")).toHaveTextContent("0 s (same time)");
     const series = screen.getByRole("combobox", { name: "Browse samples" });
 
     fireEvent.change(series, { target: { value: "angle" } });

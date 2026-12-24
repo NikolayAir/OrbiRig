@@ -370,13 +370,13 @@ export function WorkflowHelp({ activeWorkflow }: { activeWorkflow: Workflow }) {
         data-scroll-whole={scrollWholeDialog}
         aria-labelledby="workflow-help-title"
         onFocus={(event) => {
-          // Native focus scrolling can leave controls partly outside the whole-dialog scroller.
+          // Native focus scrolling can leave controls or outlines outside the scroll area.
           if (
-            scrollWholeDialog && dialogRef.current !== null &&
-            event.target instanceof HTMLElement && event.target.matches('a, summary, [role="tab"]') &&
-            event.target.closest(".workflow-help-content") !== null
+            event.target instanceof HTMLElement && event.target.matches('a, summary, [role="tab"]')
           ) {
-            scrollFocusedControlIntoView(dialogRef.current, event.target);
+            const content = event.target.closest<HTMLElement>(".workflow-help-content");
+            const scroller = scrollWholeDialog ? dialogRef.current : content;
+            if (content && scroller) scrollFocusedControlIntoView(scroller, event.target);
           }
         }}
         onClose={restoreTriggerFocus}

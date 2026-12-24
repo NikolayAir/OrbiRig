@@ -54,7 +54,7 @@ describe("page footer", () => {
   it("names the implementation and links to the source", () => {
     render(<App />);
     const footer = within(screen.getByRole("contentinfo"));
-    expect(footer.getByText("Built with a Python verification core, FastAPI, React and TypeScript.", { exact: true })).toBeVisible();
+    expect(footer.getByText("Python verification core · FastAPI · React · TypeScript", { exact: true })).toBeVisible();
     expect(footer.getByRole("link", { name: /^Source code/ })).toHaveAttribute("href", "https://github.com/NikolayAir/OrbiRig");
     expect(footer.getByRole("link", { name: "Back to top" })).toHaveAttribute("href", "#page-top");
     expect(footer.queryByRole("link", { name: /^Documentation/ })).not.toBeInTheDocument();

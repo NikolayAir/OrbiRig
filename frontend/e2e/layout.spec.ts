@@ -9,6 +9,15 @@ const sequence = readFileSync(new URL("./fixtures/discontinuous-sequence.json", 
 const firstTwoColumnWidth = 506;
 const firstTwoColumnWidthWithDoubledText = 1074;
 
+async function expectFiveVisibleEditorLines(editor: Locator) {
+  const visibleLines = await editor.evaluate(element => {
+    const style = getComputedStyle(element);
+    return (element.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)) / parseFloat(style.lineHeight);
+  });
+  expect(visibleLines).toBeGreaterThan(4.8);
+  expect(visibleLines).toBeLessThan(5.2);
+}
+
 test.describe("zoomed workflow selection", () => {
   test.skip(({ browserName }) => browserName !== "chromium", "Pinch zoom uses Chromium's DevTools Protocol.");
   test.use({ viewport: { width: 1440, height: 820 }, isMobile: true, hasTouch: true });
@@ -45,8 +54,8 @@ test("keeps the selected workflow and its first action in reach", async ({ page 
   const workflows = [
     ["Simulation Lab", "#simulation-workflow select"],
     ["Telemetry investigation", "#telemetry-workflow .mars-open-controls > button"],
-    ["Inspect evidence", "#inspection-workflow .example-picker-trigger"],
-    ["Verify observation", "#verification-workflow .example-picker-trigger"],
+    ["Inspect evidence", "#inspection-workflow .workflow-input-actions > button"],
+    ["Verify observation", "#verification-workflow .workflow-input-actions > button"],
   ] as const;
   for (const [width, height] of [[1440, 820], [768, 1024], [393, 640], [320, 640], [320, 480], [320, 400]]) {
     await page.setViewportSize({ width, height });
@@ -72,7 +81,14 @@ test("keeps the selected workflow and its first action in reach", async ({ page 
           await expect(jump).toHaveCount(0);
         }
         await expect(action).toBeInViewport({ ratio: 1 });
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        const heading = page.getByRole("heading", {
+          name: name === "Telemetry investigation" ? "Mars Express" : name, level: 2, exact: true,
+        });
+        const title = await heading.evaluate(node => node.getBoundingClientRect());
+        const button = await action.evaluate(node => node.getBoundingClientRect());
+        const extent = Math.max(title.bottom, button.bottom) - Math.min(title.top, button.top);
+        if (extent <= height - 8) await expect(heading).toBeInViewport({ ratio: 1 });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
       });
     }
   }
@@ -133,7 +149,7 @@ test("the compact check flow wraps cleanly with doubled text at 320px", async ({
   }));
   expect(rows).toBeGreaterThan(1);
   expect(scrollWidth).toBe(contentWidth);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
 });
 
 test("tablet and wide layouts enlarge card text and keep both forms compact", async ({ page }) => {
@@ -156,7 +172,9 @@ test("tablet and wide layouts enlarge card text and keep both forms compact", as
       await page.setViewportSize({ width, height });
       const layout = await editor.evaluate(element => {
         const bounds = element.getBoundingClientRect();
-        const fields = element.closest("form")!.querySelector("fieldset")!.getBoundingClientRect();
+        const form = element.closest("form")!;
+        const fields = form.querySelector("fieldset")!.getBoundingClientRect();
+        const scenario = form.querySelector("#verification-scenario")?.getBoundingClientRect();
         const style = getComputedStyle(element);
         const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
         return {
@@ -164,11 +182,13 @@ test("tablet and wide layouts enlarge card text and keep both forms compact", as
           minimumInRem: parseFloat(style.minHeight) / rem,
           resize: style.resize,
           besideFields: bounds.left > fields.right,
-          pageWidth: document.documentElement.scrollWidth,
+          horizontalFields: !!scenario && scenario.left > fields.left + 1,
+          pageOverflow: document.documentElement.scrollWidth - document.documentElement.offsetWidth,
         };
       });
       expect(layout, `${width} × ${height}`).toMatchObject({
-        minimumInRem: 11, resize: "vertical", besideFields: true, pageWidth: width,
+        minimumInRem: workflow === "Inspect evidence" || layout.horizontalFields ? 7 : 11,
+        resize: "vertical", besideFields: true, pageOverflow: 0,
       });
       return layout.height;
     }
@@ -200,30 +220,37 @@ for (const { scale, widths } of [
   test(`verification fields stay in order at ${width}px with ${scale}% text`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
+    const boundary = scale === 100 ? firstTwoColumnWidth : firstTwoColumnWidthWithDoubledText;
+    if (width === boundary || width === boundary - 1) {
+      // Exercise both sides of the layout boundary even with a reserved gutter.
+      const gutter = await page.evaluate(() => innerWidth - document.documentElement.offsetWidth);
+      await page.setViewportSize({ width: width + gutter, height: 900 });
+    }
     if (scale === 200) {
       const font = width === 320 || width === 820 ? "monospace" : 'Verdana, "DejaVu Sans", sans-serif';
       await page.addStyleTag({ content: `:root { font-size: 200%; font-family: ${font}; }` });
     }
     const panel = page.getByRole("region", { name: "Verify observation", exact: true });
-    const { id, time, scenario, metadata, editor, action, heading, examples, pageWidth, rem } = await panel.evaluate(node => {
+    const { id, time, scenario, metadata, editor, action, heading, examples, pageOverflow, rem, form } = await panel.evaluate(node => {
       const bounds = (selector: string) => node.querySelector(selector)!.getBoundingClientRect().toJSON();
       return {
         id: bounds("#verification-execution-id"),
         time: bounds("#verification-executed-at"),
         scenario: bounds("#verification-scenario"),
         metadata: bounds(".verification-inputs"),
+        form: bounds(".verification-form"),
         editor: bounds("#verification-observation-evidence"),
         action: bounds("button[type=submit]"),
         heading: bounds(".workflow-heading h2"),
-        examples: bounds(".example-picker-trigger"),
-        pageWidth: document.documentElement.scrollWidth,
+        examples: bounds(".workflow-input-actions"),
+        pageOverflow: document.documentElement.scrollWidth - document.documentElement.offsetWidth,
         rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
       };
     });
     const textElements = page.locator(
       ".check-flow strong, .check-flow span, #verification-workflow .workflow-heading h2, #verification-workflow .example-picker-trigger > span:first-child",
     );
-    expect(pageWidth).toBe(width);
+    expect(pageOverflow).toBe(0);
     expect(await textElements.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
     expect(action.top - editor.bottom).toBeGreaterThan(0);
     expect(action.top - editor.bottom).toBeLessThanOrEqual(1.25 * rem);
@@ -233,11 +260,15 @@ for (const { scale, widths } of [
     const twoColumns = editor.top < metadata.bottom;
     // The browser's default monospace size can put 820px on either side of the breakpoint.
     if (width !== 820 || scale !== 200) {
-      expect(twoColumns).toBe(width >= (scale === 100 ? firstTwoColumnWidth : firstTwoColumnWidthWithDoubledText));
+      expect(twoColumns).toBe(await page.evaluate(() => document.documentElement.offsetWidth) >= (scale === 100 ? firstTwoColumnWidth : firstTwoColumnWidthWithDoubledText));
     }
     if (twoColumns) {
       expect(editor.left).toBeGreaterThan(metadata.right);
-      expect(editor.width).toBeGreaterThan(metadata.width);
+      if (form.width / rem < 34) {
+        expect(editor.width).toBeCloseTo(metadata.width, 0);
+      } else {
+        expect(editor.width).toBeGreaterThan(metadata.width);
+      }
       if (scale === 100 && width >= 768) expect(action.right).toBeCloseTo(editor.right, 0);
       if (scale === 100 && width >= 1280) expect(action.bottom).toBeLessThanOrEqual(900);
     } else {
@@ -249,7 +280,9 @@ for (const { scale, widths } of [
     expect(time.top).toBeGreaterThan(id.bottom);
     expect(time.left).toBeCloseTo(id.left, 0);
     expect(scenario.top).toBeGreaterThan(time.bottom);
-    expect(scenario.left).toBeCloseTo(metadata.left, 0);
+    expect(scenario.left).toBeCloseTo(id.left, 0);
+    if (form.width / rem < 71) expect(scenario.left).toBeCloseTo(metadata.left, 0);
+    else expect(scenario.left).toBeGreaterThan(metadata.left);
     expect(scenario.right).toBeCloseTo(metadata.right, 0);
 
     expect(heading.right <= examples.left || heading.bottom <= examples.top).toBe(true);
@@ -263,9 +296,15 @@ for (const { scale, widths } of [
   { scale: 100, widths: [320, 390, firstTwoColumnWidth - 1, firstTwoColumnWidth, 768, 1024, 1440] },
   { scale: 200, widths: [320, 390, 768, 1024, firstTwoColumnWidthWithDoubledText - 1, firstTwoColumnWidthWithDoubledText, 1440] },
 ]) for (const width of widths) {
-  test(`workflow labels share their spacing below the divider at ${width}px with ${scale}% text`, async ({ page }) => {
+  test(`workflow input groups share their spacing below the divider at ${width}px with ${scale}% text`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
+    const boundary = scale === 100 ? firstTwoColumnWidth : firstTwoColumnWidthWithDoubledText;
+    if (width === boundary || width === boundary - 1) {
+      // Exercise both sides of the layout boundary even with a reserved gutter.
+      const gutter = await page.evaluate(() => innerWidth - document.documentElement.offsetWidth);
+      await page.setViewportSize({ width: width + gutter, height: 900 });
+    }
     if (scale === 200) {
       const font = width === 320 ? "monospace" : 'Verdana, "DejaVu Sans", sans-serif';
       await page.addStyleTag({ content: `:root { font-size: 200%; font-family: ${font}; }` });
@@ -276,14 +315,15 @@ for (const { scale, widths } of [
         const heading = node.querySelector(".workflow-heading")!.getBoundingClientRect();
         const firstGroup = node.querySelector(groupSelector)!.getBoundingClientRect();
         const editor = node.querySelector(".evidence-editor-heading")!.getBoundingClientRect();
-        const labelTop = (label: Element) => {
-          const text = document.createRange();
-          text.selectNodeContents(label);
-          return text.getBoundingClientRect().top;
-        };
+        const label = node.querySelector(firstLabel)!;
+        const field = node.querySelector("#verification-execution-id")?.getBoundingClientRect();
+        const labelBox = label.getBoundingClientRect();
+        const horizontalLabel = Boolean(field && field.left >= labelBox.right);
         return {
           headingInset: heading.top - node.getBoundingClientRect().top,
-          first: labelTop(node.querySelector(firstLabel)!) - heading.bottom,
+          fieldTop: field ? field.top - heading.bottom : undefined,
+          horizontalLabel,
+          labelCentreOffset: field ? (labelBox.top + labelBox.bottom - field.top - field.bottom) / 2 : 0,
           editor: editor.top - heading.bottom,
           group: firstGroup.top - heading.bottom,
           sideBySide: editor.left >= firstGroup.right,
@@ -297,16 +337,20 @@ for (const { scale, widths } of [
     await page.getByRole("button", { name: "Show Inspect evidence" }).click();
     const panel = page.getByRole("region", { name: "Inspect evidence", exact: true });
     await expect(panel.getByRole("group", { name: "Evidence type" })).toBeVisible();
-    const inspection = await labelOffsets(panel, ".evidence-types", ".evidence-types legend");
+    const inspection = await labelOffsets(panel, ".evidence-type-options", ".evidence-types label");
 
     expect(inspection.headingInset).toBeCloseTo(verification.headingInset, 0);
-    expect(Math.abs(inspection.first - verification.first)).toBeLessThanOrEqual(1.5);
-    const twoColumns = width >= (scale === 100 ? firstTwoColumnWidth : firstTwoColumnWidthWithDoubledText);
+    expect(inspection.group).toBeCloseTo(verification.group, 0);
+    if (verification.horizontalLabel) {
+      expect(Math.abs(verification.labelCentreOffset)).toBeLessThanOrEqual(1);
+      expect(inspection.group).toBeCloseTo(verification.fieldTop!, 0);
+    }
+    const twoColumns = await page.evaluate(() => document.documentElement.offsetWidth) >= (scale === 100 ? firstTwoColumnWidth : firstTwoColumnWidthWithDoubledText);
     for (const layout of [verification, inspection]) {
       expect(layout.sideBySide).toBe(twoColumns);
       if (twoColumns) expect(layout.editor).toBeCloseTo(layout.group, 0);
     }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
   });
 }
 
@@ -340,22 +384,27 @@ for (const viewport of [
       });
       expect(introductionLines).toBe(1);
     }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
+    const availableWidth = await page.evaluate(() => document.documentElement.offsetWidth);
     const appBounds = (await page.locator("main").boundingBox())!;
-    expect(appBounds.width).toBe(Math.min(viewport.width, 1448));
+    expect(appBounds.width).toBe(Math.min(await page.evaluate(() => document.documentElement.offsetWidth), 1448));
     const executionId = page.getByLabel("Execution ID", { exact: true });
     const editor = page.getByLabel("Observation evidence JSON", { exact: true });
     const action = page.getByRole("button", { name: "Verify observation", exact: true });
     const editorBounds = (await editor.boundingBox())!;
     const actionBounds = (await action.boundingBox())!;
-    expect(editorBounds.height).toBeGreaterThanOrEqual(176);
+    if (availableWidth < firstTwoColumnWidth) {
+      await expectFiveVisibleEditorLines(editor);
+    } else {
+      expect(editorBounds.height).toBeGreaterThanOrEqual(viewport.width >= 1280 ? 112 : 176);
+    }
     expect(actionBounds.y).toBeGreaterThanOrEqual(editorBounds.y + editorBounds.height);
     for (const name of ["About Execution ID", "About Execution time (UTC)", "About Scenario", "About Observation evidence JSON"]) {
       await page.getByRole("button", { name, exact: true }).focus();
       const tooltip = page.getByRole("tooltip");
       await expect(tooltip).toBeVisible();
       await expectWithinWidth(tooltip, viewport.width);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
       await page.keyboard.press("Escape");
       await expect(tooltip).toBeHidden();
     }
@@ -408,26 +457,33 @@ for (const viewport of [
     const inspectionAction = (await page.getByRole("button", { name: "Inspect evidence", exact: true }).boundingBox())!;
     const cards = page.locator(".evidence-types label");
     await expect(cards).toHaveCount(3);
-    let previousCardBottom = 0;
+    const group = (await page.locator(".evidence-type-options").boundingBox())!;
+    let previousCardBottom = group.y + 1;
     for (const card of await cards.all()) {
       const bounds = (await card.boundingBox())!;
-      expect(bounds.y).toBeGreaterThanOrEqual(previousCardBottom);
-      expect(bounds.x).toBeCloseTo(types.x, 0);
-      expect(bounds.width).toBeCloseTo(types.width, 0);
+      expect(bounds.y).toBeCloseTo(previousCardBottom, 0);
+      expect(bounds.x).toBeCloseTo(group.x + 1, 0);
+      expect(bounds.width).toBeCloseTo(group.width - 2, 0);
+      expect(bounds.height).toBeGreaterThanOrEqual(44);
       expect(await card.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
       if (viewport.width >= 1200) expect(bounds.height).toBeLessThanOrEqual(104);
       previousCardBottom = bounds.y + bounds.height;
     }
-    expect(inspectionEditorBounds.height).toBeGreaterThanOrEqual(176);
+    if (availableWidth < firstTwoColumnWidth) {
+      await expectFiveVisibleEditorLines(inspectionEditor);
+    } else {
+      expect(inspectionEditorBounds.height).toBeGreaterThanOrEqual(112);
+    }
     expect(inspectionAction.y).toBeGreaterThanOrEqual(inspectionEditorBounds.y + inspectionEditorBounds.height);
-    if (viewport.width >= firstTwoColumnWidth) {
+    if (availableWidth >= firstTwoColumnWidth) {
       expect(inspectionEditorBounds.x).toBeGreaterThan(types.x + types.width);
       expect(inspectionEditorBounds.y).toBeLessThan(types.y + types.height);
       expect(inspectionEditorBounds.width).toBeGreaterThanOrEqual(225);
+      expect(inspectionAction.y + inspectionAction.height).toBeGreaterThanOrEqual(previousCardBottom - 1);
       expect(inspectionEditorBounds.width).toBeGreaterThan(types.width);
       expect(inspectionAction.x + inspectionAction.width).toBeCloseTo(inspectionEditorBounds.x + inspectionEditorBounds.width, 0);
       if (viewport.width > 640) expect(inspectionAction.width).toBeLessThan(inspectionEditorBounds.width);
-      expect(inspectionAction.y - (inspectionEditorBounds.y + inspectionEditorBounds.height)).toBeCloseTo(16, 0);
+      expect(inspectionAction.y - (inspectionEditorBounds.y + inspectionEditorBounds.height)).toBeCloseTo(8, 0);
       if (viewport.width >= 1280 && viewport.height >= 900) {
         expect(inspectionAction.y + inspectionAction.height).toBeLessThanOrEqual(viewport.height);
       }
@@ -452,7 +508,7 @@ for (const viewport of [
     await expect(boundary.getByText("NOMINAL", { exact: true })).toBeVisible();
     await expectWithinWidth(inspected.locator("dd, code, .outcome-badge"), viewport.width);
     expect(await inspected.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
   });
 }
 
@@ -489,8 +545,6 @@ for (const viewport of [
     await page.keyboard.press(tab);
     await expect(page.getByRole("button", { name: "About Evidence JSON", exact: true })).toBeFocused();
     await page.keyboard.press(tab);
-    await expect(page.getByRole("button", { name: "Open JSON file", exact: true })).toBeFocused();
-    await page.keyboard.press(tab);
     await expect(editor).toBeFocused();
     await editor.fill(sequence);
     await page.keyboard.press(tab);
@@ -501,7 +555,8 @@ for (const viewport of [
     const result = page.getByRole("region", { name: "Verified execution sequence", exact: true });
     await expect(result.locator(".outcome-badge").filter({ hasText: "Sequence outcome: FAIL" })).toBeInViewport();
     await expect(result.getByRole("heading", { name: "Verified execution sequence", exact: true })).toBeFocused();
-    await observation.check();
+    await observation.locator("..").click();
+    await expect(observation).toBeChecked();
     await expect(result).toHaveCount(0);
     await expect(editor).toHaveValue(sequence);
   });
@@ -525,7 +580,6 @@ for (const viewport of [
       page.getByRole("button", { name: "About Scenario", exact: true }),
       page.getByLabel("Scenario", { exact: true }),
       page.getByRole("button", { name: "About Observation evidence JSON", exact: true }),
-      page.getByRole("button", { name: "Open JSON file", exact: true }),
       page.getByLabel("Observation evidence JSON", { exact: true }),
       page.getByRole("button", { name: "Verify observation", exact: true }),
     ]) {
@@ -778,6 +832,7 @@ for (const [field, helpId] of [
     }
     await expect(help).toBeFocused();
     await expect(tooltip).toBeVisible();
+    await expect(tooltip).toHaveCSS("font-weight", "400");
     await page.keyboard.press("Escape");
     await expect(tooltip).toBeHidden();
     await expect(help).toBeFocused();
@@ -792,9 +847,7 @@ for (const [field, helpId] of [
     await expect(tooltip).toBeHidden();
     await expect(help).toBeFocused();
     await page.keyboard.press(tab);
-    const nextControl = field === "Evidence JSON" || field === "Observation evidence JSON"
-      ? page.getByRole("button", { name: "Open JSON file", exact: true })
-      : page.getByLabel(field, { exact: true });
+    const nextControl = page.getByLabel(field, { exact: true });
     await expect(nextControl).toBeFocused();
     await page.keyboard.press(optionTab ? "Alt+Shift+Tab" : "Shift+Tab");
     await expect(help).toBeFocused();
@@ -887,7 +940,7 @@ for (const { width, scale } of [
       expect(await clicks.jsonValue()).toEqual([true]);
       await expect(input).toBeFocused();
       await expect(input).toHaveValue("preserved-through-heading-hover");
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
     });
   }
 }
@@ -957,7 +1010,7 @@ for (const { name, family } of [
       expect(await element.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
     }
 
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
     await page.getByRole("button", { name: "About Observation evidence JSON", exact: true }).focus();
     await expectWithinWidth(page.getByRole("tooltip"), 320);
     await page.keyboard.press("Escape");
@@ -969,7 +1022,7 @@ for (const { name, family } of [
     const cardText = page.locator(".evidence-types label > span > span, .evidence-types label small");
     await expect(cardText).toHaveCount(6);
     expect(await cardText.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
 
     const sequence = page.getByRole("radio", { name: "Verified execution sequence", exact: true });
     await sequence.check();
@@ -978,6 +1031,67 @@ for (const { name, family } of [
     await expect(page.getByLabel("Evidence JSON", { exact: true })).not.toHaveValue("");
   });
 }
+
+test("places the footer after content and near the bottom of short pages", async ({ page }) => {
+  await page.goto("/");
+  for (const [width, height, size, scale, theme] of [
+    [1440, 1400, "medium", 100, "day"], [1440, 900, "large", 100, "night"],
+    [393, 1200, "small", 100, "night"], [320, 640, "large", 200, "day"],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.getByRole("combobox", { name: "Text size" }).selectOption(size);
+    await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+    await page.locator("html").evaluate((root, scale) => {
+      root.style.fontSize = `calc(${scale}% * var(--text-scale))`;
+    }, scale);
+    for (const workflow of ["Verify observation", "Inspect evidence", "Simulation Lab", "Telemetry investigation"]) {
+      await page.getByRole("button", { name: "Show " + workflow }).click();
+      const layout = await page.evaluate(() => {
+        const footer = document.querySelector("footer")!.getBoundingClientRect();
+        const content = document.querySelector(".workflow-layout")!.getBoundingClientRect();
+        const main = document.querySelector("main")!;
+        return {
+          gap: footer.top - content.bottom,
+          bottom: footer.bottom + scrollY,
+          height: document.documentElement.scrollHeight,
+          overflow: document.documentElement.scrollWidth - document.documentElement.offsetWidth,
+          padding: parseFloat(getComputedStyle(main).paddingBottom),
+          minimumGap: parseFloat(getComputedStyle(document.querySelector(".workflow-layout")!).marginBottom),
+          position: getComputedStyle(document.querySelector("footer")!).position,
+        };
+      });
+      expect(layout.position).toBe("static");
+      expect(layout.gap).toBeGreaterThanOrEqual(layout.minimumGap - 1);
+      expect(layout.overflow).toBe(0);
+      expect(Math.abs(layout.height - layout.bottom - layout.padding)).toBeLessThanOrEqual(1);
+      expect(layout.height).toBeGreaterThanOrEqual(height);
+      if (layout.gap > layout.minimumGap + 1) expect(layout.height).toBe(height);
+    }
+  }
+});
+
+test("aligns the footer across initial workflows without extra scrolling", async ({ page }) => {
+  await page.goto("/");
+  for (const [size, height] of [["small", 900], ["medium", 900], ["large", 1050]] as const) {
+    await page.setViewportSize({ width: 1440, height });
+    await page.getByRole("combobox", { name: "Text size" }).selectOption(size);
+    const positions = [];
+    for (const workflow of ["Inspect evidence", "Verify observation", "Simulation Lab", "Telemetry investigation"]) {
+      await page.getByRole("button", { name: "Show " + workflow }).click();
+      const position = await page.locator("footer").evaluate(footer => ({
+        top: footer.getBoundingClientRect().top + scrollY,
+        bottom: footer.getBoundingClientRect().bottom + scrollY,
+        documentHeight: document.documentElement.scrollHeight,
+      }));
+      expect(position.documentHeight).toBe(height);
+      positions.push(position);
+    }
+    for (const position of positions.slice(1)) {
+      expect(position.top).toBeCloseTo(positions[0].top, 0);
+      expect(position.bottom).toBeCloseTo(positions[0].bottom, 0);
+    }
+  }
+});
 
 test.describe("footer navigation", () => {
   test.use({ hasTouch: true });
@@ -1014,7 +1128,7 @@ test.describe("footer navigation", () => {
       await expect(footer.getByRole("link", { name: /^Source code/ })).toBeInViewport({ ratio: 1 });
       const [credit, source, top] = await footer.evaluate(node =>
         [...node.querySelectorAll("div, a")].map(el => el.getBoundingClientRect()));
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
       expect(Math.min(source.height, top.height)).toBeGreaterThanOrEqual(44);
       if (width >= 393) {
         expect(top.top).toBeCloseTo(source.top, 0);
@@ -1126,3 +1240,68 @@ test.describe("zoomed footer navigation", () => {
     await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(2);
   });
 });
+
+for (const [workflow, primary, secondary] of [
+  ["Simulation Lab", "Run simulation", "Open evidence"],
+  ["Telemetry investigation", "Open recorded case", "Open JSON"],
+]) {
+  test(`${workflow} keeps its initial actions together when both fit`, async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Show " + workflow }).click();
+    const first = page.getByRole("button", { name: primary, exact: true });
+    const second = page.getByRole("button", { name: secondary, exact: true });
+    const size = page.getByRole("combobox", { name: "Text size" });
+    const theme = page.getByRole("combobox", { name: "Color theme" });
+    const label = second.locator(".evidence-file-action-label");
+    await expect(second).toHaveAttribute("title", secondary);
+    for (const colour of ["day", "night"]) {
+      await theme.selectOption(colour);
+      for (const [width, height, preference, scale] of [
+        [320, 640, "large", 200], [320, 800, "medium", 100],
+        [360, 800, "small", 100], [360, 800, "medium", 100],
+        [393, 852, "medium", 100], [393, 852, "large", 100],
+        [440, 956, "large", 100], [640, 360, "medium", 100], [641, 360, "medium", 100],
+        [744, 1133, "medium", 100], [768, 1024, "large", 100], [800, 600, "medium", 100],
+        [1024, 768, "medium", 100], [1060, 790, "medium", 100], [1440, 900, "large", 100],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        await size.selectOption(preference);
+        await page.locator("html").evaluate((root, scale) => {
+          root.style.fontSize = `calc(${scale}% * var(--text-scale))`;
+        }, scale);
+        // Let the new text preference and container query settle before measuring both controls.
+        await page.evaluate(() => new Promise<void>(resolve =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+        const [a, b] = await first.evaluate(button => {
+          const file = button.closest(".workflow-panel")!.querySelector(".evidence-file-action")!;
+          return [button.getBoundingClientRect().toJSON(), file.getBoundingClientRect().toJSON()];
+        });
+        const layout = `${width}px, ${preference}, ${scale}%, ${colour}`;
+        for (const box of [a, b]) {
+          expect(box.width, layout).toBeGreaterThanOrEqual(44);
+          expect(box.height, layout).toBeGreaterThanOrEqual(44);
+          expect(box.left, layout).toBeGreaterThanOrEqual(0);
+          expect(box.right, layout).toBeLessThanOrEqual(width);
+        }
+        if (scale !== 200 || b.top < a.bottom) {
+          expect(b.left, layout).toBeGreaterThan(a.right);
+          expect(Math.max(a.top, b.top), layout).toBeLessThan(Math.min(a.bottom, b.bottom));
+        }
+        const space = await second.evaluate(button => {
+          const panel = button.closest(".workflow-panel")!;
+          const bounds = panel.getBoundingClientRect();
+          const style = getComputedStyle(panel);
+          const available = bounds.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+            - parseFloat(style.borderLeftWidth) - parseFloat(style.borderRightWidth);
+          return available - 21.5 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+        });
+        // Container queries and DOM rectangles can round a fractional width differently.
+        if (space < -1) await expect(label, `${layout}, ${space}px`).toBeHidden();
+        else if (space > 1) await expect(label, `${layout}, ${space}px`).toBeVisible();
+        await expect(second.locator("svg")).toBeVisible();
+        await expect(second).toHaveAccessibleName(secondary);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth), layout).toBe(0);
+      }
+    }
+  });
+}

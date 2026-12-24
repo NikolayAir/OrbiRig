@@ -134,12 +134,11 @@ export function MarsInvestigation({ active }: { active: boolean }) {
     <section className="workflow-panel mars-investigation" id="telemetry-workflow"
       aria-labelledby="mars-express-heading" hidden={!active}>
       {active && <>
-        {!current && <>
-          <div className="workflow-heading"><h2 id="mars-express-heading">Mars Express</h2></div>
-          <p className="mars-intro">Open the recorded case or saved JSON to compare current in three thermal power lines.</p>
-        </>}
         <div className="form-actions mars-open-controls" ref={actions}>
-          {current && <h2 id="mars-express-heading">Mars Express</h2>}
+          <h2 id="mars-express-heading">Mars Express</h2>
+          {!current && <p className="mars-intro">
+            Explore and compare electrical current readings from three thermal power lines around eclipses.
+          </p>}
           <button type="button" className={current ? "mars-text-button" : "primary-action"} ref={openCase}
             aria-disabled={busy || reading || undefined} onClick={event => {
               if (busy || !picker.clearFeedback()) return;

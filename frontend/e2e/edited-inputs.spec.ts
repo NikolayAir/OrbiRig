@@ -166,7 +166,7 @@ for (const width of [320, 1280]) {
     for (const element of await actions.locator("button, p").all()) {
       expect(await element.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
     await testInfo.attach("edited-inputs", { body: await actions.screenshot(), contentType: "image/png" });
     await page.getByRole("button", { name: "Show Inspect evidence" }).click();
     await page.getByRole("radio", { name: "Verified execution", exact: true }).check();
@@ -184,6 +184,6 @@ for (const width of [320, 1280]) {
       range.setEnd(button.firstChild!, "Inspect".length);
       return range.getClientRects().length;
     })).toBe(1);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
   });
 }

@@ -126,6 +126,7 @@ type Props = {
   keepFocusWhileDisabled?: boolean;
   children?: ReactNode;
   actionRef?: Ref<HTMLDivElement>;
+  actionClassName?: string;
   openLabel?: string;
   fileLabel?: string;
   openedMessage?: string;
@@ -133,7 +134,8 @@ type Props = {
 };
 
 export function EvidenceFilePicker({
-  picker, fieldLabel, disabled, keepFocusWhileDisabled = false, children, actionRef, openLabel = "Open JSON file",
+  picker, fieldLabel, disabled, keepFocusWhileDisabled = false, children, actionRef,
+  actionClassName = "evidence-editor-heading", openLabel = "Open JSON file",
   fileLabel = "Evidence file", openedMessage = "File opened.", rejectionContext,
 }: Props) {
   const { state } = picker;
@@ -148,12 +150,13 @@ export function EvidenceFilePicker({
 
   return (
     <>
-      <div className="evidence-editor-heading" ref={actionRef}>
-        {children}
+      <div className={actionClassName} ref={actionRef}>
         <button
           type="button"
-          className="secondary-action"
+          className="secondary-action evidence-file-action"
           ref={openFileButtonRef}
+          title={actionLabel}
+          data-reading={reading || undefined}
           disabled={nativeDisabled}
           aria-label={actionLabel}
           aria-disabled={(!nativeDisabled && unavailable) || undefined}
@@ -186,6 +189,7 @@ export function EvidenceFilePicker({
           disabled={unavailable}
           hidden
         />
+        {children}
       </div>
       <p
         aria-live="polite"

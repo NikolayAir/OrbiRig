@@ -58,7 +58,9 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   // Running the same deterministic profile again would only repeat the result.
   await expect(run).toHaveAttribute("aria-disabled", "true");
   await expect(run).toHaveCSS("cursor", "not-allowed");
-  await expect(lab.getByText(/^The same fault profile produces the same telemetry\./)).toBeVisible();
+  await expect(run).toHaveAccessibleDescription(
+    "Repeating this run produces identical telemetry. Choose another fault profile to run again.",
+  );
   // Playwright waits for aria-disabled controls to become enabled, so force the attempted repeat.
   await run.click({ force: true });
   await run.press("Enter");
@@ -241,8 +243,17 @@ test("replaces old run feedback when the browser rejects a file", async ({ page 
     await (await chooser).setFiles({ name: "run.json", mimeType: "application/json", buffer });
   }
 
+  await choose(Buffer.alloc(128 * 1024 + 1, 32));
+  await expect(alert).toContainText("exceeds 128 KiB");
+  const submit = lab.getByRole("button", { name: "Run simulation" });
+  const primary = (await submit.boundingBox())!;
+  const secondary = (await open.boundingBox())!;
+  expect(secondary.x).toBeGreaterThan(primary.x + primary.width);
+  expect(secondary.y).toBeLessThan(primary.y + primary.height);
+  expect((await alert.boundingBox())!.y).toBeGreaterThanOrEqual(secondary.y + secondary.height);
+
   const run = page.waitForResponse("**" + RUN_PATH);
-  await lab.getByRole("button", { name: "Run simulation" }).click();
+  await submit.click();
   const original = await (await run).body();
   await expect(status).toHaveText("Simulation completed. Verification PASS.");
 
@@ -526,7 +537,7 @@ test("keeps a shortcut to a reopened comparison with enlarged text", async ({ pa
       return quantity.getClientRects().length;
     })).toBe(1);
     await expect(lab.locator(".lab-parameter-list")).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
   }
 });
 
@@ -550,6 +561,8 @@ test("keeps the evidence buttons together when comparison needs its own row", as
   await expect(labels).toHaveCount(2);
 
   for (const { width, height, size } of [
+    { width: 320, height: 852, size: "medium" },
+    { width: 393, height: 852, size: "large" },
     { width: 393, height: 852, size: "small" },
     { width: 393, height: 852, size: "medium" },
     { width: 440, height: 956, size: "medium" },
@@ -562,7 +575,10 @@ test("keeps the evidence buttons together when comparison needs its own row", as
     expect(open.right, layout).toBeLessThanOrEqual(save.left);
     expect(Math.max(open.top, save.top)).toBeLessThan(Math.min(open.bottom, save.bottom));
     expect(compare.top).toBeGreaterThanOrEqual(Math.max(open.bottom, save.bottom));
-    for (const label of await labels.all()) await expect(label).toBeVisible();
+    const compact = width === 320 || size === "large";
+    if (compact) await expect(labels.first()).toBeHidden();
+    else await expect(labels.first()).toBeVisible();
+    await expect(labels.last()).toBeVisible();
     expect(await labels.evaluateAll(wordsSplitAcrossLines), layout).toEqual([]);
     for (const control of [open, save, compare]) {
       expect(control.width).toBeGreaterThanOrEqual(44);
@@ -570,7 +586,7 @@ test("keeps the evidence buttons together when comparison needs its own row", as
       expect(control.left).toBeGreaterThanOrEqual(0);
       expect(control.right).toBeLessThanOrEqual(width);
     }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
   }
 });
 
@@ -647,7 +663,7 @@ test("opens and exports a diagnostic by keyboard with enlarged text in both them
   await expect(error).toContainText("The file contains no JSON text.");
   await expect(openButton).toHaveAccessibleDescription(/The file contains no JSON text/);
   await expect(openButton).toBeFocused();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
 
   const choosing = page.waitForEvent("filechooser");
   const checked = page.waitForResponse(reply => new URL(reply.url()).pathname === OPEN_PATH);
@@ -677,18 +693,27 @@ test("opens and exports a diagnostic by keyboard with enlarged text in both them
     await expect(page.locator("html")).toHaveAttribute("data-theme", palette);
     for (const size of ["medium", "large"]) {
       await textSize.selectOption(size);
-      for (const label of await labels.all()) await expect(label).toBeVisible();
+      await expect(openButton).toBeVisible();
+      await expect(openButton.getByText("Open evidence", { exact: true })).toBeHidden();
+      await expect(openButton.locator("svg")).toBeVisible();
+      await expect(openButton).toHaveAccessibleName("Open evidence");
+      await expect(openButton).toHaveAttribute("title", "Open evidence");
+      await expect(exportButton.getByText("Export evidence", { exact: true })).toBeVisible();
+      await expect(exportButton).toHaveAccessibleName("Export evidence");
       expect(await labels.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
       const [openBox, exportBox] = await actions.getByRole("button").evaluateAll(buttons =>
         buttons.map(button => button.getBoundingClientRect().toJSON()));
-      expect(openBox.bottom).toBeLessThanOrEqual(exportBox.top);
+      const stacked = openBox.bottom <= exportBox.top;
+      const adjacent = openBox.right <= exportBox.left
+        && Math.max(openBox.top, exportBox.top) < Math.min(openBox.bottom, exportBox.bottom);
+      expect(stacked || adjacent).toBe(true);
       for (const box of [openBox, exportBox]) {
         expect(box.width).toBeGreaterThanOrEqual(44);
         expect(box.height).toBeGreaterThanOrEqual(44);
         expect(box.left).toBeGreaterThanOrEqual(0);
         expect(box.right).toBeLessThanOrEqual(320);
       }
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
     }
   }
   await expect(result.getByRole("heading", { name: "Reopened run" })).toBeFocused();
@@ -953,7 +978,8 @@ test("keeps Simulation Lab time axes aligned and readable at enlarged text sizes
     name: "wide-value-labels.json", mimeType: "application/json", buffer: evidence,
   });
   await expect(lab.getByRole("heading", { name: "Reopened run" })).toBeVisible();
-  await expectAxes(320, 200, ["0", "60"]);
+  // The compact panel inset leaves room for the midpoint even with wide value labels.
+  await expectAxes(320, 200, ["0", "30", "60"]);
 
   // The plot can be less than two CSS pixels wide per minute. A click on
   // the isolated 21-minute reading must still select that reading.
@@ -1054,7 +1080,7 @@ test("keeps model guidance, requirement names and statuses readable with enlarge
     await expect(title).toBeInViewport({ ratio: 1 });
     await expectRequirementStatus("PWR-001", "UNAVAILABLE");
     await expectRequirementStatus("PWR-003", "FAIL");
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
 
     const readable = title.or(intro).or(run).or(actionLabels).or(resultLabels).or(modelAccess.getByRole("button")).or(modelAccess.locator("p"));
     expect(await readable.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
@@ -1086,7 +1112,7 @@ test("keeps a signed baseline difference with its unit at 320px with Large text"
     return new Set([...range.getClientRects()].map(rect => Math.round(rect.top))).size;
   });
   expect(lines).toBe(1);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
 });
 
 test("aligns state tracks, simultaneous events and replay markers across viewport sizes", async ({ page }) => {
@@ -1233,7 +1259,7 @@ test("keeps delivery times visible while scrolling and seeks to a supporting row
   const narrow = await scrollToNetPower();
   expect(narrow.delivered).toBeLessThan(narrow.left);
   expect(narrow.header).toBeCloseTo(narrow.top, 1);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
 });
 
 test("keeps a focused delivery below the sticky table headings", async ({ page, browserName }) => {
@@ -1327,24 +1353,19 @@ for (const scale of [100, 200]) {
             expect(choice.left).toBeCloseTo(firstRow[index % columns].left, 1);
             expect(choice.width).toBeCloseTo(firstRow[0].width, 0);
           }
-          if (columns < 4) {
-            expect(lab.rowPosition).toBe("absolute");
-            expect(lab.rowClip).not.toBe("auto");
-            expect(lab.rowHeight).toBeLessThanOrEqual(1);
-            expect(lab.introTop).toBeCloseTo(lab.contentTop, 1);
-          } else {
-            expect(lab.rowClip).toBe("auto");
-            expect(lab.introTop).toBeGreaterThan(lab.contentTop);
-          }
+          expect(lab.rowClip).toBe("auto");
+          expect(lab.rowPosition).not.toBe("absolute");
+          expect(lab.rowHeight).toBeGreaterThan(1);
+          expect(lab.introTop).toBeGreaterThan(lab.contentTop);
           for (const choice of choices) expect(choice.right).toBeLessThanOrEqual(width);
-          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
 
           await verifyChoice.click();
           const verification = await workflowPanelLayout(page.getByRole("region", { name: "Verify observation" }));
           expect(lab.frame).toEqual(verification.frame);
+          expect(lab.headingSize).toBe(verification.headingSize);
           if (columns === 4) {
             expect(lab.headingInset).toBeCloseTo(verification.headingInset, 1);
-            expect(lab.headingSize).toBe(verification.headingSize);
             expect(lab.divider).toBeCloseTo(verification.divider, 1);
           }
           await labChoice.click();
@@ -1361,7 +1382,7 @@ test("shows the Lab guidance that fits as the viewport and text size change", as
   const size = page.getByRole("combobox", { name: "Text size" });
   const introduction = lab.locator(".lab-description");
   const compactIntro = "Trace checks to simulated readings.";
-  const fullIntro = "Trace requirement results to supporting readings and compare compatible runs with a passing baseline.";
+  const fullIntro = "Examine the telemetry behind each requirement check and compare compatible simulation runs with a passing baseline.";
 
   for (const { width, textSize, choiceDetail, labDetail, enlarged } of [
     { width: 393, textSize: "medium", choiceDetail: false, labDetail: false },
@@ -1376,17 +1397,20 @@ test("shows the Lab guidance that fits as the viewport and text size change", as
   ]) {
     await test.step(`${width}px, ${textSize}${enlarged ? " at 200%" : ""}`, async () => {
       await page.setViewportSize({ width, height: 1024 });
+      // These cases exercise the guidance variants at their content widths.
+      const gutter = await page.evaluate(() => innerWidth - document.documentElement.offsetWidth);
+      await page.setViewportSize({ width: width + gutter, height: 1024 });
       await size.selectOption(textSize);
       await page.locator("html").evaluate((root, doubled) => {
         root.style.fontSize = doubled ? "calc(200% * var(--text-scale))" : "";
       }, Boolean(enlarged));
       await expect(choice).toHaveAccessibleDescription(choiceDetail
-        ? "Run and replay an eclipse simulation."
+        ? "Run and replay an eclipse power simulation."
         : "Run an eclipse power simulation.");
       const expectedIntro = labDetail ? fullIntro : compactIntro;
       await expect(introduction).toHaveText(expectedIntro, { useInnerText: true });
       await expect(introduction).toMatchAriaSnapshot(`- paragraph: ${expectedIntro}`);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
     });
   }
 });
@@ -1431,6 +1455,117 @@ test("keeps the fault hint below its control in the two-column form", async ({ p
   }
 });
 
+test("aligns run controls and uses the available width with or without a result", async ({ page }) => {
+  const lab = await openLab(page);
+  const run = lab.getByRole("button", { name: "Run simulation" });
+  const profile = lab.getByLabel("Fault profile");
+  const evidence = lab.getByRole("group", { name: "Run evidence" });
+  const size = page.getByRole("combobox", { name: "Text size" });
+  const theme = page.getByRole("combobox", { name: "Color theme" });
+  const viewportCases = [
+    { width: 1440, preference: "medium", scheme: "day", scale: 100 },
+    { width: 1280, preference: "large", scheme: "night", scale: 100 },
+    { width: 1024, preference: "medium", scheme: "night", scale: 100 },
+    { width: 744, preference: "small", scheme: "day", scale: 100 },
+    { width: 744, preference: "large", scheme: "night", scale: 100 },
+    { width: 393, preference: "medium", scheme: "day", scale: 100 },
+    { width: 360, preference: "medium", scheme: "night", scale: 100 },
+    { width: 320, preference: "medium", scheme: "day", scale: 100 },
+    { width: 320, preference: "large", scheme: "night", scale: 200 },
+  ];
+
+  for (const completed of [false, true]) {
+    if (completed) {
+      await run.click();
+      await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+      await profile.selectOption("payload_stuck_on");
+      await run.click();
+      await expect(lab.getByRole("link", { name: "Verification FAIL" })).toBeVisible();
+      await expect(evidence.getByRole("checkbox", { name: "Compare with baseline" })).toBeChecked();
+    }
+
+    for (const { width, preference, scheme, scale } of viewportCases) {
+      await test.step(`${completed ? "Completed" : "Initial"}, ${width}px, ${preference}, ${scale}%`, async () => {
+        await page.setViewportSize({ width, height: 900 });
+        await size.selectOption(preference);
+        await theme.selectOption(scheme);
+        await page.locator("html").evaluate((root, scale) => {
+          root.style.fontSize = `calc(${scale}% * var(--text-scale))`;
+        }, scale);
+        // Measure related controls together so their viewport coordinates
+        // describe the same layout state.
+        const layout = await lab.evaluate(region => {
+          const form = region.querySelector(".lab-run-controls")!;
+          const field = form.querySelector(".lab-field > span")!;
+          const scenarioText = document.createRange();
+          scenarioText.selectNodeContents(field);
+          const box = (selector: string) => form.querySelector(selector)!.getBoundingClientRect().toJSON();
+          return {
+            scenario: field.getBoundingClientRect().toJSON(),
+            scenarioField: box("p.lab-field"),
+            scenarioLabel: box("p.lab-field strong"),
+            scenarioText: scenarioText.getBoundingClientRect().toJSON(),
+            scenarioGap: parseFloat(getComputedStyle(form.querySelector("p.lab-field")!).columnGap),
+            profile: box("select"),
+            hint: box(".lab-fault-hint"),
+            run: box(".primary-action"),
+            boxes: Array.from(region.querySelector('[role="group"][aria-label="Run evidence"]')!
+              .querySelectorAll("button, .lab-compare-toggle"), control => control.getBoundingClientRect().toJSON()),
+          };
+        });
+        const { scenario, scenarioField, scenarioLabel, scenarioText, profile: select, hint, run: submit } = layout;
+        expect(hint.left).toBeCloseTo(select.left, 1);
+        expect(hint.right).toBeCloseTo(select.right, 1);
+        expect(hint.top).toBeGreaterThanOrEqual(select.bottom);
+        // The fixed scenario name should occupy only the width it needs in
+        // the multi-column layout, leaving room for the fault profile.
+        if (scenario.right < select.left) {
+          expect(scenario.width - scenarioText.width).toBeLessThan(2);
+        }
+        if (width <= 393) {
+          const fits = scenarioLabel.width + scenarioText.width + layout.scenarioGap <= scenarioField.width;
+          expect(scenarioLabel.left).toBeCloseTo(scenarioField.left, 1);
+          if (fits) {
+            expect(scenarioText.right).toBeCloseTo(scenarioField.right, 1);
+            expect(scenarioText.left).toBeGreaterThan(scenarioLabel.right);
+            expect(scenarioText.top).toBeLessThan(scenarioLabel.bottom);
+          } else {
+            expect(scenarioText.left).toBeCloseTo(scenarioLabel.left, 1);
+            expect(scenarioText.top).toBeGreaterThanOrEqual(scenarioLabel.bottom);
+          }
+        }
+        if (submit.left >= select.right) {
+          expect(submit.top).toBeCloseTo(select.top, 0);
+          expect(submit.bottom).toBeCloseTo(select.bottom, 0);
+        }
+        const { boxes } = layout;
+        for (const box of [select, submit, ...boxes]) {
+          expect(box.width).toBeGreaterThanOrEqual(44);
+          expect(box.height).toBeGreaterThanOrEqual(44);
+          expect(box.left).toBeGreaterThanOrEqual(0);
+          expect(box.right).toBeLessThanOrEqual(width);
+        }
+        const ordered = completed ? boxes : [submit, ...boxes];
+        for (let index = 1; index < ordered.length; index++) {
+          const previous = ordered[index - 1];
+          const current = ordered[index];
+          if (current.left >= previous.right) {
+            expect(current.top).toBeCloseTo(previous.top, 0);
+            expect(current.bottom).toBeCloseTo(previous.bottom, 0);
+          } else {
+            expect(current.top).toBeGreaterThanOrEqual(previous.bottom);
+          }
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
+      });
+    }
+    // Restore the ordinary viewport before starting the next run.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await size.selectOption("medium");
+    await page.locator("html").evaluate(root => { root.style.fontSize = ""; });
+  }
+});
+
 test("keeps Lab controls usable with enlarged text and exposes help by keyboard", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 770 });
   const lab = await openLab(page);
@@ -1438,7 +1573,7 @@ test("keeps Lab controls usable with enlarged text and exposes help by keyboard"
   await lab.getByRole("button", { name: "Run simulation" }).click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
   await expect(lab.getByRole("button", { name: "Export evidence" })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
   const telemetry = lab.getByLabel("Telemetry measured at 60:00", { exact: true });
   await expect(telemetry).toBeVisible();
   const readings = telemetry.locator("dt, dd");
@@ -1541,7 +1676,7 @@ for (const { width, parameterColumns } of [
       await expect(page.locator("html")).toHaveAttribute("data-theme", scheme === "dark" ? "night" : "day");
       for (const textSize of ["small", "medium", "large"]) {
         await size.selectOption(textSize);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
         const layout = await parameters.evaluate(list => ({
           columns: getComputedStyle(list).gridTemplateColumns.split(" ").length,
           width: list.getBoundingClientRect().width,
@@ -1574,8 +1709,23 @@ for (const { width, parameterColumns } of [
         await expect(lab.locator(".lab-eclipse-band").first()).toHaveCSS("fill", eclipseShade);
         for (const selector of readable) {
           const ratios = await lab.locator(selector).evaluateAll(visibleTextContrast);
-          // Narrow timeline segments leave their labels out on phones.
-          if (width > 390 || !selector.includes("sunlight")) expect(ratios.length, selector).toBeGreaterThan(0);
+          // A narrow timeline segment omits its label even on a wide viewport
+          // when enlarged text or a wider system font leaves insufficient space.
+          if (selector.includes(".lab-state-segment")) {
+            const segments = await lab.locator(selector).evaluateAll(labels => labels.map(label => {
+              const segment = label.parentElement!;
+              const style = getComputedStyle(segment);
+              const contentWidth = segment.getBoundingClientRect().width
+                - parseFloat(style.borderLeftWidth) - parseFloat(style.borderRightWidth);
+              const minimum = 3.95 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+              return { fits: contentWidth > minimum + 1, visible: getComputedStyle(label).display !== "none" && getComputedStyle(label).visibility === "visible" };
+            }));
+            for (const [index, segment] of segments.entries()) {
+              if (segment.fits) expect(segment.visible, `${selector} segment ${index}`).toBe(true);
+            }
+          } else {
+            expect(ratios.length, selector).toBeGreaterThan(0);
+          }
           for (const ratio of ratios) expect(ratio, `${selector} in ${palette} with ${textSize} text`).toBeGreaterThanOrEqual(4.5);
         }
         const actions = await lab.getByRole("group", { name: "Run evidence" }).locator("button, label")
@@ -2050,4 +2200,30 @@ test("says the service is unreachable instead of reporting incompatible evidence
   await run.click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
   await expect(lab.getByRole("alert")).toHaveCount(0);
+});
+
+test("keeps the completed run readable and wraps timing between sentences", async ({ page }) => {
+  const lab = await openLab(page);
+  const run = lab.getByRole("button", { name: "Run simulation" });
+  await run.click();
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  for (const theme of ["day", "night"]) {
+    await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+    await run.hover();
+    expect((await run.evaluateAll(visibleTextContrast))[0]).toBeGreaterThanOrEqual(4.5);
+    await page.mouse.down();
+    expect((await run.evaluateAll(visibleTextContrast))[0]).toBeGreaterThanOrEqual(4.5);
+    await page.mouse.up();
+  }
+
+  const slider = lab.getByRole("slider", { name: "Simulation time" });
+  await slider.fill("2340");
+  await expect(lab.locator(".lab-sample-status")).toHaveText("Measured and reported at 39:00. Net power applies until 40:00.");
+  for (const width of [393, 1024]) {
+    await page.setViewportSize({ width, height: 852 });
+    const [measurement, interval] = await lab.locator(".lab-sample-status span").evaluateAll(nodes =>
+      nodes.map(node => node.getBoundingClientRect()));
+    if (width === 393) expect(interval.top).toBeGreaterThanOrEqual(measurement.bottom - 1);
+    else expect(interval.top).toBeCloseTo(measurement.top);
+  }
 });

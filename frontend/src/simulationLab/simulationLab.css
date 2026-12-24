@@ -4,7 +4,7 @@
 
 /* Opening, exporting and comparing runs share one row that wraps on narrow screens. */
 .lab-evidence-actions {
-  align-items: center;
+  align-items: stretch;
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
@@ -75,10 +75,22 @@
   background: var(--surface-hover);
 }
 
+.lab-compare-toggle:active {
+  background: var(--surface-pressed);
+}
+
 .lab-compare-toggle:has(input:checked) {
   background: var(--selected-soft);
   border-color: var(--accent);
   color: var(--selected-ink);
+}
+
+.lab-compare-toggle:has(input:checked):hover {
+  background: var(--selected-hover);
+}
+
+.lab-compare-toggle:has(input:checked):active {
+  background: var(--selected-pressed);
 }
 
 .lab-compare-toggle:has(input:focus-visible) {
@@ -109,7 +121,6 @@
 
 .lab-description {
   margin: 0 0 1rem;
-  max-inline-size: 76ch;
 }
 
 .lab-description-compact {
@@ -139,7 +150,7 @@
   border-radius: 0.5rem;
   display: grid;
   gap: 0.4rem 1rem;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr) auto;
   padding: 0.85rem 1rem;
 }
 
@@ -158,7 +169,7 @@
 .lab-field > span {
   align-content: center;
   color: var(--ink);
-  min-block-size: var(--touch-target);
+  min-block-size: 3.125rem;
 }
 
 .lab-field select {
@@ -168,12 +179,33 @@
 }
 
 .lab-run-actions {
+  align-items: stretch;
   border: 0;
   margin: 0;
   padding: 0;
 }
 
-.lab-run-actions .primary-action {
+/* Before the first result, opening a file is an alternative to running
+   the simulator. Once a run exists, Open and Export share their own row. */
+.lab-run-actions:has(.lab-evidence-actions) {
+  gap: 0.5rem;
+  min-inline-size: 0;
+  /* A file error or Cancel request must leave space for the profile selector. */
+  max-inline-size: 26rem;
+}
+
+/* Let a file error take a full row without moving Open evidence with it. */
+.lab-run-actions .lab-evidence-actions {
+  display: contents;
+}
+
+.lab-run-actions:has(.lab-evidence-actions) .primary-action {
+  width: auto;
+  max-inline-size: 100%;
+  padding-inline: clamp(0.375rem, 2cqi, 1.25rem);
+}
+
+.lab-run-actions :is(.primary-action, .secondary-action) {
   min-block-size: 3.125rem;
 }
 
@@ -199,7 +231,7 @@
 
 .lab-fault-hint {
   font-size: 0.875rem;
-  grid-column: 2 / -1;
+  grid-column: 2;
   margin: 0;
 }
 
@@ -396,7 +428,12 @@
 }
 
 .lab-check[aria-pressed="true"]:hover {
-  background: var(--surface-hover);
+  background: var(--selected-hover);
+  border-color: var(--accent);
+}
+
+.lab-check[aria-pressed="true"]:active {
+  background: var(--selected-pressed);
 }
 
 .lab-telemetry-section {
@@ -456,9 +493,13 @@ input.lab-scrubber[type="range"]:focus {
   outline-offset: 3px;
 }
 
+.lab-sample-status,
+.lab-held-note {
+  margin: 0 0 0.625rem;
+}
+
 .lab-held-note {
   font-size: 0.875rem;
-  margin: 0 0 0.45rem;
   text-wrap: balance;
 }
 
@@ -584,7 +625,13 @@ input.lab-scrubber[type="range"]:focus {
 .lab-sample-status {
   color: var(--muted);
   font-size: 0.8rem;
-  margin: 0 0 0.45rem;
+}
+
+/* Break between sentences first, then within a sentence on narrow screens. */
+.lab-sample-status > span {
+  display: inline-block;
+  max-inline-size: 100%;
+  text-wrap: balance;
 }
 
 .lab-scenario {
@@ -617,6 +664,10 @@ input.lab-scrubber[type="range"]:focus {
 
 .lab-model-trigger:hover {
   background: var(--surface-hover);
+}
+
+.lab-model-trigger:active {
+  background: var(--surface-pressed);
 }
 
 .lab-model-trigger > svg {
@@ -653,7 +704,49 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-scenario-parameters {
-  margin-block-start: 0.25rem;
+  margin: 0;
+}
+
+.lab-scenario:not(.lab-scenario-grid) > .lab-model-access {
+  margin-bottom: 0.5rem;
+}
+
+/* The guide row reserves its own height even when the notice wraps. */
+.lab-scenario-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto;
+}
+
+.lab-scenario-grid > details {
+  display: grid;
+  grid-area: 1 / 1 / 4;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.lab-scenario-grid > details::details-content {
+  grid-row: 3;
+}
+
+.lab-scenario-grid > .lab-model-access {
+  /* The details grid spans this row; keep the guide clickable above it. */
+  z-index: 1;
+  grid-area: 2 / 1;
+  margin: 0 min(1rem, 3cqi) 0.5rem;
+}
+
+@container (width >= 48rem) {
+  .lab-scenario-grid summary {
+    inline-size: fit-content;
+    max-inline-size: 15rem;
+  }
+
+  .lab-scenario-grid > .lab-model-access {
+    grid-row: 1;
+    margin: 1px 1rem 1px 17rem;
+    justify-self: end;
+  }
 }
 
 .lab-parameters > p {
@@ -725,6 +818,10 @@ input.lab-scrubber[type="range"]:focus {
   font-size: 0.8rem;
 }
 
+.workflow-help-dialog.contextual-guide.lab-model-guide {
+  width: min(49rem, 94vw);
+}
+
 .workflow-help-dialog.lab-model-guide .workflow-help-heading {
   display: flex;
 }
@@ -745,7 +842,8 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-model-figure {
-  margin: 1rem 0;
+  margin: 1rem auto;
+  max-inline-size: 41rem;
 }
 
 .lab-model-figure > figcaption {
@@ -939,6 +1037,10 @@ input.lab-scrubber[type="range"]:focus {
 .lab-marker-button:hover {
   background: var(--surface-hover);
   border-color: var(--control-line);
+}
+
+.lab-marker-button:active {
+  background: var(--surface-pressed);
 }
 
 .lab-chart {
@@ -1445,6 +1547,10 @@ input.lab-scrubber[type="range"]:focus {
   border-color: var(--control-line);
 }
 
+.lab-check:active:not([aria-pressed="true"]) {
+  background: var(--surface-pressed);
+}
+
 .lab-check small,
 .lab-check strong {
   display: block;
@@ -1518,7 +1624,7 @@ input.lab-scrubber[type="range"]:focus {
 
 @container (max-width: 42rem) {
   .lab-run-controls {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
   }
 
   .lab-run-actions {
@@ -1537,6 +1643,18 @@ input.lab-scrubber[type="range"]:focus {
 
   .lab-metrics > [data-comparison-target] {
     grid-column: 1 / -1;
+  }
+}
+
+/* Keep enough room for the fault profile while both actions are present. */
+@container (42rem < width < 57rem) {
+  .lab-run-controls:has(.lab-evidence-actions) {
+    grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  }
+
+  .lab-run-actions:has(.lab-evidence-actions) {
+    grid-column: 1 / -1;
+    grid-row: 3;
   }
 }
 
@@ -1563,7 +1681,7 @@ input.lab-scrubber[type="range"]:focus {
   }
 
   .lab-evidence-actions {
-    column-gap: 0.375rem;
+    column-gap: 0.25rem;
   }
 
   .lab-evidence-actions > button,
@@ -1584,8 +1702,37 @@ input.lab-scrubber[type="range"]:focus {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* The static scenario can share a line in the single-column form. */
+  .lab-run-controls > p.lab-field {
+    align-items: baseline;
+    column-gap: 0.625rem;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .lab-run-controls > p.lab-field > span {
+    min-block-size: 0;
+  }
+
   .lab-parameter-list {
     --lab-parameter-columns: 1;
+  }
+
+  /* Keep a short value beside its label, with the explanation below.
+     Longer values can take the full row. */
+  .lab-parameter-list dt,
+  .lab-parameter-value {
+    display: inline-block;
+    max-inline-size: 100%;
+  }
+
+  .lab-parameter-list dt {
+    padding-inline-end: 0.5rem;
+  }
+
+  .lab-parameter-list dd {
+    display: inline;
   }
 
   .lab-parameter-list > :not(:first-child)::before {
@@ -1619,6 +1766,12 @@ input.lab-scrubber[type="range"]:focus {
   }
 }
 
+@container (max-width: 20rem) {
+  .lab-run-controls {
+    padding-inline: 0.375rem;
+  }
+}
+
 /* Give readings the full row and reduce padding when space is tight. */
 @container (max-width: 16rem) {
   /* At high text zoom the timing note can sit above the visible readings. */
@@ -1646,10 +1799,6 @@ input.lab-scrubber[type="range"]:focus {
     transform: scale(2.5, 0.6);
   }
 
-  .lab-run-controls {
-    padding-inline: 0.375rem;
-  }
-
   .lab-run-actions.form-actions .primary-action {
     padding-inline: 0.375rem;
   }
@@ -1668,22 +1817,8 @@ input.lab-scrubber[type="range"]:focus {
   }
 }
 
-/* Use more of the panel width when enlarged text leaves little room for whole words. */
+/* Keep the controls readable after the shared panel inset has narrowed. */
 @container (max-width: 9rem) {
-  .lab-description,
-  .lab-evidence-actions,
-  .lab-scenario,
-  .lab-telemetry-table,
-  .lab-evidence-layout {
-    margin-inline: clamp(-1rem, (100cqi - 9rem) / 2, 0px);
-  }
-
-  .lab-run-controls,
-  .lab-telemetry-section,
-  .lab-result-header {
-    margin-inline: clamp(-1.25rem, (100cqi - 9rem) / 2, 0px);
-  }
-
   .lab-evidence-actions > :is(button, .lab-compare-toggle),
   .lab-evidence-actions > .evidence-editor-heading > button {
     flex-wrap: wrap;
@@ -1755,11 +1890,6 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 @container (max-width: 5rem) {
-  /* Let the scenario controls and values use the same available width. */
-  .lab-scenario {
-    margin-inline: -1.25rem;
-  }
-
   .lab-scenario-parameters {
     padding-inline: 0.125rem;
   }

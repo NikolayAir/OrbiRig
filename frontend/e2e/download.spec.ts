@@ -369,25 +369,35 @@ for (const { width, scale, inline } of [
           return range.getClientRects().length > 1 ? word[0] : null;
         }).filter(word => word !== null);
       });
+      const action = section.querySelector(".result-actions button")!;
+      const unwrapped = action.cloneNode(true) as HTMLElement;
+      unwrapped.style.cssText = "position: absolute; visibility: hidden; width: max-content; max-width: none;";
+      action.parentElement!.append(unwrapped);
+      const naturalButtonWidth = unwrapped.getBoundingClientRect().width;
+      unwrapped.remove();
       return {
         button: bounds(".result-actions button"),
+        naturalButtonWidth,
         description: bounds(".result-description"),
         details: bounds(".verified-execution-fields"),
         overview: bounds(".result-overview"),
         title: bounds(".result-title h2"),
         badge: bounds(".result-title > .outcome-badge"),
         splitWords,
-        pageWidth: document.documentElement.scrollWidth,
+        pageOverflow: document.documentElement.scrollWidth - document.documentElement.offsetWidth,
       };
     });
-    const { button, description, details, overview, title, badge, splitWords, pageWidth } = layout;
-    expect(pageWidth).toBe(width);
+    const { button, description, details, overview, title, badge, splitWords, pageOverflow } = layout;
+    expect(pageOverflow).toBe(0);
     expect(overview.left).toBeGreaterThanOrEqual(0);
     expect(overview.right).toBeLessThanOrEqual(width);
     expect(splitWords).toEqual([]);
     expect(button.height).toBeGreaterThanOrEqual(44);
     expect(title.right <= badge.left || title.bottom <= badge.top).toBe(true);
-    if (scale === 100) expect(button.width).toBeLessThan(overview.width);
+    expect(button.width).toBeLessThanOrEqual(overview.width);
+    if (scale === 100 && layout.naturalButtonWidth < overview.width) {
+      expect(button.width).toBeLessThan(overview.width);
+    }
     for (const box of [title, button, badge, description]) {
       expect(box.left).toBeGreaterThanOrEqual(overview.left);
       expect(box.right).toBeLessThanOrEqual(overview.right + 0.05);

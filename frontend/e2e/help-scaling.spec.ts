@@ -188,6 +188,11 @@ test("help below the verification diagram keeps visual and keyboard order aligne
   for (const { width, scale } of sizes) {
     await test.step(`at ${width}px with ${scale}% text`, async () => {
       await page.setViewportSize({ width, height: 852 });
+      // The 641px case exercises the wider heading row at its content width.
+      if (width === 641) {
+        const gutter = await page.evaluate(() => innerWidth - document.documentElement.offsetWidth);
+        await page.setViewportSize({ width: width + gutter, height: 852 });
+      }
       await page.locator("html").evaluate((element, scale) => { element.style.fontSize = `${scale}%`; }, scale);
       await expect(documentation).toHaveCount(1);
       const headingShown = width === 641 && scale === 100;
@@ -257,7 +262,7 @@ test("help below the verification diagram keeps visual and keyboard order aligne
           await expect(icon).toHaveCSS("inline-size", `${iconRem * rem}px`);
         }
       }
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
 
       await browser.focus();
       for (const [key, control] of [[next, cli], [next, documentation], [previous, cli], [previous, browser]] as const) {
@@ -295,11 +300,13 @@ for (const textSize of ["small", "medium", "large"]) {
     for (const { width, mode, enlarged = false, font = "", headingShown = false } of widths) {
       await test.step(`at ${width}px with ${enlarged ? 200 : 100}% text${font ? " and a wider font" : ""}`, async () => {
         await page.setViewportSize({ width, height: 900 });
+        const gutter = await page.evaluate(() => innerWidth - document.documentElement.offsetWidth);
+        await page.setViewportSize({ width: width + gutter, height: 900 });
         await page.locator("html").evaluate((root, { enlarged, font }) => {
           root.style.fontSize = enlarged ? "calc(200% * var(--text-scale))" : "";
           root.style.fontFamily = font;
         }, { enlarged, font });
-        const { toolbar, brand, settings, selectors, flow, help, headingVisible, controls, pageWidth } = await header.evaluate(element => {
+        const { toolbar, brand, settings, selectors, flow, help, headingVisible, controls, pageOverflow } = await header.evaluate(element => {
           const bounds = (selector: string) => element.querySelector(selector)!.getBoundingClientRect().toJSON();
           return {
             toolbar: bounds(".header-toolbar"),
@@ -317,11 +324,11 @@ for (const textSize of ["small", "medium", "large"]) {
                 iconVisible: control.querySelector("svg")!.getClientRects().length > 0,
                 fits: control.scrollWidth <= control.clientWidth && control.scrollHeight <= control.clientHeight,
               })),
-            pageWidth: document.documentElement.scrollWidth,
+            pageOverflow: document.documentElement.scrollWidth - document.documentElement.offsetWidth,
           };
         });
 
-        expect(pageWidth).toBe(width);
+        expect(pageOverflow).toBe(0);
         expect(controls).toHaveLength(3);
         expect(headingVisible).toBe(headingShown);
         for (const control of controls) {
@@ -534,7 +541,7 @@ test.describe("help with a touch-only pointer", () => {
           expect(link.right).toBeCloseTo(helpBox!.x + helpBox!.width, 0);
         }
       }
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
     }
 
     await page.setViewportSize({ width: 880, height: 900 });
@@ -952,8 +959,12 @@ for (const { width, height, textScale, columns } of [
     await page.getByRole("button", { name: "Browser guide", exact: true }).click();
     const help = page.getByRole("dialog", { name: "How it works" });
     const tabKey = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
-    const dialogWidth = (await help.boundingBox())!.width;
-    expect(dialogWidth).toBeLessThanOrEqual(width - 30);
+    const dialogBox = (await help.boundingBox())!;
+    const dialogWidth = dialogBox.width;
+    // The narrow dialog uses 3vw insets; allow 1px for browser rounding.
+    const minimumInset = Math.min(15, width * 0.03) - 1;
+    expect(dialogBox.x).toBeGreaterThanOrEqual(minimumInset);
+    expect(dialogBox.x + dialogWidth).toBeLessThanOrEqual(width - minimumInset);
     if (width >= 1440 && textScale === 100) expect(dialogWidth).toBeCloseTo(1281, 0);
 
     for (const [tab, count] of [["Verify observation", 2], ["Inspect evidence", 3]] as const) {
@@ -1220,7 +1231,7 @@ for (const { height, textScale, fontFamily } of [
       await expect(help).toBeHidden();
       await expect(trigger).toBeFocused();
       await expect(page.getByLabel("Execution ID", { exact: true })).toHaveValue("preserved-through-scaling");
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
     });
   });
 }

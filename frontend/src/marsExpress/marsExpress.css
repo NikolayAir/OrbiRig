@@ -18,7 +18,11 @@
 }
 
 .mars-intro {
-  margin: 0 0 0.875rem;
+  flex-basis: 100%;
+  border-top: 1px solid var(--line);
+  padding-top: 0.75rem;
+  /* Together with the control row gap, match the other heading dividers. */
+  margin: 0.25rem 0 0.5rem;
 }
 
 .mars-marker-links,
@@ -40,9 +44,15 @@
 
 .mars-open-controls h2 {
   margin: 0 auto 0 0;
-  align-self: center;
-  font-size: 1.35rem;
-  color: var(--heading);
+  align-self: flex-start;
+  align-content: center;
+  display: grid;
+}
+
+.mars-open-controls.form-actions .primary-action {
+  width: auto;
+  max-inline-size: 100%;
+  padding-inline: clamp(0.375rem, 2cqi, 1.25rem);
 }
 
 .mars-open-controls .mars-text-button {
@@ -168,8 +178,23 @@
   display: flex;
   align-items: stretch;
   flex-wrap: wrap;
-  gap: 0.5rem 0.75rem;
+  gap: 1px;
   margin: 0.75rem 0;
+}
+
+.mars-view-controls,
+.mars-operation-categories {
+  /* The shared surface shows through the gaps as continuous dividers. */
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  box-sizing: border-box;
+  padding: 0.125rem;
+}
+
+.mars-view-controls:not(:has(.mars-eclipse-choices)) {
+  width: fit-content;
+  max-inline-size: 100%;
 }
 
 .mars-view-controls button {
@@ -180,7 +205,7 @@
 .mars-day-choices {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.375rem;
+  gap: 1px;
 }
 
 .mars-day-choices button {
@@ -206,7 +231,7 @@
   flex: 1 1 31.5rem;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
-  gap: 0.375rem;
+  gap: 1px;
 }
 
 .mars-eclipse-choices > div {
@@ -260,15 +285,53 @@
   margin: 0.375rem 0;
 }
 
-.mars-investigation button[aria-pressed="true"] {
-  border-color: var(--accent);
+.mars-investigation .secondary-action[aria-pressed] {
+  background: var(--switcher-surface);
+  border-color: transparent;
+  border-radius: 0;
+}
+
+.mars-investigation .secondary-action[aria-pressed]:hover {
+  background: var(--switcher-hover);
+  border-color: transparent;
+}
+
+.mars-investigation .secondary-action[aria-pressed]:active {
   background: var(--surface-pressed);
-  color: var(--heading);
+}
+
+.mars-investigation .secondary-action[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--selected-soft);
+  color: var(--selected-ink);
   box-shadow: inset 0 -3px var(--accent);
 }
 
+.mars-investigation .secondary-action[aria-pressed="true"]:hover {
+  background: var(--selected-hover);
+  border-color: transparent;
+}
+
+.mars-investigation .secondary-action[aria-pressed="true"]:active {
+  background: var(--selected-pressed);
+}
+
+.mars-investigation .secondary-action[aria-pressed="true"]:focus-visible {
+  box-shadow: var(--focus-ring), inset 0 -3px var(--accent);
+}
+
+.mars-investigation .secondary-action[aria-pressed]:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+.mars-view-controls .result-jump,
+.mars-operation-categories .result-jump {
+  background: var(--switcher-surface);
+}
+
 @media (forced-colors: active) {
-  .mars-investigation button[aria-pressed="true"] {
+  .mars-investigation .secondary-action[aria-pressed="true"] {
     border: 2px solid Highlight;
   }
 }
@@ -1056,8 +1119,12 @@
   overflow-wrap: anywhere;
 }
 
-.mars-text-button:hover {
+.mars-text-button:hover:not([aria-disabled="true"]) {
   background: var(--surface-hover);
+}
+
+.mars-text-button:active:not([aria-disabled="true"]) {
+  background: var(--surface-pressed);
 }
 
 .mars-phase p {
@@ -1110,7 +1177,7 @@
 }
 
 .mars-operation-categories {
-  gap: 0.375rem;
+  gap: 1px;
   align-items: stretch;
 }
 
@@ -1267,9 +1334,31 @@
   }
 }
 
+/* Fill the second-row layout, but leave the day choices at their natural
+   width when a navigation shortcut must fit in the magnified viewport. */
+@container (max-width: 49rem) {
+  .mars-view-controls:has(.mars-eclipse-choices) .mars-day-choices:not(:has(> .result-jump)) {
+    flex-basis: 100%;
+  }
+}
+
 @container (max-width: 31rem) {
+  .mars-view-controls:not(:has(.mars-eclipse-choices)) {
+    width: auto;
+  }
+
   .mars-day-choices {
     width: 100%;
+  }
+
+  .mars-day-choices > button[aria-pressed] {
+    flex: 1 1 0;
+    min-inline-size: min(100%, 7rem);
+  }
+
+  /* Match the two day segments, stacking if each timestamp needs more room. */
+  .mars-eclipse-choices {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(7rem, calc(50% - 0.5px))), 1fr));
   }
 
   .mars-day-choices button {
@@ -1296,10 +1385,6 @@
 
   .mars-check-summary p {
     font-size: 0.8125rem;
-  }
-
-  .mars-open-controls h2 {
-    font-size: 1.0625rem;
   }
 
   .mars-open-controls .mars-text-button {
@@ -1338,7 +1423,7 @@
     padding-inline: min(0.25rem, 3vw);
   }
 
-  .mars-json-actions {
+  .mars-json-actions:has(> button) {
     flex-basis: 100%;
   }
 

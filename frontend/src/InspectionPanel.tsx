@@ -107,14 +107,17 @@ export function InspectionPanel({
   >
     <div className="workflow-heading">
       <h2 id="evidence-inspection">Inspect evidence</h2>
-      <ExamplePicker
-        options={options}
-        disabled={inputsLocked}
-        requiresConfirmation={requiresConfirmation}
-        onLoad={variant => {
-          if (filePicker.clearFeedback()) loadInspectionExample(variant);
-        }}
-      />
+      <EvidenceFilePicker picker={filePicker} fieldLabel="Evidence JSON" disabled={inspecting}
+        actionClassName="workflow-input-actions" rejectionContext={FILE_REJECTION_INPUT_CONTEXT}>
+        <ExamplePicker
+          options={options}
+          disabled={inputsLocked}
+          requiresConfirmation={requiresConfirmation}
+          onLoad={variant => {
+            if (filePicker.clearFeedback()) loadInspectionExample(variant);
+          }}
+        />
+      </EvidenceFilePicker>
     </div>
 
     <form className="inspection-form" noValidate onKeyDown={preventRepeatedRequestAction} onSubmit={event => {
@@ -125,66 +128,66 @@ export function InspectionPanel({
         className="evidence-types"
         disabled={inputsLocked}
       >
-        <legend>Evidence type</legend>
-        <label>
-          <input
-            type="radio"
-            name="evidence-type"
-            value="observation"
-            aria-labelledby="observation-type-label"
-            aria-describedby="observation-type-description"
-            checked={evidenceType === "observation"}
-            onChange={() => selectEvidenceType("observation")}
-          />
-          <span>
-            <span id="observation-type-label">Observation</span>
-            <small id="observation-type-description">A command and its reported result.</small>
-          </span>
-        </label>
-        <label>
-          <input
-            type="radio"
-            name="evidence-type"
-            value="verified-execution"
-            aria-labelledby="execution-type-label"
-            aria-describedby="execution-type-description"
-            checked={evidenceType === "verified-execution"}
-            onChange={() => selectEvidenceType("verified-execution")}
-          />
-          <span>
-            <span id="execution-type-label">Verified execution</span>
-            <small id="execution-type-description">One command run with its scenario and check results.</small>
-          </span>
-        </label>
-        <label>
-          <input
-            type="radio"
-            name="evidence-type"
-            value="verified-execution-sequence"
-            aria-labelledby="sequence-type-label"
-            aria-describedby="sequence-type-description"
-            checked={evidenceType === "verified-execution-sequence"}
-            onChange={() =>
-              selectEvidenceType("verified-execution-sequence")
-            }
-          />
-          <span>
-            <span id="sequence-type-label">Verified execution sequence</span>
-            <small id="sequence-type-description">Two or more verified records with checks between them.</small>
-          </span>
-        </label>
+        <legend className="visually-hidden">Evidence type</legend>
+        <div className="evidence-type-options">
+          <label>
+            <input
+              type="radio"
+              name="evidence-type"
+              value="observation"
+              aria-labelledby="observation-type-label"
+              aria-describedby="observation-type-description"
+              checked={evidenceType === "observation"}
+              onChange={() => selectEvidenceType("observation")}
+            />
+            <span>
+              <span id="observation-type-label">Observation</span>
+              <small id="observation-type-description">A command and its reported result.</small>
+            </span>
+          </label>
+          <label>
+            <input
+              type="radio"
+              name="evidence-type"
+              value="verified-execution"
+              aria-labelledby="execution-type-label"
+              aria-describedby="execution-type-description"
+              checked={evidenceType === "verified-execution"}
+              onChange={() => selectEvidenceType("verified-execution")}
+            />
+            <span>
+              <span id="execution-type-label">Verified execution</span>
+              <small id="execution-type-description">One command run with its scenario and check results.</small>
+            </span>
+          </label>
+          <label>
+            <input
+              type="radio"
+              name="evidence-type"
+              value="verified-execution-sequence"
+              aria-labelledby="sequence-type-label"
+              aria-describedby="sequence-type-description"
+              checked={evidenceType === "verified-execution-sequence"}
+              onChange={() =>
+                selectEvidenceType("verified-execution-sequence")
+              }
+            />
+            <span>
+              <span id="sequence-type-label">Verified execution sequence</span>
+              <small id="sequence-type-description">Two or more verified records with checks between them.</small>
+            </span>
+          </label>
+        </div>
       </fieldset>
 
       <div className="inspection-evidence">
         <div className="form-field evidence-input">
-          <EvidenceFilePicker picker={filePicker} fieldLabel="Evidence JSON" disabled={inspecting}
-            rejectionContext={FILE_REJECTION_INPUT_CONTEXT}>
+          <div className="evidence-editor-heading">
             <label htmlFor="evidence">Evidence JSON</label>
             <FieldHelp control={evidenceHelp} label="Evidence JSON" helpId="inspection-evidence-hint">
-              Use Open JSON file (the folder icon) or paste the full document for the selected evidence type.
-              Use Load example to choose a sample.
+              Open a JSON file or paste the complete document for the selected evidence type. Use Load example to try a sample.
             </FieldHelp>
-          </EvidenceFilePicker>
+          </div>
           <textarea
             id="evidence"
             name="evidence"
@@ -198,7 +201,7 @@ export function InspectionPanel({
             }}
             disabled={inputsLocked}
             spellCheck={false}
-            rows={8}
+            rows={7}
             required
           />
           {requiredError && <p className="field-error" id="inspection-evidence-error" role="alert">Evidence JSON is required.</p>}

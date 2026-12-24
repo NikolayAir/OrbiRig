@@ -1,11 +1,11 @@
-import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 
-import { scrollFocusedControlIntoView } from "./helpSectionScroll";
+import { focusOutlineOutset, scrollDeltaToReveal, scrollFocusedControlIntoView } from "./helpSectionScroll";
 import { OutlineIcon } from "./OutlineIcon";
 
 function revealFocusedControl(scroller: HTMLElement | null) {
   const focused = document.activeElement;
-  if (focused instanceof HTMLElement && focused.matches("button, a[href]") && scroller?.contains(focused)) {
+  if (focused instanceof HTMLElement && focused.matches("button, a[href], summary") && scroller?.contains(focused)) {
     scrollFocusedControlIntoView(scroller, focused);
   }
 }
@@ -121,6 +121,27 @@ export function ContextualGuide<Category extends string>({
     scroller.scrollTop = event.key === "Home" ? 0 : scroller.scrollHeight;
   }
 
+  function revealOpenedDetails(event: MouseEvent<HTMLDivElement>) {
+    const summary = event.target instanceof Element ? event.target.closest("summary") : null;
+    const section = summary?.parentElement;
+    if (event.defaultPrevented || !summary || !(section instanceof HTMLDetailsElement) || section.open) return;
+
+    // Let native activation expand the section before measuring the dialog's current scroller.
+    requestAnimationFrame(() => {
+      const scroller = dialog.current?.dataset.scrollWhole === "true" ? dialog.current : content.current;
+      if (!section.open || !scroller || !summary.getClientRects().length) return;
+      const area = scroller.getBoundingClientRect();
+      const bounds = section.getBoundingClientRect();
+      const top = Math.min(bounds.top,
+        summary.getBoundingClientRect().top - focusOutlineOutset(getComputedStyle(summary)));
+      scroller.scrollTop += scrollDeltaToReveal({
+        areaTop: area.top + scroller.clientTop, areaHeight: scroller.clientHeight,
+        sectionTop: top, sectionHeight: bounds.bottom - top,
+        margin: 8, preferBottomClearance: false,
+      });
+    });
+  }
+
   return (
     <dialog ref={dialog} className={["workflow-help-dialog", "contextual-guide", className].filter(Boolean).join(" ")}
       data-scroll-whole={scrollWholeDialog} aria-labelledby={`${id}-title`}
@@ -133,7 +154,7 @@ export function ContextualGuide<Category extends string>({
         if (target.getAttribute("role") === "tabpanel" && tabList.current?.contains(event.relatedTarget)) {
           // Browsers can centre a long panel on Tab, skipping the start of the topic.
           target.scrollIntoView({ block: "start", inline: "nearest", behavior: "instant" });
-        } else if (target instanceof HTMLButtonElement || target instanceof HTMLAnchorElement) {
+        } else if (target instanceof HTMLButtonElement || target instanceof HTMLAnchorElement || target.matches("summary")) {
           if (target instanceof HTMLAnchorElement) {
             // Interrupt keyboard scrolling before revealing the link and its outline.
             target.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
@@ -151,7 +172,7 @@ export function ContextualGuide<Category extends string>({
           <OutlineIcon name="close" />
         </button>
       </div>
-      <div ref={content} className="workflow-help-content" tabIndex={-1}>
+      <div ref={content} className="workflow-help-content" tabIndex={-1} onClick={revealOpenedDetails}>
         {introduction && <p>{introduction}</p>}
         <div ref={tabList} className="workflow-help-workflows contextual-guide-tabs" role="tablist"
           aria-label="Reading guide categories" aria-orientation={verticalTabs ? "vertical" : "horizontal"}>

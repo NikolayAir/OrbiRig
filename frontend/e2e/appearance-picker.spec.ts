@@ -86,7 +86,7 @@ test("appearance lists use native controls on very short viewports", async ({ pa
   await expect(root).toHaveCSS("font-size", "36px");
   await expect(theme).toHaveCSS("appearance", "none");
   await expect(size).toHaveCSS("appearance", "none");
-  expect(await root.evaluate(element => element.scrollWidth)).toBe(320);
+  expect(await root.evaluate(element => element.scrollWidth - (element as HTMLElement).offsetWidth)).toBe(0);
 });
 
 test("themed options fit and respond to touch at narrow widths and enlarged text", async ({ browser, browserName, baseURL }) => {
@@ -110,7 +110,7 @@ test("themed options fit and respond to touch at narrow widths and enlarged text
       await theme.selectOption("night");
       await size.selectOption(initialSize);
       await expect(root).toHaveCSS("font-size", expectedSize);
-      expect(await root.evaluate(element => element.scrollWidth)).toBe(width);
+      expect(await root.evaluate(element => element.scrollWidth - (element as HTMLElement).offsetWidth)).toBe(0);
 
       for (const [select, label] of [[theme, "Day"], [size, initialSize === "large" ? "Medium" : "Large"]] as const) {
         await expect(select).toHaveCSS("color", "rgba(0, 0, 0, 0)");
@@ -188,6 +188,9 @@ test("scenario names stay readable with enlarged text", async ({ page }) => {
   for (const [width, height, size, scale, font] of [
     [800, 900, "medium", 100, "Verdana, sans-serif"],
     [860, 900, "medium", 100, "Verdana, sans-serif"],
+    [1266, 900, "medium", 100, "Verdana, sans-serif"],
+    [1440, 900, "large", 100, ""],
+    [2560, 1440, "medium", 200, "Verdana, sans-serif"],
     [1700, 900, "medium", 200, "monospace"],
     [1750, 900, "medium", 200, "monospace"],
     [744, 1133, "large", 100, ""],
@@ -203,7 +206,7 @@ test("scenario names stay readable with enlarged text", async ({ page }) => {
     await scenario.selectOption("nominal_to_nominal_rejection");
     await expect(scenario).toHaveValue("nominal_to_nominal_rejection");
     expect(await scenario.getByRole("option").allTextContents()).toEqual(names);
-    expect(await root.evaluate(element => element.scrollWidth)).toBe(width);
+    expect(await root.evaluate(element => element.scrollWidth - (element as HTMLElement).offsetWidth)).toBe(0);
 
     const chosen = await scenario.evaluate((element: HTMLSelectElement) => {
       const style = getComputedStyle(element);
@@ -355,7 +358,7 @@ test("form lists stay within narrow viewports and respond to touch with enlarged
     }
     await fault.getByRole("option", { name: "Stale telemetry", exact: true }).tap();
     await expect(fault).toHaveValue("stale_telemetry");
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
   } finally {
     await context.close();
   }

@@ -23,27 +23,31 @@ async function expectWorkflowHeadingLayout(panel: Locator) {
     return {
       row: headingRow.getBoundingClientRect().toJSON(),
       title: heading.getBoundingClientRect().toJSON(),
-      button: headingRow.querySelector("button")!.getBoundingClientRect().toJSON(),
+      button: headingRow.querySelector(".workflow-input-actions")!.getBoundingClientRect().toJSON(),
       words,
       fullTitleWidth,
       gap: parseFloat(getComputedStyle(headingRow).columnGap),
     };
   });
 
-  for (const word of words) {
-    expect(word).toHaveLength(1);
-    expect(word[0].left).toBeGreaterThanOrEqual(title.left - 0.5);
-    expect(word[0].right).toBeLessThanOrEqual(title.right + 0.5);
+  const wordWidths = words.map(word => word.reduce((sum, part) => sum + part.width, 0));
+  for (const [index, word] of words.entries()) {
+    // At 200% text a word can exceed even the full row in some system fonts.
+    if (wordWidths[index] <= row.width) expect(word).toHaveLength(1);
+    for (const part of word) {
+      expect(part.left).toBeGreaterThanOrEqual(title.left - 0.5);
+      expect(part.right).toBeLessThanOrEqual(title.right + 0.5);
+    }
   }
-  const lines = new Set(words.map(([word]) => word.top)).size;
-  const longestWord = Math.max(...words.map(([word]) => word.width));
+  const lines = new Set(words.flat().map(part => part.top)).size;
+  const longestWord = Math.max(...wordWidths);
   const beside = button.top < title.bottom;
   const spaceBesideButton = row.width - button.width - gap;
   if (Math.abs(spaceBesideButton - longestWord) > 0.5) {
     expect(beside).toBe(spaceBesideButton > longestWord);
   }
   const spaceForTitle = beside ? spaceBesideButton : row.width;
-  if (Math.abs(spaceForTitle - fullTitleWidth) > 0.5) {
+  if (longestWord <= spaceForTitle && Math.abs(spaceForTitle - fullTitleWidth) > 0.5) {
     expect(lines).toBe(spaceForTitle > fullTitleWidth ? 1 : 2);
   }
   if (beside) {
@@ -65,7 +69,7 @@ test("introductory guidance follows the width and text size without duplicating 
     "The server checks submitted JSON and simulation requests. On the public site, use only non-sensitive example data.",
   ] as const;
   const inspectionDescriptions = [
-    "Validate JSON and recalculate saved results.",
+    "Validate JSON and recheck saved results.",
     "Check JSON and any saved results.",
   ] as const;
   await page.goto("/");
@@ -103,7 +107,7 @@ test("introductory guidance follows the width and text size without duplicating 
         const inspectionVariant = compact ? 1 : 0;
         await expect(inspection).toHaveAccessibleDescription(inspectionDescriptions[inspectionVariant]);
         await expect(inspection.getByText(inspectionDescriptions[inspectionVariant], { exact: true })).toBeVisible();
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
       });
     }
   }
@@ -126,7 +130,7 @@ for (const width of [320, 375, 393, 440, 480, 481, 768, 1024, 1440]) {
     for (const textSize of ["small", "medium", "large"]) {
       await test.step(textSize, async () => {
         await sizeSelect.selectOption(textSize);
-        const { brand, controls: [theme, size], available, rem, pageWidth } = await page.locator(".header-toolbar")
+        const { brand, controls: [theme, size], available, rem, pageOverflow } = await page.locator(".header-toolbar")
           .evaluate(toolbar => ({
             brand: toolbar.querySelector(".brand")!.getBoundingClientRect().toJSON(),
             controls: Array.from(toolbar.querySelectorAll("select"), select => ({
@@ -136,14 +140,14 @@ for (const width of [320, 375, 393, 440, 480, 481, 768, 1024, 1440]) {
             })),
             available: toolbar.querySelector(".appearance-settings")!.getBoundingClientRect().width,
             rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
-            pageWidth: document.documentElement.scrollWidth,
+            pageOverflow: document.documentElement.scrollWidth - document.documentElement.offsetWidth,
           }));
         const iconOnly = available < 15 * rem;
         if (width <= 480) expect(iconOnly).toBe(true);
         if (width >= 768 || width === 481 && textSize === "medium") {
           expect(iconOnly).toBe(false);
         }
-        expect(pageWidth).toBe(width);
+        expect(pageOverflow).toBe(0);
         expect(theme.top >= brand.bottom || theme.left >= brand.right).toBe(true);
         expect(size.top >= theme.bottom || size.left >= theme.right).toBe(true);
         for (const control of [theme, size]) {
@@ -171,7 +175,7 @@ for (const width of [320, 375, 393, 440, 480, 481, 768, 1024, 1440]) {
           await expect(panel.getByRole("heading", { name: workflow, level: 2, exact: true })).toBeVisible();
           await expectWorkflowHeadingLayout(panel);
         }
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
       });
     }
     await expect(themeSelect).toHaveValue("system");
@@ -200,7 +204,59 @@ test("page headings identify each workflow at narrow and wide text sizes", async
       await choice.click();
       await expect(choice).toHaveAttribute("aria-pressed", "true");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
+    }
+  }
+});
+
+test("panel headings grow proportionally with text preferences and enlargement", async ({ page }) => {
+  await page.goto("/");
+  const workflows = [
+    ["Verify observation", "Verify observation"], ["Inspect evidence", "Inspect evidence"],
+    ["Simulation Lab", "Simulation Lab"], ["Telemetry investigation", "Mars Express"],
+  ] as const;
+  for (const width of [320, 393, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const preference of ["small", "medium", "large"]) {
+      await page.getByRole("combobox", { name: "Text size" }).selectOption(preference);
+      for (const [workflow, heading] of workflows) {
+        await page.getByRole("button", { name: "Show " + workflow, exact: true }).click();
+        const title = page.getByRole("heading", { name: heading, level: 2, exact: true });
+        const sizes = [];
+        for (const scale of [100, 200]) {
+          await page.locator("html").evaluate((root, scale) => {
+            root.style.fontSize = `calc(${scale}% * var(--text-scale))`;
+          }, scale);
+          const layout = await title.evaluate(element => {
+            const bounds = element.getBoundingClientRect();
+            const panel = element.closest(".workflow-panel")!.getBoundingClientRect();
+            const range = document.createRange();
+            const text = element.firstChild as Text;
+            const split = [...text.data.matchAll(/\S+/g)].filter(word => {
+              range.setStart(text, word.index);
+              range.setEnd(text, word.index + word[0].length);
+              const parts = Array.from(range.getClientRects());
+              const row = element.parentElement!.getBoundingClientRect();
+              // A word wider than the full heading row must be allowed to break.
+              return parts.length > 1 && parts.reduce((width, part) => width + part.width, 0) <= row.width;
+            }).map(word => word[0]);
+            return {
+              font: parseFloat(getComputedStyle(element).fontSize),
+              root: parseFloat(getComputedStyle(document.documentElement).fontSize),
+              left: bounds.left, right: bounds.right, panelLeft: panel.left, panelRight: panel.right,
+              split, overflow: document.documentElement.scrollWidth - document.documentElement.offsetWidth,
+            };
+          });
+          expect(layout.font / layout.root).toBeCloseTo(1.35, 2);
+          expect(layout.left).toBeGreaterThanOrEqual(layout.panelLeft);
+          expect(layout.right).toBeLessThanOrEqual(layout.panelRight);
+          expect(layout.split).toEqual([]);
+          expect(layout.overflow).toBe(0);
+          sizes.push(layout.font);
+        }
+        expect(sizes[1]).toBeCloseTo(2 * sizes[0], 1);
+        await page.locator("html").evaluate(root => { root.style.fontSize = ""; });
+      }
     }
   }
 });
@@ -317,7 +373,7 @@ test("settings and example options stay reachable at 320px with Large and double
     })).toBe(true);
     await page.keyboard.press("Escape");
     await expect(example).toBeFocused();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
   }
 });
 
@@ -372,7 +428,7 @@ test("the orbital illustration stays clear of the header copy and controls", asy
   await expect(satellite).not.toHaveCSS("stroke", dayStroke);
 
   let previousArtworkWidth = Infinity;
-  for (const width of [1440, 1120, 1040]) {
+  for (const width of [1440, 1366, 1280, 1120, 1040]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(diagram).toBeVisible();
     const { copy, artwork, toolbar, flow } = await page.locator(".page-header").evaluate(header => {
@@ -388,7 +444,7 @@ test("the orbital illustration stays clear of the header copy and controls", asy
     expect(artwork.top).toBeGreaterThan(toolbar.bottom);
     expect(artwork.bottom).toBeLessThan(flow.top);
     expect(artwork.height).toBeLessThanOrEqual(copy.height);
-    expect(artwork.width).toBeLessThan(previousArtworkWidth);
+    expect(artwork.width).toBeLessThanOrEqual(previousArtworkWidth);
     previousArtworkWidth = artwork.width;
   }
 
@@ -397,4 +453,135 @@ test("the orbital illustration stays clear of the header copy and controls", asy
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.locator("html").evaluate(element => { element.style.fontSize = "200%"; });
   await expect(diagram).toBeHidden();
+});
+
+test("keeps full workflow diagrams stable while allowing text to grow", async ({ page }) => {
+  await page.goto("/");
+  const workflows = [
+    ["Verify observation", "verification"], ["Inspect evidence", "inspection"],
+    ["Simulation Lab", "simulation"], ["Telemetry investigation", "telemetry"],
+  ] as const;
+  const layouts = [
+    { width: 1440, size: "small", scale: 100, stable: true },
+    { width: 1440, size: "medium", scale: 100, stable: true },
+    { width: 1280, size: "medium", scale: 100, stable: true },
+    { width: 1366, size: "medium", scale: 100, stable: true },
+    { width: 1440, size: "large", scale: 100, stable: true },
+    { width: 1920, size: "large", scale: 100, stable: true },
+    { width: 2560, size: "small", scale: 200, stable: true },
+    { width: 2560, size: "medium", scale: 200, stable: true },
+    { width: 1024, size: "medium", scale: 100, stable: false },
+    { width: 744, size: "large", scale: 100, stable: false },
+    { width: 393, size: "medium", scale: 100, stable: false },
+    { width: 320, size: "large", scale: 200, stable: false },
+  ] as const;
+
+  for (const { width, size, scale, stable } of layouts) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.getByRole("combobox", { name: "Text size" }).selectOption(size);
+    await page.locator("html").evaluate((root, scale) => {
+      root.style.fontSize = `calc(${scale}% * var(--text-scale))`;
+    }, scale);
+
+    const positions = [];
+    for (const [workflow, id] of workflows) {
+      await page.getByRole("button", { name: "Show " + workflow }).click();
+      // Measure the rendered layout after resize and workflow selection.
+      await page.evaluate(() => new Promise<void>(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      const flow = page.getByRole("list", {
+        name: id === "telemetry" ? "How an investigation works" : "How a check works",
+      });
+      await expect(flow.getByRole("listitem")).toHaveCount(4);
+      const cards = await flow.getByRole("listitem").evaluateAll(items => items.map(card => {
+        const description = card.querySelector("span")!;
+        const text = document.createRange();
+        text.selectNodeContents(description);
+        const box = card.getBoundingClientRect();
+        const content = description.getBoundingClientRect();
+        const descriptionLines = new Set(Array.from(text.getClientRects(), part => part.top)).size;
+        const heading = document.createRange();
+        heading.selectNodeContents(card.querySelector("strong")!);
+        const headingLines = new Set(Array.from(heading.getClientRects(), part => part.top)).size;
+        return {
+          descriptionLines, headingLines,
+          descriptionHeight: content.height,
+          lineHeight: parseFloat(getComputedStyle(description).lineHeight),
+          containsText: [...text.getClientRects()].every(rect =>
+            rect.left >= box.left - 1 && rect.right <= box.right + 1
+            && rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1),
+          compact: getComputedStyle(description).display === "none",
+        };
+      }));
+      for (const card of cards) {
+        expect(card.containsText).toBe(true);
+        if (width <= 393) {
+          expect(card.compact).toBe(true);
+          expect(card.descriptionHeight).toBe(0);
+        } else {
+          expect(card.compact).toBe(false);
+          expect(card.descriptionHeight).toBeGreaterThanOrEqual(2 * card.lineHeight - 0.1);
+        }
+      }
+      const position = await page.evaluate(id => {
+        const top = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().top + scrollY;
+        const panel = document.getElementById(id + "-workflow")!;
+        const headingText = document.createRange();
+        headingText.selectNodeContents(panel.querySelector("h2")!);
+        const divider = id === "telemetry"
+          ? panel.querySelector(".mars-intro")!.getBoundingClientRect().top + 1
+          : panel.querySelector(".workflow-heading")!.getBoundingClientRect().bottom;
+        return {
+          pageHeading: top("h1"), introduction: top(".header-intro p"), diagram: top(".header-layout > .check-flow"),
+          introductionHeight: document.querySelector(".header-intro")!.getBoundingClientRect().height,
+          introductionTextHeight: document.querySelector(".header-intro > div")!.getBoundingClientRect().height,
+          diagramHeight: document.querySelector(".check-flow")!.getBoundingClientRect().height,
+          selectorLabel: top("#workflow-selector-label"), selector: top(".workflow-switcher"), panel: top("#" + id + "-workflow"),
+          panelHeading: headingText.getBoundingClientRect().top + scrollY, divider: divider + scrollY,
+        };
+      }, id);
+      positions.push({ ...position, extraLines: cards.some(card => card.descriptionLines > 2 || card.headingLines > 1) });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
+    }
+    if (stable) {
+      for (const [index, position] of positions.entries()) {
+        if (!position.extraLines && !positions[0].extraLines) {
+          expect(position.diagramHeight).toBeCloseTo(positions[0].diagramHeight, 0);
+        }
+        if (Math.abs(position.introductionTextHeight - positions[0].introductionTextHeight) < 0.5) {
+          expect(position.introductionHeight).toBeCloseTo(positions[0].introductionHeight, 0);
+        }
+        for (const key of ["pageHeading", "introduction", "diagram", "selectorLabel", "selector", "panel", "panelHeading", "divider"] as const) {
+          // Natural wrapping may make an introduction or a step description taller.
+          const introductionGrowth = position.introductionHeight - positions[0].introductionHeight;
+          const diagramGrowth = position.diagramHeight - positions[0].diagramHeight;
+          const offset = key === "pageHeading" || key === "introduction" ? 0
+            : key === "diagram" ? introductionGrowth : introductionGrowth + diagramGrowth;
+          expect(position[key] - offset, `${width}px, ${size}, ${scale}%, ${workflows[index][0]}: ${key}`).toBeCloseTo(positions[0][key], 0);
+        }
+      }
+    }
+  }
+});
+
+test("detects horizontal overflow inside a reserved scrollbar gutter", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto("/");
+  const overflow = () => page.evaluate(() =>
+    document.documentElement.scrollWidth - document.documentElement.offsetWidth);
+  await expect.poll(overflow).toBe(0);
+
+  // The root's client width can include an unused scrollbar gutter in headless
+  // Chromium. Even overflow smaller than the gutter must fail the layout check.
+  const probe = await page.evaluateHandle(() => {
+    const element = document.createElement("div");
+    element.style.width = `${document.documentElement.offsetWidth + 7}px`;
+    element.style.height = "10px";
+    document.body.append(element);
+    return element;
+  });
+  await expect.poll(overflow).toBe(7);
+  await probe.evaluate(element => element.remove());
+  await probe.dispose();
+  await expect.poll(overflow).toBe(0);
 });

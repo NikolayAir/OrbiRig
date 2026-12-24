@@ -278,6 +278,30 @@ export function SimulationLab({ active }: { active: boolean }) {
     announcement = `${run?.source === "saved" ? "Run evidence checked." : "Simulation completed."} Verification ${completed.verdict}.`;
   }
 
+  const evidenceControls = (
+    <div ref={evidenceActions} className="lab-evidence-actions" role="group" aria-label="Run evidence">
+      <EvidenceFilePicker picker={picker} fieldLabel="run evidence" disabled={loading} actionRef={openActions}
+        openLabel="Open evidence" fileLabel="Run evidence file" openedMessage=""
+        rejectionContext={fileRejectionContext} />
+      {run && (
+        <button type="button" className="secondary-action" onClick={exportRun}>
+          <OutlineIcon name="download" />
+          <span>Export evidence</span>
+        </button>
+      )}
+      {comparable && (
+        <label className="lab-compare-toggle">
+          <input ref={trackComparison} type="checkbox" checked={showBaseline}
+            onChange={event => {
+              if (event.currentTarget.checked) comparison.requestReveal();
+              setShowBaseline(event.currentTarget.checked);
+            }} />
+          <span>Compare with baseline</span>
+        </label>
+      )}
+    </div>
+  );
+
   return (
     <section className="workflow-panel simulation-lab" id="simulation-workflow" aria-labelledby={titleId}>
       {active && (
@@ -287,7 +311,7 @@ export function SimulationLab({ active }: { active: boolean }) {
           </div>
           <p className="lab-description">
             <span className="lab-description-detail">
-              Trace requirement results to supporting readings and compare compatible runs with a passing baseline.
+              Examine the telemetry behind each requirement check and compare compatible simulation runs with a passing baseline.
             </span>
             <span className="lab-description-compact">Trace checks to simulated readings.</span>
           </p>
@@ -317,11 +341,12 @@ export function SimulationLab({ active }: { active: boolean }) {
                   Cancel request
                 </button>
               )}
+              {!run && evidenceControls}
             </div>
             <p className="lab-muted lab-fault-hint" id={faultHintId}>{FAULT_PROFILES[profile].description}</p>
             {runCompleted && (
               <p className="action-status lab-run-status" id={runStatusId}>
-                The same fault profile produces the same telemetry. Choose another to run again.
+                Repeating this run produces identical telemetry. Choose another fault profile to run again.
               </p>
             )}
           </form>
@@ -331,27 +356,7 @@ export function SimulationLab({ active }: { active: boolean }) {
               <strong>{FAULT_PROFILES[profile].label}</strong> to update the result.
             </p>
           )}
-          <div ref={evidenceActions} className="lab-evidence-actions" role="group" aria-label="Run evidence">
-            <EvidenceFilePicker picker={picker} fieldLabel="run evidence" disabled={loading} actionRef={openActions}
-              openLabel="Open evidence" fileLabel="Run evidence file" openedMessage=""
-              rejectionContext={fileRejectionContext} />
-            {run && (
-              <button type="button" className="secondary-action" onClick={exportRun}>
-                <OutlineIcon name="download" />
-                <span>Export evidence</span>
-              </button>
-            )}
-            {comparable && (
-              <label className="lab-compare-toggle">
-                <input ref={trackComparison} type="checkbox" checked={showBaseline}
-                  onChange={event => {
-                    if (event.currentTarget.checked) comparison.requestReveal();
-                    setShowBaseline(event.currentTarget.checked);
-                  }} />
-                <span>Compare with baseline</span>
-              </label>
-            )}
-          </div>
+          {run && evidenceControls}
           <p className={showRequestFeedback && (state.kind === "cancelled" || slowRequest) ? "lab-muted lab-message" : "visually-hidden"}
             role="status" aria-atomic="true">{showRequestFeedback ? announcement : ""}</p>
           {showRequestFeedback && state.kind === "error" && (
