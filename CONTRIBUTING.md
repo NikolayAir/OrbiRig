@@ -276,7 +276,7 @@ Each .NET interoperability job installs Python 3.12, the .NET 10 SDK and the `te
 
 `CI passed` waits for check selection, the Python 3.12 job, the compatibility matrix, the macOS Python compatibility job, .NET interoperability and all twelve browser shard jobs. Each shard calls the same reusable workflow. When browser tests are selected, the gate requires a successful result from each shard and fails if a result is missing, failed, cancelled or skipped. When the scope check intentionally omits browser tests, all twelve shard jobs must be skipped. Pushes to `main` also require all 4 Ubuntu Python versions and .NET interoperability.
 
-Hosted timings depend on runner availability and shard balance: local selection counts and checks do not establish hosted wall-clock time or total runner minutes.
+A newly queued first attempt for a pull request cancels the running or pending first attempt for that same pull request. Reruns, pushes and manual runs each use a separate group for their run and attempt. A rerun of an older revision can therefore finish without displacing checks for a newer revision. Hosted timings depend on runner availability and shard balance: local selection counts and checks do not establish hosted wall-clock time or total runner minutes.
 
 The [Protect main ruleset](https://github.com/NikolayAir/OrbiRig/rules/20544719) requires pull requests. GitHub lists required checks in the live rules. Before merging, confirm that `CI passed` succeeded for the reviewed commit. The `macos-latest` runner does not establish compatibility with older macOS versions.
 

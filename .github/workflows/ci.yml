@@ -10,6 +10,14 @@ on:
 permissions:
   contents: read
 
+# Reruns use their own group so they cannot displace an initial PR run.
+concurrency:
+  group: >-
+    ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.run_attempt == '1'
+      && format('pr-{0}', github.event.pull_request.number)
+      || format('run-{0}-{1}', github.run_id, github.run_attempt) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == '1' }}
+
 jobs:
   compatibility-scope:
     name: Select compatibility and browser checks
