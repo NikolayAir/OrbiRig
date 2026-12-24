@@ -190,7 +190,15 @@ uv run --no-sync npm run test:e2e -- --project=webkit --global-timeout=2700000
 
 On Linux, use `npx playwright install --with-deps chromium firefox webkit` to install system dependencies as well. `uv run --no-sync` finds the project from `frontend/` and puts its Python environment on `PATH`, including for the FastAPI subprocess started by Playwright.
 
-Run the three complete browser suites in sequence. Each command above allows 45 minutes for setup and tests, matching the per-engine timeout in CI. Playwright uses 1 worker and no automatic retries. For shorter local runs, the default timeout is 20 minutes. Use `--project` and `--grep` to select an engine and relevant tests.
+Run the three complete browser suites in sequence. Each command above allows 45 minutes for server startup and tests. Playwright uses one worker and no automatic retries. For shorter local runs, the default timeout is 20 minutes. Use `--project` and `--grep` to select an engine and relevant tests.
+
+CI distributes Chromium across 3 shards, Firefox across 4 and WebKit across 5. Each shard uses one worker and its own FastAPI and Vite servers. Playwright distributes whole test files across shards. To run one shard locally from `frontend/`, for example:
+
+```bash
+uv run --no-sync npm run test:e2e -- --project=webkit --shard=2/5 --global-timeout=2700000
+```
+
+Shard indices start at 1. Run shards sequentially on one machine because their servers use the same local ports. A local shard run does not measure GitHub runner availability or the duration of the complete hosted matrix.
 
 ### Coverage and limits
 
@@ -241,14 +249,14 @@ The [Checks workflow](.github/workflows/ci.yml) selects this matrix:
 
 | Trigger | Python versions and operating systems | .NET interoperability | Total jobs |
 | --- | --- | --- | --- |
-| Ordinary pull request | Python 3.12–3.15 on Ubuntu, Python 3.12 on Windows, Python 3.12 and 3.15 on macOS when selected | Ubuntu | 8–12 |
-| Pull request from `release/*` | Python 3.12–3.15 on Ubuntu and Windows, Python 3.12 and 3.15 on macOS | Ubuntu and macOS | 16 |
-| Manual `workflow_dispatch` | Python 3.12–3.15 on Ubuntu and Windows, Python 3.12 and 3.15 on macOS | Ubuntu and macOS | 16 |
-| Push to `main` | Python 3.12–3.15 on Ubuntu | Ubuntu | 10 |
+| Ordinary pull request | Python 3.12–3.15 on Ubuntu, Python 3.12 on Windows, Python 3.12 and 3.15 on macOS when selected | Ubuntu | 8–9 without browser tests, 20–21 with browser tests |
+| Pull request from `release/*` | Python 3.12–3.15 on Ubuntu and Windows, Python 3.12 and 3.15 on macOS | Ubuntu and macOS | 25 |
+| Manual `workflow_dispatch` | Python 3.12–3.15 on Ubuntu and Windows, Python 3.12 and 3.15 on macOS | Ubuntu and macOS | 25 |
+| Push to `main` | Python 3.12–3.15 on Ubuntu | Ubuntu | 19 |
 
 For ordinary pull requests, the scope check compares the merged changes with the base commit. It omits macOS when changes are limited to `frontend/`, documentation Markdown and images, the root README, contribution or security guides, the Checks and Browser shard workflows, or `scripts/allure/package.json` and `scripts/allure/package-lock.json`. The dedicated Windows Allure job checks locked npm installation and report generation for Allure dependency updates. Other changes select the macOS Python compatibility job. Release pull requests and manual runs always select it. This job checks the lowest and highest supported Python versions in separate locked environments on one runner. The Python 3.15 check runs even if the Python 3.12 check fails, and both must pass.
 
-Totals include the scope job, up to 3 Ubuntu browser jobs, the .NET interoperability jobs shown above and the final `CI passed` job. The scope job has a 5-minute timeout, the macOS Python compatibility job 20 minutes, other Python and .NET jobs 10 minutes, browser jobs 60 minutes and `CI passed` 1 minute. Playwright allows 45 minutes per engine in CI and 20 minutes for all 3 engines in a local run. Individual test and assertion timeouts are unchanged.
+Totals include the scope job, up to 12 Ubuntu browser jobs, the .NET interoperability jobs shown above and the final `CI passed` job. The scope job has a 5-minute timeout, the macOS Python compatibility job 20 minutes, other Python and .NET jobs 10 minutes, browser jobs 60 minutes and `CI passed` 1 minute. Playwright allows 45 minutes per shard in CI and 20 minutes for all 3 engines in a local run. Individual test and assertion timeouts are unchanged.
 
 Python setup uses `check-latest: true` to select the latest available patch in each chosen series. A newer patch is downloaded when the runner's cached version is older.
 
@@ -258,15 +266,17 @@ Every Python test job checks dependency consistency and package imports, then ru
 
 The Ubuntu `Python 3.12` job also runs Ruff, Pyright and branch coverage. It type-checks, tests and builds the frontend, checks isolated distributions and verifies that FastAPI serves the built page and favicon.
 
-`Chromium / Ubuntu`, `Firefox / Ubuntu` and `WebKit / Ubuntu` each call the [reusable Browser shard workflow](.github/workflows/browser-shard.yml). It installs Python 3.12, the Node.js version from `.node-version` and the selected browser with system dependencies. Each job type-checks the frontend and browser tests, then runs its engine's full E2E suite with 1 worker. Chromium uses the headless shell. If a browser job fails, the others keep running. That job uploads any available reports, traces, screenshots and videos as `<browser>-failure-diagnostics` for 7 days.
+Each browser shard installs Python 3.12, the Node.js version from `.node-version` and the selected browser with system dependencies. Before running, it checks that its Playwright selection contains at least one test. The Python 3.12 job type-checks the frontend and browser tests. Chromium uses the headless shell. If a shard fails, the others keep running. Open the failed shard in the workflow run and download `<browser>-<index>-of-<total>-failure-diagnostics` for its available reports, traces, screenshots and videos. Artifacts are retained for 7 days.
 
-Release pull requests, manual runs and pushes to `main` always run all 3 engines. For ordinary pull requests, the scope check skips them when changes are confined to Markdown documentation, documentation images, Dependabot configuration, the Allure workflow and its report tooling, or the independent compatibility and .NET jobs in the Checks workflow. Changes to the reusable Browser shard workflow, other browser or shared workflow configuration, application code, web dependencies, documentation examples and other paths select all 3 engines.
+Release pull requests, manual runs and pushes to `main` always run all 3 engines. For ordinary pull requests, the scope check skips them when changes are confined to Markdown documentation, documentation images, Dependabot configuration, the Allure workflow and its report tooling, or the independent compatibility and .NET jobs in the Checks workflow. Changes to the [reusable Browser shard workflow](.github/workflows/browser-shard.yml), other browser or shared workflow configuration, application code, web dependencies, documentation examples and other paths select all 3 engines.
 
 If the Checks workflow changes, the scope check uses the runner's `yq` to compare its base and merged YAML after excluding the independent jobs. An unsuccessful comparison selects the browser matrix.
 
 Each .NET interoperability job installs Python 3.12, the .NET 10 SDK and the `test` extra. It runs the [real-target interoperability tests](tests/test_dotnet_stateful_target.py) with `ORBIRIG_TEST_DOTNET=1`. A missing SDK or a failed build fails the job. Only the tests that require macOS immutable file flags may skip on Ubuntu. macOS requires the full suite to pass. See the [.NET guide](docs/dotnet-stateful-target.md#automated-checks) for the local command and supported environments.
 
-`CI passed` waits for check selection, the Python 3.12 job, the compatibility and browser matrices, the macOS Python compatibility job and .NET interoperability. Every selected job must succeed. Failures, cancellations and unexpected skips make the gate fail. This includes all 4 Ubuntu Python versions and .NET interoperability on pushes to `main`.
+`CI passed` waits for check selection, the Python 3.12 job, the compatibility matrix, the macOS Python compatibility job, .NET interoperability and all twelve browser shard jobs. Each shard calls the same reusable workflow. When browser tests are selected, the gate requires a successful result from each shard and fails if a result is missing, failed, cancelled or skipped. When the scope check intentionally omits browser tests, all twelve shard jobs must be skipped. Pushes to `main` also require all 4 Ubuntu Python versions and .NET interoperability.
+
+Hosted timings depend on runner availability and shard balance: local selection counts and checks do not establish hosted wall-clock time or total runner minutes.
 
 The [Protect main ruleset](https://github.com/NikolayAir/OrbiRig/rules/20544719) requires pull requests. GitHub lists required checks in the live rules. Before merging, confirm that `CI passed` succeeded for the reviewed commit. The `macos-latest` runner does not establish compatibility with older macOS versions.
 

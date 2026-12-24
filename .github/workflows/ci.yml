@@ -390,30 +390,134 @@ jobs:
               raise SystemExit("Unexpected .NET interoperability skips:\n" + "\n".join(unexpected))
           PY
 
-  browser:
-    name: ${{ matrix.name }}
+  browser-chromium-1:
+    name: Chromium 1/3
     needs: compatibility-scope
     if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - browser: chromium
-            name: Chromium
-          - browser: firefox
-            name: Firefox
-          - browser: webkit
-            name: WebKit
     uses: ./.github/workflows/browser-shard.yml
     with:
-      browser: ${{ matrix.browser }}
+      browser: chromium
       shard: 1
-      total: 1
+      total: 3
+
+  browser-chromium-2:
+    name: Chromium 2/3
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: chromium
+      shard: 2
+      total: 3
+
+  browser-chromium-3:
+    name: Chromium 3/3
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: chromium
+      shard: 3
+      total: 3
+
+  browser-firefox-1:
+    name: Firefox 1/4
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: firefox
+      shard: 1
+      total: 4
+
+  browser-firefox-2:
+    name: Firefox 2/4
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: firefox
+      shard: 2
+      total: 4
+
+  browser-firefox-3:
+    name: Firefox 3/4
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: firefox
+      shard: 3
+      total: 4
+
+  browser-firefox-4:
+    name: Firefox 4/4
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: firefox
+      shard: 4
+      total: 4
+
+  browser-webkit-1:
+    name: WebKit 1/5
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: webkit
+      shard: 1
+      total: 5
+
+  browser-webkit-2:
+    name: WebKit 2/5
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: webkit
+      shard: 2
+      total: 5
+
+  browser-webkit-3:
+    name: WebKit 3/5
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: webkit
+      shard: 3
+      total: 5
+
+  browser-webkit-4:
+    name: WebKit 4/5
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: webkit
+      shard: 4
+      total: 5
+
+  browser-webkit-5:
+    name: WebKit 5/5
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: webkit
+      shard: 5
+      total: 5
 
   ci-passed:
     name: CI passed
     # Optional locally, the .NET example must still pass its dedicated CI check.
-    needs: [compatibility-scope, checks, compatibility, macos-compatibility, browser, dotnet]
+    needs:
+      [compatibility-scope, checks, compatibility, macos-compatibility, dotnet,
+       browser-chromium-1, browser-chromium-2, browser-chromium-3,
+       browser-firefox-1, browser-firefox-2, browser-firefox-3, browser-firefox-4,
+       browser-webkit-1, browser-webkit-2, browser-webkit-3, browser-webkit-4, browser-webkit-5]
     # Report a failing summary even when an earlier job fails, is cancelled or is skipped.
     if: ${{ always() }}
     runs-on: ubuntu-latest
@@ -428,7 +532,19 @@ jobs:
           CHECKS_RESULT: ${{ needs.checks.result }}
           COMPATIBILITY_RESULT: ${{ needs.compatibility.result }}
           BROWSER_SELECTED: ${{ needs.compatibility-scope.outputs.browser }}
-          BROWSER_RESULT: ${{ needs.browser.result }}
+          BROWSER_RESULTS: |-
+            browser-chromium-1 ${{ needs.browser-chromium-1.result }}
+            browser-chromium-2 ${{ needs.browser-chromium-2.result }}
+            browser-chromium-3 ${{ needs.browser-chromium-3.result }}
+            browser-firefox-1 ${{ needs.browser-firefox-1.result }}
+            browser-firefox-2 ${{ needs.browser-firefox-2.result }}
+            browser-firefox-3 ${{ needs.browser-firefox-3.result }}
+            browser-firefox-4 ${{ needs.browser-firefox-4.result }}
+            browser-webkit-1 ${{ needs.browser-webkit-1.result }}
+            browser-webkit-2 ${{ needs.browser-webkit-2.result }}
+            browser-webkit-3 ${{ needs.browser-webkit-3.result }}
+            browser-webkit-4 ${{ needs.browser-webkit-4.result }}
+            browser-webkit-5 ${{ needs.browser-webkit-5.result }}
           DOTNET_RESULT: ${{ needs.dotnet.result }}
         run: |
           if [[ "$SCOPE_RESULT" != "success" ]]; then
@@ -449,13 +565,25 @@ jobs:
             exit 1
           fi
 
-          case "$BROWSER_SELECTED:$BROWSER_RESULT" in
-            true:success|false:skipped) ;;
+          case "$BROWSER_SELECTED" in
+            true) expected_browser_result=success ;;
+            false) expected_browser_result=skipped ;;
             *)
-              echo "::error::Browser matrix selection: $BROWSER_SELECTED; result: $BROWSER_RESULT"
+              echo "::error::Invalid browser selection: $BROWSER_SELECTED"
               exit 1
               ;;
           esac
+
+          browser_results_match=true
+          while read -r shard result; do
+            if [[ "$result" != "$expected_browser_result" ]]; then
+              echo "::error::${shard} ended with ${result:-no result} (expected $expected_browser_result)"
+              browser_results_match=false
+            fi
+          done <<< "$BROWSER_RESULTS"
+          if [[ "$browser_results_match" != "true" ]]; then
+            exit 1
+          fi
 
           if [[ "$COMPATIBILITY_RESULT" != "success" ]]; then
             echo "::error::Compatibility checks ended with $COMPATIBILITY_RESULT"

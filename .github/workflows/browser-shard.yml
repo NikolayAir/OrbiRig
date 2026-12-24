@@ -65,20 +65,30 @@ jobs:
         working-directory: frontend
         run: npx playwright install --with-deps "$BROWSER"
 
-      - name: Type-check frontend and browser tests
+      - name: Check that the shard selects tests
         working-directory: frontend
-        run: npm run typecheck
+        run: |
+          uv run --no-sync npm run --silent test:e2e -- --project="$BROWSER" --shard="$SHARD/$TOTAL" --list --reporter=json > "$RUNNER_TEMP/browser-selection.json"
+          node - "$RUNNER_TEMP/browser-selection.json" <<'NODE'
+          const report = require(process.argv[2]);
+          const count = suites => suites.reduce((total, suite) => total
+            + (suite.specs || []).reduce((n, spec) => n + spec.tests.length, 0)
+            + count(suite.suites || []), 0);
+          const selected = count(report.suites || []);
+          if (selected === 0) throw new Error("Browser shard selected no tests");
+          console.log(`Browser shard selected ${selected} tests`);
+          NODE
 
       - name: Run browser tests
         working-directory: frontend
-        # Allow 45 minutes per browser on slower Ubuntu runners.
-        run: uv run --no-sync npm run test:e2e -- --project="$BROWSER" --shard="$SHARD/$TOTAL" --global-timeout=2700000
+        # Allow 45 minutes per shard on slower Ubuntu runners.
+        run: uv run --no-sync npm run --silent test:e2e -- --project="$BROWSER" --shard="$SHARD/$TOTAL" --global-timeout=2700000
 
       - name: Upload browser reports, traces, screenshots and videos
         if: ${{ failure() }}
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ inputs.browser }}-failure-diagnostics
+          name: ${{ inputs.browser }}-${{ inputs.shard }}-of-${{ inputs.total }}-failure-diagnostics
           path: |
             frontend/playwright-report/
             frontend/test-results/
