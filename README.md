@@ -85,10 +85,10 @@ Follow the [Eclipse 4 walkthrough](docs/web-interface.md#follow-a-comparison-to-
 
 Install [Git](https://git-scm.com/downloads) and [uv](https://docs.astral.sh/uv/getting-started/installation/), which can use an installed Python 3.12–3.15 interpreter or download one if needed.
 
-In a terminal, clone the repository at v0.14.0, install OrbiRig and verify the included observation file.
+In a terminal, clone the repository at v0.15.0, install OrbiRig and verify the included observation file.
 
 ```bash
-git clone --branch v0.14.0 https://github.com/NikolayAir/OrbiRig.git
+git clone --branch v0.15.0 https://github.com/NikolayAir/OrbiRig.git
 cd OrbiRig
 uv sync --locked
 uv run --no-sync orbirig verify-observation docs/examples/nominal-to-safe.json \
@@ -182,9 +182,9 @@ The [Python stateful target](docs/stateful-target.md) and optional [C#/.NET 10 t
 
 ## Roadmap
 
-- **[v0.15.0 — Workflow usability and accessibility](https://github.com/NikolayAir/OrbiRig/milestone/15).** Clarify guidance, refine responsive layouts and improve the readability of step diagrams.
-- **[v0.16.0 — Schematic eclipse replay](https://github.com/NikolayAir/OrbiRig/milestone/16).** Show the configured eclipse scenario and observed spacecraft state in sync with Simulation Lab's replay.
-- **[v0.17.0 — Verification campaigns](https://github.com/NikolayAir/OrbiRig/milestone/17).** Run repeatable plans of command and simulation cases, inspect their evidence and compare outcomes.
+- **[v0.16.0 — Improve scientific plots and workflow diagrams](https://github.com/NikolayAir/OrbiRig/milestone/16).** Make telemetry plots and step diagrams easier to read across screen sizes, text sizes and themes.
+- **[v0.17.0 — Add schematic eclipse replay to Simulation Lab](https://github.com/NikolayAir/OrbiRig/milestone/17).** Show the configured eclipse phases and reported spacecraft state in sync with Simulation Lab's replay.
+- **[v0.18.0 — Run and compare verification campaigns](https://github.com/NikolayAir/OrbiRig/milestone/18).** Run repeatable plans of command and simulation cases, inspect their evidence and compare outcomes.
 
 See the [GitHub milestones](https://github.com/NikolayAir/OrbiRig/milestones) for the current scope and progress. Planned versions may evolve as the work is assessed.
 

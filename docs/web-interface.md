@@ -14,7 +14,7 @@ Your browser remembers both choices when it allows local storage. When storage i
 
 On narrow screens or when the labels cannot fit beside the OrbiRig name, the controls show only icons. Choose the half-filled circle for **Color theme** and **Aa** for **Text size**.
 
-**Open JSON file** and **Load example** share the panel heading. On narrow screens, **Open JSON file** appears as a folder icon.
+In **Verify observation** and **Inspect evidence**, **Open JSON file** and **Load example** share the panel heading. When space is limited, **Open JSON file** can appear as a folder icon.
 
 When you expand a result section, the page reveals the full section if it fits. Longer sections open with their heading near the top of the visible area. A section that is already fully visible stays in place.
 
