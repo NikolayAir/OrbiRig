@@ -284,7 +284,12 @@ export function SimulationLab({ active }: { active: boolean }) {
         openLabel="Open evidence" fileLabel="Run evidence file" openedMessage=""
         rejectionContext={fileRejectionContext} />
       {run && (
-        <button type="button" className="secondary-action" onClick={exportRun}>
+        <button type="button" className="secondary-action" onClick={exportRun} onFocus={({ currentTarget }) => {
+          // Keyboard navigation can leave part of the button below the viewport.
+          if (currentTarget.matches(":focus-visible")) {
+            currentTarget.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+          }
+        }}>
           <OutlineIcon name="download" />
           <span>Export evidence</span>
         </button>
