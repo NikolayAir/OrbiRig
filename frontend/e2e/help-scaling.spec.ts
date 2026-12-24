@@ -959,8 +959,12 @@ for (const { width, height, textScale, columns } of [
     await page.getByRole("button", { name: "Browser guide", exact: true }).click();
     const help = page.getByRole("dialog", { name: "How it works" });
     const tabKey = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
-    const dialogWidth = (await help.boundingBox())!.width;
-    expect(dialogWidth).toBeLessThanOrEqual(width - 30);
+    const dialogBox = (await help.boundingBox())!;
+    const dialogWidth = dialogBox.width;
+    // The narrow dialog uses 3vw insets; allow 1px for browser rounding.
+    const minimumInset = Math.min(15, width * 0.03) - 1;
+    expect(dialogBox.x).toBeGreaterThanOrEqual(minimumInset);
+    expect(dialogBox.x + dialogWidth).toBeLessThanOrEqual(width - minimumInset);
     if (width >= 1440 && textScale === 100) expect(dialogWidth).toBeCloseTo(1281, 0);
 
     for (const [tab, count] of [["Verify observation", 2], ["Inspect evidence", 3]] as const) {
