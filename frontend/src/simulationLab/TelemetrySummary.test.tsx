@@ -24,9 +24,14 @@ function metric(label: string) {
   return within(screen.getByText(label, { selector: "dt" }).parentElement!);
 }
 
+function batteryIcon() {
+  return screen.getByText("Battery energy", { selector: "dt" }).querySelector("svg")!;
+}
+
 function expectDelta(label: string, baseline: string, delta: string) {
-  const comparison = metric(label).getByText(baseline);
+  const comparison = metric(label).getByText((_, node) => node?.classList.contains("lab-metric-baseline") ?? false);
   expect(comparison).toBeVisible();
+  expect(comparison).toHaveTextContent(`${baseline} Δ ${delta}`);
   expect(within(comparison).getByText(`Δ ${delta}`)).toBeVisible();
 }
 
@@ -41,16 +46,16 @@ describe("Telemetry summary", () => {
     expect(screen.getByLabelText("Telemetry measured at 50:00")).toBeVisible();
     expect(metric("Battery energy").getByText("Simulation time 50:00")).toBeInTheDocument();
     expect(metric("Battery energy").getByText("26.3 Wh")).toBeVisible();
-    expect(metric("Battery energy").getByText("94,800 J · 26.3% of capacity")).toBeVisible();
+    expect(metric("Battery energy").getByText("94,800 J ·")).toHaveTextContent("94,800 J · 26.3% of capacity");
     expectDelta("Battery energy", "Baseline 28.3 Wh", "−2.0 Wh");
     expect(metric("Total load").getByText("22 W")).toBeVisible();
-    expect(metric("Total load").getByText("Base 10 W + payload 12 W")).toBeVisible();
+    expect(metric("Total load").getByText("Base 10 W").parentElement).toHaveTextContent("Base 10 W + payload 12 W");
     expectDelta("Total load", "Baseline 10 W (payload 0 W)", "+12 W");
     expect(metric("Total load").getByText(/Δ \+12 W/).textContent).toContain("+12\u00a0W");
     expect(metric("Net power").getByText("+38 W")).toBeVisible();
     expect(metric("Net power").getByText("Power surplus")).toBeVisible();
     expectDelta("Net power", "Baseline +50 W", "−12 W");
-    const solar = metric("Solar generation").getByText(/^Baseline/);
+    const solar = metric("Solar generation").getByText(/^Baseline/).closest("dd")!;
     expect(solar).toHaveTextContent("Baseline 60 W, no difference");
     expect(within(solar).getByText("no difference")).toBeVisible();
     expect(screen.queryByText("Stale", { exact: true })).toBeNull();
@@ -73,6 +78,8 @@ describe("Telemetry summary", () => {
     render(<TelemetrySummary sample={sample} baselineSample={undefined} configuration={configuration} />);
 
     expect(metric("Battery energy").getByText(energy, { exact: true })).toBeVisible();
+    expect(Number(batteryIcon().querySelector("rect")!.getAttribute("width")))
+      .toBeCloseTo(14 * energyJ / configuration.battery_capacity_j);
     expect(metric("Net power").getByText(power, { exact: true })).toBeVisible();
     expect(metric("Net power").getByText(balance, { exact: true })).toBeVisible();
   });
@@ -111,16 +118,19 @@ describe("Telemetry summary", () => {
   });
 
   it.each([
-    [9_007_199_254_740_779, ""],
-    [-9_007_199_254_740_779, "-"],
-  ])("rounds the stored energy and capacity percentage for %i J", (energyJ, sign) => {
+    { energyJ: -1, energyWh: "-0.0 Wh", exact: "-1 J", detail: "Below zero energy" },
+    { energyJ: 360_001, energyWh: "100.0 Wh", exact: "360,001 J", detail: "Above battery capacity" },
+    { energyJ: 9_007_199_254_740_779, energyWh: "2,501,999,792,983.5 Wh", exact: "9,007,199,254,740,779 J", detail: "Above battery capacity" },
+    { energyJ: -9_007_199_254_740_779, energyWh: "-2,501,999,792,983.5 Wh", exact: "-9,007,199,254,740,779 J", detail: "Below zero energy" },
+  ])("exposes out-of-range energy of $energyJ J with its exact value", ({ energyJ, energyWh, exact, detail }) => {
     const sample = { ...nominal, battery_energy_j: energyJ };
     render(<TelemetrySummary sample={sample} baselineSample={undefined} configuration={configuration} />);
 
-    expect(metric("Battery energy").getByText(`${sign}2,501,999,792,983.5 Wh`)).toBeVisible();
-    expect(metric("Battery energy").getByText(
-      `${sign}9,007,199,254,740,779 J · ${sign}2,501,999,792,983.5% of capacity`,
-    )).toBeVisible();
+    expect(metric("Battery energy").getByText(energyWh)).toBeVisible();
+    expect(metric("Battery energy").getByText(`${exact} ·`)).toHaveTextContent(`${exact} · ${detail}`);
+    expect(metric("Battery energy").queryByText(/% of capacity/)).toBeNull();
+    expect(batteryIcon().querySelector("rect")).toBeNull();
+    expect(batteryIcon().querySelector('path[d="M8 12h6"]')).not.toBeNull();
   });
 
   it("keeps total load, net power and their baseline differences exact for large integer readings", () => {
@@ -143,9 +153,10 @@ describe("Telemetry summary", () => {
     expect(screen.getByText(/Report and baseline at 42:00/)).toHaveTextContent(
       "Stale reading from 40:00. Report and baseline at 42:00. Age 120 s, above the 60 s limit.",
     );
+    expect(Number(batteryIcon().querySelector("rect")!.getAttribute("width"))).toBeCloseTo(4.2);
     const values = screen.getByLabelText("Stale telemetry measured at 40:00, delivered at 42:00");
     expect(within(values).getAllByText("Stale", { exact: true })).toHaveLength(5);
-    const energy = metric("Battery energy").getByText(/^Baseline/);
+    const energy = metric("Battery energy").getByText(/^Baseline/).closest("dd")!;
     expect(energy).toHaveTextContent("Baseline 29.7 Wh, difference unavailable");
     expect(within(energy).getByText("difference unavailable")).toBeVisible();
     expect(screen.queryByText(/Δ/)).toBeNull();

@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 type Destination = {
   control: HTMLElement | null | undefined;
   result: Element | null | undefined;
-  context?: { start: HTMLElement | null; results: NodeListOf<Element> };
+  context?: { start: HTMLElement | null; results: NodeListOf<Element>; complete?: Element | null };
 };
 
 // Pinch zoom can leave the start of the row off screen. Fit the shortcut
@@ -129,6 +129,15 @@ export function useResultReveal(measure: () => Destination, label: string, goToR
       }
       if (offset >= minScrollDelta && (start < 0 || revealsMore)) {
         delta = offset;
+      }
+
+      // A complete result is optional context. Reveal its remaining height
+      // only when it fits below the selector, without scrolling to the top
+      // of the selector merely because the last part is just out of view.
+      const complete = context.complete?.getBoundingClientRect();
+      if (complete && fitsInWidth(complete)) {
+        const overflow = Math.ceil(complete.bottom - (top + height));
+        if (overflow > 0 && overflow <= limit) delta = Math.max(delta, Math.min(limit, overflow + clearance));
       }
     }
 

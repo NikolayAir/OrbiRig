@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type Download, type Locator, type Page } from "@playwright/test";
 import { holdNextFileRead } from "./file-read-support";
+import { plotPaintContrast, systemCanvas, visibleTextContrast } from "./contrast-support";
 import { expectFocusedControlFullyVisible } from "./help-support";
 import { visualViewportBounds, wordsSplitAcrossLines } from "./text-layout-support";
 
@@ -790,6 +791,31 @@ test("moves visible Mars Express plots only to reveal another result", async ({ 
 
 test.describe("short investigation views", () => {
   test.use({ hasTouch: true, viewport: { width: 393, height: 640 } });
+  test("opens the selected eclipse and its current plot together on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const { panel } = await openCase(page);
+    await page.addStyleTag({ content: ':root { font-family: "DejaVu Sans", system-ui, sans-serif; }' });
+    await page.getByRole("combobox", { name: "Color theme" }).selectOption("day");
+    await panel.getByRole("combobox", { name: "Thermal current channel" }).selectOption("1");
+    await panel.getByRole("button", { name: /^Investigate eclipse 2 / }).tap();
+
+    const choice = panel.getByRole("button", { name: /^Eclipse 2 / });
+    await expect(choice).toBeFocused();
+    await expect(choice).toBeInViewport({ ratio: 1 });
+    await expect(panel.getByRole("img", { name: "NPWD2721 current chart in amperes" })).toBeInViewport({ ratio: 1 });
+    await expect(panel.getByRole("button", { name: "Go to plot" })).toHaveCount(0);
+    await expect(panel.locator(".mars-cursor-time time")).toHaveAttribute("datetime", "2009-04-15T07:56:56.437Z");
+
+    const markers = panel.getByRole("group", { name: "Recorded eclipse markers" }).getByRole("button");
+    const boxes = await markers.evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect()));
+    expect(boxes).toHaveLength(4);
+    for (const box of boxes) expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(boxes[0].top).toBeCloseTo(boxes[1].top, 0);
+    expect(boxes[2].top).toBeCloseTo(boxes[3].top, 0);
+    expect(boxes[2].top).toBeGreaterThanOrEqual(boxes[0].bottom);
+  });
+
   test("keeps the view choices above the day plots and comparison on a phone", async ({ page }) => {
     await page.setViewportSize({ width: 393, height: 852 });
     const { panel } = await openCase(page);
@@ -1525,16 +1551,10 @@ test("keeps simultaneous pointing intervals and track labels distinct", async ({
       const boxes = await chart.evaluate(svg => {
         const label = svg.previousElementSibling!.getBoundingClientRect();
         const plot = svg.getBoundingClientRect();
-        return { labelRight: label.right, plotLeft: plot.left, labelMiddle: label.y + label.height / 2,
-          plotMiddle: plot.y + plot.height / 2, labelBottom: label.bottom, plotTop: plot.top, width: plot.width };
+        return { labelBottom: label.bottom, plotTop: plot.top, width: plot.width };
       });
-      if (boxes.labelBottom <= boxes.plotTop) {
-        expect(boxes.plotTop - boxes.labelBottom).toBeLessThan(12);
-      } else {
-        expect(boxes.labelRight).toBeCloseTo(boxes.plotLeft, 0);
-        expect(boxes.labelMiddle).toBeCloseTo(boxes.plotMiddle, 0);
-      }
-      if (width === 320) expect(boxes.labelBottom).toBeLessThanOrEqual(boxes.plotTop);
+      expect(boxes.labelBottom).toBeLessThanOrEqual(boxes.plotTop);
+      expect(boxes.plotTop - boxes.labelBottom).toBeLessThan(12);
       expect(boxes.width).toBeCloseTo(alignedWidth, 0);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
@@ -1577,6 +1597,7 @@ test.describe("compressed pointing tracks", () => {
 });
 
 test("aligns UTC and value ticks without clipping at narrow widths", async ({ page }) => {
+  test.setTimeout(60_000);
   await page.setViewportSize({ width: 1512, height: 900 });
   const { panel } = await openCase(page);
   await panel.getByRole("button", { name: /^Investigate eclipse 1/ }).click();
@@ -1596,12 +1617,33 @@ test("aligns UTC and value ticks without clipping at narrow widths", async ({ pa
   });
   expect(lineOffset).toBeLessThan(1.1);
 
-  const issues = () => timeline.evaluate((root, { start, span }) => {
+  const issues = (start: number, span: number) => timeline.evaluate((root, { start, span }) => {
     const axis = root.querySelector(".mars-x-ticks")!.getBoundingClientRect();
     const labels = [...root.querySelectorAll<HTMLTimeElement>(".mars-x-ticks > time")];
     const plots = [...root.querySelectorAll<SVGSVGElement>('svg[role="img"]')];
     const problems: string[] = [];
     if (!labels.length) problems.push("Missing UTC labels");
+    const reference = plots[0].getScreenCTM()!;
+    for (const plot of plots) {
+      const transform = plot.getScreenCTM()!;
+      const domainEnd = plot.viewBox.baseVal.width;
+      if (Math.abs(transform.e - reference.e) > 0.1 ||
+          Math.abs((transform.a - reference.a) * domainEnd) > 0.1) {
+        problems.push("Plot time domains are offset");
+      }
+      const cursor = plot.querySelector<SVGLineElement>(".mars-cursor");
+      const referenceCursor = plots[0].querySelector<SVGLineElement>(".mars-cursor");
+      if (cursor && referenceCursor && Math.abs(cursor.x1.baseVal.value - referenceCursor.x1.baseVal.value) > 0.01) {
+        problems.push("Selected time is offset");
+      }
+    }
+    for (const row of root.querySelectorAll(".mars-operation-row")) {
+      const label = row.querySelector(".mars-track-label")!.getBoundingClientRect();
+      const track = row.querySelector("svg")!.getBoundingClientRect();
+      if (track.top < label.bottom - 0.1 || track.top - label.bottom > 12) {
+        problems.push("Operation label is not directly above its track");
+      }
+    }
     let previousLabelRight = axis.left;
     for (const [index, label] of labels.entries()) {
       const bounds = label.getBoundingClientRect();
@@ -1636,30 +1678,37 @@ test("aligns UTC and value ticks without clipping at narrow widths", async ({ pa
       }
     }
     return problems;
-  }, { start: FIRST_ECLIPSE_START_MS, span: FIRST_ECLIPSE_SPAN_MS });
+  }, { start, span });
 
   const theme = page.getByRole("combobox", { name: "Color theme" });
   const text = page.getByRole("combobox", { name: "Text size" });
-  for (const enlarged of [false, true]) {
-    if (enlarged) {
-      await text.selectOption("large");
-      await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
-    } else await text.selectOption("medium");
-    for (const appearance of ["day", "night"]) {
-      await theme.selectOption(appearance);
-      for (const width of [1512, 768, 393, 320]) {
-        await test.step(`${width} px in ${appearance} with ${enlarged ? 200 : 100}% text`, async () => {
-          await page.setViewportSize({ width, height: 900 });
-          if (width === 320 && enlarged) await expect(times).toHaveCount(1);
-          if (!enlarged && width <= 393) {
-            const chart = timeline.getByRole("img", { name: "NPWD2372 current chart in amperes" });
-            const available = (await timeline.boundingBox())!.width;
-            expect((await chart.boundingBox())!.width).toBeGreaterThan(available * 0.78);
-          }
-          await expect.poll(issues).toEqual([]);
-          expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
-        });
+  for (const view of ["eclipse", "day"] as const) {
+    if (view === "day") await panel.getByRole("button", { name: "Day timeline" }).click();
+    const start = view === "eclipse" ? FIRST_ECLIPSE_START_MS : UTC_DAY_MS;
+    const span = view === "eclipse" ? FIRST_ECLIPSE_SPAN_MS : 86_400_000;
+    for (const { preference, enlarged } of [
+      { preference: "small", enlarged: false }, { preference: "medium", enlarged: false },
+      { preference: "large", enlarged: false }, { preference: "large", enlarged: true },
+    ]) {
+      await text.selectOption(preference);
+      const zoom = enlarged ? await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" }) : null;
+      for (const appearance of ["day", "night"]) {
+        await theme.selectOption(appearance);
+        for (const width of [1512, 768, 393, 320]) {
+          await test.step(`${view}, ${width} px in ${appearance} with ${preference} text at ${enlarged ? 200 : 100}%`, async () => {
+            await page.setViewportSize({ width, height: 900 });
+            if (view === "eclipse" && width === 320 && enlarged) await expect(times).toHaveCount(1);
+            if (!enlarged) {
+              const chart = timeline.getByRole("img", { name: "NPWD2372 current chart in amperes" });
+              const available = (await timeline.boundingBox())!.width;
+              expect((await chart.boundingBox())!.width).toBeGreaterThan(available * 0.78);
+            }
+            await expect.poll(() => issues(start, span)).toEqual([]);
+            expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
+          });
+        }
       }
+      if (zoom) await zoom.evaluate(element => (element as HTMLElement).remove());
     }
   }
 });
@@ -1837,7 +1886,7 @@ test("keeps keyboard focus on Open JSON while rechecking an investigation", asyn
 });
 
 async function openEditedCase(
-  page: Page, scenario: "angles" | "events" | "repeated markers" | "late start" | "gaps" | "pointing tracks",
+  page: Page, scenario: "angles" | "events" | "repeated markers" | "late start" | "gaps" | "pointing tracks" | "wide angle",
 ) {
   const { panel } = await openCase(page);
   // Change only the observations. Python supplies the resulting checks and coverage.
@@ -1857,6 +1906,9 @@ if argv[1] == "angles":
     case = replace(case, angles=tuple(
         (t, (panel.get(t, values[0]), *values[1:])) for t, values in case.angles
     ))
+elif argv[1] == "wide angle":
+    first_time, first_values = case.angles[0]
+    case = replace(case, angles=((first_time, (9876.1, *first_values[1:])), *case.angles[1:]))
 elif argv[1] == "events":
     omitted = {(utc("00:43:19"), "MAR_UMBRA_START"), (utc("22:03:57"), "MAR_UMBRA_END")}
     case = replace(case, events=tuple(row for row in case.events if row not in omitted))
@@ -1898,6 +1950,51 @@ test("reveals additional pointing tracks from their disclosure heading", async (
   await expect(summary.locator("..")).toBeInViewport({ ratio: 1 });
   await expect(summary).toBeFocused();
   await expect(summary.locator("..").getByRole("img", { name: "SLEW pointing intervals" })).toHaveCount(2);
+  const plots = panel.getByRole("group", { name: "Synchronised timeline in UTC" });
+  const domains = await plots.locator('svg[role="img"]:visible').evaluateAll(elements => elements.map(element => {
+    const plot = element as SVGSVGElement;
+    const matrix = plot.getScreenCTM()!;
+    return { start: matrix.e, end: matrix.e + matrix.a * plot.viewBox.baseVal.width };
+  }));
+  for (const domain of domains) {
+    expect(domain.start).toBeCloseTo(domains[0].start, 1);
+    expect(domain.end).toBeCloseTo(domains[0].end, 1);
+  }
+});
+
+test("sizes the common plot gutter for a longer numerical label", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const panel = await openEditedCase(page, "wide angle");
+  await openDayTimeline(panel);
+  const plots = panel.getByRole("group", { name: "Synchronised timeline in UTC" });
+  const angleLabel = plots.locator(".mars-y-ticks > span").filter({ hasText: /^9,877$/ });
+  await expect(angleLabel).toBeVisible();
+  for (const width of [1440, 768, 393, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    if (width === 320) {
+      await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+      await page.addStyleTag({
+        content: ':root { font-size: calc(200% * var(--text-scale)); font-family: "DejaVu Sans", system-ui, sans-serif; }',
+      });
+    }
+    const geometry = await plots.evaluate(root => {
+      const axes = [...root.querySelectorAll(".mars-y-ticks")];
+      const labelWidth = Math.max(...axes.flatMap(axis => [...axis.children].map(label => label.getBoundingClientRect().width)));
+      const plotStarts = [...root.querySelectorAll<SVGSVGElement>('svg[role="img"]')].map(svg => svg.getScreenCTM()!.e);
+      return { labelWidth, gutterWidth: axes[0].getBoundingClientRect().width, plotStarts,
+        plotWidth: root.querySelector(".mars-value-plot svg")!.getBoundingClientRect().width,
+        available: root.getBoundingClientRect().width };
+    });
+    expect(geometry.gutterWidth).toBeCloseTo(geometry.labelWidth, 1);
+    for (const start of geometry.plotStarts) expect(start).toBeCloseTo(geometry.plotStarts[0], 1);
+    expect(await angleLabel.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+    const midpoint = plots.locator(".mars-y-ticks > span").filter({ hasText: /^4,938\.5$/ });
+    await expect(midpoint).toBeVisible();
+    expect(await midpoint.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+    expect(geometry.plotWidth).toBeGreaterThan(geometry.available * 0.5);
+    // The root's client width can still include the reserved scrollbar gutter.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
+  }
 });
 
 test("links panel and axis checks to their own observations", async ({ page }) => {
@@ -2727,9 +2824,23 @@ test("opens an angle sample at the selected command time without moving the curs
 
 test("matches the phase and gap outlines to the legend in both themes", async ({ page }) => {
   const { panel } = await openCase(page);
+  const comparison = panel.getByRole("region", { name: "Comparison across Mars eclipses" });
   await openDayTimeline(panel);
   const legend = panel.locator(".mars-legend").first();
   const current = panel.getByRole("img", { name: /current chart in amperes/ });
+  const timeline = panel.getByRole("group", { name: "Synchronised timeline in UTC" });
+  const umbraOverPenumbra = await current.evaluate(plot => {
+    const penumbrae = [...plot.querySelectorAll<SVGRectElement>("rect.mars-penumbra")];
+    const umbrae = [...plot.querySelectorAll<SVGRectElement>("rect.mars-umbra")];
+    return umbrae.length > 0 && umbrae.every(umbra => penumbrae.some(penumbra => {
+      const outer = penumbra.getBBox();
+      const inner = umbra.getBBox();
+      return outer.x <= inner.x && outer.x + outer.width >= inner.x + inner.width
+        && outer.y <= inner.y && outer.y + outer.height >= inner.y + inner.height
+        && Boolean(penumbra.compareDocumentPosition(umbra) & Node.DOCUMENT_POSITION_FOLLOWING);
+    }));
+  });
+  expect(umbraOverPenumbra).toBe(true);
   for (const theme of ["day", "night"]) {
     await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
     const patterns = new Set<string>();
@@ -2748,6 +2859,141 @@ test("matches the phase and gap outlines to the legend in both themes", async ({
       patterns.add(style.strokeDasharray);
     }
     expect(patterns.size).toBe(3);
+    await expect(legend.locator(".mars-sunlight")).toHaveCSS("fill", await current.evaluate(plot => getComputedStyle(plot).backgroundColor));
+    const penumbra = ".mars-value-plot rect.mars-penumbra";
+    const umbra = ".mars-value-plot rect.mars-umbra";
+    const contrast = await timeline.evaluate(plotPaintContrast, {
+      surface: ".mars-value-plot svg",
+      backdrops: { sunlight: [], penumbra: [penumbra], umbra: [penumbra, umbra] },
+      strokes: [".mars-value-plot .mars-trace", ".mars-cursor", ".mars-commands", ".mars-events", penumbra, umbra],
+      fills: [".mars-pointing"],
+    });
+    expect(contrast.backdropLuminance.sunlight).toBeGreaterThan(contrast.backdropLuminance.penumbra);
+    expect(contrast.backdropLuminance.penumbra).toBeGreaterThan(contrast.backdropLuminance.umbra);
+    for (const paint of contrast.paints) for (const [backdrop, ratio] of Object.entries(paint.ratios)) {
+      // Each phase outline borders its own fill and the next lighter phase.
+      if (paint.selector === penumbra && backdrop === "umbra") continue;
+      if (paint.selector === umbra && backdrop === "sunlight") continue;
+      expect(ratio, `${theme}: ${paint.selector} over ${backdrop}`).toBeGreaterThanOrEqual(3);
+    }
+    for (const ratio of await timeline.locator(".mars-y-ticks > span, .mars-x-ticks > time, .mars-legend > span, .mars-track-label").evaluateAll(visibleTextContrast)) {
+      expect(ratio).toBeGreaterThanOrEqual(4.5);
+    }
+
+    const umbraFill = await legend.locator(".mars-umbra").evaluate(mark => getComputedStyle(mark).fill);
+    await panel.getByRole("button", { name: "Comparison", exact: true }).click();
+    const fullShadow = comparison.getByRole("columnheader", { name: "Full shadow Umbra" });
+    await expect(fullShadow).toHaveCSS("background-color", umbraFill);
+    for (const cell of await comparison.getByRole("cell").and(comparison.locator('[data-phase="umbra"]')).all()) {
+      await expect(cell).toHaveCSS("background-color", umbraFill);
+    }
+    const text = comparison.locator("[data-phase], [data-phase] :is(small, strong)");
+    for (const ratio of await text.evaluateAll(visibleTextContrast)) {
+      expect(ratio).toBeGreaterThanOrEqual(4.5);
+    }
+    await openDayTimeline(panel);
+  }
+
+  const umbraFill = await legend.locator(".mars-umbra").evaluate(mark => getComputedStyle(mark).fill);
+  await panel.getByRole("button", { name: "Comparison", exact: true }).click();
+  await comparison.getByRole("button", { name: /^Investigate eclipse 2/ }).click();
+  await expect(panel.getByRole("button", { name: /^Eclipse 2/ })).toHaveAttribute("aria-pressed", "true");
+  const paints = await timeline.locator('svg[role="img"]').evaluateAll(plots => plots.map(plot => ({
+    sunlight: getComputedStyle(plot).backgroundColor,
+    penumbra: [...plot.querySelectorAll("rect.mars-penumbra")].map(band => getComputedStyle(band).fill),
+    umbra: [...plot.querySelectorAll("rect.mars-umbra")].map(band => getComputedStyle(band).fill),
+  })));
+  expect(paints.length).toBeGreaterThanOrEqual(4);
+  for (const plot of paints) {
+    expect(plot).toEqual({ sunlight: "rgb(44, 65, 85)", penumbra: ["rgb(36, 40, 60)"], umbra: [umbraFill] });
+  }
+  expect(umbraFill).toBe("rgb(18, 22, 36)");
+});
+
+test("scales plot legends and wraps complete legend entries", async ({ page }) => {
+  const { panel } = await openCase(page);
+  await panel.getByRole("button", { name: /^Investigate eclipse 2/ }).click();
+  const legends = panel.getByRole("group", { name: "Synchronised timeline in UTC" }).locator(".mars-legend");
+  await expect(legends).toHaveCount(2);
+  await expect(legends.nth(0).locator(":scope > span")).toHaveText(["Sunlight", "Penumbra", "Umbra", "Data gap"]);
+  await expect(legends.nth(1).locator(":scope > span")).toHaveText(["Panel normal", "Body X", "Body Y", "Body Z"]);
+  const theme = page.getByRole("combobox", { name: "Color theme" });
+  const textSize = page.getByRole("combobox", { name: "Text size" });
+  await page.addStyleTag({ content: ":root[data-enlarged-test-text] { font-size: calc(200% * var(--text-scale)); }" });
+  // Increased text spacing can make the longest angle entry wider than a row.
+  await page.addStyleTag({ content: `
+    @media (max-width: 20rem) {
+      :root[data-enlarged-test-text] .mars-panel > .mars-legend { letter-spacing: 0.12em; }
+    }
+  ` });
+
+  for (const appearance of ["day", "night"]) {
+    await theme.selectOption(appearance);
+    for (const width of [320, 375, 393, 440, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const size of ["small", "medium", "large"]) {
+        await textSize.selectOption(size);
+        for (const enlarged of [false, true]) {
+          await page.evaluate(enabled => document.documentElement.toggleAttribute("data-enlarged-test-text", enabled), enlarged);
+          const layouts = await legends.evaluateAll(keys => keys.map(key => {
+            const container = key.getBoundingClientRect();
+            const { columnGap, fontSize } = getComputedStyle(key);
+            const entries = [...key.children].map(entry => {
+              const { left, right, top, width } = entry.getBoundingClientRect();
+              const icon = entry.querySelector("svg")!.getBoundingClientRect();
+              const label = document.createRange();
+              label.selectNodeContents(entry.lastChild!);
+              const labelRects = [...label.getClientRects()];
+              let wrapsOnlyWhenNeeded = true;
+              if (labelRects.length > 1) {
+                const probe = document.createElement("span");
+                probe.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap";
+                probe.textContent = label.toString();
+                entry.append(probe);
+                const unwrappedWidth = probe.getBoundingClientRect().width;
+                probe.remove();
+                const gap = parseFloat(getComputedStyle(entry).columnGap);
+                wrapsOnlyWhenNeeded = unwrappedWidth + icon.width + gap > container.width - 0.5;
+              }
+              return {
+                top, width, label: label.toString(), swatchWidth: icon.width, swatchHeight: icon.height,
+                lines: labelRects.length,
+                fits: left >= container.left - 0.5 && right <= container.right + 0.5
+                  && labelRects.length > 0
+                  && labelRects.every(text => text.left >= icon.right - 0.5 && text.right <= right + 0.5),
+                wrapsOnlyWhenNeeded,
+              };
+            });
+            return { available: container.width, gap: parseFloat(columnGap), fontSize: parseFloat(fontSize), entries };
+          }));
+          const context = `${appearance}, ${width}px, ${size}${enlarged ? ", 200%" : ""}`;
+          for (const [index, layout] of layouts.entries()) {
+            const details = `${context}, ${index === 0 ? "phases" : "angles"}`;
+            const occupied = layout.entries.reduce((total, entry) => total + entry.width, 3 * layout.gap);
+            for (const entry of layout.entries) {
+              expect(entry.fits, `${details}, ${entry.label}`).toBe(true);
+              if (index === 0) {
+                expect(entry.lines, details).toBe(1);
+                expect(entry.swatchWidth / layout.fontSize, details).toBeGreaterThanOrEqual(1.28);
+                expect(entry.swatchHeight / layout.fontSize, details).toBeGreaterThanOrEqual(0.74);
+              } else {
+                expect(entry.wrapsOnlyWhenNeeded, `${details}, ${entry.label}`).toBe(true);
+              }
+            }
+            if (occupied <= layout.available - 1) {
+              expect(new Set(layout.entries.map(entry => entry.top)).size, details).toBe(1);
+            }
+          }
+          // A 440 px viewport can still leave less room inside the workspace.
+          if (width >= 768 && size === "medium" && !enlarged) {
+            const [phases, angles] = layouts;
+            expect(phases.entries[0].swatchWidth / phases.fontSize, context).toBeCloseTo(1.5, 1);
+            expect(angles.entries[0].swatchWidth, context).toBeGreaterThan(24);
+            expect(angles.entries[0].swatchHeight, context).toBeGreaterThan(8);
+          }
+        }
+      }
+    }
   }
 });
 
@@ -2762,6 +3008,13 @@ test("keeps the timeline legend distinguishable in forced colours", async ({ pag
   const angles = timeline.getByRole("img", { name: "Solar panel and spacecraft-axis angles in degrees" });
   const bands = timeline.locator(".mars-legend").first();
   const angleLegend = timeline.locator('[aria-label="Angle legend"]');
+  for (const [theme, scheme] of [["night", "light"], ["day", "dark"]] as const) {
+    await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+    await page.emulateMedia({ forcedColors: "active", colorScheme: scheme });
+    const canvas = await page.evaluate(systemCanvas);
+    for (const plot of await timeline.locator('svg[role="img"]').all()) await expect(plot).toHaveCSS("background-color", canvas);
+    await expect(bands.locator(".mars-sunlight")).toHaveCSS("fill", canvas);
+  }
   const paint = (symbol: Locator) => symbol.evaluate(element => {
     const { fill, fillOpacity, stroke, strokeDasharray } = getComputedStyle(element);
     return [fill, fillOpacity, stroke, strokeDasharray].join("/");
@@ -2946,7 +3199,7 @@ test("keeps the investigation usable with enlarged text and keyboard input", asy
       const legend = timeline.locator(".mars-legend > span");
       const steps = panel.getByRole("group", { name: "Current sample controls" }).getByRole("button");
       await expect(captions).toHaveText(["NPWD2372 current", "Solar aspect angles", "Operations and events"]);
-      await expect(legend).toHaveText(["Penumbra", "Umbra", "Data gap", "Panel normal", "Body X", "Body Y", "Body Z"]);
+      await expect(legend).toHaveText(["Sunlight", "Penumbra", "Umbra", "Data gap", "Panel normal", "Body X", "Body Y", "Body Z"]);
       await expect(steps).toHaveCount(2);
       await expect(steps.nth(0)).toHaveAccessibleName("Previous current sample");
       await expect(steps.nth(1)).toHaveAccessibleName("Next current sample");

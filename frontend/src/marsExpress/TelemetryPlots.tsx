@@ -12,7 +12,7 @@ const OPERATION_HEIGHT = 18;
 const VISIBLE_POINTING_LANES = 8;
 const SNAP_RADIUS_PX = 6;
 const MAX_SNAP_MS = 60_000;
-const BANDS = [["mars-penumbra", "Penumbra"], ["mars-umbra", "Umbra"], ["mars-gap", "Data gap"]] as const;
+const BANDS = [["mars-sunlight", "Sunlight"], ["mars-penumbra", "Penumbra"], ["mars-umbra", "Umbra"], ["mars-gap", "Data gap"]] as const;
 const ANGLES = ["Panel normal", "Body X", "Body Y", "Body Z"];
 type OperationTrack = "pointing" | "command" | "event";
 
@@ -251,8 +251,8 @@ export function TelemetryPlots({
       <div className="mars-legend">
         {BANDS.map(([className, label]) => (
           <span key={className}>
-            <svg viewBox="0 0 16 8" aria-hidden="true" focusable="false">
-              <rect className={className} x="0.5" y="0.5" width="15" height="7" />
+            <svg className="mars-phase-swatch" viewBox="0 0 24 14" aria-hidden="true" focusable="false">
+              <rect className={className} x="1" y="1" width="22" height="12" />
             </svg>
             {label}
           </span>

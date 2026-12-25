@@ -1,4 +1,4 @@
-import { type MouseEvent, useId } from "react";
+import { Fragment, type MouseEvent, useId } from "react";
 import { OutlineIcon, type OutlineIconName } from "../OutlineIcon";
 import type { ScenarioConfiguration, TelemetrySample } from "./contract";
 import { isFresh } from "./format";
@@ -202,16 +202,28 @@ export function TelemetryChart({
             <line key={time} className="lab-grid-line" x1={x(time)}
               x2={x(time)} y1={0} y2={HEIGHT} />
           ))}
+          {/* Mark the stale span above both fills without adding vertical
+              marks that could be mistaken for an event or the cursor. */}
+          {heldTimes.map(time => {
+            const { x: left, width } = slot(time);
+            return <line key={time} className="lab-held-edge" x1={left} x2={left + width} y1={0} y2={0} />;
+          })}
           {bands.map(band => (
             <path key={band.tone} className="lab-series-area" data-series={band.tone}
               fill={band.tone === "payload" ? `url(#${hatchId})` : undefined} d={bandPath(band, x, y)} />
           ))}
           {bars.flatMap(bar => bar.samples.map(sample => {
             const value = bar.value(sample);
-            return value > 0 && (
-              <rect key={`${bar.tone}-${sample.t_s}`} className="lab-series-bar" data-series={bar.tone}
-                data-over-limit={reference !== undefined && value > reference.value}
-                x={x(sample.t_s) - barWidth / 2} width={barWidth} y={y(value)} height={y(0) - y(value)} />
+            if (value <= 0) return null;
+            const overLimit = reference !== undefined && value > reference.value;
+            const cx = x(sample.t_s);
+            const top = y(value);
+            return (
+              <Fragment key={`${bar.tone}-${sample.t_s}`}>
+                <rect className="lab-series-bar" data-series={bar.tone} data-over-limit={overLimit}
+                  x={cx - barWidth / 2} width={barWidth} y={top} height={y(0) - top} />
+                {overLimit && <circle className="lab-age-limit-marker" cx={cx} cy={top} r="1" aria-hidden="true" />}
+              </Fragment>
             );
           }))}
           {reference && (
@@ -219,7 +231,8 @@ export function TelemetryChart({
               y1={y(reference.value)} y2={y(reference.value)} />
           )}
           {modeTimes.map(time => (
-            <line key={time} className="lab-mode-line" x1={x(time)} x2={x(time)} y1={0} y2={HEIGHT} />
+            <line key={time} className="lab-mode-line" data-at-cursor={time === selectedTime || undefined}
+              x1={x(time)} x2={x(time)} y1={0} y2={HEIGHT} />
           ))}
           {lines.map(line => (
             <path key={line.tone} className="lab-series-line" data-series={line.tone}

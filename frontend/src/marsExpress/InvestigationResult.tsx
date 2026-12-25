@@ -203,7 +203,10 @@ export function InvestigationResult({ document, ref, guideTrigger, onOpenGuide }
     return {
       control: selectedButton(),
       result: results?.[0],
-      context: results && { start: controls.current, results },
+      context: results && {
+        start: controls.current, results,
+        complete: comparing ? undefined : workspace.current?.querySelector(".mars-exploration"),
+      },
     };
   }, comparing ? "Go to table" : "Go to plot", () => {
     const target = workspace.current?.querySelector<HTMLElement>(comparing ? ".mars-table-scroll" : ".mars-panel");
@@ -337,20 +340,23 @@ export function InvestigationResult({ document, ref, guideTrigger, onOpenGuide }
         ) : (<>
           {eclipse && (
             <>
-              <div className="mars-marker-links" role="group" aria-label="Recorded eclipse markers">
-                {[...eclipse.penumbra_markers, ...eclipse.umbra_markers.flat()].sort((a, b) => a - b).map(index => {
-                  const [time, label] = snapshot.events[index];
-                  return <button type="button" key={index} className="mars-text-button" onClick={() => inspectEvent(index)}>
-                    {label.includes("PENUMBRA") ? "Penumbra" : "Umbra"}
-                    {label.endsWith("START") ? " entry " : " exit "}
-                    {utcTimeForDay(time, snapshot.window_ms)} UTC
-                  </button>;
-                })}
+              <div className="mars-eclipse-markers" role="group" aria-label="Recorded eclipse markers">
+                <div className="mars-eclipse-marker-grid">
+                  {[...eclipse.penumbra_markers, ...eclipse.umbra_markers.flat()].sort((a, b) => a - b).map(index => {
+                    const [time, label] = snapshot.events[index];
+                    const penumbra = label.includes("PENUMBRA");
+                    return <button type="button" key={index} className="mars-text-button"
+                      data-phase={penumbra ? "penumbra" : "umbra"} onClick={() => inspectEvent(index)}>
+                      <span>{penumbra ? "Penumbra" : "Umbra"}{label.endsWith("START") ? " entry" : " exit"}</span>{" "}
+                      <time dateTime={new Date(time).toISOString()}>{utcTimeForDay(time, snapshot.window_ms)} UTC</time>
+                    </button>;
+                  })}
+                </div>
               </div>
-              <nav className="mars-eclipse-links" aria-label="Explore the selected eclipse">
-                <a href={"#" + plotsHeadingId}>Plots</a>
-                <a href={"#" + observationsHeadingId}>Source records</a>
-                <a href={"#" + statisticsHeadingId}>Current statistics</a>
+              <nav className="mars-eclipse-links mars-eclipse-section-links" aria-label="Explore the selected eclipse">
+                <a href={"#" + plotsHeadingId}><OutlineIcon name="activity" /> Plots</a>
+                <a href={"#" + observationsHeadingId}><OutlineIcon name="table" /> Source records</a>
+                <a href={"#" + statisticsHeadingId}><OutlineIcon name="chart-combined" /> Current statistics</a>
               </nav>
             </>
           )}

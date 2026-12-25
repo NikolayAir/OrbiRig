@@ -68,8 +68,8 @@ describe("Requirement panel", () => {
     render(<RequirementPanel run={run} headingId="requirements" selected={null} onSelect={onSelect}
       onShowDelivery={() => undefined} />);
 
-    expect(screen.getByText(/One failed requirement/)).toHaveTextContent(
-      "FAIL One failed requirement is enough for the run to fail.",
+    expect(screen.getByText("At least one requirement failed.").closest("p")).toHaveTextContent(
+      "FAIL At least one requirement failed.",
     );
     fireEvent.click(screen.getByRole("button", { name: /PWR-003.*FAIL/ }));
     expect(onSelect).toHaveBeenCalledWith(failed);

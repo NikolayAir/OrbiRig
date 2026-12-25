@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { OutlineIcon, type OutlineIconName } from "../OutlineIcon";
 import type { ScenarioConfiguration, TelemetrySample } from "./contract";
 import {
@@ -14,10 +16,11 @@ interface TelemetrySummaryProps {
 interface Metric {
   label: string;
   icon: OutlineIconName;
+  batteryFraction?: number | null;
   comparisonTarget?: true;
   value: string;
-  detail?: string;
-  baseline?: string;
+  detail?: ReactNode;
+  baseline?: ReactNode;
   // Selected minus baseline; omitted for categories such as the operating mode.
   difference?: { value: bigint; text: string };
 }
@@ -42,13 +45,25 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
   const energyDifferenceJ = base && BigInt(sample.battery_energy_j) - BigInt(base.battery_energy_j);
   const load = totalLoadW(sample);
   const net = netPowerW(sample);
+  const batteryFraction = sample.battery_energy_j / configuration.battery_capacity_j;
+  // Out-of-range diagnostic readings cannot be represented as a physical fill.
+  const batteryFill = batteryFraction >= 0 && batteryFraction <= 1 ? batteryFraction : null;
+  const batteryDetail = batteryFill === null
+    ? batteryFraction < 0 ? "Below zero energy" : "Above battery capacity"
+    : `${formatPercent(sample.battery_energy_j, configuration.battery_capacity_j)} of capacity`;
   const metrics: Metric[] = [
     {
       label: "Battery energy",
       icon: "battery",
+      batteryFraction: batteryFill,
       comparisonTarget: true,
       value: formatWh(sample.battery_energy_j),
-      detail: `${formatJ(sample.battery_energy_j)} · ${formatPercent(sample.battery_energy_j, configuration.battery_capacity_j)} of capacity`,
+      detail: <>
+        {formatJ(sample.battery_energy_j)} ·{" "}
+        <span className="lab-reading-part">
+          {batteryDetail}
+        </span>
+      </>,
       baseline: base && formatWh(base.battery_energy_j),
       difference: energyDifferenceJ === undefined ? undefined : {
         value: energyDifferenceJ,
@@ -72,8 +87,14 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
       label: "Total load",
       icon: "plug",
       value: formatW(load),
-      detail: `Base ${formatW(sample.base_load_w)} + payload ${formatW(sample.payload_power_w)}`,
-      baseline: base && `${formatW(totalLoadW(base))} (payload ${formatW(base.payload_power_w)})`,
+      detail: <>
+        <span className="lab-reading-part">Base {formatW(sample.base_load_w)}</span>{" "}
+        <span className="lab-reading-part">+ payload {formatW(sample.payload_power_w)}</span>
+      </>,
+      baseline: base && <>
+        {formatW(totalLoadW(base))}{" "}
+        <span className="lab-reading-part">{`(payload ${formatW(base.payload_power_w)})`}</span>
+      </>,
       difference: base && powerDifference(load - totalLoadW(base)),
     },
     {
@@ -110,7 +131,7 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
         {metrics.map(metric => (
           <div key={metric.label} data-comparison-target={metric.comparisonTarget}>
             <dt>
-              <OutlineIcon name={metric.icon} className="lab-metric-icon" />
+              <OutlineIcon name={metric.icon} className="lab-metric-icon" batteryFraction={metric.batteryFraction} />
               {metric.label}
             </dt>
             <dd className="lab-metric-value">
@@ -127,10 +148,13 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
             )}
             {metric.baseline !== undefined && (
               <dd className="lab-metric-baseline">
-                Baseline {metric.baseline}
+                <span>
+                  Baseline {metric.baseline}
+                  {metric.difference && (!comparable || !metric.difference.value) && ","}
+                </span>
                 {metric.difference && (comparable && metric.difference.value
                   ? <> <span className="lab-metric-delta">{`Δ\u00a0${metric.difference.text}`}</span></>
-                  : <>, <span>{comparable ? "no difference" : "difference unavailable"}</span></>)}
+                  : <> <span>{comparable ? "no difference" : "difference unavailable"}</span></>)}
               </dd>
             )}
           </div>

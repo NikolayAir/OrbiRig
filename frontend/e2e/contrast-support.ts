@@ -34,3 +34,71 @@ export function visibleTextContrast(elements: Element[], backgroundSelector?: st
     return (Math.max(foreground, surface) + 0.05) / (Math.min(foreground, surface) + 0.05);
   });
 }
+
+// Check solid SVG paints against selected backdrops. Each backdrop lists
+// overlapping fills in paint order. Callers establish where they overlap.
+// The sRGB calculation uses colour alpha and fill/stroke opacity. Rasterisation
+// and compositing of whole elements or groups are outside this check.
+export function plotPaintContrast(root: Element, options: {
+  surface: string; backdrops: Record<string, string[]>; strokes: string[]; fills?: string[];
+}) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1;
+  const context = canvas.getContext("2d", { willReadFrequently: true })!;
+  function colour(value: string) {
+    if (!CSS.supports("color", value)) throw new Error(`Expected a solid colour, got ${value}`);
+    context.clearRect(0, 0, 1, 1);
+    context.fillStyle = value;
+    context.fillRect(0, 0, 1, 1);
+    return [...context.getImageData(0, 0, 1, 1).data].map(channel => channel / 255);
+  }
+  function composite(paint: number[], surface: number[], opacity: number) {
+    const alpha = paint[3] * opacity;
+    return paint.slice(0, 3).map((value, index) => value * alpha + surface[index] * (1 - alpha));
+  }
+  function luminance(channels: number[]) {
+    const [red, green, blue] = channels.map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  }
+  const background = colour(getComputedStyle(root.querySelector(options.surface)!).backgroundColor);
+  const surfaces = Object.entries(options.backdrops).map(([name, layers]) => [
+    name,
+    layers.reduce((surface, selector) => {
+      const style = getComputedStyle(root.querySelector(selector)!);
+      return composite(colour(style.fill), surface, parseFloat(style.fillOpacity));
+    }, background),
+  ] as const);
+  function contrast(selector: string, property: "stroke" | "fill") {
+    const elements = [...root.querySelectorAll(selector)];
+    if (elements.length === 0) throw new Error(`No elements for SVG ${property} selector: ${selector}`);
+    return elements.map(element => {
+      const style = getComputedStyle(element);
+      const paint = colour(style[property]);
+      const opacity = parseFloat(property === "stroke" ? style.strokeOpacity : style.fillOpacity);
+      return {
+        selector,
+        ratios: Object.fromEntries(surfaces.map(([name, surface]) => {
+          const foreground = luminance(composite(paint, surface, opacity));
+          const background = luminance(surface);
+          return [name, (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05)];
+        })),
+      };
+    });
+  }
+  return {
+    backdropLuminance: Object.fromEntries(surfaces.map(([name, surface]) => [name, luminance(surface)])),
+    paints: [...options.strokes.flatMap(selector => contrast(selector, "stroke")),
+      ...(options.fills ?? []).flatMap(selector => contrast(selector, "fill"))],
+  };
+}
+
+// A forced-colours engine may leave the page's background colour unchanged.
+// Resolve the system Canvas colour directly instead of using the page theme.
+export function systemCanvas() {
+  const probe = document.createElement("div");
+  probe.style.backgroundColor = "Canvas";
+  document.body.append(probe);
+  const colour = getComputedStyle(probe).backgroundColor;
+  probe.remove();
+  return colour;
+}

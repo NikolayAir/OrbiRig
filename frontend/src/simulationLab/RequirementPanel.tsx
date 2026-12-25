@@ -19,7 +19,7 @@ const OUTCOME_MEANING: Record<RequirementResult["outcome"], string> = {
 
 const VERDICT_MEANING: Record<CompletedRun["verdict"], string> = {
   PASS: "Every requirement passed.",
-  FAIL: "One failed requirement is enough for the run to fail.",
+  FAIL: "At least one requirement failed.",
   INCONCLUSIVE: "No requirement failed, but at least one could not be decided from the telemetry.",
 };
 
@@ -27,8 +27,13 @@ function describeDelivery(sample: TelemetrySample) {
   if (!isFresh(sample)) {
     return `Measured at ${timeLabel(sample.sampled_at_s)} · reported ${formatS(ageS(sample))} later`;
   }
-  return `${sample.mode} · ${formatWh(sample.battery_energy_j)} · solar ${formatW(sample.solar_power_w)} · `
-    + `load ${formatW(totalLoadW(sample))} (payload ${formatW(sample.payload_power_w)})`;
+  return (
+    <>
+      {sample.mode} · {formatWh(sample.battery_energy_j)} · solar {formatW(sample.solar_power_w)} ·{" "}
+      load {formatW(totalLoadW(sample))}{" "}
+      <span className="lab-reading-part">{`(payload ${formatW(sample.payload_power_w)})`}</span>
+    </>
+  );
 }
 
 export function RequirementPanel({ run, headingId, selected, onSelect, onShowDelivery }: RequirementPanelProps) {
@@ -42,10 +47,10 @@ export function RequirementPanel({ run, headingId, selected, onSelect, onShowDel
       <h4 id={headingId} tabIndex={-1}>
         <OutlineIcon name="list-checks" className="lab-section-icon" />Verification requirements
       </h4>
-      <p className="lab-muted lab-check-hint">
+      <p className="lab-muted lab-check-hint lab-verdict-summary">
         <strong className="lab-status" data-status={run.verdict}>
           <StatusIcon status={run.verdict} />{run.verdict}
-        </strong> {VERDICT_MEANING[run.verdict]}
+        </strong>{" "}<span>{VERDICT_MEANING[run.verdict]}</span>
       </p>
       <ul className="lab-checks">
         {run.checks.map(check => (

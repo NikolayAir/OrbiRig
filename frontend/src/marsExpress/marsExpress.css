@@ -1,11 +1,34 @@
 .mars-investigation {
-  --mars-penumbra-fill: color-mix(in srgb, var(--accent) 14%, var(--surface));
-  --mars-umbra-fill: color-mix(in srgb, var(--accent) 34%, var(--surface));
+  --mars-sunlight: var(--surface);
+  --mars-penumbra-fill: #eeedf4;
+  --mars-umbra-fill: #d6d5e0;
   --mars-gap-fill: color-mix(in srgb, #ba782a 30%, var(--surface));
   --mars-angle-x: var(--accent);
   --mars-angle-y: var(--positive, var(--heading));
   --mars-angle-z: var(--negative, var(--heading));
-  --mars-rail-label-width: min(7rem, 36%);
+  --mars-rail-label-width: min(4.5rem, 34%);
+}
+
+@media (forced-colors: none) {
+  :root[data-theme="night"] .mars-investigation {
+    --mars-sunlight: #2c4155;
+    --mars-penumbra-fill: #24283c;
+    --mars-umbra-fill: #121624;
+  }
+
+  :root[data-theme="day"] .mars-table {
+    /* Use the same text and dividers on the white and grey-violet cells. */
+    --mars-table-ink: color-mix(in srgb, var(--ink) 68%, black);
+    --mars-table-muted: color-mix(in srgb, var(--muted) 68%, var(--ink));
+    --mars-table-rule: color-mix(in srgb, var(--line) 66%, var(--muted));
+    --mars-track-edge: var(--control-hover);
+  }
+
+  :root[data-theme="night"] .mars-table [data-phase="umbra"] {
+    /* Define the column edges where umbra and the table surface are both dark. */
+    box-shadow: inset 1px 0 var(--control-line), inset -1px 0 var(--control-line);
+    border-bottom-color: var(--control-line);
+  }
 }
 
 .mars-intro,
@@ -341,6 +364,49 @@
   font-weight: 500;
 }
 
+.mars-eclipse-markers {
+  container-type: inline-size;
+}
+
+.mars-eclipse-marker-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.125rem 0.375rem;
+}
+
+/* Give each timestamp room before placing more events side by side.
+   Rem thresholds allow the grid to reflow when text grows. */
+@container (min-width: 17.5rem) {
+  .mars-eclipse-marker-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@container (min-width: 35rem) {
+  .mars-eclipse-marker-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+.mars-eclipse-marker-grid > .mars-text-button {
+  display: grid;
+  justify-items: start;
+  align-content: center;
+  min-inline-size: 0;
+  padding: 0 0.3em;
+  text-align: start;
+  text-decoration: none;
+}
+
+.mars-eclipse-marker-grid > button > span {
+  color: var(--ink);
+}
+
+.mars-eclipse-marker-grid time {
+  text-decoration: underline;
+}
+
+@media (forced-colors: none) {
+  .mars-eclipse-marker-grid > [data-phase="penumbra"] { background: var(--mars-penumbra-fill); }
+  .mars-eclipse-marker-grid > [data-phase="umbra"] { background: var(--mars-umbra-fill); }
+}
+
 .mars-eclipse-links,
 .mars-source-links {
   display: flex;
@@ -367,6 +433,15 @@
   flex: none;
   width: 1.125em;
   height: 1.125em;
+}
+
+.mars-eclipse-section-links a {
+  gap: 0.3em;
+}
+
+.mars-eclipse-section-links a > svg {
+  width: 1em;
+  height: 1em;
 }
 
 .mars-investigation .mars-jump-target {
@@ -507,23 +582,33 @@
   font-size: 0.82rem;
 }
 
+.mars-plots > .mars-legend {
+  /* Keep the phase key compact so it leaves room to reveal the first plot. */
+  gap: 0.22em min(0.875rem, 1cqi);
+}
+
 .mars-legend svg {
   display: block;
-  width: 0.9rem;
   height: 0.45rem;
   stroke: var(--line);
   flex: none;
 }
 
+.mars-legend .mars-phase-swatch {
+  width: clamp(1.3em, 5.5cqi, 1.5em);
+  height: auto;
+}
+
 .mars-legend .mars-angle-swatch {
-  width: 1.5rem;
+  /* Leave room for complete angle labels when enlarged text narrows the plot. */
+  width: min(1.5rem, 12cqi);
 }
 
 .mars-legend > span {
   display: inline-flex;
   align-items: center;
   gap: 0.25em;
-  overflow-wrap: normal;
+  white-space: nowrap;
 }
 
 .mars-panel,
@@ -552,14 +637,23 @@
   box-sizing: border-box;
   width: 100%;
   height: 6rem;
-  background: var(--surface);
+  background: var(--mars-sunlight);
   border: 1px solid var(--line);
   cursor: crosshair;
 }
 
 .mars-panel > .mars-legend {
+  gap: 0.22em min(0.875rem, 1.5cqi);
   margin-inline-start: var(--mars-rail-label-width);
   margin-top: 0.3rem;
+}
+
+.mars-panel > .mars-legend > span {
+  /* If a whole entry is too wide, keep the line and let its label wrap. */
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .mars-value-plot {
@@ -588,11 +682,16 @@
   overflow-wrap: anywhere;
 }
 
+.mars-sunlight,
 .mars-penumbra,
 .mars-umbra,
 .mars-gap {
   vector-effect: non-scaling-stroke;
   stroke: var(--muted);
+}
+
+.mars-sunlight {
+  fill: var(--mars-sunlight);
 }
 
 .mars-penumbra {
@@ -630,7 +729,7 @@
 
 .mars-trace {
   stroke: var(--series-colour, var(--accent-strong));
-  stroke-width: 1.3;
+  stroke-width: 1.5;
   stroke-linecap: round;
 }
 
@@ -643,17 +742,21 @@
   display: grid;
   grid-template-columns: var(--mars-rail-label-width) minmax(0, 1fr);
   align-items: center;
-  margin-block-end: 0.125rem;
+  gap: 0.1rem 0;
+  margin-block-end: 0.25rem;
 }
 
 .mars-operation-row > svg {
+  grid-column: 2;
   height: 1.5rem;
 }
 
 .mars-track-label {
+  grid-column: 2;
   padding-inline-end: 0.25em;
   color: var(--muted);
   font-size: 0.75rem;
+  line-height: 1.35;
   overflow-wrap: anywhere;
 }
 
@@ -674,7 +777,7 @@
   pointer-events: none;
 }
 .mars-commands { stroke: var(--accent-strong); }
-.mars-events { stroke: var(--muted); }
+.mars-events { stroke: var(--muted); stroke-width: 1.25; }
 
 .mars-x-ticks {
   width: calc(100% - var(--mars-rail-label-width) - 2px);
@@ -687,6 +790,106 @@
   position: absolute;
   transform: translateX(-50%);
   white-space: nowrap;
+}
+
+@container mars-plots (min-width: 22rem) {
+  .mars-legend {
+    font-size: 0.875rem;
+  }
+
+  .mars-legend .mars-phase-swatch {
+    width: 1.5em;
+  }
+
+  .mars-legend .mars-angle-swatch {
+    width: 1.75rem;
+    height: 0.6rem;
+  }
+}
+
+@container mars-plots (min-width: 32rem) {
+  /* The shared value gutter grows with the labels, so enlarge them only
+     when the plots have room. */
+  .mars-y-ticks,
+  .mars-x-ticks {
+    font-size: 0.83rem;
+  }
+
+  .mars-track-label {
+    font-size: 0.81rem;
+  }
+
+  .mars-panel figcaption small,
+  .mars-pointing-heading {
+    font-size: 0.9rem;
+  }
+}
+
+@supports (grid-template-columns: subgrid) {
+  /* The widest numerical label determines the common time-axis gutter.
+     Leave most of the width for the plot even with enlarged labels. */
+  .mars-plots {
+    grid-template-columns: fit-content(48%) minmax(0, 1fr);
+    column-gap: 0;
+  }
+
+  .mars-plots > *,
+  .mars-panel > *,
+  .mars-operations-plot > [role="group"] > * {
+    grid-column: 1 / -1;
+  }
+
+  .mars-panel,
+  .mars-value-plot,
+  .mars-operations-plot > [role="group"],
+  .mars-operation-row {
+    display: grid;
+    grid-template-columns: subgrid;
+  }
+
+  .mars-y-ticks {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .mars-y-ticks > span {
+    /* Share one grid cell to size the gutter by the actual labels. The
+       recorded tick positions still determine each label's vertical offset. */
+    position: relative;
+    grid-area: 1 / 1;
+    align-self: start;
+    justify-self: end;
+    inset-inline-end: auto;
+    max-inline-size: 100%;
+    /* At enlarged text sizes, keep the gap from taking space from digits. */
+    padding-inline-end: min(0.35em, 1.5cqi);
+    box-sizing: border-box;
+  }
+
+  .mars-panel > .mars-legend {
+    grid-column: 2;
+    margin-inline-start: 0;
+  }
+
+  .mars-x-ticks {
+    grid-column: 2;
+    width: auto;
+    margin-inline: 1px;
+  }
+
+  /* Native disclosures occupy the plot column. Their extra tracks keep the
+     same time domain without depending on the disclosure's internal layout. */
+  .mars-operations-plot .mars-extra-pointing {
+    grid-column: 2;
+  }
+
+  .mars-extra-pointing .mars-operation-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mars-extra-pointing .mars-operation-row > * {
+    grid-column: 1;
+  }
 }
 
 .mars-scrubber {
@@ -908,21 +1111,32 @@
   white-space: nowrap;
 }
 
-.mars-table [data-phase="umbra"] {
-  background: var(--selected-soft);
+@media (forced-colors: none) {
+  .mars-table [data-phase="umbra"] {
+    background: var(--mars-umbra-fill);
+  }
+
+  .mars-mean-scale {
+    /* Define the scale on either cell background without changing the bar width. */
+    outline: 1px solid var(--mars-track-edge, var(--control-line));
+  }
+}
+
+.mars-table td > strong {
+  color: var(--mars-table-ink, var(--ink));
 }
 
 .mars-table th,
 .mars-table td {
   width: 25%;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--mars-table-rule, var(--line));
   padding: 0.5rem min(1.25cqi, 0.75rem);
   text-align: left;
   vertical-align: top;
 }
 
 .mars-table thead th {
-  color: var(--heading);
+  color: var(--mars-table-ink, var(--heading));
   vertical-align: bottom;
 }
 
@@ -954,6 +1168,7 @@
 }
 
 .mars-table small {
+  color: var(--mars-table-muted, var(--muted));
   display: block;
   font-weight: 500;
 }
@@ -1045,6 +1260,7 @@
   }
 
   .mars-table td .mars-row-label {
+    color: var(--mars-table-ink, var(--ink));
     display: block;
     line-height: 1.35;
     font-size: 0.8125rem;
@@ -1053,7 +1269,7 @@
 
   .mars-row-label span {
     display: block;
-    color: var(--muted);
+    color: var(--mars-table-muted, var(--muted));
   }
 
   .mars-mean-scale {
@@ -1334,6 +1550,19 @@
   }
 }
 
+@container (max-width: 24rem) {
+  .mars-marker-links {
+    /* Put the times on their own lines so wide fonts need fewer rows before the plot. */
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+    gap: 0.125rem 0.5rem;
+  }
+
+  .mars-marker-links time {
+    display: block;
+  }
+}
+
 /* Fill the second-row layout, but leave the day choices at their natural
    width when a navigation shortcut must fit in the magnified viewport. */
 @container (max-width: 49rem) {
@@ -1463,18 +1692,14 @@
 
 @container mars-plots (max-width: 35rem) {
   .mars-panel {
-    /* The three plots share this gutter. Long operation names go above their tracks. */
+    /* Compact fallback gutter when subgrid is unavailable. */
     --mars-rail-label-width: min(2.375rem, 34%);
     padding-inline: calc(min(0.5rem, 1.5vw) + var(--caption-space, 0px));
   }
 
   .mars-panel > .mars-legend {
+    grid-column: 1 / -1;
     margin-inline-start: 0;
-  }
-
-  .mars-operation-row {
-    gap: 0.125rem 0;
-    margin-block-end: 0.375rem;
   }
 
   .mars-operation-row > .mars-track-label {
@@ -1568,6 +1793,9 @@
   .mars-mean-scale span { forced-color-adjust: none; background: CanvasText; }
   .mars-mean-scale .mars-mean-zero { background: Highlight; }
   .mars-sample-steps button[aria-disabled="true"] { color: GrayText; }
+  .mars-value-plot > svg,
+  .mars-operation-row > svg { background: Canvas; }
+  .mars-sunlight { fill: Canvas; stroke: CanvasText; }
   .mars-penumbra { fill: Canvas; stroke: GrayText; }
   .mars-umbra { fill: Highlight; fill-opacity: 0.25; stroke: Highlight; }
   .mars-gap { fill: Canvas; stroke: CanvasText; }

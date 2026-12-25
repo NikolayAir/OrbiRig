@@ -46,7 +46,9 @@ If the browser rejects a file before sending it, the file error replaces the pre
 
 Switching away from Simulation Lab cancels an unfinished local file read. A request already submitted to the server can still complete.
 
-For the selected time, the telemetry summary shows battery energy in Wh with the exact joule value and percentage of capacity, the operating mode, solar generation, total load split into base load and payload, and net power. In the power plot, the base load and payload bands add up to the total load line. **Scenario parameters** lists the timeline, battery values, power levels and telemetry age limit recorded in the run evidence.
+For the selected time, the telemetry summary shows battery energy in Wh, the exact joule value and, within the configured range, the percentage of capacity. The battery icon fills in proportion to the recorded energy relative to capacity. For a stale record, the fill still represents the value at measurement time. The icon shows a dash for readings below zero or above capacity.
+
+The summary also shows the operating mode, solar generation, total load split into base load and payload, and net power. In the power plot, the filled base-load band and hatched payload band add up to the total load line. **Scenario parameters** lists the timeline, battery values, power levels and telemetry age limit recorded in the run evidence.
 
 Choose **Model guidance** next to **Scenario parameters** to open **Model assumptions and limitations**, even when **Scenario parameters** is collapsed. Its four topics explain eclipse transitions, power and stored energy, measurement timing and the simplified model's limits using the displayed run's recorded settings. The guide shows solar generation by phase, the net power and bounded energy equations, and a worked example from the bundled **No fault** run at eclipse entry. In **Power & energy**, expand **Equation details and units** for variable definitions, units, interval calculations and capacity limits. **Model limits** links to the EPS simulator guide for the full model assumptions. Use Left Arrow and Right Arrow to move between topics. When the topics form one column, Up Arrow and Down Arrow also move between them. Close the guide to return to the same point in the investigation. If a pending request replaces the result while the guide is open, the guide closes and focus moves to the new result.
 
@@ -54,27 +56,31 @@ Choose **Model guidance** next to **Scenario parameters** to open **Model assump
 
 *The guide uses the settings of the displayed run. In this example, solar generation is 60 W in sunlight and 0 W during the configured eclipse.*
 
-When the measurement time precedes the delivery time, the Lab marks the record as **Stale**. The summary shows when the reading was taken and how old it was when reported. The Lab plots the age of each stale record against the 60 s limit. It hides the age plot when every reading is fresh. The Lab calculates baseline differences only when both runs have a fresh measurement at the selected time.
+When the measurement time precedes the delivery time, the Lab marks the record as **Stale**. The summary shows when the reading was taken and how old it was when reported. The Lab plots the age of each stale record against the 60 s limit. In forced colours, a dot at the top of a bar marks a reading above the limit, matching the legend. The Lab hides the age plot when every reading is fresh. It calculates baseline differences only when both runs have a fresh measurement at the selected time.
 
-The battery curve breaks at each stale record. The power plot shows only intervals that start with a fresh reading. In **Stale telemetry**, the power measured at 40:00 applies until 41:00. The plot then shows a gap until the next fresh reading at 44:00.
+A dashed top edge marks stale bands in the plots, including where supporting records are highlighted. The battery curve breaks at each stale record. The power plot shows only intervals that start with a fresh reading. In **Stale telemetry**, the power measured at 40:00 applies until 41:00. The plot then shows a gap until the next fresh reading at 44:00.
 
 **Net power** shows solar generation minus total load. The battery can remain at full capacity during a power surplus or at zero during a deficit. The final record shows power and stored energy at its measurement time. If the record is stale, those values come from an earlier reading.
 
 The battery plot shows a single point for a fresh energy reading with no adjacent fresh reading. The Lab shows energy differences that would round to 0.0 Wh in joules. When space is tight, the plots show fewer time labels on their shared scale. Every delivery time remains selectable.
 
-The state timeline shows illumination from the scenario and the operating mode and payload power from fresh measurements. The payload track shows **Off** at zero power and displays any other recorded value. The mode and payload tracks mark intervals that begin with a stale record as **Not observed**.
+The solid vertical cursor marks the selected time. A dashed vertical line marks the observed entry into SAFE. When the cursor reaches that time, the dashes remain visible on either side of it. The dotted horizontal line in the battery plot marks the SAFE energy threshold.
+
+The state timeline shows illumination from the scenario and the operating mode and payload power from fresh measurements. Where space permits, the tracks and numerical plots align horizontally on the same simulation time scale. The illumination track and plot backgrounds identify sunlight and eclipse as separate phases. The payload track shows **Off** at zero power and displays any other recorded value. The mode and payload tracks mark intervals that begin with a stale record as **Not observed**.
 
 **Telemetry samples** lists the delivery and measurement times, age, status and values for each record. Choose a time in the **Delivered** column to move replay there.
 
 With the telemetry table focused, use the Left and Right arrow keys to scroll through its columns. The headings stay visible when you scroll down. On wider layouts, the **Delivered** column stays visible as you scroll across the values.
 
-The result header shows the selected run's source, UTC execution time and the first eight characters of its run ID. When you compare runs, it shows these details for the baseline too. The fault profile and number of telemetry records appear separately from the verification outcome. After a simulated run completes, **Run simulation** stays unavailable for the same profile, because the bundled target would produce the same telemetry again.
+The result header shows the selected run's source, UTC execution time and the first eight characters of its run ID. The fault profile and number of telemetry records appear separately from the verification outcome. The baseline summary lists the baseline's fault profile, UTC execution time, short run ID and source. The source is either this session or a rechecked saved file.
+
+After a simulated run completes, **Run simulation** stays unavailable for the same profile, because the bundled target would produce the same telemetry again.
 
 If you stay at the **Run simulation** or **Open evidence** controls while waiting, the Lab moves keyboard focus to the new result heading when it is ready. It brings a reopened result into view immediately. For a new simulation, it scrolls smoothly unless your browser asks for reduced motion.
 
 You can inspect the previous run while you wait. If the replacement removes the focused result control or a focused **Compare with baseline** checkbox, the Lab focuses the new heading and brings it into view immediately. When **Export evidence** or **Compare with baseline** retains focus, the Lab brings its outline into view if the control was visible before the response. It respects your reading position if you scrolled away from that control, opened help or switched workflows during the check.
 
-A `FAIL` verdict means at least one requirement was violated. A check is `UNAVAILABLE` when the recorded rules cannot resolve it from the observations. If no check failed and at least one is unavailable, the verdict is `INCONCLUSIVE`. Collection errors and invalid telemetry appear as diagnostics with an empty verdict.
+The verdict is `PASS` when all checks pass. If any check fails, the verdict is `FAIL`, even when other checks are unavailable. A check is `UNAVAILABLE` when the recorded rules cannot resolve it from the observations. If no check fails and at least one is unavailable, the verdict is `INCONCLUSIVE`. Collection errors and invalid telemetry appear as diagnostics with an empty verdict.
 
 The Lab keeps the last result when you switch workflows. Selecting a different **Fault profile** leaves the previous result visible with the name of the profile that produced it. Choose **Run simulation** to use the new selection. Export a run to keep it after closing or reloading the page.
 
@@ -131,7 +137,9 @@ Choose **Day timeline** for the whole day or an eclipse for a closer view. An in
 
 Select an eclipse in the table to inspect its measurements and recorded operations. Each eclipse button shows penumbra entry in UTC, including seconds, any non-zero milliseconds and a date for entries outside the recorded day. Opening an eclipse keeps the selected time if it falls in that view. Otherwise the view selects the sample in the preferred series closest to the midpoint of the first full-shadow interval. If there is no paired full shadow, it uses the midpoint of the penumbra interval. If the preferred series has no samples in view, the first available sample in the other series stays selected when you return to the day timeline.
 
-Use **Plots**, **Source records** and **Current statistics** to move around a selected eclipse. The plots share UTC grid lines and mark eclipse phases and measurement gaps. The legend and plots use dotted outlines for penumbra, solid outlines for umbra and dashed outlines for gaps in both themes and in forced colours. Dates distinguish times outside the UTC day. Phase markers and statistics intervals retain non-zero milliseconds.
+Use **Plots**, **Source records** and **Current statistics** to move around a selected eclipse. The current, solar-angle and operation plots share UTC grid lines. Pointing, command and event labels appear above their tracks to leave more room for the plots. In Day and Night themes, progressively darker backgrounds identify the categorical phases of sunlight, penumbra and umbra. The legend and plots use dotted outlines for penumbra, solid outlines for umbra and dashed outlines for measurement gaps in both themes and in forced colours. Dates distinguish times outside the UTC day. Phase markers and statistics intervals retain non-zero milliseconds.
+
+On the day timeline, the short intervals between the penumbra and umbra boundaries can be too narrow to distinguish. Choose an individual eclipse for a closer view of those intervals and their recorded UTC times.
 
 Select a time in a plot to inspect a record. The cursor can snap to a reading, command or flight event within six CSS pixels and one minute. Command and event marks remain selectable within one CSS pixel even when that pixel represents more than a minute. The cursor keeps the chosen time if it falls in a measurement gap or the nearest sample lacks a reading for the selected channel.
 

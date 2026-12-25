@@ -240,13 +240,46 @@
 }
 
 .lab-investigation {
-  --lab-eclipse: var(--eclipse-shade);
+  --lab-sunlight: var(--surface);
+  --lab-sunlight-track: #fffdf8;
+  --lab-sunlight-ink: var(--positive);
+  --lab-eclipse: #e5e4ed;
+  --lab-eclipse-ink: var(--selected-ink);
+  --lab-nominal-on-fill: color-mix(in srgb, var(--accent) 24%, var(--soft));
+  --lab-safe-off-fill: color-mix(in srgb, var(--muted) 18%, var(--soft));
+  --lab-reference-ink: color-mix(in srgb, var(--muted) 75%, var(--ink));
+  --lab-base-fill: color-mix(in srgb, var(--muted) 16%, transparent);
   --lab-held: var(--control-line);
+  --lab-held-opacity: 24%;
   --lab-evidence: var(--accent);
+  --lab-evidence-opacity: 22%;
   --lab-plot-height: clamp(8rem, 15cqi, 10rem);
   font-variant-numeric: tabular-nums;
   margin-block-start: 1.1rem;
   min-inline-size: 0;
+}
+
+@media (forced-colors: none) {
+  .lab-investigation { --lab-sunlight-ink: #805018; }
+
+  :root[data-theme="day"] .lab-investigation {
+    --lab-base-fill: color-mix(in srgb, var(--muted) 24%, transparent);
+    --lab-grid-ink: color-mix(in srgb, var(--muted) 20%, var(--line));
+    --lab-hatch-ink: var(--accent-strong);
+    --lab-reference-width: 1.6;
+    /* With the payload off, total load runs along the darker base-load fill. */
+    --lab-load-ink: var(--accent-strong);
+  }
+
+  :root[data-theme="night"] .lab-investigation {
+    --lab-sunlight: #283c51;
+    --lab-sunlight-track: var(--lab-sunlight);
+    --lab-sunlight-ink: #fff1d0;
+    --lab-eclipse: #121624;
+    --lab-eclipse-ink: #b5dfe8;
+    --lab-nominal-on-fill: #34566b;
+    --lab-safe-off-fill: #343d50;
+  }
 }
 
 .lab-time-row,
@@ -326,6 +359,18 @@
   inline-size: 1.1em;
 }
 
+.lab-chart .lab-section-icon {
+  block-size: 1.225em;
+  inline-size: 1.225em;
+  vertical-align: -0.22em;
+}
+
+.lab-state-icon {
+  block-size: 1.125em;
+  inline-size: 1.125em;
+  vertical-align: -0.2em;
+}
+
 .lab-attempt {
   border-block-start: 1px solid var(--line);
   margin-block-start: 1rem;
@@ -395,8 +440,22 @@
   text-wrap: balance;
 }
 
-.lab-requirements > .lab-check-hint .lab-status {
-  margin-inline-end: 0.3rem;
+/* The explanation wraps under its own first line. Stack the two when
+   there is too little space for a readable explanation beside the badge. */
+.lab-verdict-summary {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.55rem;
+}
+
+.lab-verdict-summary > .lab-status {
+  max-inline-size: 100%;
+}
+
+.lab-verdict-summary > span {
+  flex: 1 1 12ch;
+  min-inline-size: 0;
 }
 
 .lab-outcome-link {
@@ -541,6 +600,12 @@ input.lab-scrubber[type="range"]:focus {
   margin-block-start: 0.15em;
 }
 
+.lab-metric-icon {
+  block-size: 1.45em;
+  inline-size: 1.45em;
+  margin-block-start: 0.025em;
+}
+
 .lab-metrics dd {
   color: var(--muted);
   font-size: 0.8rem;
@@ -575,6 +640,19 @@ input.lab-scrubber[type="range"]:focus {
   border-block-start: 1px dashed var(--line);
   margin-block-start: 0.3rem;
   padding-block-start: 0.25rem;
+}
+
+/* Short phrases move as a unit, but can wrap within the available width
+   when a card or supporting record is very narrow. */
+.lab-reading-part {
+  display: inline-block;
+  max-inline-size: 100%;
+}
+
+.lab-metric-baseline > span,
+.lab-metric-flag {
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
 
 .lab-metric-delta {
@@ -798,8 +876,9 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-parameter-list .lab-parameter-icon {
-  block-size: 1.125em;
-  inline-size: 1.125em;
+  block-size: 1.25em;
+  inline-size: 1.25em;
+  vertical-align: -0.22em;
 }
 
 .lab-parameter-list dd {
@@ -1009,18 +1088,23 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-eclipse-icon {
+  background: var(--lab-eclipse);
+  border: 1px solid var(--control-line);
+  border-radius: 0.15rem;
+  box-sizing: content-box;
   block-size: 1.2rem;
   flex: none;
   inline-size: 1.2rem;
 }
 
 .lab-held-key {
-  background: color-mix(in srgb, var(--lab-held) 28%, var(--soft));
+  background: color-mix(in srgb, var(--lab-held) var(--lab-held-opacity), var(--soft));
+  border-color: var(--lab-reference-ink);
   border-style: dashed;
 }
 
 .lab-evidence-key {
-  background: color-mix(in srgb, var(--lab-evidence) 24%, var(--soft));
+  background: color-mix(in srgb, var(--lab-evidence) var(--lab-evidence-opacity), var(--soft));
   border-color: var(--accent);
 }
 
@@ -1032,6 +1116,12 @@ input.lab-scrubber[type="range"]:focus {
   min-block-size: var(--touch-target);
   padding: 0.35rem 0.55rem;
   text-align: left;
+}
+
+.lab-timeline-key .lab-marker-button {
+  align-items: center;
+  display: inline-flex;
+  gap: 0.4rem;
 }
 
 .lab-marker-button:hover {
@@ -1065,7 +1155,7 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-chart [data-series="baseline"] {
-  --series-colour: var(--muted);
+  --series-colour: var(--lab-reference-ink);
   --series-dash: 6 4;
   --legend-pattern: dashed;
 }
@@ -1077,9 +1167,13 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-chart [data-series="baseline-load"] {
-  --series-colour: var(--muted);
+  --series-colour: var(--lab-reference-ink);
   --series-dash: 6 4;
   --legend-pattern: dashed;
+}
+
+.lab-chart [data-series="load"] {
+  --series-colour: var(--lab-load-ink, var(--accent));
 }
 
 .lab-legend-swatch {
@@ -1092,26 +1186,35 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-legend-swatch[data-series="base"] {
-  background: color-mix(in srgb, var(--muted) 32%, transparent);
+  background: var(--lab-base-fill);
   border-color: var(--muted);
 }
 
 .lab-legend-swatch[data-series="payload"] {
-  background: repeating-linear-gradient(-45deg, var(--accent) 0 1px, transparent 1px 4px);
+  background: repeating-linear-gradient(-45deg, var(--lab-hatch-ink, var(--accent)) 0 1px, transparent 1px 4px);
 }
 
 .lab-series-area[data-series="base"] {
-  fill: color-mix(in srgb, var(--muted) 32%, transparent);
+  fill: var(--lab-base-fill);
 }
 
 .lab-hatch-line {
-  stroke: var(--accent);
+  stroke: var(--lab-hatch-ink, var(--accent));
   stroke-width: 1.4;
 }
 
 .lab-reference-key {
-  --series-colour: var(--control-line);
+  --series-colour: var(--lab-reference-ink);
   --legend-pattern: dotted;
+}
+
+.lab-mode-key {
+  --series-colour: var(--lab-reference-ink);
+  --legend-pattern: dashed;
+}
+
+.lab-cursor-key {
+  --series-colour: var(--heading);
 }
 
 .lab-chart-grid {
@@ -1155,7 +1258,7 @@ input.lab-scrubber[type="range"]:focus {
 .lab-plot {
   /* WebKit can miss the centre of a marker on the SVG boundary. Extend the
      click area past the axes without moving the plot or its labels. */
-  background: var(--soft) content-box;
+  background: var(--lab-sunlight) content-box;
   block-size: var(--lab-plot-height);
   box-sizing: content-box;
   cursor: crosshair;
@@ -1177,17 +1280,27 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-grid-line {
-  stroke: var(--line);
+  stroke: var(--lab-grid-ink, var(--line));
 }
 
 .lab-mode-line,
 .lab-reference-line {
-  stroke: var(--control-line);
-  stroke-dasharray: 3 3;
+  stroke: var(--lab-reference-ink);
 }
 
 .lab-mode-line {
+  stroke-dasharray: 7 4;
   stroke-width: 1.5;
+}
+
+.lab-mode-line[data-at-cursor] {
+  /* The solid cursor is drawn on top. Leave the dashes visible on both sides. */
+  stroke-width: 3.5;
+}
+
+.lab-reference-line {
+  stroke-dasharray: 2 3;
+  stroke-width: var(--lab-reference-width, 1.25);
 }
 
 .lab-cursor-line {
@@ -1212,12 +1325,19 @@ input.lab-scrubber[type="range"]:focus {
 
 .lab-held-band {
   fill: var(--lab-held);
-  fill-opacity: 0.24;
+  fill-opacity: var(--lab-held-opacity);
+}
+
+.lab-held-edge {
+  stroke: var(--lab-reference-ink);
+  stroke-dasharray: 3 2;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
 }
 
 .lab-evidence-band {
   fill: var(--lab-evidence);
-  fill-opacity: 0.22;
+  fill-opacity: var(--lab-evidence-opacity);
 }
 
 .lab-x-ticks,
@@ -1239,6 +1359,30 @@ input.lab-scrubber[type="range"]:focus {
 
 .lab-state-row {
   display: contents;
+}
+
+@supports (grid-template-columns: subgrid) {
+  @container (min-width: 16rem) {
+    /* Keep labels above their tracks to share the plot time axis without
+       enlarging the value-axis column. Very narrow layouts retain full-width tracks. */
+    .lab-state-timeline,
+    .lab-state-timeline .lab-state-rows {
+      display: grid;
+      grid-template-columns: subgrid;
+    }
+
+    .lab-state-timeline .lab-state-rows {
+      column-gap: normal;
+      grid-column: 1 / -1;
+    }
+
+    .lab-state-timeline .lab-state-row {
+      display: grid;
+      gap: 0.1rem;
+      grid-column: 2;
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
 }
 
 .lab-state-label {
@@ -1283,24 +1427,24 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-state-segment[data-state="sunlight"] {
-  background: color-mix(in srgb, var(--positive) 16%, var(--soft));
-  color: var(--positive);
+  background: var(--lab-sunlight-track);
+  color: var(--lab-sunlight-ink);
 }
 
 .lab-state-segment[data-state="eclipse"] {
   background: var(--lab-eclipse);
-  color: var(--selected-ink);
+  color: var(--lab-eclipse-ink);
 }
 
 .lab-state-segment[data-state="nominal"],
 .lab-state-segment[data-state="on"] {
-  background: color-mix(in srgb, var(--accent) 24%, var(--soft));
+  background: var(--lab-nominal-on-fill);
   color: var(--heading);
 }
 
 .lab-state-segment[data-state="safe"],
 .lab-state-segment[data-state="off"] {
-  background: color-mix(in srgb, var(--muted) 18%, var(--soft));
+  background: var(--lab-safe-off-fill);
   color: var(--heading);
 }
 
@@ -1354,6 +1498,10 @@ input.lab-scrubber[type="range"]:focus {
 
 .lab-series-bar[data-over-limit="true"] {
   fill: var(--negative);
+}
+
+.lab-age-limit-marker {
+  display: none;
 }
 
 .lab-legend-swatch[data-series="age"] {
@@ -1905,6 +2053,28 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 @media (forced-colors: active) {
+  .lab-investigation {
+    --lab-sunlight-track: Canvas;
+  }
+
+  .lab-plot {
+    background: Canvas content-box;
+  }
+
+  .lab-eclipse-icon {
+    background: color-mix(in srgb, Canvas 84%, Highlight);
+    border-color: CanvasText;
+  }
+
+  .lab-cursor-key {
+    border-block-start-color: CanvasText;
+  }
+
+  .lab-mode-key,
+  .lab-reference-key {
+    border-block-start-color: GrayText;
+  }
+
   .lab-series-line,
   .lab-cursor-line {
     stroke: CanvasText;
@@ -1923,6 +2093,18 @@ input.lab-scrubber[type="range"]:focus {
     fill: Highlight;
   }
 
+  .lab-eclipse-band {
+    fill-opacity: 0.16;
+  }
+
+  .lab-held-edge {
+    stroke: GrayText;
+  }
+
+  .lab-held-key {
+    border-color: GrayText;
+  }
+
   .lab-series-area[data-series="base"] {
     fill: none;
     stroke: GrayText;
@@ -1936,12 +2118,57 @@ input.lab-scrubber[type="range"]:focus {
     border-color: CanvasText;
   }
 
+  /* Explicit system colours keep the filled and outlined age keys aligned
+     with their bars even when the browser overrides HTML backgrounds. */
+  .lab-legend-swatch:is([data-series="age"], [data-series="over-limit"]) {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+  }
+
+  .lab-legend-swatch[data-series="age"] {
+    background: CanvasText;
+  }
+
   .lab-series-bar {
     fill: CanvasText;
   }
 
+  .lab-chart {
+    --lab-age-limit-marker-size: 4px;
+  }
+
+  .lab-legend-swatch[data-series="over-limit"] {
+    background: Canvas;
+    position: relative;
+  }
+
+  .lab-legend-swatch[data-series="over-limit"]::before {
+    background: CanvasText;
+    border-radius: 50%;
+    block-size: var(--lab-age-limit-marker-size);
+    inline-size: var(--lab-age-limit-marker-size);
+    inset-block-start: calc(var(--lab-age-limit-marker-size) / -2);
+    inset-inline-start: calc((100% - var(--lab-age-limit-marker-size)) / 2);
+    content: "";
+    position: absolute;
+  }
+
   .lab-series-bar[data-over-limit="true"] {
-    fill: Highlight;
+    fill: Canvas;
+    stroke: CanvasText;
+    stroke-width: 1.25;
+    vector-effect: non-scaling-stroke;
+  }
+
+  /* The outline can almost fill a narrow bar. The marker's stroke stays
+     visible at the measured height as the time axis gets narrower. */
+  .lab-age-limit-marker {
+    display: block;
+    fill: CanvasText;
+    stroke: CanvasText;
+    stroke-width: var(--lab-age-limit-marker-size);
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
   }
 
   .lab-state-segment {
@@ -1949,7 +2176,7 @@ input.lab-scrubber[type="range"]:focus {
   }
 
   .lab-state-cursor {
-    background: Highlight;
+    background: CanvasText;
   }
 
   .lab-telemetry-table tr[aria-current="true"] {

@@ -38,7 +38,7 @@ const ICONS = {
   "shield-x": <>{SHIELD}<path d="m9.5 9.5 5 5m0-5-5 5" /></>,
   sliders: <path d="M3 6h6m4 0h8M11 3v6M3 12h2m4 0h12M7 9v6M3 18h12m4 0h2M17 15v6" />,
   sun: <>
-    <circle cx="12" cy="12" r="5.65" fill="var(--sun-icon-disc)" stroke="var(--eclipse-icon-corona)" strokeWidth="1.1" />
+    <circle cx="12" cy="12" r="5.65" fill="var(--sun-icon-disc)" stroke="var(--sun-icon-outline)" strokeWidth="1.1" />
     <path d={SOLAR_RAYS} strokeWidth="1" />
   </>,
   table: <path d="M4 4h16v16H4zM4 10h16M4 15h16m-9-5v10" />,
@@ -51,13 +51,22 @@ const ICONS = {
 
 export type OutlineIconName = keyof typeof ICONS;
 
-export function OutlineIcon({ name, className }: { name: OutlineIconName; className?: string }) {
+export function OutlineIcon({ name, className, batteryFraction }: {
+  name: OutlineIconName;
+  className?: string;
+  batteryFraction?: number | null;
+}) {
   return (
     <svg className={className} width="18" height="18" viewBox="0 0 24 24" fill="none"
       stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
       style={name === "sun" ? { transform: "scale(1.12)" } : undefined}
       aria-hidden="true" focusable="false">
       {ICONS[name]}
+      {name === "battery" && (batteryFraction === null
+        ? <path d="M8 12h6" />
+        : batteryFraction !== undefined && (
+          <rect x="4" y="9" width={14 * batteryFraction} height="6" fill="currentColor" stroke="none" />
+        ))}
     </svg>
   );
 }
