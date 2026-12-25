@@ -406,8 +406,9 @@ test("keeps sunlight symbols and phase labels readable in both themes", async ({
   const theme = page.getByRole("combobox", { name: "Color theme" });
   for (const palette of ["day", "night"]) {
     await theme.selectOption(palette);
+    const discFill = palette === "day" ? "rgb(255, 251, 237)" : "rgb(255, 240, 199)";
     for (const selector of [".lab-metrics", ".lab-parameter-list", ".lab-state-timeline", ".lab-telemetry-table"]) {
-      await expect(lab.locator(selector).locator(disc)).toHaveCSS("fill", "rgb(255, 251, 237)");
+      await expect(lab.locator(selector).locator(disc)).toHaveCSS("fill", discFill);
     }
     const paint = await lab.evaluate(plotPaintContrast, {
       surface: ".lab-metrics > div", phases: [disc], strokes: [disc],
@@ -421,7 +422,7 @@ test("keeps sunlight symbols and phase labels readable in both themes", async ({
     await guide.click();
     const dialog = page.getByRole("dialog", { name: "Model assumptions and limitations" });
     await expect(dialog.locator(disc)).toHaveCount(2);
-    for (const icon of await dialog.locator(disc).all()) await expect(icon).toHaveCSS("fill", "rgb(255, 251, 237)");
+    for (const icon of await dialog.locator(disc).all()) await expect(icon).toHaveCSS("fill", discFill);
     await page.keyboard.press("Escape");
   }
   await page.emulateMedia({ forcedColors: "active", colorScheme: "light" });

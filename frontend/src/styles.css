@@ -131,7 +131,10 @@
 
 @media (forced-colors: none) {
   :root { --page-background: #f0eff5; }
-  :root[data-theme="night"] { --page-background: #101019; }
+  :root[data-theme="night"] {
+    --page-background: #101019;
+    --sun-icon-disc: #fff0c7;
+  }
 }
 
 :root[data-text-size="small"] {
