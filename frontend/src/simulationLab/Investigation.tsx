@@ -190,13 +190,12 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
         {baseline && (
           <p className="lab-baseline-note">
             <OutlineIcon name="comparison" className="lab-annotation-icon" />
-            Compared with the No fault baseline executed at{" "}
+            Baseline: {FAULT_PROFILES[baseline.evidence.fault_profile].label} ·{" "}
             <time dateTime={baseline.evidence.executed_at}>
               {UTC_TIME.format(new Date(baseline.evidence.executed_at))}&nbsp;UTC
-            </time>{" "}
-            (run <span className="lab-run-id">{shortRunId(baseline.evidence.run_id)}</span>,{" "}
-            {baseline.source === "saved" ? "opened from a file and rechecked" : "from this session"}).
-            {" "}Differences require fresh readings from both runs at the selected simulation time.
+            </time>{" "}· run <span className="lab-run-id">{shortRunId(baseline.evidence.run_id)}</span>{" "}·{" "}
+            {baseline.source === "saved" ? "saved file, rechecked" : "this session"}.
+            {" "}Differences require fresh readings from both runs at the selected time.
           </p>
         )}
         {baselineHint && <p className="lab-muted lab-baseline-note">{baselineHint}</p>}

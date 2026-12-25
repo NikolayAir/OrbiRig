@@ -479,8 +479,11 @@ describe("Simulation Lab response handling", () => {
     await screen.findByRole("link", { name: "Verification FAIL" });
     expect(screen.getByRole("checkbox", { name: "Compare with baseline" })).toBeChecked();
     expect(within(screen.getByText("Baseline 36.7 Wh").closest("dd")!).getByText("Δ +3.3 Wh")).toBeVisible();
-    const reference = screen.getByText(/Compared with the No fault baseline executed at/);
-    expect(reference).toHaveTextContent("(run d3fbf72a, opened from a file and rechecked).");
+    const reference = screen.getByText(/^Baseline: No fault/);
+    expect(reference).toHaveTextContent(
+      "Baseline: No fault · 27 Nov 2026, 10:00:00 UTC · run d3fbf72a · saved file, rechecked. "
+      + "Differences require fresh readings from both runs at the selected time.",
+    );
     expect(within(reference).getByText("27 Nov 2026, 10:00:00 UTC"))
       .toHaveAttribute("datetime", savedBaseline.executed_at);
   });
@@ -690,13 +693,12 @@ describe("Simulation Lab run state", () => {
 
     const compare = screen.getByRole("checkbox", { name: "Compare with baseline" });
     expect(compare).toBeChecked();
-    expect(screen.getByText(/Compared with the No fault baseline executed at/))
-      .toHaveTextContent("(run d3fbf72a, from this session).");
+    expect(screen.getByText(/^Baseline: No fault/)).toHaveTextContent("· run d3fbf72a · this session.");
     expect(screen.getByRole("group", { name: "Run evidence" })).toContainElement(compare);
 
     fireEvent.click(compare);
     expect(compare).not.toBeChecked();
-    expect(screen.queryByText(/Compared with the No fault baseline/)).toBeNull();
+    expect(screen.queryByText(/^Baseline: No fault/)).toBeNull();
   });
 
   it("blocks repeating a completed simulation until another profile is selected", async () => {

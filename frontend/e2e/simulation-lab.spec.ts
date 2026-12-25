@@ -63,6 +63,7 @@ test("distinguishes out-of-range stored energy in rechecked evidence", async ({ 
 });
 
 test("follows supporting readings, compares fault runs and reopens exported evidence", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
   const lab = await openLab(page);
   const timings = lab.getByRole("slider", { name: "Simulation time" });
   const run = lab.getByRole("button", { name: "Run simulation" });
@@ -116,7 +117,12 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   const compare = actions.getByRole("checkbox", { name: "Compare with baseline" });
   const baselineLine = lab.getByRole("img", { name: /Battery energy in Wh/ }).locator('path[data-series="baseline"]');
   await expect(compare).toBeChecked();
-  await expect(lab.getByText(/Compared with the No fault baseline executed at/)).toContainText("from this session");
+  const baselineNote = lab.getByText(/^Baseline: No fault/);
+  await expect(baselineNote).toContainText("· this session.");
+  await expect(baselineNote).toContainText("Differences require fresh readings from both runs at the selected time.");
+  expect(await baselineNote.evaluate(note =>
+    note.getBoundingClientRect().height <= parseFloat(getComputedStyle(note).lineHeight) + 1,
+  )).toBe(true);
   await expect(baselineLine).toBeVisible();
   await expect(lab.locator(".lab-baseline-note .lab-annotation-icon")).toBeVisible();
   await expect(lab.locator('.lab-chart .lab-legend-line[data-series="baseline"]')).toHaveCSS("border-block-start-style", "dashed");

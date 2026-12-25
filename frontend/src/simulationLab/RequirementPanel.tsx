@@ -19,7 +19,7 @@ const OUTCOME_MEANING: Record<RequirementResult["outcome"], string> = {
 
 const VERDICT_MEANING: Record<CompletedRun["verdict"], string> = {
   PASS: "Every requirement passed.",
-  FAIL: "One failed requirement is enough for the run to fail.",
+  FAIL: "At least one requirement failed.",
   INCONCLUSIVE: "No requirement failed, but at least one could not be decided from the telemetry.",
 };
 
