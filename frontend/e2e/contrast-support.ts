@@ -68,19 +68,23 @@ export function plotPaintContrast(root: Element, options: {
       return composite(colour(style.fill), surface, parseFloat(style.fillOpacity));
     }, background),
   ] as const);
-  const contrast = (selector: string, property: "stroke" | "fill") => [...root.querySelectorAll(selector)].map(element => {
-    const style = getComputedStyle(element);
-    const paint = colour(style[property]);
-    const opacity = parseFloat(property === "stroke" ? style.strokeOpacity : style.fillOpacity);
-    return {
-      selector,
-      ratios: Object.fromEntries(surfaces.map(([name, surface]) => {
-        const foreground = luminance(composite(paint, surface, opacity));
-        const background = luminance(surface);
-        return [name, (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05)];
-      })),
-    };
-  });
+  function contrast(selector: string, property: "stroke" | "fill") {
+    const elements = [...root.querySelectorAll(selector)];
+    if (elements.length === 0) throw new Error(`No elements for SVG ${property} selector: ${selector}`);
+    return elements.map(element => {
+      const style = getComputedStyle(element);
+      const paint = colour(style[property]);
+      const opacity = parseFloat(property === "stroke" ? style.strokeOpacity : style.fillOpacity);
+      return {
+        selector,
+        ratios: Object.fromEntries(surfaces.map(([name, surface]) => {
+          const foreground = luminance(composite(paint, surface, opacity));
+          const background = luminance(surface);
+          return [name, (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05)];
+        })),
+      };
+    });
+  }
   return {
     backdropLuminance: Object.fromEntries(surfaces.map(([name, surface]) => [name, luminance(surface)])),
     paints: [...options.strokes.flatMap(selector => contrast(selector, "stroke")),

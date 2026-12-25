@@ -456,31 +456,50 @@ test("keeps sunlight symbols and phase labels readable in both themes", async ({
   }
 });
 
-test("keeps the Night baseline distinct over highlighted base load in sunlight", async ({ page }) => {
+test("keeps plotted marks distinct over supporting records in sunlight and eclipse", async ({ page }) => {
   const { lab, toggle, time } = await openComparison(page, "payload_stuck_on");
   await toggle.check();
-  await page.getByRole("combobox", { name: "Color theme" }).selectOption("night");
   await lab.getByRole("button", { name: /PWR-001.*PASS/ }).click();
   await time.fill("3000");
+  const energy = lab.getByRole("figure", { name: "Battery energy (Wh)" });
   const power = lab.getByRole("figure", { name: "Generated and consumed power (W)" });
   const supporting = '.lab-evidence-band[data-evidence-time="3000"]';
-  await expect(power.locator(supporting)).toHaveCount(1);
-  const extendsIntoSunlight = await power.evaluate((figure, selector) => {
-    const band = figure.querySelector(selector) as SVGRectElement;
-    const eclipse = figure.querySelector(".lab-eclipse-band") as SVGRectElement;
-    return band.x.baseVal.value + band.width.baseVal.value > eclipse.x.baseVal.value + eclipse.width.baseVal.value;
-  }, supporting);
-  expect(extendsIntoSunlight).toBe(true);
+  const eclipse = ".lab-eclipse-band";
+  await expect(energy.locator(supporting)).toHaveCount(1);
+  const crossesEclipseExit = await energy.locator(supporting).evaluate((band: SVGRectElement, selector) => {
+    const slot = band.getBBox();
+    const shadow = band.ownerSVGElement!.querySelector<SVGRectElement>(selector)!.getBBox();
+    const exit = shadow.x + shadow.width;
+    return slot.x < exit && slot.x + slot.width > exit;
+  }, eclipse);
+  expect(crossesEclipseExit).toBe(true);
+
   const baseline = '.lab-series-line[data-series="baseline-load"]';
-  await expect(power.locator(baseline)).toHaveCount(1);
-  const contrast = await power.evaluate(plotPaintContrast, {
-    surface: ".lab-plot",
-    backdrops: { highlightedBaseLoadInSunlight: [supporting, '.lab-series-area[data-series="base"]'] },
-    strokes: [baseline],
-  });
-  // The supporting slot at eclipse exit extends into sunlight, where the
-  // base-load fill creates the brightest background beneath the baseline.
-  expect(contrast.paints[0].ratios.highlightedBaseLoadInSunlight).toBeGreaterThanOrEqual(3.2);
+  const baseLoad = '.lab-series-area[data-series="base"]';
+  for (const theme of ["day", "night"]) {
+    await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+    // The energy chart exposes the supporting-record fill on both sides of
+    // eclipse exit. Base load adds another fill in the power chart.
+    const energyContrast = await energy.evaluate(plotPaintContrast, {
+      surface: ".lab-plot",
+      backdrops: { highlightedSunlight: [supporting], highlightedEclipse: [eclipse, supporting] },
+      strokes: [".lab-series-line", ".lab-reference-line", ".lab-cursor-line"],
+    });
+    const powerContrast = await power.evaluate(plotPaintContrast, {
+      surface: ".lab-plot",
+      backdrops: {
+        highlightedBaseLoadInSunlight: [supporting, baseLoad],
+        highlightedBaseLoadInEclipse: [eclipse, supporting, baseLoad],
+      },
+      strokes: [baseline],
+    });
+    for (const paint of [...energyContrast.paints, ...powerContrast.paints]) {
+      for (const [backdrop, ratio] of Object.entries(paint.ratios)) {
+        const minimum = theme === "night" && backdrop === "highlightedBaseLoadInSunlight" ? 3.2 : 3;
+        expect(ratio, `${theme}: ${paint.selector} over ${backdrop}`).toBeGreaterThanOrEqual(minimum);
+      }
+    }
+  }
 });
 
 test("distinguishes telemetry age bars and legend keys in forced colours", async ({ page }) => {
