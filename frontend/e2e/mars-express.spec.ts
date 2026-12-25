@@ -2879,17 +2879,23 @@ test("matches the phase and gap outlines to the legend in both themes", async ({
     for (const ratio of await timeline.locator(".mars-y-ticks > span, .mars-x-ticks > time, .mars-legend > span, .mars-track-label").evaluateAll(visibleTextContrast)) {
       expect(ratio).toBeGreaterThanOrEqual(4.5);
     }
+
+    const umbraFill = await legend.locator(".mars-umbra").evaluate(mark => getComputedStyle(mark).fill);
+    await panel.getByRole("button", { name: "Comparison", exact: true }).click();
+    const fullShadow = comparison.getByRole("columnheader", { name: "Full shadow Umbra" });
+    await expect(fullShadow).toHaveCSS("background-color", umbraFill);
+    for (const cell of await comparison.getByRole("cell").and(comparison.locator('[data-phase="umbra"]')).all()) {
+      await expect(cell).toHaveCSS("background-color", umbraFill);
+    }
+    const text = comparison.locator("[data-phase], [data-phase] :is(small, strong)");
+    for (const ratio of await text.evaluateAll(visibleTextContrast)) {
+      expect(ratio).toBeGreaterThanOrEqual(4.5);
+    }
+    await openDayTimeline(panel);
   }
 
   const umbraFill = await legend.locator(".mars-umbra").evaluate(mark => getComputedStyle(mark).fill);
   await panel.getByRole("button", { name: "Comparison", exact: true }).click();
-  const fullShadow = comparison.getByRole("columnheader", { name: "Full shadow Umbra" });
-  await expect(fullShadow).toHaveCSS("background-color", umbraFill);
-  for (const ratio of await comparison.locator('[data-phase="umbra"], [data-phase="umbra"] :is(small, strong)')
-    .evaluateAll(visibleTextContrast)) {
-    expect(ratio).toBeGreaterThanOrEqual(4.5);
-  }
-
   await comparison.getByRole("button", { name: /^Investigate eclipse 2/ }).click();
   await expect(panel.getByRole("button", { name: /^Eclipse 2/ })).toHaveAttribute("aria-pressed", "true");
   const paints = await timeline.locator('svg[role="img"]').evaluateAll(plots => plots.map(plot => ({

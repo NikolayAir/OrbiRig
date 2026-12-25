@@ -2,7 +2,6 @@
   --mars-sunlight: var(--surface);
   --mars-penumbra-fill: #eeedf4;
   --mars-umbra-fill: #d6d5e0;
-  --mars-full-shadow: var(--selected-soft);
   --mars-gap-fill: color-mix(in srgb, #ba782a 30%, var(--surface));
   --mars-angle-x: var(--accent);
   --mars-angle-y: var(--positive, var(--heading));
@@ -15,7 +14,14 @@
     --mars-sunlight: #2c4155;
     --mars-penumbra-fill: #24283c;
     --mars-umbra-fill: #121624;
-    --mars-full-shadow: var(--mars-umbra-fill);
+  }
+
+  :root[data-theme="day"] .mars-table {
+    /* Use the same text and dividers on the white and grey-violet cells. */
+    --mars-table-ink: color-mix(in srgb, var(--ink) 68%, black);
+    --mars-table-muted: color-mix(in srgb, var(--muted) 68%, var(--ink));
+    --mars-table-rule: color-mix(in srgb, var(--line) 66%, var(--muted));
+    --mars-track-edge: var(--control-hover);
   }
 
   :root[data-theme="night"] .mars-table [data-phase="umbra"] {
@@ -1105,21 +1111,32 @@
   white-space: nowrap;
 }
 
-.mars-table [data-phase="umbra"] {
-  background: var(--mars-full-shadow);
+@media (forced-colors: none) {
+  .mars-table [data-phase="umbra"] {
+    background: var(--mars-umbra-fill);
+  }
+
+  .mars-mean-scale {
+    /* Define the scale on either cell background without changing the bar width. */
+    outline: 1px solid var(--mars-track-edge, var(--control-line));
+  }
+}
+
+.mars-table td > strong {
+  color: var(--mars-table-ink, var(--ink));
 }
 
 .mars-table th,
 .mars-table td {
   width: 25%;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--mars-table-rule, var(--line));
   padding: 0.5rem min(1.25cqi, 0.75rem);
   text-align: left;
   vertical-align: top;
 }
 
 .mars-table thead th {
-  color: var(--heading);
+  color: var(--mars-table-ink, var(--heading));
   vertical-align: bottom;
 }
 
@@ -1151,6 +1168,7 @@
 }
 
 .mars-table small {
+  color: var(--mars-table-muted, var(--muted));
   display: block;
   font-weight: 500;
 }
@@ -1242,6 +1260,7 @@
   }
 
   .mars-table td .mars-row-label {
+    color: var(--mars-table-ink, var(--ink));
     display: block;
     line-height: 1.35;
     font-size: 0.8125rem;
@@ -1250,7 +1269,7 @@
 
   .mars-row-label span {
     display: block;
-    color: var(--muted);
+    color: var(--mars-table-muted, var(--muted));
   }
 
   .mars-mean-scale {
