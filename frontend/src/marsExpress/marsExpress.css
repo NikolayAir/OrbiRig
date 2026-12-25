@@ -1470,6 +1470,19 @@
   }
 }
 
+@container (max-width: 24rem) {
+  .mars-marker-links {
+    /* Put the times on their own lines so wide fonts need fewer rows before the plot. */
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+    gap: 0.125rem 0.5rem;
+  }
+
+  .mars-marker-links time {
+    display: block;
+  }
+}
+
 /* Fill the second-row layout, but leave the day choices at their natural
    width when a navigation shortcut must fit in the magnified viewport. */
 @container (max-width: 49rem) {

@@ -345,8 +345,8 @@ export function InvestigationResult({ document, ref, guideTrigger, onOpenGuide }
                   const [time, label] = snapshot.events[index];
                   return <button type="button" key={index} className="mars-text-button" onClick={() => inspectEvent(index)}>
                     {label.includes("PENUMBRA") ? "Penumbra" : "Umbra"}
-                    {label.endsWith("START") ? " entry " : " exit "}
-                    {utcTimeForDay(time, snapshot.window_ms)} UTC
+                    {label.endsWith("START") ? " entry" : " exit"}{" "}
+                    <time dateTime={new Date(time).toISOString()}>{utcTimeForDay(time, snapshot.window_ms)} UTC</time>
                   </button>;
                 })}
               </div>

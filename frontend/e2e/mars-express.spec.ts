@@ -795,6 +795,7 @@ test.describe("short investigation views", () => {
     await page.setViewportSize({ width: 393, height: 852 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     const { panel } = await openCase(page);
+    await page.addStyleTag({ content: ':root { font-family: "DejaVu Sans", system-ui, sans-serif; }' });
     await page.getByRole("combobox", { name: "Color theme" }).selectOption("day");
     await panel.getByRole("combobox", { name: "Thermal current channel" }).selectOption("1");
     await panel.getByRole("button", { name: /^Investigate eclipse 2 / }).tap();
@@ -805,6 +806,14 @@ test.describe("short investigation views", () => {
     await expect(panel.getByRole("img", { name: "NPWD2721 current chart in amperes" })).toBeInViewport({ ratio: 1 });
     await expect(panel.getByRole("button", { name: "Go to plot" })).toHaveCount(0);
     await expect(panel.locator(".mars-cursor-time time")).toHaveAttribute("datetime", "2009-04-15T07:56:56.437Z");
+
+    const markers = panel.getByRole("group", { name: "Recorded eclipse markers" }).getByRole("button");
+    const boxes = await markers.evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect()));
+    expect(boxes).toHaveLength(4);
+    for (const box of boxes) expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(boxes[0].top).toBeCloseTo(boxes[1].top, 0);
+    expect(boxes[2].top).toBeCloseTo(boxes[3].top, 0);
+    expect(boxes[2].top).toBeGreaterThanOrEqual(boxes[0].bottom);
   });
 
   test("keeps the view choices above the day plots and comparison on a phone", async ({ page }) => {
