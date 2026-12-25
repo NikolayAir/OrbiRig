@@ -1465,6 +1465,10 @@ input.lab-scrubber[type="range"]:focus {
   fill: var(--negative);
 }
 
+.lab-age-limit-marker {
+  display: none;
+}
+
 .lab-legend-swatch[data-series="age"] {
   background: var(--accent);
 }
@@ -2086,8 +2090,24 @@ input.lab-scrubber[type="range"]:focus {
     fill: CanvasText;
   }
 
+  .lab-chart {
+    --lab-age-limit-marker-size: 4px;
+  }
+
   .lab-legend-swatch[data-series="over-limit"] {
     background: Canvas;
+    position: relative;
+  }
+
+  .lab-legend-swatch[data-series="over-limit"]::before {
+    background: CanvasText;
+    border-radius: 50%;
+    block-size: var(--lab-age-limit-marker-size);
+    inline-size: var(--lab-age-limit-marker-size);
+    inset-block-start: calc(var(--lab-age-limit-marker-size) / -2);
+    inset-inline-start: calc((100% - var(--lab-age-limit-marker-size)) / 2);
+    content: "";
+    position: absolute;
   }
 
   .lab-series-bar[data-over-limit="true"] {
@@ -2095,6 +2115,17 @@ input.lab-scrubber[type="range"]:focus {
     stroke: CanvasText;
     stroke-width: 1.25;
     vector-effect: non-scaling-stroke;
+  }
+
+  /* The outline can almost fill a narrow bar. The marker's stroke stays
+     visible at the measured height as the time axis gets narrower. */
+  .lab-age-limit-marker {
+    display: block;
+    fill: CanvasText;
+    stroke: CanvasText;
+    stroke-width: var(--lab-age-limit-marker-size);
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
   }
 
   .lab-state-segment {

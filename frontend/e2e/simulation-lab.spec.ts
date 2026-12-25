@@ -512,11 +512,15 @@ test("distinguishes telemetry age bars and legend keys in forced colours", async
   const age = lab.getByRole("figure", { name: "Telemetry age at delivery (s)" });
   const within = '.lab-series-bar[data-over-limit="false"]';
   const above = '.lab-series-bar[data-over-limit="true"]';
+  const marker = ".lab-age-limit-marker";
+  const markers = age.locator(`${above} + ${marker}`);
   const withinKey = age.locator('.lab-legend-swatch[data-series="age"]');
   const aboveKey = age.locator('.lab-legend-swatch[data-series="over-limit"]');
   await expect(age.getByRole("listitem")).toHaveText(["Within the limit", "Above the limit", "60 s limit"]);
   await expect(age.locator(within)).toHaveCount(1);
   await expect(age.locator(above)).toHaveCount(2);
+  await expect(markers).toHaveCount(2);
+  await expect(age.locator(`${within} + ${marker}`)).toHaveCount(0);
   for (const [theme, scheme] of [["night", "light"], ["day", "dark"]] as const) {
     await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
     await page.emulateMedia({ forcedColors: "active", colorScheme: scheme });
@@ -526,6 +530,12 @@ test("distinguishes telemetry age bars and legend keys in forced colours", async
     await expect(withinKey).toHaveCSS("background-color", ink);
     await expect(aboveKey).toHaveCSS("background-color", canvas);
     await expect(aboveKey).toHaveCSS("border-top-color", ink);
+    expect(await aboveKey.evaluate(key => getComputedStyle(key, "::before").backgroundColor)).toBe(ink);
+    for (const dot of await markers.all()) {
+      await expect(dot).toBeVisible();
+      await expect(dot).toHaveCSS("stroke", ink);
+      await expect(dot).toHaveCSS("vector-effect", "non-scaling-stroke");
+    }
     for (const bar of await age.locator(above).all()) {
       await expect(bar).toHaveCSS("fill", canvas);
       await expect(bar).toHaveCSS("stroke", ink);
@@ -536,9 +546,32 @@ test("distinguishes telemetry age bars and legend keys in forced colours", async
       surface: ".lab-plot",
       // PWR-001 highlights every stale delivery in this eclipse.
       backdrops: { highlightedStale: [".lab-eclipse-band", ".lab-held-band", ".lab-evidence-band"] },
-      strokes: [above], fills: [within],
+      strokes: [above, marker], fills: [within],
     });
     for (const paint of contrast.paints) expect(paint.ratios.highlightedStale).toBeGreaterThanOrEqual(3);
+  }
+
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+  await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+  for (const { barWidth, visibleWidth, offsetX, offsetY } of await markers.evaluateAll(elements =>
+    elements.map(element => {
+      const dot = element as SVGCircleElement;
+      const bar = dot.previousElementSibling as SVGRectElement;
+      const matrix = dot.getScreenCTM()!;
+      const scale = Math.hypot(matrix.a, matrix.b);
+      // The shapes scale with the time axis, while their strokes stay in CSS pixels.
+      return {
+        barWidth: bar.width.baseVal.value * scale + parseFloat(getComputedStyle(bar).strokeWidth),
+        visibleWidth: 2 * dot.r.baseVal.value * scale + parseFloat(getComputedStyle(dot).strokeWidth),
+        offsetX: dot.cx.baseVal.value - (bar.x.baseVal.value + bar.width.baseVal.value / 2),
+        offsetY: dot.cy.baseVal.value - bar.y.baseVal.value,
+      };
+    }))) {
+    expect(visibleWidth).toBeGreaterThanOrEqual(4);
+    expect(visibleWidth).toBeGreaterThan(barWidth);
+    expect(offsetX).toBeCloseTo(0, 4);
+    expect(offsetY).toBeCloseTo(0, 4);
   }
 });
 

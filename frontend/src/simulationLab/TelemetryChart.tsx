@@ -1,4 +1,4 @@
-import { type MouseEvent, useId } from "react";
+import { Fragment, type MouseEvent, useId } from "react";
 import { OutlineIcon, type OutlineIconName } from "../OutlineIcon";
 import type { ScenarioConfiguration, TelemetrySample } from "./contract";
 import { isFresh } from "./format";
@@ -208,10 +208,16 @@ export function TelemetryChart({
           ))}
           {bars.flatMap(bar => bar.samples.map(sample => {
             const value = bar.value(sample);
-            return value > 0 && (
-              <rect key={`${bar.tone}-${sample.t_s}`} className="lab-series-bar" data-series={bar.tone}
-                data-over-limit={reference !== undefined && value > reference.value}
-                x={x(sample.t_s) - barWidth / 2} width={barWidth} y={y(value)} height={y(0) - y(value)} />
+            if (value <= 0) return null;
+            const overLimit = reference !== undefined && value > reference.value;
+            const cx = x(sample.t_s);
+            const top = y(value);
+            return (
+              <Fragment key={`${bar.tone}-${sample.t_s}`}>
+                <rect className="lab-series-bar" data-series={bar.tone} data-over-limit={overLimit}
+                  x={cx - barWidth / 2} width={barWidth} y={top} height={y(0) - top} />
+                {overLimit && <circle className="lab-age-limit-marker" cx={cx} cy={top} r="1" aria-hidden="true" />}
+              </Fragment>
             );
           }))}
           {reference && (
