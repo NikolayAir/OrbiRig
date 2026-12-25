@@ -5,7 +5,7 @@
   --ink: #213547;
   --heading: #153e56;
   --muted: #536779;
-  --brand-version-ink: #626f7b;
+  --brand-version-ink: var(--muted);
   --canvas: #ecf2f7;
   --page-background: var(--canvas);
   --surface: #fff;
