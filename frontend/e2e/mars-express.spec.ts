@@ -2914,6 +2914,12 @@ test("scales plot legends and wraps complete legend entries", async ({ page }) =
   const theme = page.getByRole("combobox", { name: "Color theme" });
   const textSize = page.getByRole("combobox", { name: "Text size" });
   await page.addStyleTag({ content: ":root[data-enlarged-test-text] { font-size: calc(200% * var(--text-scale)); }" });
+  // Exercise the long angle label with wider font metrics on every engine.
+  await page.addStyleTag({ content: `
+    @media (max-width: 20rem) {
+      :root[data-enlarged-test-text] .mars-panel > .mars-legend { letter-spacing: 0.04em; }
+    }
+  ` });
 
   for (const appearance of ["day", "night"]) {
     await theme.selectOption(appearance);
@@ -2933,7 +2939,7 @@ test("scales plot legends and wraps complete legend entries", async ({ page }) =
               label.selectNodeContents(entry.lastChild!);
               const text = label.getBoundingClientRect();
               return {
-                top, width, swatchWidth: icon.width, swatchHeight: icon.height,
+                top, width, label: label.toString(), swatchWidth: icon.width, swatchHeight: icon.height,
                 fits: left >= container.left && right <= container.right
                   && text.left >= icon.right && text.right <= right + 0.5
                   && label.getClientRects().length === 1,
@@ -2946,7 +2952,7 @@ test("scales plot legends and wraps complete legend entries", async ({ page }) =
             const details = `${context}, ${index === 0 ? "phases" : "angles"}`;
             const occupied = layout.entries.reduce((total, entry) => total + entry.width, 3 * layout.gap);
             for (const entry of layout.entries) {
-              expect(entry.fits, details).toBe(true);
+              expect(entry.fits, `${details}, ${entry.label}`).toBe(true);
               if (index === 0) {
                 expect(entry.swatchWidth / layout.fontSize, details).toBeGreaterThanOrEqual(1.28);
                 expect(entry.swatchHeight / layout.fontSize, details).toBeGreaterThanOrEqual(0.74);
@@ -2956,7 +2962,8 @@ test("scales plot legends and wraps complete legend entries", async ({ page }) =
               expect(new Set(layout.entries.map(entry => entry.top)).size, details).toBe(1);
             }
           }
-          if (width >= 440 && size === "medium" && !enlarged) {
+          // A 440 px viewport can still leave less room inside the workspace.
+          if (width >= 768 && size === "medium" && !enlarged) {
             const [phases, angles] = layouts;
             expect(phases.entries[0].swatchWidth / phases.fontSize, context).toBeCloseTo(1.5, 1);
             expect(angles.entries[0].swatchWidth, context).toBeGreaterThan(24);

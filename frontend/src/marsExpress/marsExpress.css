@@ -542,7 +542,8 @@
 }
 
 .mars-legend .mars-angle-swatch {
-  width: 1.5rem;
+  /* Leave room for complete angle labels when enlarged text narrows the plot. */
+  width: min(1.5rem, 12cqi);
 }
 
 .mars-legend > span {
