@@ -2815,9 +2815,11 @@ test("opens an angle sample at the selected command time without moving the curs
 
 test("matches the phase and gap outlines to the legend in both themes", async ({ page }) => {
   const { panel } = await openCase(page);
+  const comparison = panel.getByRole("region", { name: "Comparison across Mars eclipses" });
   await openDayTimeline(panel);
   const legend = panel.locator(".mars-legend").first();
   const current = panel.getByRole("img", { name: /current chart in amperes/ });
+  const timeline = panel.getByRole("group", { name: "Synchronised timeline in UTC" });
   const umbraOverPenumbra = await current.evaluate(plot => {
     const penumbrae = [...plot.querySelectorAll<SVGRectElement>("rect.mars-penumbra")];
     const umbrae = [...plot.querySelectorAll<SVGRectElement>("rect.mars-umbra")];
@@ -2848,7 +2850,6 @@ test("matches the phase and gap outlines to the legend in both themes", async ({
       patterns.add(style.strokeDasharray);
     }
     expect(patterns.size).toBe(3);
-    const timeline = panel.getByRole("group", { name: "Synchronised timeline in UTC" });
     await expect(legend.locator(".mars-sunlight")).toHaveCSS("fill", await current.evaluate(plot => getComputedStyle(plot).backgroundColor));
     const penumbra = ".mars-value-plot rect.mars-penumbra";
     const umbra = ".mars-value-plot rect.mars-umbra";
@@ -2870,6 +2871,28 @@ test("matches the phase and gap outlines to the legend in both themes", async ({
       expect(ratio).toBeGreaterThanOrEqual(4.5);
     }
   }
+
+  const umbraFill = await legend.locator(".mars-umbra").evaluate(mark => getComputedStyle(mark).fill);
+  await panel.getByRole("button", { name: "Comparison", exact: true }).click();
+  const fullShadow = comparison.getByRole("columnheader", { name: "Full shadow Umbra" });
+  await expect(fullShadow).toHaveCSS("background-color", umbraFill);
+  for (const ratio of await comparison.locator('[data-phase="umbra"], [data-phase="umbra"] :is(small, strong)')
+    .evaluateAll(visibleTextContrast)) {
+    expect(ratio).toBeGreaterThanOrEqual(4.5);
+  }
+
+  await comparison.getByRole("button", { name: /^Investigate eclipse 2/ }).click();
+  await expect(panel.getByRole("button", { name: /^Eclipse 2/ })).toHaveAttribute("aria-pressed", "true");
+  const paints = await timeline.locator('svg[role="img"]').evaluateAll(plots => plots.map(plot => ({
+    sunlight: getComputedStyle(plot).backgroundColor,
+    penumbra: [...plot.querySelectorAll("rect.mars-penumbra")].map(band => getComputedStyle(band).fill),
+    umbra: [...plot.querySelectorAll("rect.mars-umbra")].map(band => getComputedStyle(band).fill),
+  })));
+  expect(paints.length).toBeGreaterThanOrEqual(4);
+  for (const plot of paints) {
+    expect(plot).toEqual({ sunlight: "rgb(44, 65, 85)", penumbra: ["rgb(36, 40, 60)"], umbra: [umbraFill] });
+  }
+  expect(umbraFill).toBe("rgb(18, 22, 36)");
 });
 
 test("keeps the timeline legend distinguishable in forced colours", async ({ page }) => {

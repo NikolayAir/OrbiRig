@@ -2,6 +2,7 @@
   --mars-sunlight: var(--surface);
   --mars-penumbra-fill: #eeedf4;
   --mars-umbra-fill: #d6d5e0;
+  --mars-full-shadow: var(--selected-soft);
   --mars-gap-fill: color-mix(in srgb, #ba782a 30%, var(--surface));
   --mars-angle-x: var(--accent);
   --mars-angle-y: var(--positive, var(--heading));
@@ -11,9 +12,16 @@
 
 @media (forced-colors: none) {
   :root[data-theme="night"] .mars-investigation {
-    --mars-sunlight: var(--surface-hover);
-    --mars-penumbra-fill: var(--surface);
-    --mars-umbra-fill: var(--canvas);
+    --mars-sunlight: #2c4155;
+    --mars-penumbra-fill: #24283c;
+    --mars-umbra-fill: #121624;
+    --mars-full-shadow: var(--mars-umbra-fill);
+  }
+
+  :root[data-theme="night"] .mars-table [data-phase="umbra"] {
+    /* Define the column edges where umbra and the table surface are both dark. */
+    box-shadow: inset 1px 0 var(--control-line), inset -1px 0 var(--control-line);
+    border-bottom-color: var(--control-line);
   }
 }
 
@@ -999,7 +1007,7 @@
 }
 
 .mars-table [data-phase="umbra"] {
-  background: var(--selected-soft);
+  background: var(--mars-full-shadow);
 }
 
 .mars-table th,
