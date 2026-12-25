@@ -1953,7 +1953,7 @@ for (const { width, parameterColumns } of [
           ));
           for (const proportion of proportions) expect(proportion, selector).toBeCloseTo(ratio, 2);
         }
-        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
       }
     }
 
@@ -2554,7 +2554,7 @@ test("keeps telemetry text groups intact and aligns wrapped verdict explanations
           await expect(lab.locator(".lab-metric-baseline")).toHaveCount(checked ? 5 : 0);
           await expectReadingGroups();
           await expectVerdictLayout(scale === 100);
-          expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
         }
       }
     }
@@ -2572,6 +2572,6 @@ test("keeps telemetry text groups intact and aligns wrapped verdict explanations
     await page.setViewportSize({ width, height: 900 });
     if (width === 320) await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
     await expectVerdictLayout(width !== 320);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
   }
 });

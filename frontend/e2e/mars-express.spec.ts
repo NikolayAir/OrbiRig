@@ -1965,7 +1965,8 @@ test("sizes the common plot gutter for a longer numerical label", async ({ page 
     await expect(midpoint).toBeVisible();
     expect(await midpoint.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
     expect(geometry.plotWidth).toBeGreaterThan(geometry.available * 0.5);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    // The root's client width can still include the reserved scrollbar gutter.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
   }
 });
 
