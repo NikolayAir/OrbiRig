@@ -1,5 +1,7 @@
 import { expect, test, type Locator } from "@playwright/test";
 
+import { chooseTheme, themeControl } from "./appearance-support";
+
 function supportsAppearancePicker() {
   return CSS.supports("appearance", "base-select") &&
     CSS.supports("selector(::picker(select))") &&
@@ -10,58 +12,52 @@ function isPickerOpen(select: Locator) {
   return select.evaluate(element => element.matches(":open"));
 }
 
-test("appearance lists use the active palette and support keyboard selection", async ({ page }) => {
+test("the text-size list uses the active palette and supports keyboard selection", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
-  const theme = page.getByRole("combobox", { name: "Color theme", exact: true });
   const size = page.getByRole("combobox", { name: "Text size", exact: true });
   const enhanced = await page.evaluate(supportsAppearancePicker);
-  await expect(theme).toHaveCSS("appearance", enhanced ? "base-select" : "none");
   await expect(size).toHaveCSS("appearance", enhanced ? "base-select" : "none");
 
   if (!enhanced) {
-    await theme.selectOption("night");
+    await chooseTheme(page, "night");
     await size.selectOption("large");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "night");
     await expect(page.locator("html")).toHaveAttribute("data-text-size", "large");
     return;
   }
 
-  const triggerWidth = (await theme.boundingBox())!.width;
   for (const palette of ["day", "night"]) {
-    await theme.selectOption(palette);
+    await chooseTheme(page, palette);
     await expect(page.locator("html")).toHaveAttribute("data-theme", palette);
-    expect((await theme.boundingBox())!.width).toBeCloseTo(triggerWidth, 0);
     const surface = await page.getByRole("region", { name: "Verify observation", exact: true })
       .evaluate(element => getComputedStyle(element).backgroundColor);
 
-    for (const select of [theme, size]) {
-      const original = await select.inputValue();
-      await select.press("Space");
-      await expect.poll(() => isPickerOpen(select)).toBe(true);
-      const menu = await select.evaluate((element: HTMLSelectElement) => ({
-        background: getComputedStyle(element, "::picker(select)").backgroundColor,
-        arrow: getComputedStyle(element, "::picker-icon").display,
-        triggerBottom: element.getBoundingClientRect().bottom,
-        options: Array.from(element.options, option => option.getBoundingClientRect().toJSON()),
-      }));
-      expect(menu).toMatchObject({ background: surface, arrow: "none" });
-      expect(menu.options[0].top - menu.triggerBottom).toBeGreaterThanOrEqual(0);
-      expect(menu.options[0].top - menu.triggerBottom).toBeLessThan(16);
-      for (const option of menu.options) {
-        expect(option.height).toBeGreaterThanOrEqual(28);
-        expect(option.height).toBeLessThanOrEqual(32);
-        expect(option.left).toBeGreaterThanOrEqual(0);
-        expect(option.right).toBeLessThanOrEqual(1440);
-      }
-
-      await page.keyboard.press(original === "night" ? "ArrowUp" : "ArrowDown");
-      await page.keyboard.press("Escape");
-      await expect.poll(() => isPickerOpen(select)).toBe(false);
-      await expect(select).toHaveValue(original);
-      await expect(select).toBeFocused();
-      await expect(select).toHaveCSS("outline-style", "solid");
+    const original = await size.inputValue();
+    await size.press("Space");
+    await expect.poll(() => isPickerOpen(size)).toBe(true);
+    const menu = await size.evaluate((element: HTMLSelectElement) => ({
+      background: getComputedStyle(element, "::picker(select)").backgroundColor,
+      arrow: getComputedStyle(element, "::picker-icon").display,
+      triggerBottom: element.getBoundingClientRect().bottom,
+      options: Array.from(element.options, option => option.getBoundingClientRect().toJSON()),
+    }));
+    expect(menu).toMatchObject({ background: surface, arrow: "none" });
+    expect(menu.options[0].top - menu.triggerBottom).toBeGreaterThanOrEqual(0);
+    expect(menu.options[0].top - menu.triggerBottom).toBeLessThan(16);
+    for (const option of menu.options) {
+      expect(option.height).toBeGreaterThanOrEqual(28);
+      expect(option.height).toBeLessThanOrEqual(32);
+      expect(option.left).toBeGreaterThanOrEqual(0);
+      expect(option.right).toBeLessThanOrEqual(1440);
     }
+
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Escape");
+    await expect.poll(() => isPickerOpen(size)).toBe(false);
+    await expect(size).toHaveValue(original);
+    await expect(size).toBeFocused();
+    await expect(size).toHaveCSS("outline-style", "solid");
   }
 
   await size.press("Space");
@@ -73,30 +69,28 @@ test("appearance lists use the active palette and support keyboard selection", a
   await expect(size).toHaveValue("large");
 });
 
-test("appearance lists use native controls on very short viewports", async ({ page }) => {
+test("the text-size list stays native on very short viewports", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 140 });
   await page.goto("/");
   const root = page.locator("html");
-  const theme = page.getByRole("combobox", { name: "Color theme", exact: true });
   const size = page.getByRole("combobox", { name: "Text size", exact: true });
   await root.evaluate(element => { element.style.fontSize = "calc(200% * var(--text-scale))"; });
-  await theme.selectOption("night");
+  await chooseTheme(page, "night");
   await size.selectOption("large");
   await expect(root).toHaveAttribute("data-theme", "night");
   await expect(root).toHaveCSS("font-size", "36px");
-  await expect(theme).toHaveCSS("appearance", "none");
   await expect(size).toHaveCSS("appearance", "none");
   expect(await root.evaluate(element => element.scrollWidth - (element as HTMLElement).offsetWidth)).toBe(0);
 });
 
-test("themed options fit and respond to touch at narrow widths and enlarged text", async ({ browser, browserName, baseURL }) => {
+test("the theme button and text-size options respond to touch at narrow widths and enlarged text", async ({ browser, browserName, baseURL }) => {
   const context = await browser.newContext({ baseURL, hasTouch: true, isMobile: browserName !== "firefox" });
   try {
     const page = await context.newPage();
     await page.goto("/");
-    test.skip(!await page.evaluate(supportsAppearancePicker), "Customisable selects unavailable in this engine");
+    const enhanced = await page.evaluate(supportsAppearancePicker);
     const root = page.locator("html");
-    const theme = page.getByRole("combobox", { name: "Color theme", exact: true });
+    const theme = themeControl(page);
     const size = page.getByRole("combobox", { name: "Text size", exact: true });
 
     for (const [width, height, fontSize, initialSize, expectedSize] of [
@@ -107,46 +101,51 @@ test("themed options fit and respond to touch at narrow widths and enlarged text
     ] as const) {
       await page.setViewportSize({ width, height });
       await root.evaluate((element, value) => { element.style.fontSize = value; }, fontSize);
-      await theme.selectOption("night");
+      await chooseTheme(page, "night");
       await size.selectOption(initialSize);
       await expect(root).toHaveCSS("font-size", expectedSize);
       expect(await root.evaluate(element => element.scrollWidth - (element as HTMLElement).offsetWidth)).toBe(0);
 
-      for (const [select, label] of [[theme, "Day"], [size, initialSize === "large" ? "Medium" : "Large"]] as const) {
-        await expect(select).toHaveCSS("color", "rgba(0, 0, 0, 0)");
-        await select.tap();
-        await expect.poll(() => isPickerOpen(select)).toBe(true);
-        const options = await select.evaluate((element: HTMLSelectElement) =>
-          Array.from(element.options, option => option.getBoundingClientRect().toJSON()));
-        for (const option of options) {
-          expect(option.height).toBeGreaterThanOrEqual(44);
-          expect(option.top).toBeGreaterThanOrEqual(0);
-          expect(option.bottom).toBeLessThanOrEqual(height);
-          expect(option.left).toBeGreaterThanOrEqual(0);
-          expect(option.right).toBeLessThanOrEqual(width);
-        }
-        const choice = select.getByRole("option", { name: label, exact: true });
-        await expect(choice).not.toHaveCSS("color", "rgba(0, 0, 0, 0)");
-        await choice.tap();
-        await expect(select).toHaveValue(label.toLowerCase());
+      await theme.tap();
+      await expect(theme).toHaveAccessibleName("Color theme: System");
+      await theme.tap();
+      await expect(theme).toHaveAccessibleName("Color theme: Day");
+      if (!enhanced) continue;
+
+      const label = initialSize === "large" ? "Medium" : "Large";
+      await expect(size).toHaveCSS("color", "rgba(0, 0, 0, 0)");
+      await size.tap();
+      await expect.poll(() => isPickerOpen(size)).toBe(true);
+      const options = await size.evaluate((element: HTMLSelectElement) =>
+        Array.from(element.options, option => option.getBoundingClientRect().toJSON()));
+      for (const option of options) {
+        expect(option.height).toBeGreaterThanOrEqual(44);
+        expect(option.top).toBeGreaterThanOrEqual(0);
+        expect(option.bottom).toBeLessThanOrEqual(height);
+        expect(option.left).toBeGreaterThanOrEqual(0);
+        expect(option.right).toBeLessThanOrEqual(width);
       }
+      const choice = size.getByRole("option", { name: label, exact: true });
+      await expect(choice).not.toHaveCSS("color", "rgba(0, 0, 0, 0)");
+      await choice.tap();
+      await expect(size).toHaveValue(label.toLowerCase());
     }
   } finally {
     await context.close();
   }
 });
 
-test("Scenario and Fault profile lists match the appearance lists and support the keyboard", async ({ page }) => {
+test("Scenario and Fault profile lists match the text-size list and support the keyboard", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   const enhanced = await page.evaluate(supportsAppearancePicker);
-  const theme = page.getByRole("combobox", { name: "Color theme", exact: true });
+  const size = page.getByRole("combobox", { name: "Text size", exact: true });
   const scenario = page.getByRole("combobox", { name: "Scenario", exact: true });
   const appearance = enhanced ? "base-select" : "none";
   await expect(scenario).toHaveCSS("appearance", appearance);
 
   for (const palette of ["day", "night"]) {
-    await theme.selectOption(palette);
+    await chooseTheme(page, palette);
     await page.getByRole("button", { name: "Show Verify observation" }).click();
     const verification = await formList(scenario, enhanced);
     await page.getByRole("button", { name: "Show Simulation Lab" }).click();
@@ -155,9 +154,9 @@ test("Scenario and Fault profile lists match the appearance lists and support th
     const lab = await formList(fault, enhanced);
     if (!enhanced) continue;
 
-    await theme.press("Space");
-    await expect.poll(() => isPickerOpen(theme)).toBe(true);
-    const reference = await theme.evaluate((element: HTMLSelectElement) => {
+    await size.press("Space");
+    await expect.poll(() => isPickerOpen(size)).toBe(true);
+    const reference = await size.evaluate((element: HTMLSelectElement) => {
       const style = getComputedStyle(element, "::picker(select)");
       return { background: style.backgroundColor, border: style.borderColor, radius: style.borderRadius };
     });

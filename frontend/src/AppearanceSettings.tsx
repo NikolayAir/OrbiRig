@@ -1,12 +1,19 @@
-import { useLayoutEffect, useState } from "react";
+import { useId, useLayoutEffect, useState } from "react";
+
+import { OutlineIcon } from "./OutlineIcon";
 
 // index.html reads these preferences before the app renders.
 const THEME_KEY = "orbirig-color-theme";
 const TEXT_SIZE_KEY = "orbirig-text-size";
-const SYSTEM_LABEL = "System";
 const MEDIUM_LABEL = "Medium";
 
 type Theme = "system" | "day" | "night";
+const THEMES = {
+  system: { label: "System", icon: "system-theme", next: "day" },
+  day: { label: "Day", icon: "day-theme", next: "night" },
+  night: { label: "Night", icon: "moon", next: "system" },
+} as const;
+
 type TextSize = "small" | "medium" | "large";
 
 function initialTheme(): Theme {
@@ -28,6 +35,7 @@ function savePreference(key: string, value: Theme | TextSize) {
 }
 
 export function AppearanceSettings() {
+  const themeHintId = useId();
   const [theme, setTheme] = useState(initialTheme);
   const [textSize, setTextSize] = useState(initialTextSize);
 
@@ -60,20 +68,18 @@ export function AppearanceSettings() {
     savePreference(TEXT_SIZE_KEY, next);
   }
 
+  const { label, icon, next } = THEMES[theme];
+  const themeLabel = `Color theme: ${label}`;
+  const themeHint = `Switch to ${THEMES[next].label}.`;
+
   return (
     <div className="appearance-settings">
-      <label className="appearance-control" data-width-label={SYSTEM_LABEL}>
-        <span className="visually-hidden">Color theme</span>
-        <svg className="appearance-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-          <circle cx="10" cy="10" r="7" />
-          <path d="M10 3a7 7 0 0 0 0 14Z" fill="currentColor" stroke="none" />
-        </svg>
-        <select value={theme} onChange={event => chooseTheme(event.currentTarget.value as Theme)}>
-          <option value="system">{SYSTEM_LABEL}</option>
-          <option value="day">Day</option>
-          <option value="night">Night</option>
-        </select>
-      </label>
+      <button type="button" className="theme-cycle"
+        aria-label={themeLabel} aria-describedby={themeHintId} title={`${themeLabel}. ${themeHint}`}
+        onClick={() => chooseTheme(next)}>
+        <OutlineIcon name={icon} />
+        <span id={themeHintId} className="visually-hidden">{themeHint}</span>
+      </button>
       <label className="appearance-control" data-width-label={MEDIUM_LABEL}>
         <span className="visually-hidden">Text size</span>
         <svg className="appearance-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"

@@ -228,7 +228,7 @@ main {
 
   container: appearance-settings / inline-size;
   display: flex;
-  flex: 1 1 calc(2 * var(--appearance-compact-width) + var(--appearance-gap));
+  flex: 1 1 calc(var(--touch-target) + var(--appearance-compact-width) + var(--appearance-gap));
   flex-wrap: wrap;
   gap: var(--appearance-gap);
   justify-content: flex-end;
@@ -240,6 +240,41 @@ main {
     /* Keep phone headers at the compact width even when the labels would fit. */
     flex-grow: 0;
     margin-inline-start: auto;
+  }
+}
+
+.theme-cycle {
+  align-items: center;
+  background: var(--soft);
+  block-size: var(--touch-target);
+  border: 1px solid var(--control-line);
+  border-radius: 0.5rem;
+  color: var(--accent);
+  display: inline-flex;
+  flex: none;
+  inline-size: var(--touch-target);
+  justify-content: center;
+  padding: 0;
+}
+
+.theme-cycle:hover {
+  background: var(--surface-hover);
+}
+
+.theme-cycle:active {
+  background: var(--surface-pressed);
+}
+
+.theme-cycle > svg {
+  block-size: 1.375rem;
+  inline-size: 1.375rem;
+}
+
+@media (forced-colors: active) {
+  .theme-cycle {
+    border-color: ButtonText;
+    color: ButtonText;
+    --focus-edge: Highlight;
   }
 }
 
@@ -294,6 +329,11 @@ main {
 
   .appearance-control option {
     color: var(--accent);
+  }
+
+  .theme-cycle > svg {
+    block-size: 1.625rem;
+    inline-size: 1.625rem;
   }
 
   .appearance-icon {
@@ -679,7 +719,6 @@ h2 {
     .header-toolbar > .appearance-settings {
       container-type: normal;
       grid-column: 3;
-      min-inline-size: 15rem;
     }
 
     .header-toolbar > .brand {

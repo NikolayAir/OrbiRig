@@ -16,6 +16,11 @@ const ICONS = {
   comparison: <path d="M3 8h17m-4-4 4 4-4 4M21 16H4m4-4-4 4 4 4" />,
   cpu: <path d="M6 6h12v12H6zM9 9h6v6H9zM9 3v3m6-3v3m-6 12v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3" />,
   crosshair: <>{CIRCLE}<path d="M12 3v5m0 8v5M3 12h5m8 0h5" /></>,
+  // The header uses currentColor for every theme glyph. Sunlight has its own palette.
+  "day-theme": <>
+    <circle cx="12" cy="12" r="4.25" />
+    <path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.64 5.64l1.41 1.41m9.9 9.9 1.41 1.41m0-12.72-1.41 1.41m-9.9 9.9-1.41 1.41" />
+  </>,
   download: <path d="M12 3v12m-5-5 5 5 5-5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />,
   eclipse: <>
     <circle cx="12" cy="12" r="5.25" fill="var(--eclipse-icon-disc)" stroke="none" />
@@ -26,6 +31,7 @@ const ICONS = {
   "file-input": <path d="M14 3H6a1 1 0 0 0-1 1v3m0 10v3a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1V9l-6-6Zm0 0v6h6M2 12h10m-3-3 3 3-3 3" />,
   info: <>{CIRCLE}<path d="M12 11v5m0-8h.01" /></>,
   layers: <path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5" />,
+  moon: <path d="M20.9 13.3A9 9 0 0 1 10.7 3.1a9 9 0 1 0 10.2 10.2Z" />,
   lightning: <path d="M13 2 4 14h7l-1 8 10-12h-7l1-8Z" />,
   "list-checks": <path d="M12 7h9m-9 10h9M3 7l2 2 4-4M3 17l2 2 4-4" />,
   plug: <path d="M9 3v4m6-4v4M7 7h10v4a5 5 0 0 1-10 0V7Zm5 9v5" />,
@@ -41,6 +47,7 @@ const ICONS = {
     <circle cx="12" cy="12" r="5.65" fill="var(--sun-icon-disc)" stroke="var(--sun-icon-outline)" strokeWidth="1.1" />
     <path d={SOLAR_RAYS} strokeWidth="1" />
   </>,
+  "system-theme": <>{CIRCLE}<path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor" stroke="none" /></>,
   table: <path d="M4 4h16v16H4zM4 10h16M4 15h16m-9-5v10" />,
   timer: <>
     <circle cx="12" cy="14" r="7" />

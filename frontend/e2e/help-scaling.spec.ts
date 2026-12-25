@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { chooseTheme, themeControl } from "./appearance-support";
 import { expectBottomClearance, expectFocusedControlFullyVisible, sectionPosition } from "./help-support";
 
 const SECTIONS = [
@@ -87,7 +88,7 @@ for (const [size, theme] of [["medium", "day"], ["large", "night"]]) {
     await page.setViewportSize({ width: 320, height: 640 });
     await page.goto("/");
     await page.getByLabel("Text size").selectOption(size);
-    await page.getByLabel("Color theme").selectOption(theme);
+    await chooseTheme(page, theme);
     await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
     await page.getByRole("button", { name: "Show Telemetry investigation" }).click();
     const trigger = page.getByRole("button", { name: "Browser guide" });
@@ -363,7 +364,7 @@ for (const textSize of ["small", "medium", "large"]) {
 test("toolbar help keeps its tab order and restores focus after the layout changes", async ({ page, browserName }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
-  const theme = page.getByRole("combobox", { name: "Color theme" });
+  const theme = themeControl(page);
   const size = page.getByRole("combobox", { name: "Text size" });
   const browser = page.getByRole("button", { name: "Browser guide", exact: true });
   const cli = page.getByRole("button", { name: "CLI guide", exact: true });
@@ -414,7 +415,7 @@ test("compact ghost actions show dismissible hover guidance in Day and Night", a
   ];
 
   for (const theme of ["day", "night"]) {
-    await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+    await chooseTheme(page, theme);
     for (const { control, hint } of actions) {
       await page.mouse.move(0, 0);
       await expect(control).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");

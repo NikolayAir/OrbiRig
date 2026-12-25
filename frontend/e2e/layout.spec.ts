@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 
 import { expect, test, type Locator } from "@playwright/test";
+
+import { chooseTheme, themeControl } from "./appearance-support";
 import { chooseExample } from "./example-support";
 import { visualViewportBounds } from "./text-layout-support";
 
@@ -1040,7 +1042,7 @@ test("places the footer after content and near the bottom of short pages", async
   ] as const) {
     await page.setViewportSize({ width, height });
     await page.getByRole("combobox", { name: "Text size" }).selectOption(size);
-    await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+    await chooseTheme(page, theme);
     await page.locator("html").evaluate((root, scale) => {
       root.style.fontSize = `calc(${scale}% * var(--text-scale))`;
     }, scale);
@@ -1096,7 +1098,7 @@ test("aligns the footer across initial workflows without extra scrolling", async
 test.describe("footer navigation", () => {
   test.use({ hasTouch: true });
 
-  test("keeps both footer links together and returns focus to the current page", async ({ page }) => {
+  test("keeps both footer links together and returns focus to the current page", async ({ page, browserName }) => {
     await page.addInitScript(() => {
       const scroll = Element.prototype.scrollIntoView;
       Element.prototype.scrollIntoView = function(options) {
@@ -1109,14 +1111,15 @@ test.describe("footer navigation", () => {
     await page.goto("/");
     const footer = page.locator("footer");
     const back = footer.getByRole("link", { name: "Back to top" });
-    const theme = page.getByRole("combobox", { name: "Color theme" });
+    const theme = themeControl(page);
+    const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
     for (const [workflow, width] of [
       ["Verify observation", 1440], ["Inspect evidence", 768],
       ["Simulation Lab", 393], ["Telemetry investigation", 320],
     ] as const) {
       await page.setViewportSize({ width, height: 720 });
       await page.emulateMedia({ reducedMotion: width === 393 ? "no-preference" : "reduce" });
-      await theme.selectOption(width < 768 ? "night" : "day");
+      await chooseTheme(page, width < 768 ? "night" : "day");
       const choice = page.getByRole("button", { name: "Show " + workflow });
       await choice.click();
       if (width === 320) {
@@ -1142,7 +1145,7 @@ test.describe("footer navigation", () => {
       await expect(page.locator("html")).toHaveAttribute("data-return-motion", width === 393 ? "smooth" : "instant");
       await expect(page.locator("header.page-header")).toBeFocused();
       await expect(choice).toHaveAttribute("aria-pressed", "true");
-      await page.keyboard.press("Tab");
+      await page.keyboard.press(tab);
       await expect(theme).toBeFocused();
     }
   });
@@ -1251,11 +1254,10 @@ for (const [workflow, primary, secondary] of [
     const first = page.getByRole("button", { name: primary, exact: true });
     const second = page.getByRole("button", { name: secondary, exact: true });
     const size = page.getByRole("combobox", { name: "Text size" });
-    const theme = page.getByRole("combobox", { name: "Color theme" });
     const label = second.locator(".evidence-file-action-label");
     await expect(second).toHaveAttribute("title", secondary);
     for (const colour of ["day", "night"]) {
-      await theme.selectOption(colour);
+      await chooseTheme(page, colour);
       for (const [width, height, preference, scale] of [
         [320, 640, "large", 200], [320, 800, "medium", 100],
         [360, 800, "small", 100], [360, 800, "medium", 100],
