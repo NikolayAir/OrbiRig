@@ -58,7 +58,7 @@ Choose **Model guidance** next to **Scenario parameters** to open **Model assump
 
 When the measurement time precedes the delivery time, the Lab marks the record as **Stale**. The summary shows when the reading was taken and how old it was when reported. The Lab plots the age of each stale record against the 60 s limit. In forced colours, a dot at the top of a bar marks a reading above the limit, matching the legend. The Lab hides the age plot when every reading is fresh. It calculates baseline differences only when both runs have a fresh measurement at the selected time.
 
-The battery curve breaks at each stale record. The power plot shows only intervals that start with a fresh reading. In **Stale telemetry**, the power measured at 40:00 applies until 41:00. The plot then shows a gap until the next fresh reading at 44:00.
+A dashed top edge marks stale bands in the plots, including where supporting records are highlighted. The battery curve breaks at each stale record. The power plot shows only intervals that start with a fresh reading. In **Stale telemetry**, the power measured at 40:00 applies until 41:00. The plot then shows a gap until the next fresh reading at 44:00.
 
 **Net power** shows solar generation minus total load. The battery can remain at full capacity during a power surplus or at zero during a deficit. The final record shows power and stored energy at its measurement time. If the record is stale, those values come from an earlier reading.
 
