@@ -2458,6 +2458,8 @@ test("keeps telemetry text groups intact and aligns wrapped verdict explanations
   const slider = lab.getByRole("slider", { name: "Simulation time" });
   const compare = lab.getByRole("checkbox", { name: "Compare with baseline" });
 
+  await page.addStyleTag({ content: ':root { font-family: "DejaVu Sans", system-ui, sans-serif; }' });
+
   async function expectReadingGroups() {
     // Measure the rendered text, including groups with nested markup, against
     // the space inside the card or supporting record. Allow wrapping when a
@@ -2478,7 +2480,7 @@ test("keeps telemetry text groups intact and aligns wrapped verdict explanations
         const text = textNodes.map(node => node.data).join("");
         const available = element.getBoundingClientRect().width;
         return patterns.flatMap(pattern => [...text.matchAll(pattern)].flatMap(match => {
-          const rects: DOMRect[] = [];
+          const ranges: Range[] = [];
           let offset = 0;
           for (const node of textNodes) {
             const start = Math.max(0, match.index - offset);
@@ -2487,31 +2489,52 @@ test("keeps telemetry text groups intact and aligns wrapped verdict explanations
               const range = document.createRange();
               range.setStart(node, start);
               range.setEnd(node, end);
-              rects.push(...range.getClientRects());
+              ranges.push(range);
             }
             offset += node.length;
           }
-          const lines = new Set(rects.map(rect => Math.round(rect.top)));
-          const width = rects.reduce((sum, rect) => sum + rect.width, 0);
-          return lines.size > 1 && width + 4 <= available ? [match[0]] : [];
+          const lines = new Set(ranges.flatMap(range => [...range.getClientRects()].map(rect => Math.round(rect.top))));
+          if (lines.size <= 1) return [];
+
+          // A space lost at a line break is missing from the rendered rectangles.
+          // Measure the complete phrase without wrapping in its own text style.
+          const probe = document.createElement("span");
+          probe.style.cssText = "position: absolute; visibility: hidden; white-space: nowrap;";
+          probe.textContent = match[0];
+          ranges[0].startContainer.parentElement!.append(probe);
+          const width = probe.getBoundingClientRect().width;
+          probe.remove();
+          return width <= available ? [match[0]] : [];
         }));
       });
     });
     expect(split).toEqual([]);
   }
 
-  async function expectVerdictLayout(sideBySide: boolean) {
+  async function expectVerdictLayout(expected?: "beside" | "below") {
     const summary = lab.locator(".lab-requirements > .lab-check-hint:has(.lab-status)");
-    const { badge, lines } = await summary.evaluate(element => {
+    const { badge, lines, bounds, sideBySide } = await summary.evaluate(element => {
       const badge = element.querySelector(".lab-status")!.getBoundingClientRect();
       const explanation = element.querySelector(":scope > span")!;
       const range = document.createRange();
       range.selectNodeContents(explanation);
-      return { badge, lines: [...range.getClientRects()] };
+      const bounds = element.getBoundingClientRect();
+      const gap = parseFloat(getComputedStyle(element).columnGap);
+      // The verdict may wrap below the badge at the same viewport width
+      // when a longer badge or wider font leaves less room for the explanation.
+      const explanationBasis = parseFloat(getComputedStyle(explanation).flexBasis);
+      return {
+        badge, lines: [...range.getClientRects()], bounds,
+        sideBySide: badge.width + gap + explanationBasis <= bounds.width,
+      };
     });
     expect(lines.length).toBeGreaterThan(0);
-    for (const line of lines) expect(line.left).toBeCloseTo(lines[0].left, 0);
-    if (sideBySide) {
+    for (const line of lines) {
+      expect(line.left).toBeCloseTo(lines[0].left, 0);
+      expect(line.right).toBeLessThanOrEqual(bounds.right);
+    }
+    // Keep explicit expectations at the wide and enlarged layout extremes.
+    if (expected ? expected === "beside" : sideBySide) {
       expect(lines[0].left).toBeGreaterThan(badge.right);
       expect(lines[0].top).toBeLessThan(badge.bottom);
     } else {
@@ -2553,7 +2576,7 @@ test("keeps telemetry text groups intact and aligns wrapped verdict explanations
           if (profile !== "none") await compare.setChecked(checked);
           await expect(lab.locator(".lab-metric-baseline")).toHaveCount(checked ? 5 : 0);
           await expectReadingGroups();
-          await expectVerdictLayout(scale === 100);
+          await expectVerdictLayout(width === 1440 ? "beside" : scale === 200 ? "below" : undefined);
           expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
         }
       }
@@ -2571,7 +2594,7 @@ test("keeps telemetry text groups intact and aligns wrapped verdict explanations
   for (const width of [1440, 393, 320]) {
     await page.setViewportSize({ width, height: 900 });
     if (width === 320) await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
-    await expectVerdictLayout(width !== 320);
+    await expectVerdictLayout(width === 1440 ? "beside" : width === 320 ? "below" : undefined);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
   }
 });
