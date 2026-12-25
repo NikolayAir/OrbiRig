@@ -2802,6 +2802,18 @@ test("matches the phase and gap outlines to the legend in both themes", async ({
   await openDayTimeline(panel);
   const legend = panel.locator(".mars-legend").first();
   const current = panel.getByRole("img", { name: /current chart in amperes/ });
+  const umbraOverPenumbra = await current.evaluate(plot => {
+    const penumbrae = [...plot.querySelectorAll<SVGRectElement>("rect.mars-penumbra")];
+    const umbrae = [...plot.querySelectorAll<SVGRectElement>("rect.mars-umbra")];
+    return umbrae.length > 0 && umbrae.every(umbra => penumbrae.some(penumbra => {
+      const outer = penumbra.getBBox();
+      const inner = umbra.getBBox();
+      return outer.x <= inner.x && outer.x + outer.width >= inner.x + inner.width
+        && outer.y <= inner.y && outer.y + outer.height >= inner.y + inner.height
+        && Boolean(penumbra.compareDocumentPosition(umbra) & Node.DOCUMENT_POSITION_FOLLOWING);
+    }));
+  });
+  expect(umbraOverPenumbra).toBe(true);
   for (const theme of ["day", "night"]) {
     await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
     const patterns = new Set<string>();
@@ -2822,14 +2834,22 @@ test("matches the phase and gap outlines to the legend in both themes", async ({
     expect(patterns.size).toBe(3);
     const timeline = panel.getByRole("group", { name: "Synchronised timeline in UTC" });
     await expect(legend.locator(".mars-sunlight")).toHaveCSS("fill", await current.evaluate(plot => getComputedStyle(plot).backgroundColor));
+    const penumbra = ".mars-value-plot rect.mars-penumbra";
+    const umbra = ".mars-value-plot rect.mars-umbra";
     const contrast = await timeline.evaluate(plotPaintContrast, {
-      surface: ".mars-value-plot svg", phases: [".mars-value-plot rect.mars-penumbra", ".mars-value-plot rect.mars-umbra"],
-      strokes: [".mars-value-plot .mars-trace", ".mars-cursor", ".mars-commands", ".mars-events", ".mars-value-plot rect.mars-penumbra", ".mars-value-plot rect.mars-umbra"],
+      surface: ".mars-value-plot svg",
+      backdrops: { sunlight: [], penumbra: [penumbra], umbra: [penumbra, umbra] },
+      strokes: [".mars-value-plot .mars-trace", ".mars-cursor", ".mars-commands", ".mars-events", penumbra, umbra],
       fills: [".mars-pointing"],
     });
-    expect(contrast.phaseLuminance[0]).toBeGreaterThan(contrast.phaseLuminance[1]);
-    expect(contrast.phaseLuminance[1]).toBeGreaterThan(contrast.phaseLuminance[2]);
-    for (const paint of contrast.paints) for (const ratio of paint.ratios) expect(ratio, `${theme}: ${paint.selector}`).toBeGreaterThanOrEqual(3);
+    expect(contrast.backdropLuminance.sunlight).toBeGreaterThan(contrast.backdropLuminance.penumbra);
+    expect(contrast.backdropLuminance.penumbra).toBeGreaterThan(contrast.backdropLuminance.umbra);
+    for (const paint of contrast.paints) for (const [backdrop, ratio] of Object.entries(paint.ratios)) {
+      // Each phase outline borders its own fill and the next lighter phase.
+      if (paint.selector === penumbra && backdrop === "umbra") continue;
+      if (paint.selector === umbra && backdrop === "sunlight") continue;
+      expect(ratio, `${theme}: ${paint.selector} over ${backdrop}`).toBeGreaterThanOrEqual(3);
+    }
     for (const ratio of await timeline.locator(".mars-y-ticks > span, .mars-x-ticks > time, .mars-legend > span, .mars-track-label").evaluateAll(visibleTextContrast)) {
       expect(ratio).toBeGreaterThanOrEqual(4.5);
     }

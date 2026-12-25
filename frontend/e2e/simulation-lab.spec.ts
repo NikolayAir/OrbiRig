@@ -362,15 +362,31 @@ test("distinguishes illumination, overlays and scientific plot markings in both 
   const strokes = [".lab-series-line", ".lab-cursor-line", ".lab-mode-line", ".lab-reference-line", ".lab-hatch-line"];
   for (const theme of ["day", "night"]) {
     await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
-    // The base-load band is drawn only for fresh readings, so it cannot overlap stale shading.
-    for (const phases of [
-      [".lab-eclipse-band", ".lab-held-band", ".lab-evidence-band"],
-      [".lab-eclipse-band", ".lab-evidence-band", ".lab-series-area[data-series=base]"],
-    ]) {
-      const contrast = await plots.evaluate(plotPaintContrast, { surface: ".lab-plot", phases, strokes });
-      expect(contrast.phaseLuminance[0]).toBeGreaterThan(contrast.phaseLuminance[1]);
-      for (const paint of contrast.paints) for (const ratio of paint.ratios) {
-        expect(ratio, `${theme}: ${paint.selector} over ${phases.join(", ")}`).toBeGreaterThanOrEqual(3);
+    const contrast = await plots.evaluate(plotPaintContrast, {
+      surface: ".lab-plot", strokes,
+      backdrops: { sunlight: [], eclipse: [".lab-eclipse-band"] },
+    });
+    expect(contrast.backdropLuminance.sunlight).toBeGreaterThan(contrast.backdropLuminance.eclipse);
+
+    // PWR-003 highlights the stale deliveries at 42:00 and 43:00. Baseline
+    // lines, thresholds and the cursor can still cross these highlighted slots.
+    const stale = await plots.evaluate(plotPaintContrast, {
+      surface: ".lab-plot",
+      backdrops: {
+        stale: [".lab-eclipse-band", ".lab-held-band"],
+        highlightedStale: [".lab-eclipse-band", ".lab-held-band", ".lab-evidence-band"],
+      },
+      strokes: ['.lab-series-line[data-series="baseline"]', '.lab-series-line[data-series="baseline-load"]',
+        ".lab-cursor-line", ".lab-reference-line"],
+    });
+    const baseLoad = await plots.evaluate(plotPaintContrast, {
+      surface: ".lab-plot",
+      backdrops: { baseLoadInEclipse: [".lab-eclipse-band", '.lab-series-area[data-series="base"]'] },
+      strokes: [".lab-mode-line", ".lab-cursor-line", '.lab-series-line[data-series="baseline-load"]'],
+    });
+    for (const paint of [...contrast.paints, ...stale.paints, ...baseLoad.paints]) {
+      for (const [backdrop, ratio] of Object.entries(paint.ratios)) {
+        expect(ratio, `${theme}: ${paint.selector} over ${backdrop}`).toBeGreaterThanOrEqual(3);
       }
     }
     for (const ratio of await plots.locator(".lab-y-ticks, .lab-x-ticks, .lab-x-label, .lab-legend").evaluateAll(visibleTextContrast)) {
@@ -410,10 +426,10 @@ test("keeps sunlight symbols and phase labels readable in both themes", async ({
     for (const selector of [".lab-metrics", ".lab-parameter-list", ".lab-state-timeline", ".lab-telemetry-table"]) {
       await expect(lab.locator(selector).locator(disc)).toHaveCSS("fill", discFill);
     }
-    const paint = await lab.evaluate(plotPaintContrast, {
-      surface: ".lab-metrics > div", phases: [disc], strokes: [disc],
+    const paint = await lab.locator(".lab-metrics").evaluate(plotPaintContrast, {
+      surface: `div:has(${disc})`, backdrops: { card: [], disc: [disc] }, strokes: [disc],
     });
-    for (const icon of paint.paints) for (const ratio of icon.ratios) expect(ratio).toBeGreaterThanOrEqual(3);
+    for (const icon of paint.paints) for (const ratio of Object.values(icon.ratios)) expect(ratio).toBeGreaterThanOrEqual(3);
     const track = lab.locator('.lab-state-segment[data-state="sunlight"]');
     const plotBackground = palette === "day" ? "rgb(255, 255, 255)" : "rgb(36, 57, 79)";
     await expect(lab.locator(".lab-plot").first()).toHaveCSS("background-color", plotBackground);
@@ -459,12 +475,12 @@ test("keeps the Night baseline distinct over highlighted base load in sunlight",
   await expect(power.locator(baseline)).toHaveCount(1);
   const contrast = await power.evaluate(plotPaintContrast, {
     surface: ".lab-plot",
-    phases: [supporting, '.lab-series-area[data-series="base"]'],
+    backdrops: { highlightedBaseLoadInSunlight: [supporting, '.lab-series-area[data-series="base"]'] },
     strokes: [baseline],
   });
   // The supporting slot at eclipse exit extends into sunlight, where the
   // base-load fill creates the brightest background beneath the baseline.
-  expect(contrast.paints[0].ratios[2]).toBeGreaterThanOrEqual(3.2);
+  expect(contrast.paints[0].ratios.highlightedBaseLoadInSunlight).toBeGreaterThanOrEqual(3.2);
 });
 
 test("distinguishes telemetry age bars and legend keys in forced colours", async ({ page }) => {
@@ -499,10 +515,11 @@ test("distinguishes telemetry age bars and legend keys in forced colours", async
     }
     const contrast = await age.evaluate(plotPaintContrast, {
       surface: ".lab-plot",
-      phases: [".lab-eclipse-band", ".lab-held-band", ".lab-evidence-band"],
+      // PWR-001 highlights every stale delivery in this eclipse.
+      backdrops: { highlightedStale: [".lab-eclipse-band", ".lab-held-band", ".lab-evidence-band"] },
       strokes: [above], fills: [within],
     });
-    for (const paint of contrast.paints) for (const ratio of paint.ratios) expect(ratio).toBeGreaterThanOrEqual(3);
+    for (const paint of contrast.paints) expect(paint.ratios.highlightedStale).toBeGreaterThanOrEqual(3);
   }
 });
 
