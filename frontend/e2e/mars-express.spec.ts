@@ -2914,10 +2914,10 @@ test("scales plot legends and wraps complete legend entries", async ({ page }) =
   const theme = page.getByRole("combobox", { name: "Color theme" });
   const textSize = page.getByRole("combobox", { name: "Text size" });
   await page.addStyleTag({ content: ":root[data-enlarged-test-text] { font-size: calc(200% * var(--text-scale)); }" });
-  // Exercise the long angle label with wider font metrics on every engine.
+  // Increased text spacing can make the longest angle entry wider than a row.
   await page.addStyleTag({ content: `
     @media (max-width: 20rem) {
-      :root[data-enlarged-test-text] .mars-panel > .mars-legend { letter-spacing: 0.04em; }
+      :root[data-enlarged-test-text] .mars-panel > .mars-legend { letter-spacing: 0.12em; }
     }
   ` });
 
@@ -2937,12 +2937,25 @@ test("scales plot legends and wraps complete legend entries", async ({ page }) =
               const icon = entry.querySelector("svg")!.getBoundingClientRect();
               const label = document.createRange();
               label.selectNodeContents(entry.lastChild!);
-              const text = label.getBoundingClientRect();
+              const labelRects = [...label.getClientRects()];
+              let wrapsOnlyWhenNeeded = true;
+              if (labelRects.length > 1) {
+                const probe = document.createElement("span");
+                probe.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap";
+                probe.textContent = label.toString();
+                entry.append(probe);
+                const unwrappedWidth = probe.getBoundingClientRect().width;
+                probe.remove();
+                const gap = parseFloat(getComputedStyle(entry).columnGap);
+                wrapsOnlyWhenNeeded = unwrappedWidth + icon.width + gap > container.width - 0.5;
+              }
               return {
                 top, width, label: label.toString(), swatchWidth: icon.width, swatchHeight: icon.height,
-                fits: left >= container.left && right <= container.right
-                  && text.left >= icon.right && text.right <= right + 0.5
-                  && label.getClientRects().length === 1,
+                lines: labelRects.length,
+                fits: left >= container.left - 0.5 && right <= container.right + 0.5
+                  && labelRects.length > 0
+                  && labelRects.every(text => text.left >= icon.right - 0.5 && text.right <= right + 0.5),
+                wrapsOnlyWhenNeeded,
               };
             });
             return { available: container.width, gap: parseFloat(columnGap), fontSize: parseFloat(fontSize), entries };
@@ -2954,8 +2967,11 @@ test("scales plot legends and wraps complete legend entries", async ({ page }) =
             for (const entry of layout.entries) {
               expect(entry.fits, `${details}, ${entry.label}`).toBe(true);
               if (index === 0) {
+                expect(entry.lines, details).toBe(1);
                 expect(entry.swatchWidth / layout.fontSize, details).toBeGreaterThanOrEqual(1.28);
                 expect(entry.swatchHeight / layout.fontSize, details).toBeGreaterThanOrEqual(0.74);
+              } else {
+                expect(entry.wrapsOnlyWhenNeeded, `${details}, ${entry.label}`).toBe(true);
               }
             }
             if (occupied <= layout.available - 1) {

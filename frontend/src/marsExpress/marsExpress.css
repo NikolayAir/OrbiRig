@@ -590,6 +590,14 @@
   margin-top: 0.3rem;
 }
 
+.mars-panel > .mars-legend > span {
+  /* If a whole entry is too wide, keep the line and let its label wrap. */
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .mars-value-plot {
   display: grid;
   grid-template-columns: var(--mars-rail-label-width) minmax(0, 1fr);
