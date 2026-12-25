@@ -152,7 +152,7 @@ test("keeps workflow guidance, navigation and actions readable across themes", a
       await page.mouse.move(0, 0);
       const panel = page.locator("#" + id + "-workflow");
       const readable = page.locator(
-        ".header-layout > .check-flow strong, .header-layout > .check-flow span, .workflow-choice > span, .workflow-choice > small",
+        ".header-layout > .check-flow strong, .header-layout > .check-flow .check-flow-description, .workflow-choice > span, .workflow-choice > small",
       );
       const ratios = await readable.evaluateAll(visibleTextContrast);
       expect(ratios).toHaveLength(16);

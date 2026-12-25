@@ -639,7 +639,7 @@ test("opens and exports a diagnostic by keyboard with enlarged text in both them
   await page.setViewportSize({ width: 320, height: 770 });
   const lab = await openLab(page);
   await page.addStyleTag({
-    content: ':root { font-family: Verdana, sans-serif; font-size: calc(200% * var(--text-scale)); }',
+    content: ':root { font-family: Verdana, "DejaVu Sans", sans-serif; font-size: calc(200% * var(--text-scale)); }',
   });
   const saved = await readFile(new URL("./fixtures/eps-invalid-telemetry.json", import.meta.url));
   const actions = lab.getByRole("group", { name: "Run evidence" });

@@ -156,7 +156,7 @@ test("tablet and wide layouts enlarge card text and keep both forms compact", as
   await page.setViewportSize({ width: 768, height: 1024 });
   await page.goto("/");
   const textSize = page.getByRole("combobox", { name: "Text size" });
-  const description = page.getByRole("list", { name: "How a check works" }).locator("li > span").first();
+  const description = page.getByRole("list", { name: "How a check works" }).locator("li > .check-flow-description").first();
   const descriptionSize = () => description.evaluate(element => parseFloat(getComputedStyle(element).fontSize));
 
   for (const [workflow, field] of [
@@ -248,7 +248,7 @@ for (const { scale, widths } of [
       };
     });
     const textElements = page.locator(
-      ".check-flow strong, .check-flow span, #verification-workflow .workflow-heading h2, #verification-workflow .example-picker-trigger > span:first-child",
+      ".check-flow strong, .check-flow-description, #verification-workflow .workflow-heading h2, #verification-workflow .example-picker-trigger > span:first-child",
     );
     expect(pageOverflow).toBe(0);
     expect(await textElements.evaluateAll(wordsSplitAcrossLines)).toEqual([]);

@@ -76,6 +76,7 @@ function CheckFlow({ workflow }: { workflow: Workflow }) {
     if (!flow || !fullFlow) return;
 
     const updateLabels = () => {
+      // The hidden full row keeps the fit check independent of the visible abbreviations.
       setCompact(fullFlow.getBoundingClientRect().width > flow.getBoundingClientRect().width);
     };
 
@@ -86,19 +87,23 @@ function CheckFlow({ workflow }: { workflow: Workflow }) {
     return () => observer.disconnect();
   }, [steps]);
 
+  const renderSteps = ({ measuring = false }: { measuring?: boolean } = {}) => steps.map(({ label, shortLabel, description }, index) => (
+    <li key={label}>
+      {index > 0 && <span className="check-flow-arrow" aria-hidden="true">→</span>}
+      <strong>{compact && !measuring ? shortLabel ?? label : label}</strong>
+      {!measuring && <span className="check-flow-description">{description}</span>}
+    </li>
+  ));
+
   return (
     <>
       <ol ref={flowRef} className="check-flow"
         aria-label={workflow === "telemetry" ? "How an investigation works" : "How a check works"}>
-        {steps.map(({ label, shortLabel, description }) => (
-          <li key={label}>
-            <strong>{compact ? shortLabel ?? label : label}</strong><span>{description}</span>
-          </li>
-        ))}
+        {renderSteps()}
       </ol>
       <div className="check-flow-measure" aria-hidden="true">
         <ol ref={fullFlowRef} className="check-flow">
-          {steps.map(({ label }) => <li key={label}><strong>{label}</strong></li>)}
+          {renderSteps({ measuring: true })}
         </ol>
       </div>
     </>
