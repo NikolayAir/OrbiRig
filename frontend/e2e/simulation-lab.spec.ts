@@ -103,6 +103,25 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await expect(lab.getByText(/In a no-fault run, entering SAFE sheds the 12\sW payload and 8\sW of base load/)).toBeVisible();
   await lab.getByText("Scenario parameters").click();
 
+  // With the payload off, total load follows the upper edge of the base-load fill.
+  await page.getByRole("combobox", { name: "Color theme" }).selectOption("day");
+  await lab.getByRole("button", { name: /PWR-001.*PASS/ }).click();
+  await timings.fill("3000");
+  const power = lab.getByRole("figure", { name: "Generated and consumed power (W)" });
+  const eclipse = ".lab-eclipse-band";
+  const supporting = '.lab-evidence-band[data-evidence-time="3000"]';
+  const baseLoad = '.lab-series-area[data-series="base"]';
+  const contrast = await power.evaluate(plotPaintContrast, {
+    surface: ".lab-plot",
+    backdrops: {
+      inSunlight: [supporting, baseLoad],
+      inEclipse: [eclipse, supporting, baseLoad],
+    },
+    strokes: ['.lab-series-line[data-series="load"]'],
+  });
+  expect(contrast.paints[0].ratios.inSunlight).toBeGreaterThanOrEqual(3);
+  expect(contrast.paints[0].ratios.inEclipse).toBeGreaterThanOrEqual(3);
+
   await profile.selectOption("payload_stuck_on");
   await expect(run).toHaveAttribute("aria-disabled", "false");
   await run.click();
@@ -361,7 +380,7 @@ async function openComparison(page: Page, fault: "payload_stuck_on" | "stale_tel
 }
 
 test("distinguishes illumination, overlays and scientific plot markings in both themes", async ({ page }) => {
-  const { lab, toggle } = await openComparison(page, "stale_telemetry");
+  const { lab, toggle, time } = await openComparison(page, "stale_telemetry");
   await toggle.check();
   await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).click();
   const plots = lab.locator(".lab-plots");
@@ -402,6 +421,20 @@ test("distinguishes illumination, overlays and scientific plot markings in both 
       : await plots.locator(".lab-plot").first().evaluate(element => getComputedStyle(element).backgroundColor);
     await expect(plots.locator('.lab-state-segment[data-state="sunlight"]').first()).toHaveCSS("background-color", sunlight);
   }
+
+  await expect(plots.locator(".lab-mode-line[data-at-cursor]")).toHaveCount(0);
+  await time.fill("2400");
+  for (const chart of await plots.locator(".lab-plot").all()) {
+    const cursor = chart.locator(".lab-cursor-line");
+    const mode = chart.locator(".lab-mode-line[data-at-cursor]");
+    await expect(mode).toHaveAttribute("x1", (await cursor.getAttribute("x1"))!);
+    await expect(mode).toHaveCSS("stroke-dasharray", /^7(?:px)?,?\s+4(?:px)?$/);
+    await expect(cursor).toHaveCSS("stroke-dasharray", "none");
+    // At the same x position, the wider dashes must extend past the cursor.
+    const stroke = (line: Locator) => line.evaluate(node => parseFloat(getComputedStyle(node).strokeWidth));
+    expect(await stroke(mode) - await stroke(cursor)).toBeGreaterThanOrEqual(2);
+  }
+
   await page.emulateMedia({ forcedColors: "active", colorScheme: "light" });
   if (await page.evaluate(() => matchMedia("(forced-colors: active)").matches)) {
     for (const [theme, scheme] of [["night", "light"], ["day", "dark"]] as const) {
@@ -508,11 +541,31 @@ test("keeps plotted marks distinct over supporting records in sunlight and eclip
     const powerContrast = await power.evaluate(plotPaintContrast, {
       surface: ".lab-plot",
       backdrops: {
+        sunlight: [],
+        eclipse: [eclipse],
+        baseLoadInSunlight: [baseLoad],
+        baseLoadInEclipse: [eclipse, baseLoad],
         highlightedBaseLoadInSunlight: [supporting, baseLoad],
         highlightedBaseLoadInEclipse: [eclipse, supporting, baseLoad],
       },
       strokes: [baseline],
     });
+    const luminance = powerContrast.backdropLuminance;
+    for (const [phase, filled] of [["sunlight", "baseLoadInSunlight"], ["eclipse", "baseLoadInEclipse"]]) {
+      const bare = luminance[phase];
+      const withFill = luminance[filled];
+      expect((Math.max(bare, withFill) + 0.05) / (Math.min(bare, withFill) + 0.05),
+        `${theme}: base load over ${phase}`).toBeGreaterThanOrEqual(1.33);
+    }
+    if (theme === "day") {
+      // Check the unobstructed grid here. Base load is painted over it.
+      const { paints } = await power.evaluate(plotPaintContrast, {
+        surface: ".lab-plot",
+        backdrops: { eclipse: [eclipse] },
+        strokes: [".lab-grid-line"],
+      });
+      for (const paint of paints) expect(paint.ratios.eclipse).toBeGreaterThanOrEqual(1.2);
+    }
     for (const paint of [...energyContrast.paints, ...powerContrast.paints]) {
       for (const [backdrop, ratio] of Object.entries(paint.ratios)) {
         const minimum = theme === "night" && backdrop === "highlightedBaseLoadInSunlight" ? 3.2 : 3;

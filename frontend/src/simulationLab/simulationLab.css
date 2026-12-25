@@ -248,6 +248,7 @@
   --lab-nominal-on-fill: color-mix(in srgb, var(--accent) 24%, var(--soft));
   --lab-safe-off-fill: color-mix(in srgb, var(--muted) 18%, var(--soft));
   --lab-reference-ink: color-mix(in srgb, var(--muted) 75%, var(--ink));
+  --lab-base-fill: color-mix(in srgb, var(--muted) 16%, transparent);
   --lab-held: var(--control-line);
   --lab-evidence: var(--accent);
   --lab-plot-height: clamp(8rem, 15cqi, 10rem);
@@ -258,6 +259,13 @@
 
 @media (forced-colors: none) {
   .lab-investigation { --lab-sunlight-ink: #805018; }
+
+  :root[data-theme="day"] .lab-investigation {
+    --lab-base-fill: color-mix(in srgb, var(--muted) 24%, transparent);
+    --lab-grid-ink: color-mix(in srgb, var(--muted) 12%, var(--line));
+    /* With the payload off, total load runs along the darker base-load fill. */
+    --lab-load-ink: var(--accent-strong);
+  }
 
   :root[data-theme="night"] .lab-investigation {
     --lab-sunlight: #283c51;
@@ -1159,6 +1167,10 @@ input.lab-scrubber[type="range"]:focus {
   --legend-pattern: dashed;
 }
 
+.lab-chart [data-series="load"] {
+  --series-colour: var(--lab-load-ink, var(--accent));
+}
+
 .lab-legend-swatch {
   border: 1px solid var(--accent);
   border-radius: 0.15rem;
@@ -1169,7 +1181,7 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-legend-swatch[data-series="base"] {
-  background: color-mix(in srgb, var(--muted) 16%, transparent);
+  background: var(--lab-base-fill);
   border-color: var(--muted);
 }
 
@@ -1178,7 +1190,7 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-series-area[data-series="base"] {
-  fill: color-mix(in srgb, var(--muted) 16%, transparent);
+  fill: var(--lab-base-fill);
 }
 
 .lab-hatch-line {
@@ -1263,7 +1275,7 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-grid-line {
-  stroke: var(--line);
+  stroke: var(--lab-grid-ink, var(--line));
 }
 
 .lab-mode-line,
@@ -1274,6 +1286,11 @@ input.lab-scrubber[type="range"]:focus {
 .lab-mode-line {
   stroke-dasharray: 7 4;
   stroke-width: 1.5;
+}
+
+.lab-mode-line[data-at-cursor] {
+  /* The solid cursor is drawn on top. Leave the dashes visible on both sides. */
+  stroke-width: 3.5;
 }
 
 .lab-reference-line {

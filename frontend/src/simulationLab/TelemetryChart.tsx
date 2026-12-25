@@ -225,7 +225,8 @@ export function TelemetryChart({
               y1={y(reference.value)} y2={y(reference.value)} />
           )}
           {modeTimes.map(time => (
-            <line key={time} className="lab-mode-line" x1={x(time)} x2={x(time)} y1={0} y2={HEIGHT} />
+            <line key={time} className="lab-mode-line" data-at-cursor={time === selectedTime || undefined}
+              x1={x(time)} x2={x(time)} y1={0} y2={HEIGHT} />
           ))}
           {lines.map(line => (
             <path key={line.tone} className="lab-series-line" data-series={line.tone}
