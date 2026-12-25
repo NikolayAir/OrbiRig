@@ -56,7 +56,7 @@ Choose **Model guidance** next to **Scenario parameters** to open **Model assump
 
 *The guide uses the settings of the displayed run. In this example, solar generation is 60 W in sunlight and 0 W during the configured eclipse.*
 
-When the measurement time precedes the delivery time, the Lab marks the record as **Stale**. The summary shows when the reading was taken and how old it was when reported. The Lab plots the age of each stale record against the 60 s limit. It hides the age plot when every reading is fresh. The Lab calculates baseline differences only when both runs have a fresh measurement at the selected time.
+When the measurement time precedes the delivery time, the Lab marks the record as **Stale**. The summary shows when the reading was taken and how old it was when reported. The Lab plots the age of each stale record against the 60 s limit. In forced colours, a dot at the top of a bar marks a reading above the limit, matching the legend. The Lab hides the age plot when every reading is fresh. It calculates baseline differences only when both runs have a fresh measurement at the selected time.
 
 The battery curve breaks at each stale record. The power plot shows only intervals that start with a fresh reading. In **Stale telemetry**, the power measured at 40:00 applies until 41:00. The plot then shows a gap until the next fresh reading at 44:00.
 
@@ -134,6 +134,8 @@ Choose **Day timeline** for the whole day or an eclipse for a closer view. An in
 Select an eclipse in the table to inspect its measurements and recorded operations. Each eclipse button shows penumbra entry in UTC, including seconds, any non-zero milliseconds and a date for entries outside the recorded day. Opening an eclipse keeps the selected time if it falls in that view. Otherwise the view selects the sample in the preferred series closest to the midpoint of the first full-shadow interval. If there is no paired full shadow, it uses the midpoint of the penumbra interval. If the preferred series has no samples in view, the first available sample in the other series stays selected when you return to the day timeline.
 
 Use **Plots**, **Source records** and **Current statistics** to move around a selected eclipse. The current, solar-angle and operation plots share UTC grid lines. Pointing, command and event labels appear above their tracks to leave more room for the plots. In Day and Night themes, progressively darker backgrounds identify the categorical phases of sunlight, penumbra and umbra. The legend and plots use dotted outlines for penumbra, solid outlines for umbra and dashed outlines for measurement gaps in both themes and in forced colours. Dates distinguish times outside the UTC day. Phase markers and statistics intervals retain non-zero milliseconds.
+
+On the day timeline, the short intervals between the penumbra and umbra boundaries can be too narrow to distinguish. Choose an individual eclipse for a closer view of those intervals and their recorded UTC times.
 
 Select a time in a plot to inspect a record. The cursor can snap to a reading, command or flight event within six CSS pixels and one minute. Command and event marks remain selectable within one CSS pixel even when that pixel represents more than a minute. The cursor keeps the chosen time if it falls in a measurement gap or the nearest sample lacks a reading for the selected channel.
 
