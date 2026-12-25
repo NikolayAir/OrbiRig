@@ -1948,7 +1948,9 @@ test("sizes the common plot gutter for a longer numerical label", async ({ page 
     await page.setViewportSize({ width, height: 900 });
     if (width === 320) {
       await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
-      await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+      await page.addStyleTag({
+        content: ':root { font-size: calc(200% * var(--text-scale)); font-family: "DejaVu Sans", system-ui, sans-serif; }',
+      });
     }
     const geometry = await plots.evaluate(root => {
       const axes = [...root.querySelectorAll(".mars-y-ticks")];

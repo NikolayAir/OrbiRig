@@ -709,9 +709,9 @@
 
 @supports (grid-template-columns: subgrid) {
   /* The widest numerical label determines the common time-axis gutter.
-     Operation labels sit above the tracks and do not widen that gutter. */
+     Leave most of the width for the plot even with enlarged labels. */
   .mars-plots {
-    grid-template-columns: fit-content(45%) minmax(0, 1fr);
+    grid-template-columns: fit-content(48%) minmax(0, 1fr);
     column-gap: 0;
   }
 
@@ -743,7 +743,8 @@
     justify-self: end;
     inset-inline-end: auto;
     max-inline-size: 100%;
-    padding-inline-end: 0.35em;
+    /* At enlarged text sizes, keep the gap from taking space from digits. */
+    padding-inline-end: min(0.35em, 1.5cqi);
     box-sizing: border-box;
   }
 
