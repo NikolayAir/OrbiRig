@@ -48,7 +48,7 @@ Switching away from Simulation Lab cancels an unfinished local file read. A requ
 
 For the selected time, the telemetry summary shows battery energy in Wh, the exact joule value and, within the configured range, the percentage of capacity. The battery icon fills in proportion to the recorded energy relative to capacity. For a stale record, the fill still represents the value at measurement time. The icon shows a dash for readings below zero or above capacity.
 
-The summary also shows the operating mode, solar generation, total load split into base load and payload, and net power. In the power plot, the base load and payload bands add up to the total load line. **Scenario parameters** lists the timeline, battery values, power levels and telemetry age limit recorded in the run evidence.
+The summary also shows the operating mode, solar generation, total load split into base load and payload, and net power. In the power plot, the filled base-load band and hatched payload band add up to the total load line. **Scenario parameters** lists the timeline, battery values, power levels and telemetry age limit recorded in the run evidence.
 
 Choose **Model guidance** next to **Scenario parameters** to open **Model assumptions and limitations**, even when **Scenario parameters** is collapsed. Its four topics explain eclipse transitions, power and stored energy, measurement timing and the simplified model's limits using the displayed run's recorded settings. The guide shows solar generation by phase, the net power and bounded energy equations, and a worked example from the bundled **No fault** run at eclipse entry. In **Power & energy**, expand **Equation details and units** for variable definitions, units, interval calculations and capacity limits. **Model limits** links to the EPS simulator guide for the full model assumptions. Use Left Arrow and Right Arrow to move between topics. When the topics form one column, Up Arrow and Down Arrow also move between them. Close the guide to return to the same point in the investigation. If a pending request replaces the result while the guide is open, the guide closes and focus moves to the new result.
 
@@ -64,13 +64,17 @@ The battery curve breaks at each stale record. The power plot shows only interva
 
 The battery plot shows a single point for a fresh energy reading with no adjacent fresh reading. The Lab shows energy differences that would round to 0.0 Wh in joules. When space is tight, the plots show fewer time labels on their shared scale. Every delivery time remains selectable.
 
+The solid vertical cursor marks the selected time. A dashed vertical line marks the observed entry into SAFE. When the cursor reaches that time, the dashes remain visible on either side of it. The dotted horizontal line in the battery plot marks the SAFE energy threshold.
+
 The state timeline shows illumination from the scenario and the operating mode and payload power from fresh measurements. Where space permits, the tracks and numerical plots align horizontally on the same simulation time scale. The illumination track and plot backgrounds identify sunlight and eclipse as separate phases. The payload track shows **Off** at zero power and displays any other recorded value. The mode and payload tracks mark intervals that begin with a stale record as **Not observed**.
 
 **Telemetry samples** lists the delivery and measurement times, age, status and values for each record. Choose a time in the **Delivered** column to move replay there.
 
 With the telemetry table focused, use the Left and Right arrow keys to scroll through its columns. The headings stay visible when you scroll down. On wider layouts, the **Delivered** column stays visible as you scroll across the values.
 
-The result header shows the selected run's source, UTC execution time and the first eight characters of its run ID. When you compare runs, it shows these details for the baseline too. The fault profile and number of telemetry records appear separately from the verification outcome. After a simulated run completes, **Run simulation** stays unavailable for the same profile, because the bundled target would produce the same telemetry again.
+The result header shows the selected run's source, UTC execution time and the first eight characters of its run ID. The fault profile and number of telemetry records appear separately from the verification outcome. The baseline summary lists the baseline's fault profile, UTC execution time, short run ID and source. The source is either this session or a rechecked saved file.
+
+After a simulated run completes, **Run simulation** stays unavailable for the same profile, because the bundled target would produce the same telemetry again.
 
 If you stay at the **Run simulation** or **Open evidence** controls while waiting, the Lab moves keyboard focus to the new result heading when it is ready. It brings a reopened result into view immediately. For a new simulation, it scrolls smoothly unless your browser asks for reduced motion.
 
