@@ -516,6 +516,11 @@
   font-size: 0.82rem;
 }
 
+.mars-plots > .mars-legend {
+  /* Keep the phase key compact so it leaves room to reveal the first plot. */
+  column-gap: min(0.875rem, 2cqi);
+}
+
 .mars-legend svg {
   display: block;
   width: 0.9rem;

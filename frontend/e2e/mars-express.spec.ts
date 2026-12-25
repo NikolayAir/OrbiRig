@@ -791,6 +791,22 @@ test("moves visible Mars Express plots only to reveal another result", async ({ 
 
 test.describe("short investigation views", () => {
   test.use({ hasTouch: true, viewport: { width: 393, height: 640 } });
+  test("opens the selected eclipse and its current plot together on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const { panel } = await openCase(page);
+    await page.getByRole("combobox", { name: "Color theme" }).selectOption("day");
+    await panel.getByRole("combobox", { name: "Thermal current channel" }).selectOption("1");
+    await panel.getByRole("button", { name: /^Investigate eclipse 2 / }).tap();
+
+    const choice = panel.getByRole("button", { name: /^Eclipse 2 / });
+    await expect(choice).toBeFocused();
+    await expect(choice).toBeInViewport({ ratio: 1 });
+    await expect(panel.getByRole("img", { name: "NPWD2721 current chart in amperes" })).toBeInViewport({ ratio: 1 });
+    await expect(panel.getByRole("button", { name: "Go to plot" })).toHaveCount(0);
+    await expect(panel.locator(".mars-cursor-time time")).toHaveAttribute("datetime", "2009-04-15T07:56:56.437Z");
+  });
+
   test("keeps the view choices above the day plots and comparison on a phone", async ({ page }) => {
     await page.setViewportSize({ width: 393, height: 852 });
     const { panel } = await openCase(page);
