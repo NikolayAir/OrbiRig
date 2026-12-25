@@ -2895,11 +2895,13 @@ test("matches the phase and gap outlines to the legend in both themes", async ({
   expect(umbraFill).toBe("rgb(18, 22, 36)");
 });
 
-test("scales phase swatches and wraps complete legend entries", async ({ page }) => {
+test("scales plot legends and wraps complete legend entries", async ({ page }) => {
   const { panel } = await openCase(page);
   await panel.getByRole("button", { name: /^Investigate eclipse 2/ }).click();
-  const legend = panel.getByRole("group", { name: "Synchronised timeline in UTC" }).locator(".mars-legend").first();
-  await expect(legend.locator(":scope > span")).toHaveText(["Sunlight", "Penumbra", "Umbra", "Data gap"]);
+  const legends = panel.getByRole("group", { name: "Synchronised timeline in UTC" }).locator(".mars-legend");
+  await expect(legends).toHaveCount(2);
+  await expect(legends.nth(0).locator(":scope > span")).toHaveText(["Sunlight", "Penumbra", "Umbra", "Data gap"]);
+  await expect(legends.nth(1).locator(":scope > span")).toHaveText(["Panel normal", "Body X", "Body Y", "Body Z"]);
   const theme = page.getByRole("combobox", { name: "Color theme" });
   const textSize = page.getByRole("combobox", { name: "Text size" });
   await page.addStyleTag({ content: ":root[data-enlarged-test-text] { font-size: calc(200% * var(--text-scale)); }" });
@@ -2912,7 +2914,7 @@ test("scales phase swatches and wraps complete legend entries", async ({ page })
         await textSize.selectOption(size);
         for (const enlarged of [false, true]) {
           await page.evaluate(enabled => document.documentElement.toggleAttribute("data-enlarged-test-text", enabled), enlarged);
-          const layout = await legend.evaluate(key => {
+          const layouts = await legends.evaluateAll(keys => keys.map(key => {
             const container = key.getBoundingClientRect();
             const { columnGap, fontSize } = getComputedStyle(key);
             const entries = [...key.children].map(entry => {
@@ -2929,19 +2931,27 @@ test("scales phase swatches and wraps complete legend entries", async ({ page })
               };
             });
             return { available: container.width, gap: parseFloat(columnGap), fontSize: parseFloat(fontSize), entries };
-          });
+          }));
           const context = `${appearance}, ${width}px, ${size}${enlarged ? ", 200%" : ""}`;
-          const occupied = layout.entries.reduce((total, entry) => total + entry.width, 3 * layout.gap);
-          for (const entry of layout.entries) {
-            expect(entry.fits, context).toBe(true);
-            expect(entry.swatchWidth / layout.fontSize, context).toBeGreaterThanOrEqual(1.28);
-            expect(entry.swatchHeight / layout.fontSize, context).toBeGreaterThanOrEqual(0.74);
-          }
-          if (occupied <= layout.available - 1) {
-            expect(new Set(layout.entries.map(entry => entry.top)).size, context).toBe(1);
+          for (const [index, layout] of layouts.entries()) {
+            const details = `${context}, ${index === 0 ? "phases" : "angles"}`;
+            const occupied = layout.entries.reduce((total, entry) => total + entry.width, 3 * layout.gap);
+            for (const entry of layout.entries) {
+              expect(entry.fits, details).toBe(true);
+              if (index === 0) {
+                expect(entry.swatchWidth / layout.fontSize, details).toBeGreaterThanOrEqual(1.28);
+                expect(entry.swatchHeight / layout.fontSize, details).toBeGreaterThanOrEqual(0.74);
+              }
+            }
+            if (occupied <= layout.available - 1) {
+              expect(new Set(layout.entries.map(entry => entry.top)).size, details).toBe(1);
+            }
           }
           if (width >= 440 && size === "medium" && !enlarged) {
-            expect(layout.entries[0].swatchWidth / layout.fontSize, context).toBeCloseTo(1.5, 1);
+            const [phases, angles] = layouts;
+            expect(phases.entries[0].swatchWidth / phases.fontSize, context).toBeCloseTo(1.5, 1);
+            expect(angles.entries[0].swatchWidth, context).toBeGreaterThan(24);
+            expect(angles.entries[0].swatchHeight, context).toBeGreaterThan(8);
           }
         }
       }

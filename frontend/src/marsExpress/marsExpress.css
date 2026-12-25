@@ -529,10 +529,6 @@
   gap: 0.22em min(0.875rem, 1cqi);
 }
 
-.mars-plots > .mars-legend > span {
-  white-space: nowrap;
-}
-
 .mars-legend svg {
   display: block;
   height: 0.45rem;
@@ -553,7 +549,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.25em;
-  overflow-wrap: normal;
+  white-space: nowrap;
 }
 
 .mars-panel,
@@ -588,6 +584,7 @@
 }
 
 .mars-panel > .mars-legend {
+  gap: 0.22em min(0.875rem, 1.5cqi);
   margin-inline-start: var(--mars-rail-label-width);
   margin-top: 0.3rem;
 }
@@ -726,6 +723,39 @@
   position: absolute;
   transform: translateX(-50%);
   white-space: nowrap;
+}
+
+@container mars-plots (min-width: 22rem) {
+  .mars-legend {
+    font-size: 0.875rem;
+  }
+
+  .mars-legend .mars-phase-swatch {
+    width: 1.5em;
+  }
+
+  .mars-legend .mars-angle-swatch {
+    width: 1.75rem;
+    height: 0.6rem;
+  }
+}
+
+@container mars-plots (min-width: 32rem) {
+  /* The shared value gutter grows with the labels, so enlarge them only
+     when the plots have room. */
+  .mars-y-ticks,
+  .mars-x-ticks {
+    font-size: 0.83rem;
+  }
+
+  .mars-track-label {
+    font-size: 0.81rem;
+  }
+
+  .mars-panel figcaption small,
+  .mars-pointing-heading {
+    font-size: 0.9rem;
+  }
 }
 
 @supports (grid-template-columns: subgrid) {
