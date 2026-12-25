@@ -564,7 +564,7 @@ test("keeps plotted marks distinct over supporting records in sunlight and eclip
         backdrops: { eclipse: [eclipse] },
         strokes: [".lab-grid-line"],
       });
-      for (const paint of paints) expect(paint.ratios.eclipse).toBeGreaterThanOrEqual(1.2);
+      for (const paint of paints) expect(paint.ratios.eclipse).toBeGreaterThanOrEqual(1.35);
     }
     for (const paint of [...energyContrast.paints, ...powerContrast.paints]) {
       for (const [backdrop, ratio] of Object.entries(paint.ratios)) {
@@ -572,6 +572,56 @@ test("keeps plotted marks distinct over supporting records in sunlight and eclip
         expect(ratio, `${theme}: ${paint.selector} over ${backdrop}`).toBeGreaterThanOrEqual(minimum);
       }
     }
+  }
+});
+
+test("distinguishes stale deliveries where supporting records cross the age plot", async ({ page }) => {
+  const { lab, time } = await openComparison(page, "stale_telemetry");
+  await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).click();
+  await time.fill("2520");
+  const age = lab.getByRole("figure", { name: "Telemetry age at delivery (s)" });
+  const held = ".lab-held-band";
+  const evidence = '.lab-evidence-band[data-evidence-time="2520"]';
+  const edge = ".lab-held-edge";
+  await expect(age.locator(edge)).toHaveCount(3);
+  const alignment = await age.locator(".lab-plot").evaluate((plot, { held, evidence, edge }) => {
+    const recorded = plot.querySelector<SVGRectElement>(evidence)!;
+    const slot = recorded.getBBox();
+    const heldBand = [...plot.querySelectorAll<SVGRectElement>(held)].find(band => band.getBBox().x === slot.x)!;
+    const cue = [...plot.querySelectorAll<SVGLineElement>(edge)].find(line => line.getBBox().x === slot.x)!;
+    const cursor = plot.querySelector<SVGLineElement>(".lab-cursor-line")!;
+    const event = plot.querySelector<SVGLineElement>(".lab-mode-line")!;
+    const before = (first: Element, second: Element) =>
+      Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+    return {
+      heldWidth: heldBand.getBBox().width,
+      cueWidth: cue.getBBox().width,
+      width: slot.width,
+      separation: cursor.x1.baseVal.value - event.x1.baseVal.value,
+      centre: cursor.x1.baseVal.value - slot.x,
+      layers: before(heldBand, recorded) && before(recorded, cue)
+        && before(cue, plot.querySelector(".lab-series-bar")!) && before(cue, cursor),
+    };
+  }, { held, evidence, edge });
+  expect(alignment.heldWidth).toBeCloseTo(alignment.width);
+  expect(alignment.cueWidth).toBeCloseTo(alignment.width);
+  expect(alignment.centre).toBeCloseTo(alignment.width / 2);
+  expect(alignment.separation).toBeGreaterThan(0);
+  expect(alignment.layers).toBe(true);
+  await expect(age.locator(edge).first()).toHaveCSS("stroke-dasharray", /^3(?:px)?,?\s+2(?:px)?$/);
+  await expect(lab.locator(".lab-held-key")).toHaveCSS("border-top-style", "dashed");
+
+  for (const theme of ["day", "night"]) {
+    await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+    const keyInk = await lab.locator(".lab-held-key").evaluate(key => getComputedStyle(key).borderTopColor);
+    await expect(age.locator(edge).first()).toHaveCSS("stroke", keyInk);
+    const contrast = await age.evaluate(plotPaintContrast, {
+      surface: ".lab-plot",
+      backdrops: { highlightedStale: [".lab-eclipse-band", held, evidence] },
+      strokes: [edge, ".lab-reference-line", ".lab-cursor-line"],
+      fills: ['.lab-series-bar[data-over-limit="true"]'],
+    });
+    for (const paint of contrast.paints) expect(paint.ratios.highlightedStale).toBeGreaterThanOrEqual(3);
   }
 });
 

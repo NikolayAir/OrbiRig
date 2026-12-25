@@ -202,6 +202,12 @@ export function TelemetryChart({
             <line key={time} className="lab-grid-line" x1={x(time)}
               x2={x(time)} y1={0} y2={HEIGHT} />
           ))}
+          {/* Mark the stale span above both fills without adding vertical
+              marks that could be mistaken for an event or the cursor. */}
+          {heldTimes.map(time => {
+            const { x: left, width } = slot(time);
+            return <line key={time} className="lab-held-edge" x1={left} x2={left + width} y1={0} y2={0} />;
+          })}
           {bands.map(band => (
             <path key={band.tone} className="lab-series-area" data-series={band.tone}
               fill={band.tone === "payload" ? `url(#${hatchId})` : undefined} d={bandPath(band, x, y)} />

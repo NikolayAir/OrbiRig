@@ -250,7 +250,9 @@
   --lab-reference-ink: color-mix(in srgb, var(--muted) 75%, var(--ink));
   --lab-base-fill: color-mix(in srgb, var(--muted) 16%, transparent);
   --lab-held: var(--control-line);
+  --lab-held-opacity: 24%;
   --lab-evidence: var(--accent);
+  --lab-evidence-opacity: 22%;
   --lab-plot-height: clamp(8rem, 15cqi, 10rem);
   font-variant-numeric: tabular-nums;
   margin-block-start: 1.1rem;
@@ -262,7 +264,9 @@
 
   :root[data-theme="day"] .lab-investigation {
     --lab-base-fill: color-mix(in srgb, var(--muted) 24%, transparent);
-    --lab-grid-ink: color-mix(in srgb, var(--muted) 12%, var(--line));
+    --lab-grid-ink: color-mix(in srgb, var(--muted) 20%, var(--line));
+    --lab-hatch-ink: var(--accent-strong);
+    --lab-reference-width: 1.6;
     /* With the payload off, total load runs along the darker base-load fill. */
     --lab-load-ink: var(--accent-strong);
   }
@@ -1094,12 +1098,13 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-held-key {
-  background: color-mix(in srgb, var(--lab-held) 28%, var(--soft));
+  background: color-mix(in srgb, var(--lab-held) var(--lab-held-opacity), var(--soft));
+  border-color: var(--lab-reference-ink);
   border-style: dashed;
 }
 
 .lab-evidence-key {
-  background: color-mix(in srgb, var(--lab-evidence) 24%, var(--soft));
+  background: color-mix(in srgb, var(--lab-evidence) var(--lab-evidence-opacity), var(--soft));
   border-color: var(--accent);
 }
 
@@ -1186,7 +1191,7 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-legend-swatch[data-series="payload"] {
-  background: repeating-linear-gradient(-45deg, var(--accent) 0 1px, transparent 1px 4px);
+  background: repeating-linear-gradient(-45deg, var(--lab-hatch-ink, var(--accent)) 0 1px, transparent 1px 4px);
 }
 
 .lab-series-area[data-series="base"] {
@@ -1194,7 +1199,7 @@ input.lab-scrubber[type="range"]:focus {
 }
 
 .lab-hatch-line {
-  stroke: var(--accent);
+  stroke: var(--lab-hatch-ink, var(--accent));
   stroke-width: 1.4;
 }
 
@@ -1295,7 +1300,7 @@ input.lab-scrubber[type="range"]:focus {
 
 .lab-reference-line {
   stroke-dasharray: 2 3;
-  stroke-width: 1.25;
+  stroke-width: var(--lab-reference-width, 1.25);
 }
 
 .lab-cursor-line {
@@ -1320,12 +1325,19 @@ input.lab-scrubber[type="range"]:focus {
 
 .lab-held-band {
   fill: var(--lab-held);
-  fill-opacity: 0.24;
+  fill-opacity: var(--lab-held-opacity);
+}
+
+.lab-held-edge {
+  stroke: var(--lab-reference-ink);
+  stroke-dasharray: 3 2;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
 }
 
 .lab-evidence-band {
   fill: var(--lab-evidence);
-  fill-opacity: 0.22;
+  fill-opacity: var(--lab-evidence-opacity);
 }
 
 .lab-x-ticks,
@@ -2083,6 +2095,14 @@ input.lab-scrubber[type="range"]:focus {
 
   .lab-eclipse-band {
     fill-opacity: 0.16;
+  }
+
+  .lab-held-edge {
+    stroke: GrayText;
+  }
+
+  .lab-held-key {
+    border-color: GrayText;
   }
 
   .lab-series-area[data-series="base"] {
