@@ -431,10 +431,24 @@ test("keeps sunlight symbols and phase labels readable in both themes", async ({
     });
     for (const icon of paint.paints) for (const ratio of Object.values(icon.ratios)) expect(ratio).toBeGreaterThanOrEqual(3);
     const track = lab.locator('.lab-state-segment[data-state="sunlight"]');
-    const plotBackground = palette === "day" ? "rgb(255, 255, 255)" : "rgb(36, 57, 79)";
+    const plotBackground = palette === "day" ? "rgb(255, 255, 255)" : "rgb(40, 60, 81)";
     await expect(lab.locator(".lab-plot").first()).toHaveCSS("background-color", plotBackground);
     await expect(track.first()).toHaveCSS("background-color", palette === "day" ? "rgb(255, 253, 248)" : plotBackground);
-    for (const ratio of await track.locator("span").evaluateAll(visibleTextContrast)) expect(ratio).toBeGreaterThanOrEqual(4.5);
+    await expect(track.first()).toHaveCSS("color", palette === "day" ? "rgb(128, 80, 24)" : "rgb(255, 241, 208)");
+    const eclipseShade = palette === "day" ? "rgb(229, 228, 237)" : "rgb(18, 22, 36)";
+    const eclipseTrack = lab.locator('.lab-state-segment[data-state="eclipse"]');
+    await expect(eclipseTrack).toHaveCSS("background-color", eclipseShade);
+    await expect(eclipseTrack).toHaveCSS("color", palette === "day" ? "rgb(21, 82, 103)" : "rgb(181, 223, 232)");
+    for (const band of await lab.locator(".lab-eclipse-band").all()) await expect(band).toHaveCSS("fill", eclipseShade);
+    if (palette === "night") {
+      for (const [state, fill] of [["nominal", "rgb(52, 86, 107)"], ["on", "rgb(52, 86, 107)"],
+        ["safe", "rgb(52, 61, 80)"], ["off", "rgb(52, 61, 80)"]]) {
+        await expect(lab.locator(`.lab-state-segment[data-state="${state}"]`).first()).toHaveCSS("background-color", fill);
+      }
+    }
+    for (const ratio of await lab.locator(".lab-state-segment > span").evaluateAll(visibleTextContrast)) {
+      expect(ratio).toBeGreaterThanOrEqual(4.5);
+    }
     await guide.click();
     const dialog = page.getByRole("dialog", { name: "Model assumptions and limitations" });
     await expect(dialog.locator(disc)).toHaveCount(2);

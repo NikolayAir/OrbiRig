@@ -244,6 +244,9 @@
   --lab-sunlight-track: #fffdf8;
   --lab-sunlight-ink: var(--positive);
   --lab-eclipse: #e5e4ed;
+  --lab-eclipse-ink: var(--selected-ink);
+  --lab-nominal-on-fill: color-mix(in srgb, var(--accent) 24%, var(--soft));
+  --lab-safe-off-fill: color-mix(in srgb, var(--muted) 18%, var(--soft));
   --lab-reference-ink: color-mix(in srgb, var(--muted) 75%, var(--ink));
   --lab-held: var(--control-line);
   --lab-evidence: var(--accent);
@@ -257,10 +260,13 @@
   .lab-investigation { --lab-sunlight-ink: #805018; }
 
   :root[data-theme="night"] .lab-investigation {
-    --lab-sunlight: var(--surface-hover);
+    --lab-sunlight: #283c51;
     --lab-sunlight-track: var(--lab-sunlight);
-    --lab-sunlight-ink: #e0c18c;
-    --lab-eclipse: var(--canvas);
+    --lab-sunlight-ink: #fff1d0;
+    --lab-eclipse: #121624;
+    --lab-eclipse-ink: #b5dfe8;
+    --lab-nominal-on-fill: #34566b;
+    --lab-safe-off-fill: #343d50;
   }
 }
 
@@ -1398,18 +1404,18 @@ input.lab-scrubber[type="range"]:focus {
 
 .lab-state-segment[data-state="eclipse"] {
   background: var(--lab-eclipse);
-  color: var(--selected-ink);
+  color: var(--lab-eclipse-ink);
 }
 
 .lab-state-segment[data-state="nominal"],
 .lab-state-segment[data-state="on"] {
-  background: color-mix(in srgb, var(--accent) 24%, var(--soft));
+  background: var(--lab-nominal-on-fill);
   color: var(--heading);
 }
 
 .lab-state-segment[data-state="safe"],
 .lab-state-segment[data-state="off"] {
-  background: color-mix(in srgb, var(--muted) 18%, var(--soft));
+  background: var(--lab-safe-off-fill);
   color: var(--heading);
 }
 
