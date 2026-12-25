@@ -40,25 +40,25 @@ type Step = { label: string; shortLabel?: string; description: string };
 const WORKFLOW_STEPS: Record<Workflow, Step[]> = {
   verification: [
     { label: "Expected behaviour", shortLabel: "Expected", description: "Choose a scenario to set expectations." },
-    { label: "Observation", description: "Supply the recorded command and its result." },
+    { label: "Observation", description: "Provide the recorded command and its result." },
     { label: "Verification checks", shortLabel: "Checks", description: "Check modes, acknowledgement and telemetry consistency." },
     { label: "Outcome", description: "PASS or FAIL. An expected command rejection can pass." },
   ],
   inspection: [
     { label: "Evidence type", shortLabel: "Type", description: "Choose an observation or verified evidence." },
-    { label: "Document", description: "Open a file or paste the saved JSON." },
-    { label: "Checks", description: "Validate fields and values, then recheck saved results." },
-    { label: "Inspection", description: "A saved FAIL can be valid if checks and outcome match recalculation." },
+    { label: "JSON document", shortLabel: "Document", description: "Open a file or paste the saved JSON." },
+    { label: "Checks", description: "Validate fields and values. Recheck any saved results." },
+    { label: "Inspection", description: "A saved FAIL can be valid if recalculated checks and outcome match." },
   ],
   simulation: [
     { label: "Fault profile", shortLabel: "Profile", description: "Run the scenario with or without a fault." },
-    { label: "Telemetry", description: "Follow power, battery energy and mode." },
+    { label: "Telemetry", description: "Track power, battery energy and operating mode." },
     { label: "Requirements", shortLabel: "Checks", description: "Trace checks to supporting readings." },
-    { label: "Verdict", description: "PASS, FAIL or INCONCLUSIVE. Collection errors or invalid telemetry give no verdict." },
+    { label: "Verdict", description: "PASS, FAIL or INCONCLUSIVE. Collection errors or invalid telemetry prevent a verdict." },
   ],
   telemetry: [
-    { label: "Recorded case", shortLabel: "Case", description: "Open the ESA case or a saved investigation." },
-    { label: "Channel", description: "Compare current by thermal power line." },
+    { label: "Recorded case", shortLabel: "Case", description: "Open the recorded case or a saved investigation." },
+    { label: "Channel", description: "Compare currents by thermal power line." },
     { label: "Timeline", description: "Inspect an eclipse or the whole UTC day." },
     { label: "Source records", shortLabel: "Records", description: "Trace data checks to supporting records." },
   ],
@@ -398,8 +398,7 @@ export function App() {
                   Invalid evidence produces an input error.</p>
               )}
               {activeWorkflow === "simulation" && (
-                <p>Run a simplified scenario. All checks must pass for PASS. A failed check gives FAIL.
-                  Otherwise, unavailable checks give INCONCLUSIVE.</p>
+                <p>Run a simplified spacecraft power simulation and check telemetry against requirements.</p>
               )}
               {activeWorkflow === "telemetry" && (
                 <p>Compare archived current readings around eclipses on ESA’s Mars Express orbiter.
@@ -515,7 +514,7 @@ export function App() {
               onClick={() => selectWorkflow("telemetry")}
             >
               <span><OutlineIcon name="activity" /> Telemetry investigation</span>
-              <small id="telemetry-workflow-description">Compare archived Mars Express currents.</small>
+              <small id="telemetry-workflow-description">Compare Mars Express current readings.</small>
             </button>
             {activeWorkflow === "telemetry" && navigation.shortcut}
           </div>

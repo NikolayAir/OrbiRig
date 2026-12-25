@@ -76,7 +76,7 @@ If you stay at the **Run simulation** or **Open evidence** controls while waitin
 
 You can inspect the previous run while you wait. If the replacement removes the focused result control or a focused **Compare with baseline** checkbox, the Lab focuses the new heading and brings it into view immediately. When **Export evidence** or **Compare with baseline** retains focus, the Lab brings its outline into view if the control was visible before the response. It respects your reading position if you scrolled away from that control, opened help or switched workflows during the check.
 
-A `FAIL` verdict means at least one requirement was violated. A check is `UNAVAILABLE` when the recorded rules cannot resolve it from the observations. If no check failed and at least one is unavailable, the verdict is `INCONCLUSIVE`. Collection errors and invalid telemetry appear as diagnostics with an empty verdict.
+The verdict is `PASS` when all checks pass. If any check fails, the verdict is `FAIL`, even when other checks are unavailable. A check is `UNAVAILABLE` when the recorded rules cannot resolve it from the observations. If no check fails and at least one is unavailable, the verdict is `INCONCLUSIVE`. Collection errors and invalid telemetry appear as diagnostics with an empty verdict.
 
 The Lab keeps the last result when you switch workflows. Selecting a different **Fault profile** leaves the previous result visible with the name of the profile that produced it. Choose **Run simulation** to use the new selection. Export a run to keep it after closing or reloading the page.
 

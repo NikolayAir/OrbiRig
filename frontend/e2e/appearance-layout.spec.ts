@@ -339,7 +339,7 @@ test("the inline check flow adapts to the available space and text size", async 
 test("workflow steps stay readable across compact and card layouts", async ({ page }) => {
   const workflows = [
     { name: "Verify observation", full: ["Expected behaviour", "Observation", "Verification checks", "Outcome"], short: ["Expected", "Observation", "Checks", "Outcome"] },
-    { name: "Inspect evidence", full: ["Evidence type", "Document", "Checks", "Inspection"], short: ["Type", "Document", "Checks", "Inspection"] },
+    { name: "Inspect evidence", full: ["Evidence type", "JSON document", "Checks", "Inspection"], short: ["Type", "Document", "Checks", "Inspection"] },
     { name: "Simulation Lab", full: ["Fault profile", "Telemetry", "Requirements", "Verdict"], short: ["Profile", "Telemetry", "Checks", "Verdict"] },
     { name: "Telemetry investigation", full: ["Recorded case", "Channel", "Timeline", "Source records"], short: ["Case", "Channel", "Timeline", "Records"] },
   ];
