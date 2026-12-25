@@ -251,8 +251,8 @@ export function TelemetryPlots({
       <div className="mars-legend">
         {BANDS.map(([className, label]) => (
           <span key={className}>
-            <svg viewBox="0 0 16 8" aria-hidden="true" focusable="false">
-              <rect className={className} x="0.5" y="0.5" width="15" height="7" />
+            <svg className="mars-phase-swatch" viewBox="0 0 24 14" aria-hidden="true" focusable="false">
+              <rect className={className} x="1" y="1" width="22" height="12" />
             </svg>
             {label}
           </span>

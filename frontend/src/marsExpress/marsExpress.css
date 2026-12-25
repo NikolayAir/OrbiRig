@@ -526,15 +526,23 @@
 
 .mars-plots > .mars-legend {
   /* Keep the phase key compact so it leaves room to reveal the first plot. */
-  column-gap: min(0.875rem, 2cqi);
+  gap: 0.22em min(0.875rem, 1cqi);
+}
+
+.mars-plots > .mars-legend > span {
+  white-space: nowrap;
 }
 
 .mars-legend svg {
   display: block;
-  width: 0.9rem;
   height: 0.45rem;
   stroke: var(--line);
   flex: none;
+}
+
+.mars-legend .mars-phase-swatch {
+  width: clamp(1.3em, 5.5cqi, 1.5em);
+  height: auto;
 }
 
 .mars-legend .mars-angle-swatch {
@@ -610,16 +618,16 @@
   overflow-wrap: anywhere;
 }
 
-.mars-sunlight {
-  fill: var(--mars-sunlight);
-  stroke: var(--muted);
-}
-
+.mars-sunlight,
 .mars-penumbra,
 .mars-umbra,
 .mars-gap {
   vector-effect: non-scaling-stroke;
   stroke: var(--muted);
+}
+
+.mars-sunlight {
+  fill: var(--mars-sunlight);
 }
 
 .mars-penumbra {

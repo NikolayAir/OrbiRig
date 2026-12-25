@@ -2895,6 +2895,60 @@ test("matches the phase and gap outlines to the legend in both themes", async ({
   expect(umbraFill).toBe("rgb(18, 22, 36)");
 });
 
+test("scales phase swatches and wraps complete legend entries", async ({ page }) => {
+  const { panel } = await openCase(page);
+  await panel.getByRole("button", { name: /^Investigate eclipse 2/ }).click();
+  const legend = panel.getByRole("group", { name: "Synchronised timeline in UTC" }).locator(".mars-legend").first();
+  await expect(legend.locator(":scope > span")).toHaveText(["Sunlight", "Penumbra", "Umbra", "Data gap"]);
+  const theme = page.getByRole("combobox", { name: "Color theme" });
+  const textSize = page.getByRole("combobox", { name: "Text size" });
+  await page.addStyleTag({ content: ":root[data-enlarged-test-text] { font-size: calc(200% * var(--text-scale)); }" });
+
+  for (const appearance of ["day", "night"]) {
+    await theme.selectOption(appearance);
+    for (const width of [320, 375, 393, 440, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const size of ["small", "medium", "large"]) {
+        await textSize.selectOption(size);
+        for (const enlarged of [false, true]) {
+          await page.evaluate(enabled => document.documentElement.toggleAttribute("data-enlarged-test-text", enabled), enlarged);
+          const layout = await legend.evaluate(key => {
+            const container = key.getBoundingClientRect();
+            const { columnGap, fontSize } = getComputedStyle(key);
+            const entries = [...key.children].map(entry => {
+              const { left, right, top, width } = entry.getBoundingClientRect();
+              const icon = entry.querySelector("svg")!.getBoundingClientRect();
+              const label = document.createRange();
+              label.selectNodeContents(entry.lastChild!);
+              const text = label.getBoundingClientRect();
+              return {
+                top, width, swatchWidth: icon.width, swatchHeight: icon.height,
+                fits: left >= container.left && right <= container.right
+                  && text.left >= icon.right && text.right <= right + 0.5
+                  && label.getClientRects().length === 1,
+              };
+            });
+            return { available: container.width, gap: parseFloat(columnGap), fontSize: parseFloat(fontSize), entries };
+          });
+          const context = `${appearance}, ${width}px, ${size}${enlarged ? ", 200%" : ""}`;
+          const occupied = layout.entries.reduce((total, entry) => total + entry.width, 3 * layout.gap);
+          for (const entry of layout.entries) {
+            expect(entry.fits, context).toBe(true);
+            expect(entry.swatchWidth / layout.fontSize, context).toBeGreaterThanOrEqual(1.28);
+            expect(entry.swatchHeight / layout.fontSize, context).toBeGreaterThanOrEqual(0.74);
+          }
+          if (occupied <= layout.available - 1) {
+            expect(new Set(layout.entries.map(entry => entry.top)).size, context).toBe(1);
+          }
+          if (width >= 440 && size === "medium" && !enlarged) {
+            expect(layout.entries[0].swatchWidth / layout.fontSize, context).toBeCloseTo(1.5, 1);
+          }
+        }
+      }
+    }
+  }
+});
+
 test("keeps the timeline legend distinguishable in forced colours", async ({ page }) => {
   await page.emulateMedia({ forcedColors: "active" });
   const { panel } = await openCase(page);
