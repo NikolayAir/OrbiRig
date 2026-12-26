@@ -3,7 +3,7 @@ import { expect, type Page } from "@playwright/test";
 const themeOrder = ["system", "day", "night"];
 
 export function themeControl(page: Page) {
-  return page.getByRole("button", { name: /^Color theme:/ });
+  return page.getByRole("button", { name: /^Colour theme:/ });
 }
 
 export async function chooseTheme(page: Page, preference: string) {

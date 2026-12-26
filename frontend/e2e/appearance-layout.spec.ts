@@ -177,7 +177,7 @@ for (const width of [320, 375, 393, 440, 480, 481, 768, 1024, 1440]) {
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
       });
     }
-    await expect(themeButton).toHaveAccessibleName("Color theme: System");
+    await expect(themeButton).toHaveAccessibleName("Colour theme: System");
   });
 }
 
@@ -673,7 +673,7 @@ test("forced colours retain visible keyboard focus on the text-size selector", a
   const theme = themeControl(page);
   const size = page.getByRole("combobox", { name: "Text size" });
   await chooseTheme(page, "night");
-  await expect(theme).toHaveAccessibleName("Color theme: Night");
+  await expect(theme).toHaveAccessibleName("Colour theme: Night");
   await expect(size).toHaveCSS("background-image", "none");
   await theme.focus();
   await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");

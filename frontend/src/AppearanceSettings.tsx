@@ -69,7 +69,7 @@ export function AppearanceSettings() {
   }
 
   const { label, icon, next } = THEMES[theme];
-  const themeLabel = `Color theme: ${label}`;
+  const themeLabel = `Colour theme: ${label}`;
   const themeHint = `Switch to ${THEMES[next].label}.`;
 
   return (
