@@ -81,6 +81,40 @@ describe("Simulation Lab replay", () => {
     expect(screen.getByRole("button", { name: "Play replay" })).toBeDefined();
   });
 
+  it("keeps the last manual selection when replay is interrupted between deliveries", () => {
+    // Exercise the configured step through the controls. This synthetic schedule
+    // is a component fixture, not a document supported by the evidence reader.
+    const shortRun: CompletedRun = {
+      ...run,
+      configuration: {
+        ...run.configuration, duration_s: 120, sample_period_s: 30, eclipse_start_s: 30, eclipse_end_s: 90,
+      },
+      samples: [0, 30, 60, 90, 120].map(time => ({
+        ...run.samples[0], t_s: time, sampled_at_s: time === 90 ? 60 : time,
+        mode: time < 60 ? "NOMINAL" : "SAFE",
+      })),
+      checks: [{ ...run.checks[0], evidence_times_s: [60, 120] }],
+    };
+    render(<Investigation run={shortRun} baseline={null} baselineHint={null} source="simulation" active />);
+    expect(slider()).toHaveAttribute("step", "30");
+    fireEvent.click(screen.getByRole("button", { name: "Play replay" }));
+    waitSteps(1);
+    expect(slider()).toHaveValue("30");
+    expect(replay()).toHaveTextContent("00:30 / 02:00");
+    expect(replay()).toHaveTextContent("In eclipse");
+
+    act(() => { vi.advanceTimersByTime(199); });
+    for (const value of ["120", "0", "90"]) fireEvent.change(slider(), { target: { value } });
+    waitSteps(2);
+    expect(slider()).toHaveValue("90");
+    expect(replay()).toHaveTextContent("01:30 / 02:00");
+    expect(replay()).toHaveTextContent("In sunlight");
+    expect(replay()).toHaveTextContent("Measured 01:00");
+    expect(replay()).toHaveTextContent("Age 30 s");
+    expect(replay()).not.toHaveTextContent(/NOMINAL|SAFE|Payload|Solar|Battery|Net/);
+    expect(screen.getByRole("button", { name: "Play replay" })).toBeDefined();
+  });
+
   it("stops replay at the earliest delivery cited by a selected requirement", () => {
     render(<Investigation run={run} baseline={null} baselineHint={null} source="simulation" active />);
     fireEvent.click(screen.getByRole("button", { name: "Play replay" }));
