@@ -9,7 +9,7 @@ const MEDIUM_LABEL = "Medium";
 
 type Theme = "system" | "day" | "night";
 const THEMES = {
-  system: { label: "System", icon: "system-theme", next: "day" },
+  system: { label: "System", icon: "monitor", next: "day" },
   day: { label: "Day", icon: "day-theme", next: "night" },
   night: { label: "Night", icon: "moon", next: "system" },
 } as const;
