@@ -385,7 +385,8 @@ test("distinguishes illumination, overlays and scientific plot markings in both 
   await toggle.check();
   await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).click();
   const plots = lab.locator(".lab-plots");
-  const strokes = [".lab-series-line", ".lab-cursor-line", ".lab-mode-line", ".lab-reference-line", ".lab-hatch-line"];
+  const strokes = [".lab-plot .lab-series-line", ".lab-cursor-line", ".lab-mode-line", ".lab-reference-line",
+    ".lab-plot .lab-hatch-line"];
   for (const theme of ["day", "night"]) {
     await chooseTheme(page, theme);
     const contrast = await plots.evaluate(plotPaintContrast, {
@@ -622,6 +623,77 @@ test("distinguishes stale deliveries where supporting records cross the age plot
       fills: ['.lab-series-bar[data-over-limit="true"]'],
     });
     for (const paint of contrast.paints) expect(paint.ratios.highlightedStale).toBeGreaterThanOrEqual(3);
+  }
+});
+
+test("matches distinct power legend shapes to the plot in forced colours", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active", colorScheme: "light" });
+  test.skip(!await page.evaluate(() => matchMedia("(forced-colors: active)").matches),
+    "This browser does not emulate forced colours");
+  const { lab, toggle } = await openComparison(page, "payload_stuck_on");
+  await toggle.check();
+  const power = lab.getByRole("figure", { name: "Generated and consumed power (W)" });
+  const legend = power.getByRole("list", { name: "Generated and consumed power series" });
+  await expect(legend.getByRole("listitem")).toHaveText([
+    "Base load", "Payload", "Solar generation", "Total load", "Baseline total load",
+  ]);
+
+  const baseKey = legend.locator('.lab-legend-swatch[data-series="base"]');
+  const payloadKey = legend.locator('.lab-legend-swatch[data-series="payload"]');
+  const hatch = power.locator(".lab-plot pattern");
+  for (const [theme, scheme] of [["night", "light"], ["day", "dark"]] as const) {
+    await chooseTheme(page, theme);
+    await page.emulateMedia({ forcedColors: "active", colorScheme: scheme });
+    const canvas = await page.evaluate(systemCanvas);
+    for (const { width, enlarged } of [{ width: 1440, enlarged: false }, { width: 320, enlarged: true }]) {
+      await test.step(`${scheme} system colours at ${width}px`, async () => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.getByRole("combobox", { name: "Text size" }).selectOption(enlarged ? "large" : "medium");
+        await page.locator("html").evaluate((root, enlarged) => {
+          root.style.fontSize = enlarged ? "calc(200% * var(--text-scale))" : "";
+        }, enlarged);
+
+        await expect(baseKey).toBeVisible();
+        await expect(baseKey).toHaveCSS("background-color", /^rgba\(\d+, \d+, \d+, 0\)$/);
+        const baseInk = await power.locator('.lab-series-area[data-series="base"]').evaluate(area => getComputedStyle(area).stroke);
+        await expect(baseKey).toHaveCSS("border-top-color", baseInk);
+        await expect(baseKey.locator(".lab-hatch-line")).toHaveCount(0);
+        const payloadSwatch = payloadKey.locator("svg > rect");
+        await expect(payloadSwatch).toBeVisible();
+        await expect(payloadSwatch).toHaveCSS("fill", /url\(/);
+        const keyHatch = payloadKey.locator("pattern");
+        await expect(payloadSwatch).toHaveAttribute("fill", `url(#${await keyHatch.getAttribute("id")})`);
+        await expect(keyHatch).toHaveAttribute("patternTransform", (await hatch.getAttribute("patternTransform"))!);
+        const hatchInk = await hatch.locator("line").evaluate(line => getComputedStyle(line).stroke);
+        expect(hatchInk).not.toBe(canvas);
+        await expect(keyHatch.locator("line")).toHaveCSS("stroke", hatchInk);
+
+        for (const [series, segments] of [["solar", 2], ["baseline-load", 4]] as const) {
+          const key = legend.locator(`[data-series="${series}"] svg`);
+          await expect(key).toBeVisible();
+          const paint = await key.locator("line").evaluate((line: SVGLineElement) => {
+            const { stroke, strokeDasharray, strokeWidth } = getComputedStyle(line);
+            const matrix = line.getScreenCTM()!;
+            return {
+              stroke,
+              strokeDasharray,
+              width: parseFloat(strokeWidth),
+              length: line.getTotalLength() * Math.hypot(matrix.a, matrix.b),
+            };
+          });
+          const dashes = paint.strokeDasharray.split(/[,\s]+/).map(value => parseFloat(value));
+          expect(dashes).toHaveLength(segments);
+          expect(dashes.every(dash => dash > 0)).toBe(true);
+          expect(paint.length).toBeGreaterThanOrEqual(dashes.reduce((sum, dash) => sum + dash, 0));
+          expect(paint.stroke).not.toBe(canvas);
+          expect(paint.width).toBeGreaterThan(0);
+          const trace = power.locator(`.lab-plot path[data-series="${series}"]`);
+          await expect(trace).toHaveCSS("stroke-dasharray", paint.strokeDasharray);
+          await expect(trace).toHaveCSS("stroke", paint.stroke);
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
+      });
+    }
   }
 });
 

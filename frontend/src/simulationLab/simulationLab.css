@@ -1194,6 +1194,12 @@ input.lab-scrubber[type="range"]:focus {
   background: repeating-linear-gradient(-45deg, var(--lab-hatch-ink, var(--accent)) 0 1px, transparent 1px 4px);
 }
 
+.lab-legend-pattern {
+  display: none;
+  block-size: 100%;
+  inline-size: 100%;
+}
+
 .lab-series-area[data-series="base"] {
   fill: var(--lab-base-fill);
 }
@@ -2116,6 +2122,30 @@ input.lab-scrubber[type="range"]:focus {
 
   .lab-legend-swatch {
     border-color: CanvasText;
+  }
+
+  /* Forced colours can suppress gradients and give both dashed borders the
+     same ink. Draw these keys with the same SVG markings as the plot. */
+  .lab-legend-pattern {
+    display: block;
+  }
+
+  .lab-legend-swatch:is([data-series="base"], [data-series="payload"]) {
+    background: none;
+  }
+
+  .lab-legend-swatch[data-series="base"] {
+    border-color: GrayText;
+  }
+
+  .lab-legend-line:is([data-series="solar"], [data-series="baseline-load"]) {
+    border: 0;
+    block-size: 0.5rem;
+    inline-size: 1.75rem;
+  }
+
+  .lab-chart [data-series="baseline-load"] {
+    --series-dash: 6 4 1 4;
   }
 
   /* Explicit system colours keep the filled and outlined age keys aligned
