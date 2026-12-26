@@ -1992,6 +1992,10 @@ for (const [scenario, status, intervals] of [
       for (const plot of await timeline.getByRole("img").all()) await expect(plot).toHaveCSS("background-color", surface);
       await expect(unknown.locator("rect")).toHaveCSS("fill", surface);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
+      // The label can spill into the page margin before the page itself scrolls.
+      await legend.evaluate(key => { key.style.letterSpacing = "0.12em"; });
+      expect(await legend.evaluate(key => key.scrollWidth - key.clientWidth)).toBe(0);
+      expect(await unknown.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
     }
   });
 }

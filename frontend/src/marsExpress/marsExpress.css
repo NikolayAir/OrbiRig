@@ -614,7 +614,11 @@
   display: inline-flex;
   align-items: center;
   gap: 0.25em;
-  white-space: nowrap;
+  /* Keep each key together unless its label and sample exceed a full row. */
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .mars-panel,
@@ -652,14 +656,6 @@
   gap: 0.22em min(0.875rem, 1.5cqi);
   margin-inline-start: var(--mars-rail-label-width);
   margin-top: 0.3rem;
-}
-
-.mars-panel > .mars-legend > span {
-  /* If a whole entry is too wide, keep the line and let its label wrap. */
-  max-inline-size: 100%;
-  min-inline-size: 0;
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 
 .mars-value-plot {
