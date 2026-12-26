@@ -2891,7 +2891,12 @@ test.describe("telemetry text and verdict layout", () => {
           root.style.fontSize = `calc(${scale}% * var(--text-scale))`;
         }, scale);
         for (const checked of profile === "none" ? [false] : [false, true]) {
-          if (profile !== "none") await compare.setChecked(checked);
+          if (profile !== "none") {
+            // After a resize, WebKit can scroll between locating the checkbox
+            // and clicking it. Space toggles the focused control by keyboard.
+            await compare.press("Space");
+            await expect(compare).toBeChecked({ checked });
+          }
           await expect(lab.locator(".lab-metric-baseline")).toHaveCount(checked ? 5 : 0);
           for (const time of profile === "stale_telemetry" ? [2400, 2460, 2520, 2640, 3600] : [2400, 2520, 3600]) {
             await slider.fill(String(time));
