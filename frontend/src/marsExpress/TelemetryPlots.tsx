@@ -12,7 +12,9 @@ const OPERATION_HEIGHT = 18;
 const VISIBLE_POINTING_LANES = 8;
 const SNAP_RADIUS_PX = 6;
 const MAX_SNAP_MS = 60_000;
-const BANDS = [["mars-sunlight", "Sunlight"], ["mars-penumbra", "Penumbra"], ["mars-umbra", "Umbra"], ["mars-gap", "Data gap"]] as const;
+const BANDS = [
+  ["mars-penumbra", "Penumbra"], ["mars-umbra", "Umbra"], ["mars-gap", "Data gap"],
+] as const;
 const ANGLES = ["Panel normal", "Body X", "Body Y", "Body Z"];
 type OperationTrack = "pointing" | "command" | "event";
 
@@ -67,7 +69,11 @@ export function TelemetryPlots({
   investigation, viewTitle, domain, channelIndex, currentBounds, cursorTime, onSeek,
 }: Props) {
   const { snapshot, results } = investigation;
-  const { coverage, eclipses } = results;
+  const { coverage, eclipses, eclipse_check: eclipseCheck } = results;
+  // A consistent sequence may still omit every marker for an eclipse.
+  // Reserve the Sunlight key for the verified bundled snapshot.
+  const showSunlight = investigation.matches_bundled_snapshot && eclipseCheck.status === "consistent" && eclipses.length > 0;
+  const bands = [["mars-phase-background", showSunlight ? "Sunlight" : "Unknown phase"], ...BANDS];
   const [start, end] = domain;
   const duration = end - start;
   const channel = snapshot.source.channels[channelIndex].id;
@@ -246,10 +252,14 @@ export function TelemetryPlots({
     : domain.map(time => utcTimeForDay(time, snapshot.window_ms)).join("–");
 
   return (
-    <div className="mars-plots" role="group" aria-label="Synchronised timeline in UTC">
+    <div className="mars-plots" data-show-sunlight={showSunlight || undefined}
+      role="group" aria-label="Synchronised timeline in UTC">
       <p className="mars-note mars-plot-hint">Select a time in a plot to inspect source records.</p>
+      {!showSunlight && <p className="mars-note mars-plot-hint">
+        Shading follows complete recorded eclipse intervals. The background marks times of unknown illumination.
+      </p>}
       <div className="mars-legend">
-        {BANDS.map(([className, label]) => (
+        {bands.map(([className, label]) => (
           <span key={className}>
             <svg className="mars-phase-swatch" viewBox="0 0 24 14" aria-hidden="true" focusable="false">
               <rect className={className} x="1" y="1" width="22" height="12" />

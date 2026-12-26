@@ -517,10 +517,16 @@
 }
 
 .mars-plots {
+  --mars-plot-background: var(--surface);
+
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   container: mars-plots / inline-size;
   gap: 0.75rem;
+}
+
+.mars-plots[data-show-sunlight] {
+  --mars-plot-background: var(--mars-sunlight);
 }
 
 .mars-icon-heading {
@@ -637,7 +643,7 @@
   box-sizing: border-box;
   width: 100%;
   height: 6rem;
-  background: var(--mars-sunlight);
+  background: var(--mars-plot-background);
   border: 1px solid var(--line);
   cursor: crosshair;
 }
@@ -682,7 +688,7 @@
   overflow-wrap: anywhere;
 }
 
-.mars-sunlight,
+.mars-phase-background,
 .mars-penumbra,
 .mars-umbra,
 .mars-gap {
@@ -690,8 +696,8 @@
   stroke: var(--muted);
 }
 
-.mars-sunlight {
-  fill: var(--mars-sunlight);
+.mars-phase-background {
+  fill: var(--mars-plot-background);
 }
 
 .mars-penumbra {
@@ -1795,7 +1801,7 @@
   .mars-sample-steps button[aria-disabled="true"] { color: GrayText; }
   .mars-value-plot > svg,
   .mars-operation-row > svg { background: Canvas; }
-  .mars-sunlight { fill: Canvas; stroke: CanvasText; }
+  .mars-phase-background { fill: Canvas; stroke: CanvasText; }
   .mars-penumbra { fill: Canvas; stroke: GrayText; }
   .mars-umbra { fill: Highlight; fill-opacity: 0.25; stroke: Highlight; }
   .mars-gap { fill: Canvas; stroke: CanvasText; }
