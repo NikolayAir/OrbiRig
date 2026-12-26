@@ -83,7 +83,8 @@ export function ModelGuide({ configuration, onClose }: {
         </p>
         <EclipsePhases configuration={configuration} />
         <p>
-          The spacecraft in Eclipse replay marks elapsed time. The scenario sets the eclipse times.
+          In Eclipse replay, a planet blocks sunlight. The spacecraft follows the curve from top to bottom.
+          Its centre crosses the shadow edges at the times set by the scenario.
           The model does not calculate spacecraft position, orbital velocity, orbital period,
           attitude or shadow geometry.
         </p>

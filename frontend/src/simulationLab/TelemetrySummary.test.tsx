@@ -217,7 +217,9 @@ describe("Scenario parameters", () => {
       expect(within(phase).getByText(timing, { exact: true })).toBeVisible();
     }
     expect(eclipses).toHaveTextContent("omits partial shadow and orbital geometry");
-    expect(eclipses).toHaveTextContent("The spacecraft in Eclipse replay marks elapsed time.");
+    expect(eclipses).toHaveTextContent("In Eclipse replay, a planet blocks sunlight.");
+    expect(eclipses).toHaveTextContent("The spacecraft follows the curve from top to bottom.");
+    expect(eclipses).toHaveTextContent("Its centre crosses the shadow edges at the times set by the scenario.");
     expect(eclipses).toHaveTextContent(
       "The model does not calculate spacecraft position, orbital velocity, orbital period, attitude or shadow geometry.",
     );

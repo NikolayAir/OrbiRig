@@ -50,9 +50,11 @@ Switching away from Simulation Lab cancels an unfinished local file read. A requ
 
 **Eclipse replay** shows the selected delivery time and the duration of the displayed run. Move the **Simulation time** slider, step between samples or choose **Play replay**. The marker also follows your selection on a plot or the **State timeline**. You can jump to a delivery from a requirement's supporting records or from **Telemetry samples**. During baseline comparison, the schematic shows only the **Selected run**.
 
-The horizontal position of the spacecraft's centre represents elapsed simulation time. The curve is schematic and not to scale. The model does not calculate spacecraft position, orbital velocity, orbital period, attitude or shadow geometry.
+Follow the curve from top to bottom. The arrows show sunlight coming from the left. A planet blocks the light, casting a shadow behind it. This illustrates why solar generation falls to zero during eclipse and resumes in sunlight.
 
-The scenario sets the illumination. The dashed vertical lines mark the prescribed boundaries. Eclipse starts at the entry time and sunlight resumes at the exit time. Both changes are instantaneous, with no partial shadow. The spacecraft symbol can straddle a boundary. Read **In eclipse** or **In sunlight** for the phase at the selected time.
+The recorded scenario sets the eclipse times. The centre of the spacecraft symbol reaches the upper dashed line at entry and the lower one at exit. Eclipse includes the entry time. Sunlight resumes at the exit time. The changes are instantaneous, with no partial shadow. When the symbol straddles a line, read **In eclipse** or **In sunlight** for the selected time.
+
+The drawing is schematic and not to scale. Each section of the curve shows progress through one phase. Use **Simulation time** to read elapsed time. The model does not calculate spacecraft position, orbital velocity, orbital period, attitude or shadow geometry.
 
 Try these times in **No fault**.
 
@@ -107,7 +109,7 @@ The Lab keeps the last result when you switch workflows. Selecting a different *
 
 If the Lab cannot reach the simulation service, it shows a connection message and keeps the previous result available while you try again.
 
-![Eclipse replay at 42:00 with no fresh state, the No fault baseline, the failed telemetry age check and the stale deliveries](images/orbirig-simulation-lab.png)
+![Spacecraft in the planet's shadow at 42:00 with no fresh state, the No fault baseline, the failed telemetry age check and the stale deliveries](images/orbirig-simulation-lab.png)
 
 *The schematic shows eclipse at 42:00. The most recent measurement was at 40:00. At 41:00, the repeated measurement is 60 s old and meets the age limit. At 42:00 and 43:00, it is 120 s and 180 s old. The next fresh reading arrives at 44:00.*
 
