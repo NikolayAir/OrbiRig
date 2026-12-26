@@ -50,6 +50,8 @@ Switching away from Simulation Lab cancels an unfinished local file read. A requ
 
 **Eclipse replay** shows the selected delivery time and the duration of the displayed run. Move the **Simulation time** slider, step between samples or choose **Play replay**. The marker also follows your selection on a plot or the **State timeline**. You can jump to a delivery from a requirement's supporting records or from **Telemetry samples**. During baseline comparison, the schematic shows only the **Selected run**.
 
+On a small screen, tap the **Illumination** track below the schematic to select a time while keeping the spacecraft in view.
+
 Follow the curve from top to bottom. The arrows show sunlight coming from the left. A planet blocks the light, casting a shadow behind it. This illustrates why solar generation falls to zero during eclipse and resumes in sunlight.
 
 The recorded scenario sets the eclipse times. The centre of the spacecraft symbol reaches the upper dashed line at entry and the lower one at exit. Eclipse includes the entry time. Sunlight resumes at the exit time. The changes are instantaneous, with no partial shadow. When the symbol straddles a line, read **In eclipse** or **In sunlight** for the selected time.

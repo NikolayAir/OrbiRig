@@ -292,6 +292,31 @@ test.describe("Eclipse replay layout", () => {
     });
   }
 
+  test("keeps the spacecraft in view when tapping the Illumination track", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    const { lab, replay, slider, run } = await openLab(page);
+    await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+    await run.tap();
+    await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+    await lab.getByLabel("Fault profile").selectOption("stale_telemetry");
+    await run.tap();
+    await expect(lab.getByLabel("Compare with baseline")).toBeChecked();
+    await slider.fill("540");
+    await replay.evaluate(node => node.scrollIntoView({ block: "start" }));
+    await expectMinute(replay, 9);
+    const craft = replay.locator(".lab-spacecraft");
+    const track = lab.locator(".lab-state-row").filter({ hasText: "Illumination" }).locator(".lab-state-track");
+    await expect(craft).toBeInViewport({ ratio: 1 });
+    await expect(track).toBeInViewport({ ratio: 1 });
+    const scroll = await page.evaluate(() => window.scrollY);
+
+    await track.tap();
+    await expect(slider).toHaveValue("1800");
+    await expectMinute(replay, 30);
+    await expect(craft).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => window.scrollY)).toBe(scroll);
+  });
+
   test("distinguishes the spacecraft and phase boundaries in forced colours", async ({ page }) => {
     const { lab, replay, slider, run } = await openLab(page);
     await page.setViewportSize({ width: 320, height: 900 });
