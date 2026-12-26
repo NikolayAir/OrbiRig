@@ -461,9 +461,16 @@ test("keeps sunlight symbols and phase labels readable in both themes", async ({
   const disc = 'circle[fill="var(--sun-icon-disc)"]';
   const guide = lab.getByRole("button", { name: "Model guidance" });
   const size = page.getByRole("combobox", { name: "Text size" });
-  const symbol = lab.locator(".lab-metrics").locator("svg").filter({ has: page.locator(disc) });
+  const metrics = lab.locator(".lab-metrics");
+  const symbol = metrics.locator("svg").filter({ has: page.locator(disc) });
+  const battery = metrics.locator("dt").filter({ hasText: /^Battery energy$/ }).locator("svg");
   for (const palette of ["day", "night"]) {
     await chooseTheme(page, palette);
+    if (palette === "day") {
+      const dayIcon = themeControl(page).locator("svg");
+      await expect(symbol.locator(disc)).toHaveAttribute("r", (await dayIcon.locator("circle").getAttribute("r"))!);
+      await expect(symbol.locator("path")).toHaveAttribute("d", (await dayIcon.locator("path").getAttribute("d"))!);
+    }
     const discFill = palette === "day" ? "rgb(255, 251, 237)" : "rgb(255, 240, 199)";
     for (const selector of [".lab-metrics", ".lab-parameter-list", ".lab-state-timeline", ".lab-telemetry-table"]) {
       await expect(lab.locator(selector).locator(disc)).toHaveCSS("fill", discFill);
@@ -471,12 +478,16 @@ test("keeps sunlight symbols and phase labels readable in both themes", async ({
     const scales = [];
     for (const preference of ["small", "medium", "large"]) {
       await size.selectOption(preference);
-      scales.push(await symbol.evaluate(svg =>
-        svg.getBoundingClientRect().width / parseFloat(getComputedStyle(document.documentElement).fontSize)));
+      const { width } = (await symbol.boundingBox())!;
+      // A constant scale boost would still pass the proportional sizing check.
+      expect(width, `${palette} / ${preference}: Solar generation icon width`)
+        .toBeCloseTo((await battery.boundingBox())!.width);
+      const rootSize = await page.locator("html").evaluate(root => parseFloat(getComputedStyle(root).fontSize));
+      scales.push(width / rootSize);
     }
     for (const scale of scales) expect(scale).toBeCloseTo(scales[0], 2);
     await size.selectOption("medium");
-    const paint = await lab.locator(".lab-metrics").evaluate(plotPaintContrast, {
+    const paint = await metrics.evaluate(plotPaintContrast, {
       surface: `div:has(${disc})`, backdrops: { card: [], disc: [disc] }, strokes: [disc, `svg:has(${disc}) > path`],
     });
     for (const icon of paint.paints) {

@@ -53,6 +53,7 @@ test("tracks OS changes only while System is selected", async ({ page }) => {
 
   await expect(theme).toHaveAccessibleDescription("Switch to Night.");
   const dayDisc = theme.locator("svg circle");
+  await expect(dayDisc).toHaveAttribute("r", "5.15");
   await expect(dayDisc).toHaveCSS("fill", "none");
   await expect(dayDisc).toHaveCSS("stroke", await theme.evaluate(button => getComputedStyle(button).color));
   const dayIcon = await theme.locator("svg").innerHTML();
