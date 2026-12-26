@@ -18,8 +18,20 @@ async function openLab(page: Page) {
   };
 }
 
+// Playwright considers a transparent element visible if it still has a box.
+// Ask the browser to include opacity on the element and its ancestors.
+function isRendered(element: Element) {
+  return element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+}
+
 async function expectMinute(replay: Locator, minute: number) {
   await expect(replay).toContainText(`${String(minute).padStart(2, "0")}:00 / 60:00`);
+  const phase = minute >= 10 && minute < 50 ? "In eclipse" : "In sunlight";
+  const label = replay.getByText(phase, { exact: true });
+  await expect(label).toBeVisible();
+  expect(await label.evaluate(isRendered), `Illumination label at minute ${minute}`).toBe(true);
+  expect(await replay.locator(".lab-spacecraft").evaluate(isRendered), `Spacecraft at minute ${minute}`).toBe(true);
+  expect(await replay.ariaSnapshot()).toContain(phase);
   const bounds = await replay.evaluate(replayBounds, minute);
   expect(bounds.offset).toBeLessThan(1);
   expect(bounds.timeError).toBeLessThan(1);
@@ -281,7 +293,7 @@ test.describe("Eclipse replay layout", () => {
   }
 
   test("distinguishes the spacecraft and phase boundaries in forced colours", async ({ page }) => {
-    const { lab, replay, run } = await openLab(page);
+    const { lab, replay, slider, run } = await openLab(page);
     await page.setViewportSize({ width: 320, height: 900 });
     await run.tap();
     await expectMinute(replay, 60);
@@ -296,6 +308,10 @@ test.describe("Eclipse replay layout", () => {
     if (await page.evaluate(() => matchMedia("(forced-colors: active)").matches)) {
       for (const colorScheme of ["dark", "light"] as const) {
         await page.emulateMedia({ forcedColors: "active", colorScheme });
+        for (const minute of [9, 10, 49, 50]) {
+          await slider.fill(String(minute * 60));
+          await expectMinute(replay, minute);
+        }
         const { paints } = await replay.evaluate(plotPaintContrast, {
           surface: ".lab-scene",
           backdrops: { body: [".lab-spacecraft rect"], shadow: [".lab-shadow"], sunlight: [] },
