@@ -1,7 +1,9 @@
 .lab-eclipse-replay {
   color: var(--muted);
   container-type: inline-size;
+  display: grid;
   font-size: 0.8rem;
+  grid-auto-columns: minmax(0, 1fr);
   line-height: 1.4;
   margin: 0;
 }
@@ -10,7 +12,7 @@
   align-items: baseline;
   display: flex;
   flex-wrap: wrap;
-  gap: 0 0.5rem;
+  gap: 0 0.35rem;
   justify-content: space-between;
 }
 
@@ -23,49 +25,66 @@
   color: var(--heading);
 }
 
+.lab-scene {
+  background: var(--lab-sunlight-track);
+  border-radius: 0.4rem;
+  margin-block: 0.4rem;
+}
+
+:root[data-theme="day"] .lab-scene {
+  background: #fcf3d9;
+}
+
 .lab-path {
+  --rise: clamp(1.3em, 9cqi, 2.25em);
   display: flex;
-  /* Keep the whole spacecraft visible at both ends without offsetting its tip. */
+  /* The field extends beyond the time scale to fit the end positions. */
   font-size: 1rem;
-  margin: 0.25rem 1.5em;
-  padding-block-start: 2.25em;
+  margin-inline: 1.75em;
   position: relative;
 }
 
-.lab-spacecraft {
+.lab-arc {
+  block-size: var(--rise);
   color: var(--accent-strong);
+  inset: 1.25em 0 auto;
+  position: absolute;
+}
+
+.lab-arc > svg:first-child {
+  block-size: 100%;
+  inline-size: 100%;
+  /* The stroke straddles the SVG edges at the ends and crest. */
+  overflow: visible;
+}
+
+.lab-spacecraft {
   inline-size: 3em;
   position: absolute;
-  top: 0;
-  transform: translateX(-50%);
+  transform: translate(-50%, -50%);
 }
 
 .lab-path > span {
   align-items: center;
-  background: var(--lab-sunlight-track);
-  border-block-start: 2px solid;
+  box-sizing: border-box;
   color: var(--lab-sunlight-ink);
   container-type: inline-size;
   display: flex;
   justify-content: center;
-  min-block-size: 1.6rem;
+  padding-block: calc(2.25em + var(--rise)) 0.4em;
 }
 
 .lab-path > [data-phase="eclipse"] {
   background: var(--lab-eclipse);
-  border-block-start-style: dashed;
+  border-inline: 1px dashed var(--lab-reference-ink);
   color: var(--lab-eclipse-ink);
+  --eclipse-icon-corona: var(--lab-reference-ink);
+  --eclipse-icon-ring: var(--lab-eclipse-ink);
 }
 
 .lab-path > span > svg {
-  block-size: 1.125rem;
-  inline-size: 1.125rem;
-}
-
-@container (width < 1.5rem) {
-  .lab-path > span > svg {
-    display: none;
-  }
+  block-size: 1.35em;
+  inline-size: min(1.35em, 80cqi);
 }
 
 .lab-path-readings {
@@ -75,15 +94,56 @@
   padding-block-start: 0.4rem;
 }
 
+@media (forced-colors: active) {
+  .lab-spacecraft {
+    --surface: Canvas;
+    --secondary-surface: Canvas;
+  }
+
+  .lab-path > [data-phase="eclipse"] {
+    --eclipse-icon-disc: CanvasText;
+    --eclipse-icon-ring: CanvasText;
+    --eclipse-icon-corona: CanvasText;
+  }
+}
+
+/* The single-column Lab can give the replay a whole tablet width. */
+@container (width >= 34rem) {
+  .lab-eclipse-replay figcaption {
+    grid-column: span 2;
+  }
+
+  .lab-path-readings {
+    align-self: center;
+    border-block-start: 0;
+    border-inline-start: 1px solid var(--line);
+    grid-area: 2 / 2 / 4 / 3;
+    line-height: 2;
+    margin: 0 0 0 1rem;
+    padding: 0 0 0 1rem;
+  }
+}
+
 /* Stack both columns together when only one reading fits. Switching between
    fresh and stale deliveries then keeps the controls below in place. */
-@container (width < 14rem) {
+@container (width < 12.5rem) {
   .lab-eclipse-replay .lab-path-row {
     flex-direction: column;
+    line-height: 1.25;
+    text-wrap: balance;
   }
 }
 
 @container (width < 10rem) {
+  .lab-scene {
+    margin-block: 0.2rem;
+  }
+
+  .lab-path-readings {
+    margin-block-start: 0.2rem;
+    padding-block-start: 0.2rem;
+  }
+
   .lab-path {
     font-size: 0.65rem;
   }

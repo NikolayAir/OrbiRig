@@ -2,6 +2,10 @@ import { readFile } from "node:fs/promises";
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { chooseTheme } from "./appearance-support";
+import { plotPaintContrast, visibleTextContrast } from "./contrast-support";
+import { wordsSplitAcrossLines } from "./text-layout-support";
+
 async function openLab(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "Show Simulation Lab" }).click();
@@ -14,7 +18,7 @@ async function openLab(page: Page) {
   };
 }
 
-// Compare the rendered tip with the selected minute on the bundled one-hour path.
+// Compare the spacecraft centre with the selected minute on the bundled one-hour path.
 // A correct time label alone would miss a detached or stationary spacecraft.
 async function expectMinute(replay: Locator, minute: number) {
   await expect(replay).toContainText(`${String(minute).padStart(2, "0")}:00 / 60:00`);
@@ -163,4 +167,105 @@ test("keeps the path in place when following checks and stale deliveries", async
   await expect(lab.getByRole("group", { name: "PWR-004 evidence" })).toBeVisible();
   await expect(replay.locator(".lab-spacecraft")).toHaveCSS("transition-duration", "0s");
   expect(await replay.evaluate(node => node.getAnimations({ subtree: true }).length)).toBe(0);
+});
+
+function replayBounds(figure: Element) {
+  const box = figure.getBoundingClientRect();
+  const path = figure.querySelector(".lab-path")!.getBoundingClientRect();
+  const craft = figure.querySelector(".lab-spacecraft")!.getBoundingClientRect();
+  const shadow = figure.querySelector('[data-phase="eclipse"]')!.getBoundingClientRect();
+  const scene = figure.querySelector(".lab-scene")!.getBoundingClientRect();
+  const icons = Array.from(figure.querySelectorAll("[data-phase] svg"), icon => icon.getBoundingClientRect());
+  // The symbol's centre follows the drawn curve, including its crest and both endpoints.
+  const arc = figure.querySelector<SVGPathElement>(".lab-arc path")!;
+  const transform = arc.getScreenCTM()!;
+  const centre = new DOMPoint(craft.left + craft.width / 2, craft.top + craft.height / 2);
+  // Sample the SVG itself so a change to the path alone also fails the test.
+  const localX = centre.matrixTransform(transform.inverse()).x;
+  let start = 0;
+  let end = arc.getTotalLength();
+  for (let step = 0; step < 12; step++) {
+    const middle = (start + end) / 2;
+    if (arc.getPointAtLength(middle).x < localX) start = middle;
+    else end = middle;
+  }
+  const curve = arc.getPointAtLength(end).matrixTransform(transform);
+  return {
+    height: box.height,
+    offset: centre.y - curve.y,
+    fits: box.left >= 0 && box.right <= innerWidth && figure.scrollWidth <= figure.clientWidth
+      && craft.left >= scene.left && craft.right <= scene.right && craft.top >= scene.top
+      && icons.every(icon => icon.width > 0 && icon.top >= craft.bottom && icon.bottom <= scene.bottom),
+    entry: shadow.left - (path.left + path.width / 6),
+    exit: shadow.right - (path.right - path.width / 6),
+  };
+}
+
+test.describe("Eclipse replay layout", () => {
+  test.use({ hasTouch: true, reducedMotion: "reduce" });
+
+  for (const [width, size, zoom, theme] of [
+    [1440, "medium", 100, "day"], [1024, "small", 100, "night"], [768, "large", 100, "day"],
+    [393, "medium", 100, "night"], [320, "small", 100, "day"], [320, "large", 100, "night"],
+    [320, "medium", 200, "day"], [320, "large", 200, "night"],
+  ] as const) {
+    const layout = `${width}px, ${size}, ${zoom}%, ${theme}`;
+    test(`keeps the spacecraft on the path and text legible at ${layout}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      const { lab, replay, slider, run } = await openLab(page);
+      await chooseTheme(page, theme);
+      await page.getByRole("combobox", { name: "Text size" }).selectOption(size);
+      await page.evaluate(zoom => {
+        document.documentElement.style.fontSize = `calc(${zoom}% * var(--text-scale))`;
+      }, zoom);
+      await lab.getByLabel("Fault profile").selectOption("stale_telemetry");
+      await run.tap();
+      await expectMinute(replay, 60);
+      const height = (await replay.boundingBox())!.height;
+      for (const minute of [0, 10, 30, 42, 50, 60]) {
+        await slider.fill(String(minute * 60));
+        await expectMinute(replay, minute);
+        const bounds = await replay.evaluate(replayBounds);
+        expect(bounds.fits).toBe(true);
+        expect(Math.abs(bounds.offset)).toBeLessThan(1);
+        expect(bounds.height).toBeCloseTo(height, 0);
+        expect(Math.abs(bounds.entry)).toBeLessThan(1);
+        expect(Math.abs(bounds.exit)).toBeLessThan(1);
+        expect(await replay.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+      }
+      const text = replay.locator("h4, strong, .lab-path-row > span");
+      for (const ratio of await text.evaluateAll(visibleTextContrast)) expect(ratio).toBeGreaterThanOrEqual(4.5);
+      for (const surface of [".lab-scene", '[data-phase="eclipse"]']) {
+        const { paints } = await replay.evaluate(plotPaintContrast, {
+          surface, backdrops: { phase: [] }, strokes: [".lab-spacecraft", ".lab-arc path"],
+        });
+        for (const paint of paints) expect(paint.ratios.phase).toBeGreaterThanOrEqual(3);
+      }
+    });
+  }
+
+  test("distinguishes the spacecraft and phase boundaries in forced colours", async ({ page }) => {
+    const { lab, replay, run } = await openLab(page);
+    await page.setViewportSize({ width: 320, height: 900 });
+    await run.tap();
+    await expectMinute(replay, 60);
+    await lab.getByRole("button", { name: "Previous sample" }).tap();
+    await expectMinute(replay, 59);
+    await page.emulateMedia({ forcedColors: "active" });
+    const eclipse = replay.locator('[data-phase="eclipse"]');
+    await expect(eclipse).toHaveCSS("border-left-style", "dashed");
+    await expect(eclipse).toHaveCSS("border-right-style", "dashed");
+    await expect(replay.locator("[data-phase] svg")).toHaveCount(3);
+    await expect(replay).toContainText("In sunlight");
+    if (await page.evaluate(() => matchMedia("(forced-colors: active)").matches)) {
+      for (const colorScheme of ["dark", "light"] as const) {
+        await page.emulateMedia({ forcedColors: "active", colorScheme });
+        const { paints } = await replay.evaluate(plotPaintContrast, {
+          surface: ".lab-spacecraft", backdrops: { body: [".lab-spacecraft rect"] },
+          strokes: [".lab-spacecraft circle"],
+        });
+        expect(paints[0].ratios.body).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
 });

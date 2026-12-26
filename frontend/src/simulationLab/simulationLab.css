@@ -2035,6 +2035,10 @@ input.lab-scrubber[type="range"]:focus {
     vertical-align: -0.22em;
   }
 
+  .lab-eclipse-replay {
+    padding-block: 0.375rem;
+  }
+
   .lab-eclipse-replay,
   .lab-requirements {
     margin-inline: -0.25rem;
