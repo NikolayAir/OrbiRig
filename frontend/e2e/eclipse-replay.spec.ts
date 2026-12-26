@@ -26,11 +26,20 @@ async function expectMinute(replay: Locator, minute: number) {
   return bounds;
 }
 
+async function expectStaleReading(replay: Locator, measured: string, age: number, limit: string) {
+  await expect(replay).toContainText("Stale reading");
+  await expect(replay).toContainText(`Measured ${measured}`);
+  await expect(replay).toContainText(`Age ${age} s`);
+  await expect(replay).toContainText(limit);
+  await expect(replay).not.toContainText(/SAFE|NOMINAL|Payload|Solar|Battery|Net/);
+}
+
 test("follows the selected delivery across eclipse boundaries, SAFE entry and the final record", async ({ page }) => {
   const { lab, replay, slider, run } = await openLab(page);
   await run.click();
   await expectMinute(replay, 60);
   await expect(replay).toContainText("No next interval");
+  await expect(replay).not.toContainText("Net");
   await slider.press("Home");
   await expectMinute(replay, 0);
   await expect(replay).toContainText("In sunlight");
@@ -90,6 +99,7 @@ test("keeps a single selected run through comparison, workflow changes and reche
     await compare.press("Space");
     await expect(compare).toBeChecked({ checked: enabled });
     await expectMinute(replay, 40);
+    await expect(replay.locator(".lab-spacecraft")).toHaveCount(1);
     await expect(replay).toContainText("Selected run");
     await expect(replay).toContainText("SAFE");
     await expect(replay).toContainText("Payload On (12 W)");
@@ -107,6 +117,7 @@ test("keeps a single selected run through comparison, workflow changes and reche
   await file.setInputFiles(await (await download).path());
   await expect(lab.getByRole("heading", { name: "Reopened run" })).toBeVisible();
   await expectMinute(replay, 60);
+  await expect(lab.getByLabel("Displayed run")).toContainText("Requirements v2");
   await check.click();
   await expectMinute(replay, 40);
   await expect(replay).toContainText("Payload On (12 W)");
@@ -116,7 +127,7 @@ test("keeps a single selected run through comparison, workflow changes and reche
   await expect(lab.getByLabel("Displayed run")).toContainText("Requirements v1");
   await lab.getByRole("button", { name: /PWR-002.*UNAVAILABLE/ }).click();
   await expectMinute(replay, 1);
-  await expect(replay).toContainText("Measured 00:00");
+  await expectStaleReading(replay, "00:00", 60, "Within age limit");
   await slider.fill("180");
   await expectMinute(replay, 3);
   await expect(replay).toContainText("SAFE");
@@ -139,18 +150,15 @@ test("keeps the path in place when following checks and stale deliveries", async
     await expect(check).toBeFocused();
     await expectMinute(replay, minute);
     await expect(replay).toContainText("In eclipse");
-    await expect(replay).toContainText("Measured 40:00");
-    await expect(replay).toContainText(minute === 41 ? "Within age limit" : "Over age limit");
-    await expect(replay).not.toContainText(/SAFE|NOMINAL|Payload/);
+    if (minute === 41) await expectStaleReading(replay, "40:00", 60, "Within age limit");
+    else await expectStaleReading(replay, "40:00", 120, "Over age limit");
     expect(await replay.boundingBox()).toEqual(initial);
     expect(await page.evaluate(() => window.scrollY)).toBe(scroll);
   }
   await lab.getByRole("button", { name: /Go to 43:00/ }).press("Enter");
   await expect(slider).toBeFocused();
   await expectMinute(replay, 43);
-  await expect(replay).toContainText("Age 180 s");
-  await expect(replay).toContainText("Over age limit");
-  await expect(replay).not.toContainText(/SAFE|NOMINAL|Payload/);
+  await expectStaleReading(replay, "40:00", 180, "Over age limit");
   await lab.getByText(/^Telemetry samples/).click();
   const row = lab.getByRole("button", { name: "Show 44:00 in the plots" });
   await row.press("Enter");
