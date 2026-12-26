@@ -2,7 +2,7 @@ import { useId } from "react";
 
 import type { ScenarioConfiguration, TelemetrySample } from "./contract";
 import { EclipseScene } from "./EclipseScene";
-import { ageS, formatS, formatSigned, formatW, formatWh, isFresh, netPowerW, timeLabel } from "./format";
+import { ageS, formatJ, formatS, formatSigned, formatW, formatWh, isFresh, netPowerW, timeLabel } from "./format";
 import { payloadState, replayPhase } from "./spacecraftState";
 import "./eclipseReplay.css";
 
@@ -21,6 +21,8 @@ export function EclipseReplay({ configuration, sample }: EclipseReplayProps) {
   const fresh = isFresh(sample);
   const age = ageS(sample);
   const final = time === duration_s;
+  const energyJ = sample.battery_energy_j;
+  const outsideCapacity = energyJ < 0 || energyJ > configuration.battery_capacity_j;
 
   return (
     <figure className="lab-eclipse-replay" aria-labelledby={titleId}>
@@ -57,7 +59,7 @@ export function EclipseReplay({ configuration, sample }: EclipseReplayProps) {
               <span>Solar {formatW(sample.solar_power_w)}</span>
             </div>
             <div className="lab-path-row">
-              <span>Battery {formatWh(sample.battery_energy_j)}</span>
+              <span>Battery {outsideCapacity ? formatJ(energyJ) : formatWh(energyJ)}</span>
               <span>{final ? "No next interval" : `Net ${formatSigned(netPowerW(sample), "W")}`}</span>
             </div>
           </>

@@ -72,6 +72,15 @@ describe("Eclipse replay", () => {
     expect(figure).toHaveTextContent("Net −17 W");
   });
 
+  it.each([
+    [-1, "-1 J"],
+    [0, "0.0 Wh"],
+    [180_000, "50.0 Wh"],
+    [180_001, "180,001 J"],
+  ] as const)("shows exact joules only outside the configured range at %i J", (energy, expected) => {
+    expect(show(30, { battery_energy_j: energy })).toHaveTextContent(`Battery ${expected}`);
+  });
+
   it("keeps negative payload power distinct from a shutdown", () => {
     const figure = show(30, { payload_power_w: -2 });
     expect(figure).toHaveTextContent("Payload Reported −2 W");
