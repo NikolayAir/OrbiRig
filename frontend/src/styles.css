@@ -80,6 +80,8 @@
   :root {
     --sun-icon-disc: Canvas;
     --sun-icon-outline: CanvasText;
+    /* WebKit can retain the theme text colour in inherited SVG strokes. */
+    --sun-icon-rays: CanvasText;
   }
 }
 

@@ -460,16 +460,29 @@ test("keeps sunlight symbols and phase labels readable in both themes", async ({
   await lab.getByText(/^Telemetry samples/).click();
   const disc = 'circle[fill="var(--sun-icon-disc)"]';
   const guide = lab.getByRole("button", { name: "Model guidance" });
+  const size = page.getByRole("combobox", { name: "Text size" });
+  const symbol = lab.locator(".lab-metrics").locator("svg").filter({ has: page.locator(disc) });
   for (const palette of ["day", "night"]) {
     await chooseTheme(page, palette);
     const discFill = palette === "day" ? "rgb(255, 251, 237)" : "rgb(255, 240, 199)";
     for (const selector of [".lab-metrics", ".lab-parameter-list", ".lab-state-timeline", ".lab-telemetry-table"]) {
       await expect(lab.locator(selector).locator(disc)).toHaveCSS("fill", discFill);
     }
+    const scales = [];
+    for (const preference of ["small", "medium", "large"]) {
+      await size.selectOption(preference);
+      scales.push(await symbol.evaluate(svg =>
+        svg.getBoundingClientRect().width / parseFloat(getComputedStyle(document.documentElement).fontSize)));
+    }
+    for (const scale of scales) expect(scale).toBeCloseTo(scales[0], 2);
+    await size.selectOption("medium");
     const paint = await lab.locator(".lab-metrics").evaluate(plotPaintContrast, {
-      surface: `div:has(${disc})`, backdrops: { card: [], disc: [disc] }, strokes: [disc],
+      surface: `div:has(${disc})`, backdrops: { card: [], disc: [disc] }, strokes: [disc, `svg:has(${disc}) > path`],
     });
-    for (const icon of paint.paints) for (const ratio of Object.values(icon.ratios)) expect(ratio).toBeGreaterThanOrEqual(3);
+    for (const icon of paint.paints) {
+      expect(icon.ratios.card).toBeGreaterThanOrEqual(3);
+      if (icon.selector === disc) expect(icon.ratios.disc).toBeGreaterThanOrEqual(3);
+    }
     const track = lab.locator('.lab-state-segment[data-state="sunlight"]');
     const plotBackground = palette === "day" ? "rgb(255, 255, 255)" : "rgb(40, 60, 81)";
     await expect(lab.locator(".lab-plot").first()).toHaveCSS("background-color", plotBackground);
@@ -505,6 +518,9 @@ test("keeps sunlight symbols and phase labels readable in both themes", async ({
       for (const icon of await lab.locator(disc).all()) {
         await expect(icon).toHaveCSS("fill", canvas);
         await expect(icon).toHaveCSS("stroke", cursor);
+      }
+      for (const rays of await lab.locator(`svg:has(> ${disc}) > path`).all()) {
+        await expect(rays).toHaveCSS("stroke", cursor);
       }
     }
   }
