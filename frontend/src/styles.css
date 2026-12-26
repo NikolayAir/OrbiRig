@@ -314,6 +314,29 @@ main {
   transform: translateY(-50%);
 }
 
+@media (forced-colors: active) {
+  /* WebKit's native button can ignore the selector's height and text padding.
+     Style the closed control so it reserves room for Aa, while keeping the native menu. */
+  .appearance-control select {
+    appearance: none;
+    display: block;
+  }
+
+  .appearance-control::after {
+    border-block-end: 2px solid ButtonText;
+    border-inline-end: 2px solid ButtonText;
+    content: "";
+    block-size: 0.4rem;
+    inline-size: 0.4rem;
+    inset-block: 0;
+    inset-inline-end: 0.625rem;
+    margin-block: auto;
+    pointer-events: none;
+    position: absolute;
+    transform: translateY(-25%) rotate(45deg);
+  }
+}
+
 /* Use the space beside the brand for the controls before adding their labels. */
 @container appearance-settings (inline-size < 15rem) {
   .appearance-control::before {
@@ -347,9 +370,12 @@ main {
   @media (forced-colors: active) {
     /* Forced colours can restore the selected text colour. */
     .appearance-control select {
-      appearance: none;
       overflow: hidden;
       text-indent: 100%;
+    }
+
+    .appearance-control::after {
+      display: none;
     }
 
     .appearance-control option {

@@ -666,7 +666,7 @@ test("Small keeps 44px touch targets on the settings, examples and field help", 
   for (const size of sizes) expect(size).toBeGreaterThanOrEqual(44);
 });
 
-test("forced colours retain native selectors and visible keyboard focus", async ({ page, browserName }) => {
+test("forced colours retain visible keyboard focus on the text-size selector", async ({ page, browserName }) => {
   await page.emulateMedia({ forcedColors: "active" });
   await page.goto("/");
   test.skip(!await page.evaluate(() => matchMedia("(forced-colors: active)").matches), "Forced colours unavailable in this engine");
@@ -686,6 +686,66 @@ test("forced colours retain native selectors and visible keyboard focus", async 
   await expect(size).toHaveCSS("text-indent", "100%");
   await expect(size).toBeFocused();
   await expect(size).toHaveCSS("outline-style", "solid");
+});
+
+test("forced colours keep the text-size icon inside the selector and clear of its label", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto("/");
+  test.skip(!await page.evaluate(() => matchMedia("(forced-colors: active)").matches), "Forced colours unavailable in this engine");
+
+  const root = page.locator("html");
+  const size = page.getByRole("combobox", { name: "Text size", exact: true });
+  for (const { width, compact, enlarged = false } of [
+    { width: 1440, compact: false },
+    { width: 768, compact: false },
+    { width: 393, compact: true },
+    { width: 320, compact: true, enlarged: true },
+    { width: 2300, compact: false, enlarged: true },
+  ]) {
+    await page.setViewportSize({ width, height: 900 });
+    await root.evaluate((element, doubleSize) => {
+      element.style.fontSize = doubleSize ? "calc(200% * var(--text-scale))" : "";
+    }, enlarged);
+
+    for (const textSize of ["small", "medium", "large"]) {
+      await test.step(`${width}px, ${textSize}, ${enlarged ? 200 : 100}% text`, async () => {
+        await size.selectOption(textSize);
+        await expect(size).toHaveValue(textSize);
+        const { control, icon, theme, textStart, indent, overflow } = await size.evaluate(element => {
+          const control = element.getBoundingClientRect().toJSON();
+          const style = getComputedStyle(element);
+          const label = element.closest(".appearance-control")!;
+          return {
+            control,
+            icon: label.querySelector(".appearance-icon")!.getBoundingClientRect().toJSON(),
+            theme: label.parentElement!.querySelector(".theme-cycle")!.getBoundingClientRect().toJSON(),
+            textStart: control.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft),
+            indent: style.textIndent,
+            overflow: document.documentElement.scrollWidth - document.documentElement.offsetWidth,
+          };
+        });
+
+        expect(icon.width).toBeGreaterThan(0);
+        expect(icon.height).toBeGreaterThan(0);
+        expect(icon.left).toBeGreaterThan(control.left);
+        expect(icon.right).toBeLessThan(control.right);
+        expect(icon.top).toBeGreaterThan(control.top);
+        expect(icon.bottom).toBeLessThan(control.bottom);
+        expect(icon.y + icon.height / 2).toBeCloseTo(control.y + control.height / 2, 0);
+        expect(control.top).toBeCloseTo(theme.top, 0);
+        expect(control.height).toBeGreaterThanOrEqual(44);
+        expect(control.width).toBeGreaterThanOrEqual(44);
+        expect(overflow).toBe(0);
+        if (compact) {
+          expect(indent).toBe("100%");
+          expect(icon.x + icon.width / 2).toBeCloseTo(control.x + control.width / 2, 0);
+        } else {
+          expect(indent).toBe("0px");
+          expect(icon.right).toBeLessThan(textStart);
+        }
+      });
+    }
+  }
 });
 
 test("the orbital illustration stays clear of the header copy and controls", async ({ page }) => {
