@@ -27,64 +27,22 @@
 
 .lab-scene {
   background: var(--lab-sunlight-track);
+  color: var(--accent-strong);
+  display: block;
+  inline-size: 100%;
   border-radius: 0.4rem;
   margin-block: 0.4rem;
 }
 
-:root[data-theme="day"] .lab-scene {
+:where(:root[data-theme="day"]) .lab-scene {
   background: #fcf3d9;
 }
 
-.lab-path {
-  --rise: clamp(1.3em, 9cqi, 2.25em);
-  display: flex;
-  /* The field extends beyond the time scale to fit the end positions. */
-  font-size: 1rem;
-  margin-inline: 1.75em;
-  position: relative;
-}
-
-.lab-arc {
-  block-size: var(--rise);
-  color: var(--accent-strong);
-  inset: 1.25em 0 auto;
-  position: absolute;
-}
-
-.lab-arc > svg:first-child {
-  block-size: 100%;
-  inline-size: 100%;
-  /* The stroke straddles the SVG edges at the ends and crest. */
-  overflow: visible;
-}
-
-.lab-spacecraft {
-  inline-size: 3em;
-  position: absolute;
-  transform: translate(-50%, -50%);
-}
-
-.lab-path > span {
-  align-items: center;
-  box-sizing: border-box;
-  color: var(--lab-sunlight-ink);
-  container-type: inline-size;
-  display: flex;
-  justify-content: center;
-  padding-block: calc(2.25em + var(--rise)) 0.4em;
-}
-
-.lab-path > [data-phase="eclipse"] {
-  background: var(--lab-eclipse);
-  border-inline: 1px dashed var(--lab-reference-ink);
-  color: var(--lab-eclipse-ink);
-  --eclipse-icon-corona: var(--lab-reference-ink);
-  --eclipse-icon-ring: var(--lab-eclipse-ink);
-}
-
-.lab-path > span > svg {
-  block-size: 1.35em;
-  inline-size: min(1.35em, 80cqi);
+@container (width < 17rem) {
+  .lab-spacecraft,
+  .lab-arc {
+    stroke-width: 2.25;
+  }
 }
 
 .lab-path-readings {
@@ -95,20 +53,36 @@
 }
 
 @media (forced-colors: active) {
-  .lab-spacecraft {
+  /* Use system colours for every paint, keeping the sunlit side lighter
+     even when the browser would replace both gradient fills. */
+  .lab-scene {
+    forced-color-adjust: none;
+    color-scheme: light dark;
+    background: Canvas;
+    color: CanvasText;
+    --lab-sunlight-ink: CanvasText;
+    --lab-reference-ink: CanvasText;
+    --lab-eclipse: color-mix(in srgb, CanvasText 18%, Canvas);
     --surface: Canvas;
     --secondary-surface: Canvas;
   }
 
-  .lab-path > [data-phase="eclipse"] {
-    --eclipse-icon-disc: CanvasText;
-    --eclipse-icon-ring: CanvasText;
-    --eclipse-icon-corona: CanvasText;
+  .lab-replay-sun circle,
+  .lab-planet circle:first-child {
+    fill: light-dark(Canvas, CanvasText);
+  }
+
+  .lab-planet > path {
+    fill: light-dark(CanvasText, Canvas);
+  }
+
+  .lab-planet > g {
+    display: none;
   }
 }
 
 /* The single-column Lab can give the replay a whole tablet width. */
-@container (width >= 34rem) {
+@container (width >= 29rem) {
   .lab-eclipse-replay figcaption {
     grid-column: span 2;
   }
@@ -142,9 +116,5 @@
   .lab-path-readings {
     margin-block-start: 0.2rem;
     padding-block-start: 0.2rem;
-  }
-
-  .lab-path {
-    font-size: 0.65rem;
   }
 }

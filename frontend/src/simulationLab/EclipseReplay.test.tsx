@@ -12,32 +12,55 @@ const configuration: ScenarioConfiguration = {
   nominal_payload_power_w: 9, max_telemetry_age_s: 90,
 };
 
-function show(time: number, readings: Partial<TelemetrySample> = {}) {
+function show(time: number, readings: Partial<TelemetrySample> = {}, scenario = configuration) {
   const sample: TelemetrySample = {
     t_s: time, sampled_at_s: time, mode: "SAFE", battery_energy_j: 72_000,
     base_load_w: 8, solar_power_w: 0, payload_power_w: 9, ...readings,
   };
-  render(<EclipseReplay configuration={configuration} sample={sample} />);
+  render(<EclipseReplay configuration={scenario} sample={sample} />);
   return screen.getByRole("figure", { name: "Eclipse replay" });
+}
+
+function markerY(figure: HTMLElement) {
+  const transform = figure.querySelector(".lab-spacecraft")!.getAttribute("transform")!;
+  return Number(/^translate\([\d.]+ ([-\d.]+)\)/.exec(transform)?.[1]);
 }
 
 afterEach(cleanup);
 
 describe("Eclipse replay", () => {
+  // The three phases last 30, 180 and 90 seconds. Their drawn heights stay
+  // fixed, so a single fraction of elapsed time would miss both boundaries.
   it.each([
-    [0, "00:00", "In sunlight", "0%"],
-    [30, "00:30", "In eclipse", "10%"],
-    [180, "03:00", "In eclipse", "60%"],
-    [210, "03:30", "In sunlight", "70%"],
-    [300, "05:00", "In sunlight", "100%"],
-  ] as const)("marks delivery at %i s on the configured path", (time, label, phase, left) => {
+    [0, "00:00", "In sunlight", -72],
+    [30, "00:30", "In eclipse", -48],
+    [60, "01:00", "In eclipse", -32],
+    [120, "02:00", "In eclipse", 0],
+    [180, "03:00", "In eclipse", 32],
+    [210, "03:30", "In sunlight", 48],
+    [240, "04:00", "In sunlight", 56],
+    [300, "05:00", "In sunlight", 72],
+  ] as const)("marks delivery at %i s on the configured path", (time, label, phase, y) => {
     const figure = show(time);
     expect(figure).toHaveTextContent(`Simulation time ${label} / 05:00 min:s`);
     expect(figure).toHaveTextContent("Schematic · Not to scale");
+    expect(figure).toHaveTextContent("Sunlight comes from the left.");
     expect(figure).toHaveTextContent(phase);
     expect(figure).toHaveTextContent("00:30–03:30");
-    expect(figure.querySelector(".lab-spacecraft")).toHaveStyle({ left });
-    expect(figure.querySelector('[data-phase="eclipse"]')).toHaveStyle({ width: "60%" });
+    expect(figure.querySelector(".lab-scene")).toHaveAttribute("aria-hidden", "true");
+    const shadow = figure.querySelector(".lab-shadow");
+    expect(shadow).toHaveAttribute("y", "-48");
+    expect(shadow).toHaveAttribute("height", "96");
+    expect(markerY(figure)).toBeCloseTo(y);
+  });
+
+  it.each([
+    [0, "In eclipse", -48],
+    [300, "In sunlight", 48],
+  ] as const)("places the centre on the shadow edge when a run starts or ends there at %i s", (time, phase, y) => {
+    const figure = show(time, {}, { ...configuration, eclipse_start_s: 0, eclipse_end_s: 300 });
+    expect(figure).toHaveTextContent(phase);
+    expect(markerY(figure)).toBeCloseTo(y);
   });
 
   it("keeps contradictory power readings separate from the prescribed phase and mode", () => {

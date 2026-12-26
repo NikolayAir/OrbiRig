@@ -18,16 +18,12 @@ async function openLab(page: Page) {
   };
 }
 
-// Compare the spacecraft centre with the selected minute on the bundled one-hour path.
-// A correct time label alone would miss a detached or stationary spacecraft.
 async function expectMinute(replay: Locator, minute: number) {
   await expect(replay).toContainText(`${String(minute).padStart(2, "0")}:00 / 60:00`);
-  const error = await replay.locator(".lab-spacecraft").evaluate((symbol, minute) => {
-    const marker = symbol.getBoundingClientRect();
-    const path = symbol.parentElement!.getBoundingClientRect();
-    return marker.left + marker.width / 2 - (path.left + minute / 60 * path.width);
-  }, minute);
-  expect(Math.abs(error)).toBeLessThan(1);
+  const bounds = await replay.evaluate(replayBounds, minute);
+  expect(bounds.offset).toBeLessThan(1);
+  expect(bounds.timeError).toBeLessThan(1);
+  return bounds;
 }
 
 test("follows the selected delivery across eclipse boundaries, SAFE entry and the final record", async ({ page }) => {
@@ -169,35 +165,54 @@ test("keeps the path in place when following checks and stale deliveries", async
   expect(await replay.evaluate(node => node.getAnimations({ subtree: true }).length)).toBe(0);
 });
 
-function replayBounds(figure: Element) {
+function replayBounds(figure: Element, minute: number) {
   const box = figure.getBoundingClientRect();
-  const path = figure.querySelector(".lab-path")!.getBoundingClientRect();
-  const craft = figure.querySelector(".lab-spacecraft")!.getBoundingClientRect();
-  const shadow = figure.querySelector('[data-phase="eclipse"]')!.getBoundingClientRect();
   const scene = figure.querySelector(".lab-scene")!.getBoundingClientRect();
-  const icons = Array.from(figure.querySelectorAll("[data-phase] svg"), icon => icon.getBoundingClientRect());
-  // The symbol's centre follows the drawn curve, including its crest and both endpoints.
-  const arc = figure.querySelector<SVGPathElement>(".lab-arc path")!;
+  const craft = figure.querySelector(".lab-spacecraft")!.getBoundingClientRect();
+  // The aerial makes the bounding box taller above the centre than below it.
+  const marker = figure.querySelector(".lab-spacecraft circle")!.getBoundingClientRect();
+  const shadow = figure.querySelector(".lab-shadow")!.getBoundingClientRect();
+  const edges = figure.querySelector<SVGPathElement>(".lab-shadow-edges")!;
+  const planet = figure.querySelector(".lab-planet circle")!.getBoundingClientRect();
+  const sun = figure.querySelector(".lab-replay-sun")!.getBoundingClientRect();
+  const arc = figure.querySelector<SVGPathElement>(".lab-arc")!;
   const transform = arc.getScreenCTM()!;
-  const centre = new DOMPoint(craft.left + craft.width / 2, craft.top + craft.height / 2);
+  // Firefox includes stroke padding in a path's client rectangle. Measure
+  // the coordinates of the actual line in viewport pixels in every engine.
+  const top = arc.getPointAtLength(0).matrixTransform(transform).y;
+  const bottom = arc.getPointAtLength(arc.getTotalLength()).matrixTransform(transform).y;
+  const upperEdge = edges.getPointAtLength(0).matrixTransform(edges.getScreenCTM()!).y;
+  const lowerEdge = edges.getPointAtLength(edges.getTotalLength()).matrixTransform(edges.getScreenCTM()!).y;
+  // Independent checkpoints for the bundled run, including reopened files.
+  const expected = minute < 10 ? top + minute / 10 * (shadow.top - top)
+    : minute < 50 ? shadow.top + (minute - 10) / 40 * shadow.height
+    : shadow.bottom + (minute - 50) / 10 * (bottom - shadow.bottom);
+  const centre = new DOMPoint(marker.left + marker.width / 2, marker.top + marker.height / 2);
   // Sample the SVG itself so a change to the path alone also fails the test.
-  const localX = centre.matrixTransform(transform.inverse()).x;
+  const localY = centre.matrixTransform(transform.inverse()).y;
   let start = 0;
   let end = arc.getTotalLength();
   for (let step = 0; step < 12; step++) {
     const middle = (start + end) / 2;
-    if (arc.getPointAtLength(middle).x < localX) start = middle;
+    if (arc.getPointAtLength(middle).y < localY) start = middle;
     else end = middle;
   }
   const curve = arc.getPointAtLength(end).matrixTransform(transform);
   return {
     height: box.height,
-    offset: centre.y - curve.y,
+    y: centre.y - scene.top,
+    timeError: Math.abs(centre.y - expected),
+    offset: Math.hypot(centre.x - curve.x, centre.y - curve.y),
     fits: box.left >= 0 && box.right <= innerWidth && figure.scrollWidth <= figure.clientWidth
-      && craft.left >= scene.left && craft.right <= scene.right && craft.top >= scene.top
-      && icons.every(icon => icon.width > 0 && icon.top >= craft.bottom && icon.bottom <= scene.bottom),
-    entry: shadow.left - (path.left + path.width / 6),
-    exit: shadow.right - (path.right - path.width / 6),
+      && [sun, planet, craft].every(part => part.width > 0 && part.height > 0 && part.left >= scene.left
+        && part.right <= scene.right && part.top >= scene.top && part.bottom <= scene.bottom)
+      && sun.right < planet.left && centre.x > planet.right && centre.x < shadow.right
+      && (craft.left > planet.right || craft.bottom < planet.top || craft.top > planet.bottom),
+    entry: centre.y - shadow.top,
+    exit: centre.y - shadow.bottom,
+    alignment: Math.max(Math.abs(planet.top - shadow.top), Math.abs(planet.bottom - shadow.bottom),
+      Math.abs(upperEdge - shadow.top), Math.abs(lowerEdge - shadow.bottom),
+      Math.abs(shadow.left - (planet.left + planet.width / 2))),
   };
 }
 
@@ -206,7 +221,7 @@ test.describe("Eclipse replay layout", () => {
 
   for (const [width, size, zoom, theme] of [
     [1440, "medium", 100, "day"], [1024, "small", 100, "night"], [768, "large", 100, "day"],
-    [393, "medium", 100, "night"], [320, "small", 100, "day"], [320, "large", 100, "night"],
+    [1440, "large", 200, "night"], [393, "medium", 100, "night"], [320, "small", 100, "day"], [320, "large", 100, "night"],
     [320, "medium", 200, "day"], [320, "large", 200, "night"],
   ] as const) {
     const layout = `${width}px, ${size}, ${zoom}%, ${theme}`;
@@ -222,24 +237,35 @@ test.describe("Eclipse replay layout", () => {
       await run.tap();
       await expectMinute(replay, 60);
       const height = (await replay.boundingBox())!.height;
-      for (const minute of [0, 10, 30, 42, 50, 60]) {
+      if (width === 768) {
+        const scene = await replay.locator(".lab-scene").boundingBox();
+        const readings = await replay.locator(".lab-path-readings").boundingBox();
+        expect(readings!.x).toBeGreaterThanOrEqual(scene!.x + scene!.width - 1);
+      }
+      let previousY = -1;
+      for (const minute of [0, 9, 10, 11, 30, 42, 49, 50, 51, 60]) {
         await slider.fill(String(minute * 60));
-        await expectMinute(replay, minute);
-        const bounds = await replay.evaluate(replayBounds);
+        const bounds = await expectMinute(replay, minute);
         expect(bounds.fits).toBe(true);
-        expect(Math.abs(bounds.offset)).toBeLessThan(1);
+        expect(bounds.alignment).toBeLessThan(1);
+        expect(bounds.y).toBeGreaterThan(previousY);
+        previousY = bounds.y;
         expect(bounds.height).toBeCloseTo(height, 0);
-        expect(Math.abs(bounds.entry)).toBeLessThan(1);
-        expect(Math.abs(bounds.exit)).toBeLessThan(1);
+        if (minute === 10) expect(Math.abs(bounds.entry)).toBeLessThan(1);
+        else expect(Math.sign(bounds.entry)).toBe(Math.sign(minute - 10));
+        if (minute === 50) expect(Math.abs(bounds.exit)).toBeLessThan(1);
+        else expect(Math.sign(bounds.exit)).toBe(Math.sign(minute - 50));
         expect(await replay.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
       }
       const text = replay.locator("h4, strong, .lab-path-row > span");
       for (const ratio of await text.evaluateAll(visibleTextContrast)) expect(ratio).toBeGreaterThanOrEqual(4.5);
-      for (const surface of [".lab-scene", '[data-phase="eclipse"]']) {
-        const { paints } = await replay.evaluate(plotPaintContrast, {
-          surface, backdrops: { phase: [] }, strokes: [".lab-spacecraft", ".lab-arc path"],
-        });
-        for (const paint of paints) expect(paint.ratios.phase).toBeGreaterThanOrEqual(3);
+      const { paints } = await replay.evaluate(plotPaintContrast, {
+        surface: ".lab-scene", backdrops: { sunlight: [], shadow: [".lab-shadow"] },
+        strokes: [".lab-spacecraft", ".lab-arc", ".lab-shadow-edges", ".lab-planet circle:last-child", ".lab-replay-sun"],
+      });
+      for (const paint of paints) {
+        expect(paint.ratios.sunlight).toBeGreaterThanOrEqual(3);
+        expect(paint.ratios.shadow).toBeGreaterThanOrEqual(3);
       }
     });
   }
@@ -252,19 +278,29 @@ test.describe("Eclipse replay layout", () => {
     await lab.getByRole("button", { name: "Previous sample" }).tap();
     await expectMinute(replay, 59);
     await page.emulateMedia({ forcedColors: "active" });
-    const eclipse = replay.locator('[data-phase="eclipse"]');
-    await expect(eclipse).toHaveCSS("border-left-style", "dashed");
-    await expect(eclipse).toHaveCSS("border-right-style", "dashed");
-    await expect(replay.locator("[data-phase] svg")).toHaveCount(3);
+    await expect(replay.locator(".lab-shadow-edges")).not.toHaveCSS("stroke-dasharray", "none");
+    await expect(replay.locator(".lab-replay-sun circle")).toBeVisible();
+    await expect(replay.locator(".lab-planet > path")).toBeVisible();
+    await expect(replay.locator(".lab-shadow")).toBeVisible();
     await expect(replay).toContainText("In sunlight");
     if (await page.evaluate(() => matchMedia("(forced-colors: active)").matches)) {
       for (const colorScheme of ["dark", "light"] as const) {
         await page.emulateMedia({ forcedColors: "active", colorScheme });
         const { paints } = await replay.evaluate(plotPaintContrast, {
-          surface: ".lab-spacecraft", backdrops: { body: [".lab-spacecraft rect"] },
-          strokes: [".lab-spacecraft circle"],
+          surface: ".lab-scene",
+          backdrops: { body: [".lab-spacecraft rect"], shadow: [".lab-shadow"], sunlight: [] },
+          strokes: [".lab-spacecraft circle", ".lab-shadow-edges", ".lab-arc", ".lab-replay-sun"],
         });
-        expect(paints[0].ratios.body).toBeGreaterThanOrEqual(3);
+        for (const paint of paints) {
+          expect(paint.ratios.body).toBeGreaterThanOrEqual(3);
+          expect(paint.ratios.sunlight).toBeGreaterThanOrEqual(3);
+          expect(paint.ratios.shadow).toBeGreaterThanOrEqual(3);
+        }
+        const { paints: sides } = await replay.evaluate(plotPaintContrast, {
+          surface: ".lab-scene", backdrops: { lit: [".lab-planet circle"] },
+          strokes: [], fills: [".lab-planet > path"],
+        });
+        expect(sides[0].ratios.lit).toBeGreaterThanOrEqual(3);
       }
     }
   });
