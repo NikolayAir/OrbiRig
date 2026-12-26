@@ -103,12 +103,21 @@ function axisValue(value: number) {
   return Math.abs(value) >= 10_000 ? value.toExponential(1) : String(value);
 }
 
+function PayloadHatching({ id }: { id: string }) {
+  return (
+    <pattern id={id} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <line className="lab-hatch-line" x1="0" x2="0" y1="0" y2="6" />
+    </pattern>
+  );
+}
+
 export function TelemetryChart({
   configuration, title, titleIcon, unit, description, minimumCeiling, series, selectedTime, heldTimes, modeTimes, evidenceTimes,
   reference, onSeek,
 }: ChartProps) {
   const titleId = useId();
   const hatchId = useId();
+  const hatchKeyId = hatchId + "-key";
   const ticks = yTicks(series, minimumCeiling);
   const low = ticks[0];
   const high = ticks[ticks.length - 1];
@@ -160,7 +169,19 @@ export function TelemetryChart({
             <li key={trace.tone}>
               <span className={trace.kind === "line" ? "lab-legend-line" : "lab-legend-swatch"}
                 data-series={trace.tone}
-                aria-hidden="true" />
+                aria-hidden="true">
+                {trace.tone === "payload" && (
+                  <svg className="lab-legend-pattern" viewBox="0 0 20 12" preserveAspectRatio="none" focusable="false">
+                    <defs><PayloadHatching id={hatchKeyId} /></defs>
+                    <rect width="20" height="12" fill={`url(#${hatchKeyId})`} />
+                  </svg>
+                )}
+                {(trace.tone === "solar" || trace.tone === "baseline-load") && (
+                  <svg className="lab-legend-pattern" viewBox="0 0 28 8" preserveAspectRatio="none" focusable="false">
+                    <line className="lab-series-line" x1="2" x2="26" y1="4" y2="4" />
+                  </svg>
+                )}
+              </span>
               {trace.label}
             </li>
           ))}
@@ -185,9 +206,7 @@ export function TelemetryChart({
           onClick={seekFromPlot}
         >
           <defs>
-            <pattern id={hatchId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <line className="lab-hatch-line" x1="0" x2="0" y1="0" y2="6" />
-            </pattern>
+            <PayloadHatching id={hatchId} />
           </defs>
           <rect className="lab-eclipse-band" x={x(eclipseStartS)}
             width={x(eclipseEndS - eclipseStartS)} height={HEIGHT} />

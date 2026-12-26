@@ -1194,6 +1194,12 @@ input.lab-scrubber[type="range"]:focus {
   background: repeating-linear-gradient(-45deg, var(--lab-hatch-ink, var(--accent)) 0 1px, transparent 1px 4px);
 }
 
+.lab-legend-pattern {
+  display: none;
+  block-size: 100%;
+  inline-size: 100%;
+}
+
 .lab-series-area[data-series="base"] {
   fill: var(--lab-base-fill);
 }
@@ -2107,15 +2113,51 @@ input.lab-scrubber[type="range"]:focus {
 
   .lab-series-area[data-series="base"] {
     fill: none;
-    stroke: GrayText;
+    stroke: CanvasText;
+    /* Keep a thin edge where the wider baseline stroke follows the band.
+       A fixed stroke width also keeps this edge visible on narrow plots. */
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
   }
 
   .lab-hatch-line {
-    stroke: GrayText;
+    stroke: CanvasText;
+  }
+
+  @media (resolution < 2dppx) {
+    @container (max-width: 20rem) {
+      /* Horizontal compression can make diagonal strokes faint on low-density
+         displays. Keep a thin fixed stroke on narrow plots. */
+      .lab-plot .lab-hatch-line {
+        stroke-width: 1.15;
+        vector-effect: non-scaling-stroke;
+      }
+    }
   }
 
   .lab-legend-swatch {
     border-color: CanvasText;
+  }
+
+  /* Forced colours can suppress gradients and give both dashed borders the
+     same ink. Draw these keys with the same SVG markings as the plot. */
+  .lab-legend-pattern {
+    display: block;
+  }
+
+  .lab-legend-swatch:is([data-series="base"], [data-series="payload"]) {
+    background: none;
+    border-color: CanvasText;
+  }
+
+  .lab-legend-line:is([data-series="solar"], [data-series="baseline-load"]) {
+    border: 0;
+    block-size: 0.5rem;
+    inline-size: 1.75rem;
+  }
+
+  .lab-chart [data-series="baseline-load"] {
+    --series-dash: 6 4 1 4;
   }
 
   /* Explicit system colours keep the filled and outlined age keys aligned

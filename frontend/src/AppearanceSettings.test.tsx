@@ -19,7 +19,7 @@ it("starts from the theme selected before React rendered", () => {
   root.dataset.themePreference = "night";
   render(<AppearanceSettings />);
 
-  expect(screen.getByRole("button", { name: /^Color theme:/ })).toHaveAccessibleName("Color theme: Night");
+  expect(screen.getByRole("button", { name: /^Colour theme:/ })).toHaveAccessibleName("Colour theme: Night");
   expect(root).toHaveAttribute("data-theme", "night");
 });
 
@@ -28,17 +28,18 @@ it("removes the System listener on explicit selection and on unmount", () => {
   vi.stubGlobal("matchMedia", () => system);
   const removeListener = vi.spyOn(system, "removeEventListener");
   const { unmount } = render(<AppearanceSettings />);
-  const theme = screen.getByRole("button", { name: /^Color theme:/ });
+  const theme = screen.getByRole("button", { name: /^Colour theme:/ });
 
   fireEvent.click(theme);
-  expect(theme).toHaveAccessibleName("Color theme: Day");
+  expect(theme).toHaveAccessibleName("Colour theme: Day");
   expect(theme).toHaveAccessibleDescription("Switch to Night.");
+  expect(theme).toHaveAttribute("title", "Colour theme: Day. Switch to Night.");
   fireEvent.click(theme);
   expect(localStorage.getItem("orbirig-color-theme")).toBe("night");
   expect(removeListener).toHaveBeenCalledTimes(1);
 
   fireEvent.click(theme);
-  expect(theme).toHaveAccessibleName("Color theme: System");
+  expect(theme).toHaveAccessibleName("Colour theme: System");
   unmount();
   expect(removeListener).toHaveBeenCalledTimes(2);
 });
@@ -49,7 +50,7 @@ it("applies a new theme even when saving fails", () => {
   });
 
   render(<AppearanceSettings />);
-  fireEvent.click(screen.getByRole("button", { name: "Color theme: System" }));
+  fireEvent.click(screen.getByRole("button", { name: "Colour theme: System" }));
 
   expect(root).toHaveAttribute("data-theme", "day");
 });

@@ -107,9 +107,9 @@ test("the theme button and text-size options respond to touch at narrow widths a
       expect(await root.evaluate(element => element.scrollWidth - (element as HTMLElement).offsetWidth)).toBe(0);
 
       await theme.tap();
-      await expect(theme).toHaveAccessibleName("Color theme: System");
+      await expect(theme).toHaveAccessibleName("Colour theme: System");
       await theme.tap();
-      await expect(theme).toHaveAccessibleName("Color theme: Day");
+      await expect(theme).toHaveAccessibleName("Colour theme: Day");
       if (!enhanced) continue;
 
       const label = initialSize === "large" ? "Medium" : "Large";

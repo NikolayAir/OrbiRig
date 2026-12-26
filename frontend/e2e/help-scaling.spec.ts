@@ -280,7 +280,7 @@ for (const textSize of ["small", "medium", "large"]) {
     await page.goto("/");
     const themeButton = themeControl(page);
     const sizeSelect = page.getByRole("combobox", { name: "Text size", exact: true });
-    await expect(themeButton, "The header has a Color theme button").toBeVisible();
+    await expect(themeButton, "The header has a Colour theme button").toBeVisible();
     await expect(sizeSelect, "The header has a Text size selector").toBeVisible();
     await sizeSelect.selectOption(textSize);
     const header = page.locator(".page-header");

@@ -1885,7 +1885,9 @@ test("keeps keyboard focus on Open JSON while rechecking an investigation", asyn
 });
 
 async function openEditedCase(
-  page: Page, scenario: "angles" | "events" | "repeated markers" | "late start" | "gaps" | "pointing tracks" | "wide angle",
+  page: Page,
+  scenario: "angles" | "events" | "repeated markers" | "late start" | "gaps" | "pointing tracks" | "wide angle"
+    | "missing penumbra start" | "umbra only" | "no eclipse events" | "missing first eclipse",
 ) {
   const { panel } = await openCase(page);
   // Change only the observations. Python supplies the resulting checks and coverage.
@@ -1911,6 +1913,18 @@ elif argv[1] == "wide angle":
 elif argv[1] == "events":
     omitted = {(utc("00:43:19"), "MAR_UMBRA_START"), (utc("22:03:57"), "MAR_UMBRA_END")}
     case = replace(case, events=tuple(row for row in case.events if row not in omitted))
+elif argv[1] == "missing penumbra start":
+    first_start = (utc("00:42:57"), "MAR_PENUMBRA_START")
+    case = replace(case, events=tuple(row for row in case.events if row != first_start))
+elif argv[1] == "umbra only":
+    case = replace(case, events=tuple(row for row in case.events if not row[1].startswith("MAR_PENUMBRA_")))
+elif argv[1] == "no eclipse events":
+    case = replace(case, events=tuple(row for row in case.events if not row[1].startswith(("MAR_PENUMBRA_", "MAR_UMBRA_"))))
+elif argv[1] == "missing first eclipse":
+    case = replace(case, events=tuple(
+        row for row in case.events
+        if not (utc("00:42:57") <= row[0] <= utc("01:23:01") and row[1].startswith(("MAR_PENUMBRA_", "MAR_UMBRA_")))
+    ))
 elif argv[1] == "repeated markers":
     start = utc("00:42:57")
     marker = (start, "MAR_PENUMBRA_START")
@@ -1934,6 +1948,56 @@ stdout.buffer.write(write_investigation(case))
   });
   await expect(panel.getByRole("status", { name: "Investigation status" })).toHaveText("Investigation evidence rechecked.");
   return panel;
+}
+
+for (const [scenario, status, intervals] of [
+  ["missing penumbra start", "Insufficient context", 3],
+  ["umbra only", "Inconsistent", 0],
+  ["no eclipse events", "Insufficient context", 0],
+  ["missing first eclipse", "Consistent", 3],
+] as const) {
+  test(`marks illumination as unknown when reopening an investigation with ${scenario}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const panel = await openEditedCase(page, scenario);
+    const checks = panel.getByRole("navigation", { name: "Recorded data check summary" });
+    await expect(checks.getByRole("link", { name: `Eclipse records ${status}`, exact: true })).toBeVisible();
+
+    if (intervals > 0) await openDayTimeline(panel);
+    const timeline = panel.getByRole("group", { name: "Synchronised timeline in UTC" });
+    const current = timeline.getByRole("img", { name: "NPWD2372 current chart in amperes" });
+    await expect(current.locator("rect.mars-penumbra")).toHaveCount(intervals);
+    await expect(current.locator("rect.mars-umbra")).toHaveCount(intervals);
+    const legend = timeline.locator(".mars-legend").first();
+    await expect(legend.getByText("Sunlight", { exact: true })).toHaveCount(0);
+    const unknown = legend.getByText("Unknown phase", { exact: true });
+    await expect(unknown).toBeVisible();
+    await expect(timeline.getByText(/The background marks times of unknown illumination/)).toBeVisible();
+
+    if (scenario === "missing penumbra start" || scenario === "umbra only") {
+      const firstUmbra = panel.getByRole("button", { name: "Show MAR_UMBRA_START at 00:43:19.000 UTC", exact: true });
+      await firstUmbra.click();
+      const source = panel.getByRole("region", { name: "Source records" });
+      await expect(source.getByText("MAR_UMBRA_START", { exact: true })).toBeVisible();
+      await expect(source.locator(".mars-cursor-time time")).toHaveAttribute("datetime", "2009-04-15T00:43:19.000Z");
+    }
+
+    if (scenario === "missing penumbra start") {
+      await page.setViewportSize({ width: 320, height: 800 });
+      await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+      await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+      await chooseTheme(page, "night");
+      // A reopened case keeps its verified panel surface wherever the phase is unknown.
+      const surface = await current.locator("xpath=ancestor::figure").evaluate(figure =>
+        getComputedStyle(figure).backgroundColor);
+      for (const plot of await timeline.getByRole("img").all()) await expect(plot).toHaveCSS("background-color", surface);
+      await expect(unknown.locator("rect")).toHaveCSS("fill", surface);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
+      // The label can spill into the page margin before the page itself scrolls.
+      await legend.evaluate(key => { key.style.letterSpacing = "0.12em"; });
+      expect(await legend.evaluate(key => key.scrollWidth - key.clientWidth)).toBe(0);
+      expect(await unknown.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+    }
+  });
 }
 
 test("reveals additional pointing tracks from their disclosure heading", async ({ page }) => {
@@ -2826,6 +2890,8 @@ test("matches the phase and gap outlines to the legend in both themes", async ({
   const comparison = panel.getByRole("region", { name: "Comparison across Mars eclipses" });
   await openDayTimeline(panel);
   const legend = panel.locator(".mars-legend").first();
+  await expect(legend.getByText("Sunlight", { exact: true })).toBeVisible();
+  await expect(legend.getByText("Unknown phase", { exact: true })).toHaveCount(0);
   const current = panel.getByRole("img", { name: /current chart in amperes/ });
   const timeline = panel.getByRole("group", { name: "Synchronised timeline in UTC" });
   const umbraOverPenumbra = await current.evaluate(plot => {
@@ -2858,7 +2924,7 @@ test("matches the phase and gap outlines to the legend in both themes", async ({
       patterns.add(style.strokeDasharray);
     }
     expect(patterns.size).toBe(3);
-    await expect(legend.locator(".mars-sunlight")).toHaveCSS("fill", await current.evaluate(plot => getComputedStyle(plot).backgroundColor));
+    await expect(legend.locator(".mars-phase-background")).toHaveCSS("fill", await current.evaluate(plot => getComputedStyle(plot).backgroundColor));
     const penumbra = ".mars-value-plot rect.mars-penumbra";
     const umbra = ".mars-value-plot rect.mars-umbra";
     const contrast = await timeline.evaluate(plotPaintContrast, {
@@ -3011,7 +3077,7 @@ test("keeps the timeline legend distinguishable in forced colours", async ({ pag
     await page.emulateMedia({ forcedColors: "active", colorScheme: scheme });
     const canvas = await page.evaluate(systemCanvas);
     for (const plot of await timeline.locator('svg[role="img"]').all()) await expect(plot).toHaveCSS("background-color", canvas);
-    await expect(bands.locator(".mars-sunlight")).toHaveCSS("fill", canvas);
+    await expect(bands.locator(".mars-phase-background")).toHaveCSS("fill", canvas);
   }
   const paint = (symbol: Locator) => symbol.evaluate(element => {
     const { fill, fillOpacity, stroke, strokeDasharray } = getComputedStyle(element);

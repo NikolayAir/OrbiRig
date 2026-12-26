@@ -27,7 +27,7 @@ test("uses System and Medium before React loads when stored choices are invalid"
 
   await page.unroute("**/src/main.tsx");
   await page.reload();
-  await expect(themeControl(page)).toHaveAccessibleName("Color theme: System");
+  await expect(themeControl(page)).toHaveAccessibleName("Colour theme: System");
   await expect(page.getByRole("combobox", { name: "Text size" })).toHaveValue("medium");
 });
 
@@ -36,11 +36,11 @@ test("tracks OS changes only while System is selected", async ({ page }) => {
   await page.goto("/");
   const root = page.locator("html");
   const theme = themeControl(page);
-  await expect(theme).toHaveAccessibleName("Color theme: System");
+  await expect(theme).toHaveAccessibleName("Colour theme: System");
 
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(root).toHaveCSS("color-scheme", "dark");
-  await expect(theme).toHaveAccessibleName("Color theme: System");
+  await expect(theme).toHaveAccessibleName("Colour theme: System");
   await expect(theme).toHaveAccessibleDescription("Switch to Day.");
   const systemIcon = await theme.locator("svg").innerHTML();
   await theme.press("Enter");
@@ -48,7 +48,7 @@ test("tracks OS changes only while System is selected", async ({ page }) => {
   await expect(theme).toHaveCSS("outline-style", "solid");
   await expect(root).toHaveCSS("color-scheme", "light");
   await page.reload();
-  await expect(theme).toHaveAccessibleName("Color theme: Day");
+  await expect(theme).toHaveAccessibleName("Colour theme: Day");
   await expect(root).toHaveCSS("color-scheme", "light");
 
   await expect(theme).toHaveAccessibleDescription("Switch to Night.");
@@ -58,7 +58,7 @@ test("tracks OS changes only while System is selected", async ({ page }) => {
   const dayIcon = await theme.locator("svg").innerHTML();
   await theme.press("Space");
   await expect(theme).toBeFocused();
-  await expect(theme).toHaveAccessibleName("Color theme: Night");
+  await expect(theme).toHaveAccessibleName("Colour theme: Night");
   await expect(theme).toHaveAccessibleDescription("Switch to System.");
   const nightIcon = await theme.locator("svg").innerHTML();
   expect(new Set([systemIcon, dayIcon, nightIcon]).size).toBe(3);
@@ -71,9 +71,9 @@ test("tracks OS changes only while System is selected", async ({ page }) => {
   await page.unroute("**/src/main.tsx");
 
   await page.reload();
-  await expect(theme).toHaveAccessibleName("Color theme: Night");
+  await expect(theme).toHaveAccessibleName("Colour theme: Night");
   await theme.click();
-  await expect(theme).toHaveAccessibleName("Color theme: System");
+  await expect(theme).toHaveAccessibleName("Colour theme: System");
   await expect(root).toHaveCSS("color-scheme", "light");
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(root).toHaveCSS("color-scheme", "dark");
@@ -91,7 +91,7 @@ test("applies appearance choices on the current page when browser storage is blo
   const theme = themeControl(page);
 
   const size = page.getByRole("combobox", { name: "Text size" });
-  await expect(theme).toHaveAccessibleName("Color theme: System");
+  await expect(theme).toHaveAccessibleName("Colour theme: System");
   await expect(size).toHaveValue("medium");
   await expect(root).toHaveCSS("color-scheme", "dark");
   await chooseTheme(page, "day");
@@ -100,7 +100,7 @@ test("applies appearance choices on the current page when browser storage is blo
   await expect(root).toHaveCSS("font-size", "18px");
 
   await page.reload();
-  await expect(theme).toHaveAccessibleName("Color theme: System");
+  await expect(theme).toHaveAccessibleName("Colour theme: System");
   await expect(size).toHaveValue("medium");
   await expect(root).toHaveCSS("color-scheme", "dark");
   await expect(root).toHaveCSS("font-size", "16px");
@@ -386,7 +386,7 @@ test("scales the heading, fields, examples and help with a persistent text size"
   for (const [choice, pixels] of [["small", 15], ["medium", 16], ["large", 18]] as const) {
     await size.selectOption(choice);
     await expect(page.locator("html")).toHaveCSS("font-size", pixels + "px");
-    await expect(theme).toHaveAccessibleName("Color theme: Night");
+    await expect(theme).toHaveAccessibleName("Colour theme: Night");
     await examples.click();
     const option = page.getByRole("button", { name: "Standard example" });
     const fields = await Promise.all([heading, scenario, editor, option].map(fontSize));
@@ -416,7 +416,7 @@ test("scales the heading, fields, examples and help with a persistent text size"
   await page.unroute("**/src/main.tsx");
   await page.reload();
   await expect(size).toHaveValue("large");
-  await expect(theme).toHaveAccessibleName("Color theme: Night");
+  await expect(theme).toHaveAccessibleName("Colour theme: Night");
   await size.selectOption("small");
   await page.reload();
   await expect(size).toHaveValue("small");

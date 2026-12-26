@@ -35,12 +35,12 @@ export function visibleTextContrast(elements: Element[], backgroundSelector?: st
   });
 }
 
-// Check solid SVG paints against selected backdrops. Each backdrop lists
+// Check solid SVG paints and legend borders against selected backdrops. Each backdrop lists
 // overlapping fills in paint order. Callers establish where they overlap.
 // The sRGB calculation uses colour alpha and fill/stroke opacity. Rasterisation
 // and compositing of whole elements or groups are outside this check.
 export function plotPaintContrast(root: Element, options: {
-  surface: string; backdrops: Record<string, string[]>; strokes: string[]; fills?: string[];
+  surface: string; backdrops: Record<string, string[]>; strokes: string[]; fills?: string[]; borders?: string[];
 }) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1;
@@ -60,7 +60,15 @@ export function plotPaintContrast(root: Element, options: {
     const [red, green, blue] = channels.map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
     return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
   }
-  const background = colour(getComputedStyle(root.querySelector(options.surface)!).backgroundColor);
+  const surface = root.querySelector(options.surface);
+  if (!surface) throw new Error(`Missing background element: ${options.surface}`);
+  const backgroundLayers: number[][] = [];
+  for (let element: Element | null = surface; element; element = element.parentElement) {
+    const layer = colour(getComputedStyle(element).backgroundColor);
+    backgroundLayers.push(layer);
+    if (layer[3] === 1) break;
+  }
+  const background = backgroundLayers.reverse().reduce((surface, layer) => composite(layer, surface, 1), [1, 1, 1]);
   const surfaces = Object.entries(options.backdrops).map(([name, layers]) => [
     name,
     layers.reduce((surface, selector) => {
@@ -68,13 +76,13 @@ export function plotPaintContrast(root: Element, options: {
       return composite(colour(style.fill), surface, parseFloat(style.fillOpacity));
     }, background),
   ] as const);
-  function contrast(selector: string, property: "stroke" | "fill") {
+  function contrast(selector: string, property: "stroke" | "fill" | "borderTopColor") {
     const elements = [...root.querySelectorAll(selector)];
-    if (elements.length === 0) throw new Error(`No elements for SVG ${property} selector: ${selector}`);
+    if (elements.length === 0) throw new Error(`No elements for ${property} selector: ${selector}`);
     return elements.map(element => {
       const style = getComputedStyle(element);
       const paint = colour(style[property]);
-      const opacity = parseFloat(property === "stroke" ? style.strokeOpacity : style.fillOpacity);
+      const opacity = property === "borderTopColor" ? 1 : parseFloat(style[`${property}Opacity`]);
       return {
         selector,
         ratios: Object.fromEntries(surfaces.map(([name, surface]) => {
@@ -88,7 +96,8 @@ export function plotPaintContrast(root: Element, options: {
   return {
     backdropLuminance: Object.fromEntries(surfaces.map(([name, surface]) => [name, luminance(surface)])),
     paints: [...options.strokes.flatMap(selector => contrast(selector, "stroke")),
-      ...(options.fills ?? []).flatMap(selector => contrast(selector, "fill"))],
+      ...(options.fills ?? []).flatMap(selector => contrast(selector, "fill")),
+      ...(options.borders ?? []).flatMap(selector => contrast(selector, "borderTopColor"))],
   };
 }
 
