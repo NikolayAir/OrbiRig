@@ -34,6 +34,24 @@ const run: CompletedRun = {
   }],
 };
 
+// Exercise the configured step through the controls. This synthetic schedule
+// is a component fixture, not a document supported by the evidence reader.
+const shortRun: CompletedRun = {
+  ...run,
+  configuration: {
+    ...run.configuration, duration_s: 120, sample_period_s: 30, eclipse_start_s: 30, eclipse_end_s: 90,
+  },
+  samples: [0, 30, 60, 90, 120].map(time => ({
+    ...run.samples[0], t_s: time, sampled_at_s: time === 90 ? 60 : time,
+    mode: time < 60 ? "NOMINAL" : "SAFE",
+  })),
+  checks: [{
+    requirement_id: "PWR-002", title: "SAFE entry and latch", outcome: "FAIL",
+    expected: "Enter SAFE at or below 108000 J or by the next sample.",
+    actual: "SAFE began at 60 s with energy still above the threshold.", evidence_times_s: [30, 60],
+  }],
+};
+
 const replay = () => screen.getByRole("figure", { name: "Eclipse replay" });
 const slider = () => screen.getByRole("slider", { name: "Simulation time" });
 
@@ -82,19 +100,6 @@ describe("Simulation Lab replay", () => {
   });
 
   it("keeps the last manual selection when replay is interrupted between deliveries", () => {
-    // Exercise the configured step through the controls. This synthetic schedule
-    // is a component fixture, not a document supported by the evidence reader.
-    const shortRun: CompletedRun = {
-      ...run,
-      configuration: {
-        ...run.configuration, duration_s: 120, sample_period_s: 30, eclipse_start_s: 30, eclipse_end_s: 90,
-      },
-      samples: [0, 30, 60, 90, 120].map(time => ({
-        ...run.samples[0], t_s: time, sampled_at_s: time === 90 ? 60 : time,
-        mode: time < 60 ? "NOMINAL" : "SAFE",
-      })),
-      checks: [{ ...run.checks[0], evidence_times_s: [60, 120] }],
-    };
     render(<Investigation run={shortRun} baseline={null} baselineHint={null} source="simulation" active />);
     expect(slider()).toHaveAttribute("step", "30");
     fireEvent.click(screen.getByRole("button", { name: "Play replay" }));
@@ -113,6 +118,29 @@ describe("Simulation Lab replay", () => {
     expect(replay()).toHaveTextContent("Age 30 s");
     expect(replay()).not.toHaveTextContent(/NOMINAL|SAFE|Payload|Solar|Battery|Net/);
     expect(screen.getByRole("button", { name: "Play replay" })).toBeDefined();
+  });
+
+  it("steps and follows supporting records on a 30-second schedule", () => {
+    render(<Investigation run={shortRun} baseline={null} baselineHint={null} source="simulation" active />);
+    fireEvent.click(screen.getByRole("button", { name: /PWR-002/ }));
+    expect(slider()).toHaveValue("30");
+    expect(replay()).toHaveTextContent("00:30 / 02:00");
+    expect(replay()).toHaveTextContent("NOMINAL");
+
+    fireEvent.click(screen.getByRole("button", { name: "Next sample" }));
+    expect(slider()).toHaveValue("60");
+    expect(replay()).toHaveTextContent("01:00 / 02:00");
+    expect(replay()).toHaveTextContent("SAFE");
+    fireEvent.click(screen.getByRole("button", { name: "Previous sample" }));
+    expect(slider()).toHaveValue("30");
+    expect(replay()).toHaveTextContent("00:30 / 02:00");
+
+    fireEvent.click(screen.getByRole("button", { name: /Go to 01:00/ }));
+    expect(slider()).toHaveFocus();
+    expect(replay()).toHaveTextContent("01:00 / 02:00");
+    fireEvent.click(screen.getByRole("button", { name: /Go to 00:30/ }));
+    expect(slider()).toHaveValue("30");
+    expect(replay()).toHaveTextContent("00:30 / 02:00");
   });
 
   it("stops replay at the earliest delivery cited by a selected requirement", () => {
