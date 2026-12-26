@@ -705,6 +705,15 @@ input.lab-scrubber[type="range"]:focus {
   font-size: 0.8rem;
 }
 
+/* Match the stale notice in the two-column layout. A taller notice would
+   move the replay and trigger scroll anchoring when a check selects a gap. */
+@container (width > 51rem) {
+  .lab-sample-status {
+    font-size: 0.875rem;
+    padding-block: calc(0.3rem + 1px);
+  }
+}
+
 /* Break between sentences first, then within a sentence on narrow screens. */
 .lab-sample-status > span {
   display: inline-block;
