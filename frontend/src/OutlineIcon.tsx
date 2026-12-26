@@ -18,8 +18,8 @@ const ICONS = {
   crosshair: <>{CIRCLE}<path d="M12 3v5m0 8v5M3 12h5m8 0h5" /></>,
   // The header uses currentColor for every theme glyph. Sunlight has its own palette.
   "day-theme": <>
-    <circle cx="12" cy="12" r="4.25" />
-    <path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.64 5.64l1.41 1.41m9.9 9.9 1.41 1.41m0-12.72-1.41 1.41m-9.9 9.9-1.41 1.41" />
+    <circle cx="12" cy="12" r="4.75" />
+    <path d="M12 2v2.25m0 15.5V22M2 12h2.25m15.5 0H22M4.93 4.93l1.59 1.59m10.96 10.96 1.59 1.59m0-14.14-1.59 1.59M6.52 17.48l-1.59 1.59" />
   </>,
   download: <path d="M12 3v12m-5-5 5 5 5-5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />,
   eclipse: <>
