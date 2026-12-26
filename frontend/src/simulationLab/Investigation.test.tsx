@@ -34,6 +34,7 @@ const run: CompletedRun = {
   }],
 };
 
+const replay = () => screen.getByRole("figure", { name: "Eclipse replay" });
 const slider = () => screen.getByRole("slider", { name: "Simulation time" });
 
 // React schedules the next replay step after rendering the previous one.
@@ -61,12 +62,14 @@ describe("Simulation Lab replay", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Play replay" }));
     expect(slider()).toHaveProperty("value", "0");
+    expect(replay()).toHaveTextContent("00:00 / 04:00");
     waitSteps(1);
     expect(slider()).toHaveProperty("value", "60");
 
     rerender(<Investigation run={run} baseline={null} baselineHint={null} source="simulation" active={false} />);
     waitSteps(5);
     expect(slider()).toHaveProperty("value", "60");
+    expect(replay()).toHaveTextContent("01:00 / 04:00");
     expect(screen.getByRole("button", { name: "Pause replay" })).toBeDefined();
 
     rerender(<Investigation run={run} baseline={null} baselineHint={null} source="simulation" active />);
@@ -74,6 +77,7 @@ describe("Simulation Lab replay", () => {
     expect(slider()).toHaveProperty("value", "120");
     waitSteps(5);
     expect(slider()).toHaveProperty("value", "240");
+    expect(replay()).toHaveTextContent("04:00 / 04:00");
     expect(screen.getByRole("button", { name: "Play replay" })).toBeDefined();
   });
 
@@ -86,6 +90,7 @@ describe("Simulation Lab replay", () => {
     expect(slider()).toHaveProperty("value", "120");
     waitSteps(5);
     expect(slider()).toHaveProperty("value", "120");
+    expect(replay()).toHaveTextContent("02:00 / 04:00");
     expect(screen.getByRole("button", { name: "Play replay" })).toBeDefined();
   });
 });

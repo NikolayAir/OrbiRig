@@ -1,0 +1,90 @@
+.lab-eclipse-replay {
+  color: var(--muted);
+  container-type: inline-size;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  margin: 0;
+}
+
+.lab-path-row {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+  justify-content: space-between;
+}
+
+.lab-eclipse-replay h4 {
+  font-size: 1rem;
+  margin: 0;
+}
+
+.lab-eclipse-replay :is(h4, strong) {
+  color: var(--heading);
+}
+
+.lab-path {
+  display: flex;
+  /* Keep the whole spacecraft visible at both ends without offsetting its tip. */
+  font-size: 1rem;
+  margin: 0.25rem 1.5em;
+  padding-block-start: 2.25em;
+  position: relative;
+}
+
+.lab-spacecraft {
+  color: var(--accent-strong);
+  inline-size: 3em;
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+}
+
+.lab-path > span {
+  align-items: center;
+  background: var(--lab-sunlight-track);
+  border-block-start: 2px solid;
+  color: var(--lab-sunlight-ink);
+  container-type: inline-size;
+  display: flex;
+  justify-content: center;
+  min-block-size: 1.6rem;
+}
+
+.lab-path > [data-phase="eclipse"] {
+  background: var(--lab-eclipse);
+  border-block-start-style: dashed;
+  color: var(--lab-eclipse-ink);
+}
+
+.lab-path > span > svg {
+  block-size: 1.125rem;
+  inline-size: 1.125rem;
+}
+
+@container (width < 1.5rem) {
+  .lab-path > span > svg {
+    display: none;
+  }
+}
+
+.lab-path-readings {
+  border-block-start: 1px solid var(--line);
+  color: var(--ink);
+  margin-block-start: 0.4rem;
+  padding-block-start: 0.4rem;
+}
+
+/* Stack both columns together when only one reading fits. Switching between
+   fresh and stale deliveries then keeps the controls below in place. */
+@container (width < 14rem) {
+  .lab-eclipse-replay .lab-path-row {
+    flex-direction: column;
+  }
+}
+
+@container (width < 10rem) {
+  .lab-path {
+    font-size: 0.65rem;
+  }
+}

@@ -7,6 +7,7 @@ import {
   type RequirementResult,
   type TelemetrySample,
 } from "./contract";
+import { EclipseReplay } from "./EclipseReplay";
 import { NUMBER, ageS, energyWh, formatS, isFresh, timeLabel, totalLoadW } from "./format";
 import { RequirementPanel } from "./RequirementPanel";
 import { UTC_TIME } from "./RunDetails";
@@ -259,11 +260,14 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
               description={`Each bar shows the age of a stale reading when reported. Ages above ${ageLimitS} s exceed the limit.`} />
           )}
         </div>
-        <RequirementPanel run={run} headingId={requirementsId} selected={selectedCheck} onSelect={selectCheck}
-          onShowDelivery={deliveryTime => {
-            seek(deliveryTime);
-            slider.current?.focus();
-          }} />
+        <div className="lab-run-sidebar">
+          <EclipseReplay configuration={run.configuration} sample={sample} />
+          <RequirementPanel run={run} headingId={requirementsId} selected={selectedCheck} onSelect={selectCheck}
+            onShowDelivery={deliveryTime => {
+              seek(deliveryTime);
+              slider.current?.focus();
+            }} />
+        </div>
       </div>
       <TelemetryTable configuration={run.configuration} samples={run.samples} selectedTime={time}
         evidenceTimes={evidenceTimes} onSeek={seek} />

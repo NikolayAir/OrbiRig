@@ -1037,7 +1037,14 @@ input.lab-scrubber[type="range"]:focus {
   grid-template-columns: minmax(0, 2.25fr) minmax(17rem, 1fr);
 }
 
+.lab-run-sidebar {
+  display: grid;
+  gap: 0.85rem;
+  min-inline-size: 0;
+}
+
 .lab-plots,
+.lab-eclipse-replay,
 .lab-requirements {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -1763,6 +1770,15 @@ input.lab-scrubber[type="range"]:focus {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* Keep the replay beside the readings without changing keyboard order. */
+  .lab-run-sidebar {
+    display: contents;
+  }
+
+  .lab-eclipse-replay {
+    order: -1;
+  }
+
   .lab-parameter-list {
     --lab-parameter-columns: 2;
   }
@@ -1915,6 +1931,7 @@ input.lab-scrubber[type="range"]:focus {
   .lab-run-controls,
   .lab-telemetry-section,
   .lab-plots,
+  .lab-eclipse-replay,
   .lab-requirements {
     padding-inline: 0.75rem;
   }
@@ -1961,6 +1978,7 @@ input.lab-scrubber[type="range"]:focus {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .lab-eclipse-replay,
   .lab-requirements {
     padding-inline: 0.375rem;
   }
@@ -2008,6 +2026,7 @@ input.lab-scrubber[type="range"]:focus {
     vertical-align: -0.22em;
   }
 
+  .lab-eclipse-replay,
   .lab-requirements {
     margin-inline: -0.25rem;
     padding-inline: 0.0625rem;

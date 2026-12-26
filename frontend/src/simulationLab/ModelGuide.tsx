@@ -83,6 +83,11 @@ export function ModelGuide({ configuration, onClose }: {
         </p>
         <EclipsePhases configuration={configuration} />
         <p>
+          The spacecraft in Eclipse replay marks elapsed time. The scenario sets the eclipse times.
+          The model does not calculate spacecraft position, orbital velocity, orbital period,
+          attitude or shadow geometry.
+        </p>
+        <p>
           Power is constant within each simulation interval. Eclipse boundaries coincide with sample times.
           Operating mode and payload power change only at sample times.
         </p>
