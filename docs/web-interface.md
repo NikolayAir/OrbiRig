@@ -64,9 +64,9 @@ A dashed top edge marks stale bands in the plots, including where supporting rec
 
 The battery plot shows a single point for a fresh energy reading with no adjacent fresh reading. The Lab shows energy differences that would round to 0.0 Wh in joules. When space is tight, the plots show fewer time labels on their shared scale. Every delivery time remains selectable.
 
-The solid vertical cursor marks the selected time. A dashed vertical line marks the observed entry into SAFE. When the cursor reaches that time, the dashes remain visible on either side of it. The dotted horizontal line in the battery plot marks the SAFE energy threshold.
+The solid vertical cursor marks the selected time. A dashed vertical line marks the first fresh SAFE reading or a fresh reading that reports a change of operating mode. After a telemetry gap, the mode may have changed before the marked reading. When the cursor reaches a dashed marker, the dashes remain visible on either side of it. The dotted horizontal line in the battery plot marks the SAFE energy threshold.
 
-The state timeline shows illumination from the scenario and the operating mode and payload power from fresh measurements. Where space permits, the tracks and numerical plots align horizontally on the same simulation time scale. The illumination track and plot backgrounds identify sunlight and eclipse as separate phases. The payload track shows **Off** at zero power and displays any other recorded value. The mode and payload tracks mark intervals that begin with a stale record as **Not observed**.
+The state timeline shows illumination from the scenario and the operating mode and payload power from fresh measurements. Where space permits, the tracks and numerical plots align horizontally on the same simulation time scale. The illumination track and plot backgrounds identify sunlight and eclipse as separate phases. The payload track shows **Off** at zero power and displays any other recorded value. The mode and payload tracks mark intervals that begin with a stale record as **Not observed**. Short intervals may appear without a label inside the track.
 
 **Telemetry samples** lists the delivery and measurement times, age, status and values for each record. Choose a time in the **Delivered** column to move replay there.
 
