@@ -200,6 +200,7 @@ function replayBounds(figure: Element, minute: number) {
   const curve = arc.getPointAtLength(end).matrixTransform(transform);
   return {
     height: box.height,
+    sceneTop: scene.top - box.top,
     y: centre.y - scene.top,
     timeError: Math.abs(centre.y - expected),
     offset: Math.hypot(centre.x - curve.x, centre.y - curve.y),
@@ -221,7 +222,8 @@ test.describe("Eclipse replay layout", () => {
 
   for (const [width, size, zoom, theme] of [
     [1440, "medium", 100, "day"], [1024, "small", 100, "night"], [768, "large", 100, "day"],
-    [1440, "large", 200, "night"], [393, "medium", 100, "night"], [320, "small", 100, "day"], [320, "large", 100, "night"],
+    [1440, "large", 200, "night"], [393, "medium", 100, "night"], [320, "small", 100, "day"],
+    [330, "large", 100, "day"], [320, "large", 100, "night"],
     [320, "medium", 200, "day"], [320, "large", 200, "night"],
   ] as const) {
     const layout = `${width}px, ${size}, ${zoom}%, ${theme}`;
@@ -235,8 +237,7 @@ test.describe("Eclipse replay layout", () => {
       }, zoom);
       await lab.getByLabel("Fault profile").selectOption("stale_telemetry");
       await run.tap();
-      await expectMinute(replay, 60);
-      const height = (await replay.boundingBox())!.height;
+      const initial = await expectMinute(replay, 60);
       if (width === 768) {
         const scene = await replay.locator(".lab-scene").boundingBox();
         const readings = await replay.locator(".lab-path-readings").boundingBox();
@@ -250,7 +251,8 @@ test.describe("Eclipse replay layout", () => {
         expect(bounds.alignment).toBeLessThan(1);
         expect(bounds.y).toBeGreaterThan(previousY);
         previousY = bounds.y;
-        expect(bounds.height).toBeCloseTo(height, 0);
+        expect(bounds.height).toBeCloseTo(initial.height, 0);
+        expect(bounds.sceneTop).toBeCloseTo(initial.sceneTop, 0);
         if (minute === 10) expect(Math.abs(bounds.entry)).toBeLessThan(1);
         else expect(Math.sign(bounds.entry)).toBe(Math.sign(minute - 10));
         if (minute === 50) expect(Math.abs(bounds.exit)).toBeLessThan(1);

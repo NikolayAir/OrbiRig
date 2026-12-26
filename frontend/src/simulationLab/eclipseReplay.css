@@ -98,6 +98,15 @@
   }
 }
 
+/* Keep the scene still when only the shorter illumination label would
+   fit beside the scale note. The readings can still share a row. */
+@container (width < 14rem) {
+  .lab-eclipse-replay figcaption .lab-path-row:last-child {
+    flex-direction: column;
+    line-height: 1.25;
+  }
+}
+
 /* Stack both columns together when only one reading fits. Switching between
    fresh and stale deliveries then keeps the controls below in place. */
 @container (width < 12.5rem) {
