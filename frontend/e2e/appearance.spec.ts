@@ -202,7 +202,13 @@ for (const palette of ["day", "night"]) {
     await chooseTheme(page, palette);
     await expect(page.locator("html")).toHaveAttribute("data-theme", palette);
 
-    await expectReadable(page.locator(".brand-version"));
+    const versionLabel = page.locator(".brand-version");
+    await expectReadable(versionLabel);
+    // The brand uses the Day muted text colour.
+    const versionColour = palette === "day"
+      ? await page.locator(".brand").evaluate(element => getComputedStyle(element).color)
+      : "rgb(124, 138, 153)";
+    await expect(versionLabel).toHaveCSS("color", versionColour);
     await expectReadable(theme);
     const scenario = page.getByRole("combobox", { name: "Scenario" });
     const scenarioLabel = page.locator(".scenario-select-label");

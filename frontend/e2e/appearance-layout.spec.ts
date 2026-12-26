@@ -126,7 +126,7 @@ for (const width of [320, 375, 393, 440, 480, 481, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: width <= 440 ? 430 : 900 });
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
     await page.goto("/");
-    const themeSelect = themeControl(page);
+    const themeButton = themeControl(page);
     const sizeSelect = page.getByRole("combobox", { name: "Text size" });
 
     for (const textSize of ["small", "medium", "large"]) {
@@ -177,7 +177,7 @@ for (const width of [320, 375, 393, 440, 480, 481, 768, 1024, 1440]) {
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
       });
     }
-    await expect(themeSelect).toHaveAccessibleName("Color theme: System");
+    await expect(themeButton).toHaveAccessibleName("Color theme: System");
   });
 }
 
