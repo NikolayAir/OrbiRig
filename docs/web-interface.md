@@ -8,11 +8,11 @@ The page heading and step diagram change to explain the selected workflow. When 
 
 Choose **Back to top** in the footer to return to the page header. The current workflow keeps its inputs, results and selection.
 
-The header shows the OrbiRig version beside its name. **Color theme** defaults to **System**, which follows your device's light or dark setting. Choose **Day** or **Night** to keep a fixed palette. **Text size** offers **Small**, **Medium** and **Large**, with **Medium** selected by default. Changing the text size also scales the icons in workflow controls and results.
+The header shows the OrbiRig version beside its name. The **Color theme** button defaults to **System**, which follows your device's light or dark setting. Each press advances from **System** (monitor) to **Day** (sun), then **Night** (moon), then back to **System**. The icon shows the selected preference. **Day** and **Night** keep a fixed palette.
+
+**Text size** offers **Small**, **Medium** and **Large**, with **Medium** selected by default. When space is limited, the selector shows the **Aa** icon. Changing the text size also scales the icons in workflow controls and results.
 
 Your browser remembers both choices when it allows local storage. When storage is unavailable, the choices apply for the current page. Changing either setting preserves your current inputs and results.
-
-On narrow screens or when the labels cannot fit beside the OrbiRig name, the controls show only icons. Choose the half-filled circle for **Color theme** and **Aa** for **Text size**.
 
 In **Verify observation** and **Inspect evidence**, **Open JSON file** and **Load example** share the panel heading. When space is limited, **Open JSON file** can appear as a folder icon.
 

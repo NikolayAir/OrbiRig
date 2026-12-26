@@ -1,5 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type Download, type Locator, type Page } from "@playwright/test";
+
+import { chooseTheme } from "./appearance-support";
 import { holdNextFileRead } from "./file-read-support";
 import { plotPaintContrast, systemCanvas, visibleTextContrast } from "./contrast-support";
 import { expectFocusedControlFullyVisible } from "./help-support";
@@ -274,7 +276,7 @@ test.describe("touch operation tracks", () => {
   test("distinguishes a selected command from the nearest command by touch", async ({ page }) => {
     await page.setViewportSize({ width: 393, height: 852 });
     const { panel } = await openCase(page);
-    await page.getByRole("combobox", { name: "Color theme" }).selectOption("night");
+    await chooseTheme(page, "night");
     await panel.getByRole("button", { name: /^Investigate eclipse 4/ }).tap();
     const jump = panel.getByRole("link", { name: "Recorded operations" });
     await jump.tap();
@@ -407,9 +409,8 @@ test("shows a dark eclipse disc and a visible corona in both themes", async ({ p
   await panel.getByRole("button", { name: /^Investigate eclipse 4/ }).click();
   const icon = panel.getByRole("heading", { name: "Eclipse 4 · NPWD2372" }).locator("svg");
   await expect(icon).toBeVisible();
-  const theme = page.getByRole("combobox", { name: "Color theme" });
   for (const palette of ["day", "night"]) {
-    await theme.selectOption(palette);
+    await chooseTheme(page, palette);
     await expect(page.locator("html")).toHaveAttribute("data-theme", palette);
     const [disc, ring, corona] = await icon.locator("circle").evaluateAll(circles => {
       const context = document.createElement("canvas").getContext("2d")!;
@@ -593,7 +594,7 @@ test("switches reading guide categories and returns to the same eclipse and samp
   const measurements = tabList.getByRole("tab", { name: "Measurements" });
   const checks = tabList.getByRole("tab", { name: "Checks & source" });
   const content = guide.locator(".workflow-help-content");
-  await page.getByRole("combobox", { name: "Color theme" }).selectOption("night");
+  await chooseTheme(page, "night");
   await trigger.press("Enter");
   await expect(close).toBeFocused();
   await expect(eclipses).toHaveAttribute("aria-selected", "true");
@@ -796,7 +797,7 @@ test.describe("short investigation views", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     const { panel } = await openCase(page);
     await page.addStyleTag({ content: ':root { font-family: "DejaVu Sans", system-ui, sans-serif; }' });
-    await page.getByRole("combobox", { name: "Color theme" }).selectOption("day");
+    await chooseTheme(page, "day");
     await panel.getByRole("combobox", { name: "Thermal current channel" }).selectOption("1");
     await panel.getByRole("button", { name: /^Investigate eclipse 2 / }).tap();
 
@@ -1533,7 +1534,7 @@ test("keeps simultaneous pointing intervals and track labels distinct", async ({
   await expect(pointing.getByText(/^NADIR ·/)).toBeVisible();
   await expect(pointing.getByText(/^SLEW ·/)).toHaveCount(0);
 
-  await page.getByRole("combobox", { name: "Color theme" }).selectOption("night");
+  await chooseTheme(page, "night");
   await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
   await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
   const current = panel.getByRole("img", { name: "NPWD2372 current chart in amperes" });
@@ -1679,8 +1680,6 @@ test("aligns UTC and value ticks without clipping at narrow widths", async ({ pa
     }
     return problems;
   }, { start, span });
-
-  const theme = page.getByRole("combobox", { name: "Color theme" });
   const text = page.getByRole("combobox", { name: "Text size" });
   for (const view of ["eclipse", "day"] as const) {
     if (view === "day") await panel.getByRole("button", { name: "Day timeline" }).click();
@@ -1693,7 +1692,7 @@ test("aligns UTC and value ticks without clipping at narrow widths", async ({ pa
       await text.selectOption(preference);
       const zoom = enlarged ? await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" }) : null;
       for (const appearance of ["day", "night"]) {
-        await theme.selectOption(appearance);
+        await chooseTheme(page, appearance);
         for (const width of [1512, 768, 393, 320]) {
           await test.step(`${view}, ${width} px in ${appearance} with ${preference} text at ${enlarged ? 200 : 100}%`, async () => {
             await page.setViewportSize({ width, height: 900 });
@@ -1756,7 +1755,7 @@ test("compares all three means on one scale and scrolls only when extra digits n
 
   for (const enlarged of [false, true]) {
     if (enlarged) {
-      await page.getByRole("combobox", { name: "Color theme" }).selectOption("night");
+      await chooseTheme(page, "night");
       await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
       await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
     }
@@ -2071,7 +2070,7 @@ test("shows recorded eclipse entries across gaps on both plots", async ({ page }
   await panel.getByRole("button", { name: /^Investigate eclipse 1/ }).click();
   for (const theme of ["day", "night", "forced"]) {
     if (theme === "forced") await page.emulateMedia({ forcedColors: "active" });
-    else await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+    else await chooseTheme(page, theme);
     for (const name of [/current chart in amperes/, /angles in degrees/]) {
       const plot = panel.getByRole("img", { name });
       for (const [phase, seconds] of [["penumbra", 600], ["umbra", 622]] as const) {
@@ -2113,7 +2112,7 @@ test("reveals the empty operation status in a short window", async ({ page }) =>
   const time = await operations.getByText(/^Selected time/).innerText();
   await page.setViewportSize({ width: 320, height: 260 });
   await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
-  await page.getByRole("combobox", { name: "Color theme" }).selectOption("night");
+  await chooseTheme(page, "night");
   await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
   const commands = operations.getByRole("button", { name: "Commands (0)" });
   await commands.press("Enter");
@@ -2842,7 +2841,7 @@ test("matches the phase and gap outlines to the legend in both themes", async ({
   });
   expect(umbraOverPenumbra).toBe(true);
   for (const theme of ["day", "night"]) {
-    await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+    await chooseTheme(page, theme);
     const patterns = new Set<string>();
     for (const phase of ["penumbra", "umbra", "gap"]) {
       const selector = "rect.mars-" + phase;
@@ -2917,7 +2916,6 @@ test("scales plot legends and wraps complete legend entries", async ({ page }) =
   await expect(legends).toHaveCount(2);
   await expect(legends.nth(0).locator(":scope > span")).toHaveText(["Sunlight", "Penumbra", "Umbra", "Data gap"]);
   await expect(legends.nth(1).locator(":scope > span")).toHaveText(["Panel normal", "Body X", "Body Y", "Body Z"]);
-  const theme = page.getByRole("combobox", { name: "Color theme" });
   const textSize = page.getByRole("combobox", { name: "Text size" });
   await page.addStyleTag({ content: ":root[data-enlarged-test-text] { font-size: calc(200% * var(--text-scale)); }" });
   // Increased text spacing can make the longest angle entry wider than a row.
@@ -2928,7 +2926,7 @@ test("scales plot legends and wraps complete legend entries", async ({ page }) =
   ` });
 
   for (const appearance of ["day", "night"]) {
-    await theme.selectOption(appearance);
+    await chooseTheme(page, appearance);
     for (const width of [320, 375, 393, 440, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       for (const size of ["small", "medium", "large"]) {
@@ -3009,7 +3007,7 @@ test("keeps the timeline legend distinguishable in forced colours", async ({ pag
   const bands = timeline.locator(".mars-legend").first();
   const angleLegend = timeline.locator('[aria-label="Angle legend"]');
   for (const [theme, scheme] of [["night", "light"], ["day", "dark"]] as const) {
-    await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+    await chooseTheme(page, theme);
     await page.emulateMedia({ forcedColors: "active", colorScheme: scheme });
     const canvas = await page.evaluate(systemCanvas);
     for (const plot of await timeline.locator('svg[role="img"]').all()) await expect(plot).toHaveCSS("background-color", canvas);
@@ -3160,7 +3158,6 @@ test("keeps the investigation usable with enlarged text and keyboard input", asy
       }
     }
   }
-  const theme = page.getByRole("combobox", { name: "Color theme" });
   const text = page.getByRole("combobox", { name: "Text size" });
   await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
   const eclipse = panel.getByRole("button", { name: /^Eclipse 3/ });
@@ -3172,7 +3169,7 @@ test("keeps the investigation usable with enlarged text and keyboard input", asy
   await expect(timeline).toHaveCount(0);
 
   for (const colour of ["day", "night"]) {
-    await theme.selectOption(colour);
+    await chooseTheme(page, colour);
     await expect(page.locator("html")).toHaveAttribute("data-theme", colour);
     for (const size of ["small", "medium", "large"]) {
       await text.selectOption(size);

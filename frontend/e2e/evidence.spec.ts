@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { themeControl } from "./appearance-support";
+
 // The JSON fixtures and expected results are written by hand, independently
 // of API responses, UI examples and ReferenceSpacecraft.
 function evidenceFile(name: string): string {
@@ -198,9 +200,9 @@ for (const viewport of [
       await expect(page.getByRole("dialog")).toBeHidden();
 
       const next = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
-      for (const name of ["Color theme", "Text size"]) {
+      for (const control of [themeControl(page), page.getByRole("combobox", { name: "Text size" })]) {
         await page.keyboard.press(next);
-        await expect(page.getByRole("combobox", { name })).toBeFocused();
+        await expect(control).toBeFocused();
       }
       await page.keyboard.press(next);
       await expect(browserTrigger).toBeFocused();

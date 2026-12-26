@@ -19,7 +19,7 @@ it("starts from the theme selected before React rendered", () => {
   root.dataset.themePreference = "night";
   render(<AppearanceSettings />);
 
-  expect(screen.getByRole("combobox", { name: "Color theme" })).toHaveValue("night");
+  expect(screen.getByRole("button", { name: /^Color theme:/ })).toHaveAccessibleName("Color theme: Night");
   expect(root).toHaveAttribute("data-theme", "night");
 });
 
@@ -28,13 +28,17 @@ it("removes the System listener on explicit selection and on unmount", () => {
   vi.stubGlobal("matchMedia", () => system);
   const removeListener = vi.spyOn(system, "removeEventListener");
   const { unmount } = render(<AppearanceSettings />);
-  const theme = screen.getByRole("combobox", { name: "Color theme" });
+  const theme = screen.getByRole("button", { name: /^Color theme:/ });
 
-  fireEvent.change(theme, { target: { value: "night" } });
+  fireEvent.click(theme);
+  expect(theme).toHaveAccessibleName("Color theme: Day");
+  expect(theme).toHaveAccessibleDescription("Switch to Night.");
+  fireEvent.click(theme);
   expect(localStorage.getItem("orbirig-color-theme")).toBe("night");
   expect(removeListener).toHaveBeenCalledTimes(1);
 
-  fireEvent.change(theme, { target: { value: "system" } });
+  fireEvent.click(theme);
+  expect(theme).toHaveAccessibleName("Color theme: System");
   unmount();
   expect(removeListener).toHaveBeenCalledTimes(2);
 });
@@ -45,9 +49,9 @@ it("applies a new theme even when saving fails", () => {
   });
 
   render(<AppearanceSettings />);
-  fireEvent.change(screen.getByRole("combobox", { name: "Color theme" }), { target: { value: "night" } });
+  fireEvent.click(screen.getByRole("button", { name: "Color theme: System" }));
 
-  expect(root).toHaveAttribute("data-theme", "night");
+  expect(root).toHaveAttribute("data-theme", "day");
 });
 
 it("defaults to Medium and saves a new text size without changing the theme", () => {

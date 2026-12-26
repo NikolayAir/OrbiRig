@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { chooseTheme, themeControl } from "./appearance-support";
 import { expectBottomClearance, expectFocusedControlFullyVisible, sectionPosition } from "./help-support";
 
 const SECTIONS = [
@@ -87,7 +88,7 @@ for (const [size, theme] of [["medium", "day"], ["large", "night"]]) {
     await page.setViewportSize({ width: 320, height: 640 });
     await page.goto("/");
     await page.getByLabel("Text size").selectOption(size);
-    await page.getByLabel("Color theme").selectOption(theme);
+    await chooseTheme(page, theme);
     await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
     await page.getByRole("button", { name: "Show Telemetry investigation" }).click();
     const trigger = page.getByRole("button", { name: "Browser guide" });
@@ -277,7 +278,11 @@ test("help below the verification diagram keeps visual and keyboard order aligne
 for (const textSize of ["small", "medium", "large"]) {
   test(`help moves between labels, icons and the diagram with ${textSize} text`, async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("combobox", { name: "Text size" }).selectOption(textSize);
+    const themeButton = themeControl(page);
+    const sizeSelect = page.getByRole("combobox", { name: "Text size", exact: true });
+    await expect(themeButton, "The header has a Color theme button").toBeVisible();
+    await expect(sizeSelect, "The header has a Text size selector").toBeVisible();
+    await sizeSelect.selectOption(textSize);
     const header = page.locator(".page-header");
     const widths = [
       { width: 1440, mode: "labels" },
@@ -306,14 +311,14 @@ for (const textSize of ["small", "medium", "large"]) {
           root.style.fontSize = enlarged ? "calc(200% * var(--text-scale))" : "";
           root.style.fontFamily = font;
         }, { enlarged, font });
-        const { toolbar, brand, settings, selectors, flow, help, headingVisible, controls, pageOverflow } = await header.evaluate(element => {
+        const { toolbar, brand, settings, theme, textSizeControl, flow, help, headingVisible, controls, pageOverflow } = await header.evaluate(element => {
           const bounds = (selector: string) => element.querySelector(selector)!.getBoundingClientRect().toJSON();
           return {
             toolbar: bounds(".header-toolbar"),
             brand: bounds(".brand"),
             settings: bounds(".appearance-settings"),
-            selectors: Array.from(element.querySelectorAll(".appearance-settings select"))
-              .map(control => control.getBoundingClientRect().toJSON()),
+            theme: bounds(".appearance-settings .theme-cycle"),
+            textSizeControl: bounds(".appearance-control select"),
             flow: bounds(".check-flow"),
             help: bounds(".workflow-help"),
             headingVisible: element.querySelector(".workflow-help > h2")!.getClientRects().length > 0,
@@ -345,7 +350,7 @@ for (const textSize of ["small", "medium", "large"]) {
           expect(help.bottom).toBeLessThanOrEqual(toolbar.bottom);
           expect(help.left).toBeGreaterThan(brand.right);
           expect(help.right).toBeLessThan(settings.left);
-          expect(selectors[0].top).toBeCloseTo(selectors[1].top, 0);
+          expect(theme.top).toBeCloseTo(textSizeControl.top, 0);
           for (const control of controls) {
             expect(control.top + control.height / 2).toBeCloseTo(help.top + help.height / 2, 0);
             expect(control.iconVisible).toBe(true);
@@ -363,7 +368,7 @@ for (const textSize of ["small", "medium", "large"]) {
 test("toolbar help keeps its tab order and restores focus after the layout changes", async ({ page, browserName }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
-  const theme = page.getByRole("combobox", { name: "Color theme" });
+  const theme = themeControl(page);
   const size = page.getByRole("combobox", { name: "Text size" });
   const browser = page.getByRole("button", { name: "Browser guide", exact: true });
   const cli = page.getByRole("button", { name: "CLI guide", exact: true });
@@ -414,7 +419,7 @@ test("compact ghost actions show dismissible hover guidance in Day and Night", a
   ];
 
   for (const theme of ["day", "night"]) {
-    await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+    await chooseTheme(page, theme);
     for (const { control, hint } of actions) {
       await page.mouse.move(0, 0);
       await expect(control).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");

@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { chooseTheme, themeControl } from "./appearance-support";
 import { plotPaintContrast, systemCanvas, visibleTextContrast } from "./contrast-support";
 import { holdNextFileRead } from "./file-read-support";
 import { visualViewportBounds, wordsSplitAcrossLines } from "./text-layout-support";
@@ -104,7 +105,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await lab.getByText("Scenario parameters").click();
 
   // With the payload off, total load follows the upper edge of the base-load fill.
-  await page.getByRole("combobox", { name: "Color theme" }).selectOption("day");
+  await chooseTheme(page, "day");
   await lab.getByRole("button", { name: /PWR-001.*PASS/ }).click();
   await timings.fill("3000");
   const power = lab.getByRole("figure", { name: "Generated and consumed power (W)" });
@@ -386,7 +387,7 @@ test("distinguishes illumination, overlays and scientific plot markings in both 
   const plots = lab.locator(".lab-plots");
   const strokes = [".lab-series-line", ".lab-cursor-line", ".lab-mode-line", ".lab-reference-line", ".lab-hatch-line"];
   for (const theme of ["day", "night"]) {
-    await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+    await chooseTheme(page, theme);
     const contrast = await plots.evaluate(plotPaintContrast, {
       surface: ".lab-plot", strokes,
       backdrops: { sunlight: [], eclipse: [".lab-eclipse-band"] },
@@ -438,7 +439,7 @@ test("distinguishes illumination, overlays and scientific plot markings in both 
   await page.emulateMedia({ forcedColors: "active", colorScheme: "light" });
   if (await page.evaluate(() => matchMedia("(forced-colors: active)").matches)) {
     for (const [theme, scheme] of [["night", "light"], ["day", "dark"]] as const) {
-      await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+      await chooseTheme(page, theme);
       await page.emulateMedia({ forcedColors: "active", colorScheme: scheme });
       const canvas = await page.evaluate(systemCanvas);
       const cursor = await plots.locator(".lab-cursor-line").first().evaluate(element => getComputedStyle(element).stroke);
@@ -458,9 +459,8 @@ test("keeps sunlight symbols and phase labels readable in both themes", async ({
   await lab.getByText(/^Telemetry samples/).click();
   const disc = 'circle[fill="var(--sun-icon-disc)"]';
   const guide = lab.getByRole("button", { name: "Model guidance" });
-  const theme = page.getByRole("combobox", { name: "Color theme" });
   for (const palette of ["day", "night"]) {
-    await theme.selectOption(palette);
+    await chooseTheme(page, palette);
     const discFill = palette === "day" ? "rgb(255, 251, 237)" : "rgb(255, 240, 199)";
     for (const selector of [".lab-metrics", ".lab-parameter-list", ".lab-state-timeline", ".lab-telemetry-table"]) {
       await expect(lab.locator(selector).locator(disc)).toHaveCSS("fill", discFill);
@@ -530,7 +530,7 @@ test("keeps plotted marks distinct over supporting records in sunlight and eclip
   const baseline = '.lab-series-line[data-series="baseline-load"]';
   const baseLoad = '.lab-series-area[data-series="base"]';
   for (const theme of ["day", "night"]) {
-    await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+    await chooseTheme(page, theme);
     // The energy chart exposes the supporting-record fill on both sides of
     // eclipse exit. Base load adds another fill in the power chart.
     const energyContrast = await energy.evaluate(plotPaintContrast, {
@@ -612,7 +612,7 @@ test("distinguishes stale deliveries where supporting records cross the age plot
   await expect(lab.locator(".lab-held-key")).toHaveCSS("border-top-style", "dashed");
 
   for (const theme of ["day", "night"]) {
-    await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+    await chooseTheme(page, theme);
     const keyInk = await lab.locator(".lab-held-key").evaluate(key => getComputedStyle(key).borderTopColor);
     await expect(age.locator(edge).first()).toHaveCSS("stroke", keyInk);
     const contrast = await age.evaluate(plotPaintContrast, {
@@ -645,7 +645,7 @@ test("distinguishes telemetry age bars and legend keys in forced colours", async
   await expect(markers).toHaveCount(2);
   await expect(age.locator(`${within} + ${marker}`)).toHaveCount(0);
   for (const [theme, scheme] of [["night", "light"], ["day", "dark"]] as const) {
-    await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+    await chooseTheme(page, theme);
     await page.emulateMedia({ forcedColors: "active", colorScheme: scheme });
     const canvas = await page.evaluate(systemCanvas);
     const ink = await age.locator(within).evaluate(bar => getComputedStyle(bar).fill);
@@ -1054,12 +1054,11 @@ test("opens and exports a diagnostic by keyboard with enlarged text in both them
   await expect(result.getByRole("alert")).toHaveText("Invalid telemetry. The EPS target returned invalid telemetry.");
   await expect(result.getByRole("link", { name: /^Verification / })).toHaveCount(0);
 
-  const theme = page.getByRole("combobox", { name: "Color theme" });
   const textSize = page.getByRole("combobox", { name: "Text size" });
   const labels = actions.getByText(/^(Open|Export) evidence$/);
   await expect(labels).toHaveCount(2);
   for (const palette of ["day", "night"]) {
-    await theme.selectOption(palette);
+    await chooseTheme(page, palette);
     await expect(page.locator("html")).toHaveAttribute("data-theme", palette);
     for (const size of ["medium", "large"]) {
       await textSize.selectOption(size);
@@ -1596,7 +1595,7 @@ test("aligns state tracks, simultaneous events and replay markers across viewpor
 test("keeps delivery times visible while scrolling and seeks to a supporting row by keyboard", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   const lab = await openLab(page);
-  await page.getByRole("combobox", { name: "Color theme" }).selectOption("night");
+  await chooseTheme(page, "night");
   await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
   await lab.getByLabel("Fault profile").selectOption("stale_telemetry");
   await lab.getByRole("button", { name: "Run simulation" }).click();
@@ -1846,7 +1845,6 @@ test("aligns run controls and uses the available width with or without a result"
   const profile = lab.getByLabel("Fault profile");
   const evidence = lab.getByRole("group", { name: "Run evidence" });
   const size = page.getByRole("combobox", { name: "Text size" });
-  const theme = page.getByRole("combobox", { name: "Color theme" });
   const viewportCases = [
     { width: 1440, preference: "medium", scheme: "day", scale: 100 },
     { width: 1280, preference: "large", scheme: "night", scale: 100 },
@@ -1873,7 +1871,7 @@ test("aligns run controls and uses the available width with or without a result"
       await test.step(`${completed ? "Completed" : "Initial"}, ${width}px, ${preference}, ${scale}%`, async () => {
         await page.setViewportSize({ width, height: 900 });
         await size.selectOption(preference);
-        await theme.selectOption(scheme);
+        await chooseTheme(page, scheme);
         await page.locator("html").evaluate((root, scale) => {
           root.style.fontSize = `calc(${scale}% * var(--text-scale))`;
         }, scale);
@@ -2046,7 +2044,6 @@ for (const { width, parameterColumns } of [
     if (width === 1440) sizedIcons.push({ icon: tableHeadings.first(), minimumRatio: 0.95 });
     let iconProportions: number[] = [];
 
-    const theme = page.getByRole("combobox", { name: "Color theme" });
     const size = page.getByRole("combobox", { name: "Text size" });
     const readable = [
       ".lab-metric-flag", ".lab-metrics .lab-metric-value", ".lab-metric-baseline", ".lab-sample-status, .lab-held-note",
@@ -2059,7 +2056,7 @@ for (const { width, parameterColumns } of [
     ];
     for (const [palette, scheme] of [["day", "light"], ["night", "dark"], ["system", "light"], ["system", "dark"]] as const) {
       await page.emulateMedia({ colorScheme: scheme });
-      await theme.selectOption(palette);
+      await chooseTheme(page, palette);
       await expect(page.locator("html")).toHaveAttribute("data-theme", scheme === "dark" ? "night" : "day");
       for (const textSize of ["small", "medium", "large"]) {
         await size.selectOption(textSize);
@@ -2137,7 +2134,7 @@ for (const { width, parameterColumns } of [
       { selector: ".lab-state-icon", ratio: 1.125 },
     ];
     for (const palette of ["day", "night"]) {
-      await theme.selectOption(palette);
+      await chooseTheme(page, palette);
       for (const textSize of ["small", "medium", "large"]) {
         await size.selectOption(textSize);
         for (const { selector, ratio } of iconGroups) {
@@ -2315,7 +2312,7 @@ test("does not scroll when the user moves elsewhere before the run finishes", as
   });
 
   await lab.getByRole("button", { name: "Run simulation" }).click();
-  const theme = page.getByRole("combobox", { name: "Color theme" });
+  const theme = themeControl(page);
   await theme.focus();
   const scrollY = await page.evaluate(() => window.scrollY);
   const responded = page.waitForResponse(reply => new URL(reply.url()).pathname === RUN_PATH);
@@ -2624,7 +2621,7 @@ test("keeps the completed run readable and wraps timing between sentences", asyn
   await run.click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
   for (const theme of ["day", "night"]) {
-    await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+    await chooseTheme(page, theme);
     await run.hover();
     expect((await run.evaluateAll(visibleTextContrast))[0]).toBeGreaterThanOrEqual(4.5);
     await page.mouse.down();
@@ -2765,7 +2762,7 @@ test.describe("telemetry text and verdict layout", () => {
       for (const { width, size, scale, theme } of layouts) {
         await page.setViewportSize({ width, height: 900 });
         await page.getByRole("combobox", { name: "Text size" }).selectOption(size);
-        await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+        await chooseTheme(page, theme);
         await page.locator("html").evaluate((root, scale) => {
           root.style.fontSize = `calc(${scale}% * var(--text-scale))`;
         }, scale);

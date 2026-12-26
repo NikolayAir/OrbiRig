@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { chooseTheme } from "./appearance-support";
+
 import { chooseExample } from "./example-support";
 
 const DOWNLOAD = "Download evidence JSON";
@@ -63,7 +65,7 @@ async function expectResultLayout(result: Locator, stacked: boolean) {
 }
 
 async function enlargeNightText(page: Page) {
-  await page.getByRole("combobox", { name: "Color theme" }).selectOption("night");
+  await chooseTheme(page, "night");
   await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
   await page.locator("html").evaluate(root => { root.style.fontSize = "calc(200% * var(--text-scale))"; });
   await expect(page.locator("html")).toHaveCSS("font-size", "36px");

@@ -2,6 +2,8 @@ import { execFileSync } from "node:child_process";
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { chooseTheme } from "./appearance-support";
+
 import { visibleTextContrast } from "./contrast-support";
 import { expectFocusedControlFullyVisible } from "./help-support";
 import { wordsSplitAcrossLines } from "./text-layout-support";
@@ -256,7 +258,7 @@ test("keeps the model guide link visible when only the window height changes", a
 test("keeps the model guide link visible when Tab follows End", async ({ page, browserName }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   const lab = await openLab(page);
-  await page.getByRole("combobox", { name: "Color theme" }).selectOption("night");
+  await chooseTheme(page, "night");
   await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
   await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); font-family: Verdana, sans-serif; }" });
   await lab.getByRole("button", { name: "Model guidance" }).press("Enter");
@@ -404,7 +406,7 @@ for (const { width, height, size, theme, zoom, font } of [
   test(`model guide stays readable at ${width}x${height} with ${zoom}% text in ${size} and ${theme}${font ? ` using ${font}` : ""}`, async ({ page, browserName }) => {
     await page.setViewportSize({ width, height });
     const lab = await openLab(page);
-    await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+    await chooseTheme(page, theme);
     await page.getByRole("combobox", { name: "Text size" }).selectOption(size);
     if (zoom === 200) {
       await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });

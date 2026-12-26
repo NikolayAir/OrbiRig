@@ -1,5 +1,7 @@
 import { expect, test, type Locator } from "@playwright/test";
 
+import { chooseTheme, themeControl } from "./appearance-support";
+
 async function expectWorkflowHeadingLayout(panel: Locator) {
   const { row, title, button, words, fullTitleWidth, gap } = await panel.evaluate(element => {
     const headingRow = element.querySelector(".workflow-heading")!;
@@ -124,25 +126,23 @@ for (const width of [320, 375, 393, 440, 480, 481, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: width <= 440 ? 430 : 900 });
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
     await page.goto("/");
-    const themeSelect = page.getByRole("combobox", { name: "Color theme" });
+    const themeButton = themeControl(page);
     const sizeSelect = page.getByRole("combobox", { name: "Text size" });
 
     for (const textSize of ["small", "medium", "large"]) {
       await test.step(textSize, async () => {
         await sizeSelect.selectOption(textSize);
-        const { brand, controls: [theme, size], available, rem, pageOverflow } = await page.locator(".header-toolbar")
+        const { brand, controls: [theme, size], pageOverflow } = await page.locator(".header-toolbar")
           .evaluate(toolbar => ({
             brand: toolbar.querySelector(".brand")!.getBoundingClientRect().toJSON(),
-            controls: Array.from(toolbar.querySelectorAll("select"), select => ({
-              ...select.getBoundingClientRect().toJSON(),
-              icon: select.parentElement!.querySelector("svg")!.getBoundingClientRect().toJSON(),
-              labelColour: getComputedStyle(select).color,
+            controls: Array.from(toolbar.querySelectorAll(".theme-cycle, select"), control => ({
+              ...control.getBoundingClientRect().toJSON(),
+              icon: (control.querySelector("svg") ?? control.parentElement!.querySelector("svg")!).getBoundingClientRect().toJSON(),
+              labelColour: getComputedStyle(control).color,
             })),
-            available: toolbar.querySelector(".appearance-settings")!.getBoundingClientRect().width,
-            rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
             pageOverflow: document.documentElement.scrollWidth - document.documentElement.offsetWidth,
           }));
-        const iconOnly = available < 15 * rem;
+        const iconOnly = size.labelColour === "rgba(0, 0, 0, 0)";
         if (width <= 480) expect(iconOnly).toBe(true);
         if (width >= 768 || width === 481 && textSize === "medium") {
           expect(iconOnly).toBe(false);
@@ -155,14 +155,13 @@ for (const width of [320, 375, 393, 440, 480, 481, 768, 1024, 1440]) {
           expect(control.right).toBeLessThan(width);
           expect(control.width).toBeGreaterThanOrEqual(44);
           expect(control.height).toBeGreaterThanOrEqual(44);
-          if (iconOnly) {
-            expect(control.labelColour).toBe("rgba(0, 0, 0, 0)");
-            expect(control.icon.width).toBeGreaterThanOrEqual(24);
-            expect(control.icon.x + control.icon.width / 2).toBeCloseTo(control.x + control.width / 2, 0);
-            expect(control.icon.y + control.icon.height / 2).toBeCloseTo(control.y + control.height / 2, 0);
-          } else {
-            expect(control.labelColour).not.toBe("rgba(0, 0, 0, 0)");
-          }
+        }
+        expect(theme.width).toBeCloseTo(theme.height, 1);
+        if (iconOnly) expect(size.icon.width).toBeGreaterThanOrEqual(24);
+        // The theme icon is centred even when the adjacent size selector displays its label.
+        for (const control of iconOnly ? [theme, size] : [theme]) {
+          expect(control.icon.x + control.icon.width / 2).toBeCloseTo(control.x + control.width / 2, 0);
+          expect(control.icon.y + control.icon.height / 2).toBeCloseTo(control.y + control.height / 2, 0);
         }
         if (width >= 393 || textSize === "medium") {
           expect(theme.top).toBeLessThan(brand.bottom);
@@ -178,7 +177,7 @@ for (const width of [320, 375, 393, 440, 480, 481, 768, 1024, 1440]) {
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
       });
     }
-    await expect(themeSelect).toHaveValue("system");
+    await expect(themeButton).toHaveAccessibleName("Color theme: System");
   });
 }
 
@@ -362,7 +361,7 @@ test("workflow steps stay readable across compact and card layouts", async ({ pa
     for (const { width, size, scale, theme, columns, abbreviated } of layouts) {
       await test.step(`${name}, ${width}px, ${size} text at ${scale}%`, async () => {
         await page.setViewportSize({ width, height: 900 });
-        await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+        await chooseTheme(page, theme);
         await page.getByRole("combobox", { name: "Text size" }).selectOption(size);
         await page.locator("html").evaluate((root, scale) => {
           root.style.fontSize = `calc(${scale}% * var(--text-scale))`;
@@ -618,16 +617,16 @@ test("settings and example options stay reachable at 320px with Large and double
   await page.goto("/");
 
   const root = page.locator("html");
-  const theme = page.getByRole("combobox", { name: "Color theme" });
+  const theme = themeControl(page);
   const size = page.getByRole("combobox", { name: "Text size" });
   const optionTab = browserName === "webkit" && process.platform === "darwin";
   await root.evaluate(element => { element.style.fontSize = "calc(200% * var(--text-scale))"; });
   await size.selectOption("large");
   await expect(root).toHaveCSS("font-size", "36px");
-  await expect(theme).toHaveCSS("color", "rgba(0, 0, 0, 0)");
+  await expect(theme.locator("svg")).toBeVisible();
   await expect(size).toHaveCSS("color", "rgba(0, 0, 0, 0)");
 
-  await theme.selectOption("night");
+  await chooseTheme(page, "night");
   await theme.focus();
   await page.keyboard.press(optionTab ? "Alt+Tab" : "Tab");
   await expect(size).toBeFocused();
@@ -658,7 +657,7 @@ test("Small keeps 44px touch targets on the settings, examples and field help", 
   await page.setViewportSize({ width: 320, height: 430 });
   await page.goto("/");
   await page.getByRole("combobox", { name: "Text size" }).selectOption("small");
-  const sizes = await page.locator(".appearance-control select, .example-picker-trigger, .field-help-button")
+  const sizes = await page.locator(".theme-cycle, .appearance-control select, .example-picker-trigger, .field-help-button")
     .evaluateAll(controls => controls.map(control => {
       const rect = control.getBoundingClientRect();
       return Math.min(rect.width, rect.height);
@@ -667,14 +666,14 @@ test("Small keeps 44px touch targets on the settings, examples and field help", 
   for (const size of sizes) expect(size).toBeGreaterThanOrEqual(44);
 });
 
-test("forced colours retain native selectors and visible keyboard focus", async ({ page, browserName }) => {
+test("forced colours retain visible keyboard focus on the text-size selector", async ({ page, browserName }) => {
   await page.emulateMedia({ forcedColors: "active" });
   await page.goto("/");
   test.skip(!await page.evaluate(() => matchMedia("(forced-colors: active)").matches), "Forced colours unavailable in this engine");
-  const theme = page.getByRole("combobox", { name: "Color theme" });
+  const theme = themeControl(page);
   const size = page.getByRole("combobox", { name: "Text size" });
-  await theme.selectOption("night");
-  await expect(theme).toHaveCSS("appearance", "auto");
+  await chooseTheme(page, "night");
+  await expect(theme).toHaveAccessibleName("Color theme: Night");
   await expect(size).toHaveCSS("background-image", "none");
   await theme.focus();
   await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
@@ -682,26 +681,84 @@ test("forced colours retain native selectors and visible keyboard focus", async 
   await expect(size).toHaveCSS("outline-style", "solid");
 
   await page.setViewportSize({ width: 393, height: 852 });
-  for (const select of [theme, size]) {
-    await expect(select).toHaveCSS("appearance", "none");
-    await expect(select).toHaveCSS("text-indent", "100%");
-  }
+  await expect(theme.locator("svg")).toBeVisible();
+  await expect(size).toHaveCSS("appearance", "none");
+  await expect(size).toHaveCSS("text-indent", "100%");
   await expect(size).toBeFocused();
   await expect(size).toHaveCSS("outline-style", "solid");
+});
+
+test("forced colours keep the text-size icon inside the selector and clear of its label", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto("/");
+  test.skip(!await page.evaluate(() => matchMedia("(forced-colors: active)").matches), "Forced colours unavailable in this engine");
+
+  const root = page.locator("html");
+  const size = page.getByRole("combobox", { name: "Text size", exact: true });
+  for (const { width, compact, enlarged = false } of [
+    { width: 1440, compact: false },
+    { width: 768, compact: false },
+    { width: 393, compact: true },
+    { width: 320, compact: true, enlarged: true },
+    { width: 2300, compact: false, enlarged: true },
+  ]) {
+    await page.setViewportSize({ width, height: 900 });
+    await root.evaluate((element, doubleSize) => {
+      element.style.fontSize = doubleSize ? "calc(200% * var(--text-scale))" : "";
+    }, enlarged);
+
+    for (const textSize of ["small", "medium", "large"]) {
+      await test.step(`${width}px, ${textSize}, ${enlarged ? 200 : 100}% text`, async () => {
+        await size.selectOption(textSize);
+        await expect(size).toHaveValue(textSize);
+        const { control, icon, theme, textStart, indent, overflow } = await size.evaluate(element => {
+          const control = element.getBoundingClientRect().toJSON();
+          const style = getComputedStyle(element);
+          const label = element.closest(".appearance-control")!;
+          return {
+            control,
+            icon: label.querySelector(".appearance-icon")!.getBoundingClientRect().toJSON(),
+            theme: label.parentElement!.querySelector(".theme-cycle")!.getBoundingClientRect().toJSON(),
+            textStart: control.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft),
+            indent: style.textIndent,
+            overflow: document.documentElement.scrollWidth - document.documentElement.offsetWidth,
+          };
+        });
+
+        expect(icon.width).toBeGreaterThan(0);
+        expect(icon.height).toBeGreaterThan(0);
+        expect(icon.left).toBeGreaterThan(control.left);
+        expect(icon.right).toBeLessThan(control.right);
+        expect(icon.top).toBeGreaterThan(control.top);
+        expect(icon.bottom).toBeLessThan(control.bottom);
+        expect(icon.y + icon.height / 2).toBeCloseTo(control.y + control.height / 2, 0);
+        expect(control.top).toBeCloseTo(theme.top, 0);
+        expect(control.height).toBeGreaterThanOrEqual(44);
+        expect(control.width).toBeGreaterThanOrEqual(44);
+        expect(overflow).toBe(0);
+        if (compact) {
+          expect(indent).toBe("100%");
+          expect(icon.x + icon.width / 2).toBeCloseTo(control.x + control.width / 2, 0);
+        } else {
+          expect(indent).toBe("0px");
+          expect(icon.right).toBeLessThan(textStart);
+        }
+      });
+    }
+  }
 });
 
 test("the orbital illustration stays clear of the header copy and controls", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   const diagram = page.locator(".orbital-diagram");
-  const theme = page.getByRole("combobox", { name: "Color theme" });
   const satellite = diagram.locator(".orbital-satellite");
-  await theme.selectOption("day");
+  await chooseTheme(page, "day");
   await expect(diagram).toBeVisible();
   await expect(diagram).toHaveAttribute("aria-hidden", "true");
   await expect(diagram).toHaveAttribute("focusable", "false");
   const dayStroke = await satellite.evaluate(element => getComputedStyle(element).stroke);
-  await theme.selectOption("night");
+  await chooseTheme(page, "night");
   await expect(satellite).not.toHaveCSS("stroke", dayStroke);
 
   let previousArtworkWidth = Infinity;

@@ -1,5 +1,6 @@
 import { expect, test, type Locator } from "@playwright/test";
 
+import { chooseTheme, themeControl } from "./appearance-support";
 import { visibleTextContrast } from "./contrast-support";
 import { chooseExample } from "./example-support";
 
@@ -21,12 +22,12 @@ test("uses System and Medium before React loads when stored choices are invalid"
     await expect(root).toHaveCSS("color-scheme", system);
     await expect(root).toHaveCSS("background-color", background);
     await expect(root).toHaveCSS("font-size", "16px");
-    await expect(page.getByRole("combobox", { name: "Color theme" })).toHaveCount(0);
+    await expect(themeControl(page)).toHaveCount(0);
   }
 
   await page.unroute("**/src/main.tsx");
   await page.reload();
-  await expect(page.getByRole("combobox", { name: "Color theme" })).toHaveValue("system");
+  await expect(themeControl(page)).toHaveAccessibleName("Color theme: System");
   await expect(page.getByRole("combobox", { name: "Text size" })).toHaveValue("medium");
 });
 
@@ -34,18 +35,33 @@ test("tracks OS changes only while System is selected", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/");
   const root = page.locator("html");
-  const theme = page.getByRole("combobox", { name: "Color theme" });
-  await expect(theme).toHaveValue("system");
+  const theme = themeControl(page);
+  await expect(theme).toHaveAccessibleName("Color theme: System");
 
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(root).toHaveCSS("color-scheme", "dark");
-  await theme.selectOption("day");
+  await expect(theme).toHaveAccessibleName("Color theme: System");
+  await expect(theme).toHaveAccessibleDescription("Switch to Day.");
+  const systemIcon = await theme.locator("svg").innerHTML();
+  await theme.press("Enter");
+  await expect(theme).toBeFocused();
+  await expect(theme).toHaveCSS("outline-style", "solid");
   await expect(root).toHaveCSS("color-scheme", "light");
   await page.reload();
-  await expect(theme).toHaveValue("day");
+  await expect(theme).toHaveAccessibleName("Color theme: Day");
   await expect(root).toHaveCSS("color-scheme", "light");
 
-  await theme.selectOption("night");
+  await expect(theme).toHaveAccessibleDescription("Switch to Night.");
+  const dayDisc = theme.locator("svg circle");
+  await expect(dayDisc).toHaveCSS("fill", "none");
+  await expect(dayDisc).toHaveCSS("stroke", await theme.evaluate(button => getComputedStyle(button).color));
+  const dayIcon = await theme.locator("svg").innerHTML();
+  await theme.press("Space");
+  await expect(theme).toBeFocused();
+  await expect(theme).toHaveAccessibleName("Color theme: Night");
+  await expect(theme).toHaveAccessibleDescription("Switch to System.");
+  const nightIcon = await theme.locator("svg").innerHTML();
+  expect(new Set([systemIcon, dayIcon, nightIcon]).size).toBe(3);
   await page.emulateMedia({ colorScheme: "light" });
   await expect(root).toHaveCSS("color-scheme", "dark");
   await page.route("**/src/main.tsx", route => route.abort());
@@ -55,8 +71,9 @@ test("tracks OS changes only while System is selected", async ({ page }) => {
   await page.unroute("**/src/main.tsx");
 
   await page.reload();
-  await expect(theme).toHaveValue("night");
-  await theme.selectOption("system");
+  await expect(theme).toHaveAccessibleName("Color theme: Night");
+  await theme.click();
+  await expect(theme).toHaveAccessibleName("Color theme: System");
   await expect(root).toHaveCSS("color-scheme", "light");
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(root).toHaveCSS("color-scheme", "dark");
@@ -71,19 +88,19 @@ test("applies appearance choices on the current page when browser storage is blo
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/");
   const root = page.locator("html");
-  const theme = page.getByRole("combobox", { name: "Color theme" });
+  const theme = themeControl(page);
 
   const size = page.getByRole("combobox", { name: "Text size" });
-  await expect(theme).toHaveValue("system");
+  await expect(theme).toHaveAccessibleName("Color theme: System");
   await expect(size).toHaveValue("medium");
   await expect(root).toHaveCSS("color-scheme", "dark");
-  await theme.selectOption("day");
+  await chooseTheme(page, "day");
   await size.selectOption("large");
   await expect(root).toHaveCSS("color-scheme", "light");
   await expect(root).toHaveCSS("font-size", "18px");
 
   await page.reload();
-  await expect(theme).toHaveValue("system");
+  await expect(theme).toHaveAccessibleName("Color theme: System");
   await expect(size).toHaveValue("medium");
   await expect(root).toHaveCSS("color-scheme", "dark");
   await expect(root).toHaveCSS("font-size", "16px");
@@ -102,7 +119,7 @@ for (const size of ["small", "medium", "large"]) {
     await page.goto("/");
     await page.getByRole("combobox", { name: "Text size" }).selectOption(size);
     for (const palette of ["day", "night"]) {
-      await page.getByRole("combobox", { name: "Color theme" }).selectOption(palette);
+      await chooseTheme(page, palette);
       for (const [width, scale] of [[1440, 100], [393, 100], [320, 200]]) {
         await page.setViewportSize({ width, height: 900 });
         await page.locator("html").evaluate((root, scale) => {
@@ -146,7 +163,7 @@ test("keeps workflow guidance, navigation and actions readable across themes", a
     ["Simulation Lab", "simulation"], ["Telemetry investigation", "telemetry"],
   ] as const;
   for (const palette of ["day", "night"]) {
-    await page.getByRole("combobox", { name: "Color theme" }).selectOption(palette);
+    await chooseTheme(page, palette);
     for (const [workflow, id] of workflows) {
       await page.getByRole("button", { name: "Show " + workflow }).click();
       await page.mouse.move(0, 0);
@@ -181,11 +198,17 @@ for (const palette of ["day", "night"]) {
   test(`keeps the header, forms, help and evidence feedback readable in ${palette}`, async ({ page, browserName }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
-    const theme = page.getByRole("combobox", { name: "Color theme" });
-    await theme.selectOption(palette);
+    const theme = themeControl(page);
+    await chooseTheme(page, palette);
     await expect(page.locator("html")).toHaveAttribute("data-theme", palette);
 
-    await expectReadable(page.locator(".brand-version"));
+    const versionLabel = page.locator(".brand-version");
+    await expectReadable(versionLabel);
+    // The brand uses the Day muted text colour.
+    const versionColour = palette === "day"
+      ? await page.locator(".brand").evaluate(element => getComputedStyle(element).color)
+      : "rgb(124, 138, 153)";
+    await expect(versionLabel).toHaveCSS("color", versionColour);
     await expectReadable(theme);
     const scenario = page.getByRole("combobox", { name: "Scenario" });
     const scenarioLabel = page.locator(".scenario-select-label");
@@ -229,10 +252,10 @@ for (const palette of ["day", "night"]) {
     await verify.click();
     await expectReadable(result.locator(".result-heading .outcome-badge[data-outcome=FAIL]"));
     const observed = await editor.inputValue();
-    await theme.selectOption(palette === "day" ? "night" : "day");
+    await chooseTheme(page, palette === "day" ? "night" : "day");
     await expect(result.locator(".result-heading .outcome-badge")).toHaveAttribute("data-outcome", "FAIL");
     await expect(editor).toHaveValue(observed);
-    await theme.selectOption(palette);
+    await chooseTheme(page, palette);
 
     const browserHelp = page.getByRole("button", { name: "Browser guide" });
     await browserHelp.click();
@@ -261,8 +284,7 @@ for (const palette of ["day", "night"]) {
 
 test("keeps Night radio outlines theme-matched and the selected indicator native", async ({ page }) => {
   await page.goto("/");
-  const theme = page.getByRole("combobox", { name: "Color theme" });
-  await theme.selectOption("night");
+  await chooseTheme(page, "night");
   await page.getByRole("button", { name: "Show Inspect evidence", exact: true }).click();
   const group = page.getByRole("group", { name: "Evidence type", exact: true });
   const observation = group.getByRole("radio", { name: "Observation", exact: true });
@@ -287,9 +309,9 @@ test("keeps Night radio outlines theme-matched and the selected indicator native
   await expect(execution.locator("..")).toHaveCSS("outline-style", "solid");
   await expect(observation).toHaveCSS("appearance", "none");
 
-  await theme.selectOption("day");
+  await chooseTheme(page, "day");
   for (const radio of [observation, execution, sequence]) await expect(radio).toHaveCSS("appearance", "auto");
-  await theme.selectOption("night");
+  await chooseTheme(page, "night");
   await page.emulateMedia({ forcedColors: "active" });
   for (const radio of [observation, execution, sequence]) await expect(radio).toHaveCSS("appearance", "auto");
   await expect(execution).toBeChecked();
@@ -308,11 +330,10 @@ test("keeps sequence and member status icons readable across themes and text siz
     result.locator(".sequence-member .outcome-badge").first(),
     result.locator(".continuity-boundary .outcome-badge").first(),
   ];
-  const theme = page.getByRole("combobox", { name: "Color theme" });
   const size = page.getByRole("combobox", { name: "Text size" });
   for (const [palette, scheme] of [["day", "light"], ["night", "dark"], ["system", "light"], ["system", "dark"]] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    await theme.selectOption(palette);
+    await chooseTheme(page, palette);
     await expect(page.locator("html")).toHaveAttribute("data-theme", scheme === "dark" ? "night" : "day");
     for (const textSize of ["small", "medium", "large"]) {
       await size.selectOption(textSize);
@@ -341,9 +362,9 @@ test("scales the heading, fields, examples and help with a persistent text size"
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   const size = page.getByRole("combobox", { name: "Text size" });
-  const theme = page.getByRole("combobox", { name: "Color theme" });
+  const theme = themeControl(page);
   await expect(size).toHaveValue("medium");
-  await theme.selectOption("night");
+  await chooseTheme(page, "night");
 
   const heading = page.getByRole("heading", { name: "Verify recorded command results" });
   const scenario = page.getByRole("combobox", { name: "Scenario" });
@@ -352,7 +373,7 @@ test("scales the heading, fields, examples and help with a persistent text size"
   const helpTrigger = page.getByRole("button", { name: "Browser guide" });
   const help = page.getByRole("dialog", { name: "How it works" });
   const controlIcons = [
-    theme.locator("..").locator("svg"),
+    theme.locator("svg"),
     size.locator("..").locator("svg"),
     page.getByRole("button", { name: "Show Verify observation" }).locator("svg"),
     page.getByRole("button", { name: "Open JSON file" }).locator("svg"),
@@ -365,7 +386,7 @@ test("scales the heading, fields, examples and help with a persistent text size"
   for (const [choice, pixels] of [["small", 15], ["medium", 16], ["large", 18]] as const) {
     await size.selectOption(choice);
     await expect(page.locator("html")).toHaveCSS("font-size", pixels + "px");
-    await expect(theme).toHaveValue("night");
+    await expect(theme).toHaveAccessibleName("Color theme: Night");
     await examples.click();
     const option = page.getByRole("button", { name: "Standard example" });
     const fields = await Promise.all([heading, scenario, editor, option].map(fontSize));
@@ -395,7 +416,7 @@ test("scales the heading, fields, examples and help with a persistent text size"
   await page.unroute("**/src/main.tsx");
   await page.reload();
   await expect(size).toHaveValue("large");
-  await expect(theme).toHaveValue("night");
+  await expect(theme).toHaveAccessibleName("Color theme: Night");
   await size.selectOption("small");
   await page.reload();
   await expect(size).toHaveValue("small");
@@ -425,7 +446,7 @@ test("keeps edited observations and open sequence details when appearance change
   const toggle = member.getByRole("button", { name: "Show details for member 1" });
   await toggle.click();
 
-  await page.getByRole("combobox", { name: "Color theme" }).selectOption("night");
+  await chooseTheme(page, "night");
   await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
   await expect(outcome).toBeVisible();
   expect(await fontSize(outcome)).toBeGreaterThan(before);

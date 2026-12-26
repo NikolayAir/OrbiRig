@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { chooseTheme } from "./appearance-support";
+
 for (const { width, scale, layout } of [
   { width: 390, scale: 100, layout: "stacked" },
   { width: 1024, scale: 100, layout: "offset" },
@@ -79,7 +81,7 @@ test("adapts the default editor height to the adjacent fields", async ({ page })
     ] as const) {
       await page.setViewportSize({ width, height: 900 });
       await page.getByRole("combobox", { name: "Text size" }).selectOption(size);
-      await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+      await chooseTheme(page, theme);
       await page.locator("html").evaluate((root, scale) => {
         root.style.fontSize = `calc(${scale}% * var(--text-scale))`;
       }, scale);
@@ -250,7 +252,7 @@ test("aligns wide verification labels without narrowing their controls excessive
       await page.setViewportSize({ width: width + gutter, height: 900 });
     }
     await page.getByRole("combobox", { name: "Text size" }).selectOption(size);
-    await page.getByRole("combobox", { name: "Color theme" }).selectOption(theme);
+    await chooseTheme(page, theme);
     await page.locator("html").evaluate((root, scale) => {
       root.style.fontSize = `calc(${scale}% * var(--text-scale))`;
     }, scale);
