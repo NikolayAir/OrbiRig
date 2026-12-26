@@ -640,6 +640,7 @@ test("matches distinct power legend shapes to the plot in forced colours", async
 
   const baseKey = legend.locator('.lab-legend-swatch[data-series="base"]');
   const payloadKey = legend.locator('.lab-legend-swatch[data-series="payload"]');
+  const payloadBand = power.locator('.lab-series-area[data-series="payload"]');
   const hatch = power.locator(".lab-plot pattern");
   for (const [theme, scheme] of [["night", "light"], ["day", "dark"]] as const) {
     await chooseTheme(page, theme);
@@ -664,6 +665,16 @@ test("matches distinct power legend shapes to the plot in forced colours", async
         const keyHatch = payloadKey.locator("pattern");
         await expect(payloadSwatch).toHaveAttribute("fill", `url(#${await keyHatch.getAttribute("id")})`);
         await expect(keyHatch).toHaveAttribute("patternTransform", (await hatch.getAttribute("patternTransform"))!);
+        // A definition can remain in the SVG even if the band stops using it.
+        const paintedHatch = await payloadBand.evaluate((band: SVGPathElement) => {
+          const { width, height } = band.getBBox();
+          const pattern = /^url\(["']?[^#]*#([^"')]+)["']?\)$/.exec(getComputedStyle(band).fill)?.[1];
+          return { pattern, width, height };
+        });
+        expect(paintedHatch.pattern, "the rendered Payload band uses the plot hatch")
+          .toBe(await hatch.getAttribute("id"));
+        expect(paintedHatch.width).toBeGreaterThan(0);
+        expect(paintedHatch.height).toBeGreaterThan(0);
         const hatchInk = await hatch.locator("line").evaluate(line => getComputedStyle(line).stroke);
         expect(hatchInk).not.toBe(canvas);
         await expect(keyHatch.locator("line")).toHaveCSS("stroke", hatchInk);
@@ -687,9 +698,17 @@ test("matches distinct power legend shapes to the plot in forced colours", async
           expect(paint.length).toBeGreaterThanOrEqual(dashes.reduce((sum, dash) => sum + dash, 0));
           expect(paint.stroke).not.toBe(canvas);
           expect(paint.width).toBeGreaterThan(0);
+          // Round caps extend each mark by one stroke width. The gaps must
+          // remain open, and the baseline's short mark must read as a dot.
+          expect(dashes.filter((_, index) => index % 2 === 1).every(gap => gap > paint.width)).toBe(true);
+          if (series === "baseline-load") {
+            expect(dashes[0]).toBeGreaterThan(paint.width);
+            expect(dashes[2], "the baseline has a dot shorter than its stroke width").toBeLessThan(paint.width);
+          }
           const trace = power.locator(`.lab-plot path[data-series="${series}"]`);
           await expect(trace).toHaveCSS("stroke-dasharray", paint.strokeDasharray);
           await expect(trace).toHaveCSS("stroke", paint.stroke);
+          expect(await trace.evaluate(line => parseFloat(getComputedStyle(line).strokeWidth))).toBe(paint.width);
         }
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
       });
