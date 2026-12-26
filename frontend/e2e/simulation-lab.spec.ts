@@ -632,15 +632,19 @@ test("matches distinct power legend shapes to the plot in forced colours", async
     "This browser does not emulate forced colours");
   const { lab, toggle } = await openComparison(page, "payload_stuck_on");
   await toggle.check();
+  await lab.getByRole("button", { name: /PWR-004.*FAIL/ }).click();
   const power = lab.getByRole("figure", { name: "Generated and consumed power (W)" });
   const legend = power.getByRole("list", { name: "Generated and consumed power series" });
   await expect(legend.getByRole("listitem")).toHaveText([
     "Base load", "Payload", "Solar generation", "Total load", "Baseline total load",
   ]);
 
-  const baseKey = legend.locator('.lab-legend-swatch[data-series="base"]');
-  const payloadKey = legend.locator('.lab-legend-swatch[data-series="payload"]');
+  const baseKeySelector = '.lab-legend-swatch[data-series="base"]';
+  const baseKey = legend.locator(baseKeySelector);
+  const baseBandSelector = '.lab-series-area[data-series="base"]';
+  const baseBand = power.locator(baseBandSelector);
   const payloadBand = power.locator('.lab-series-area[data-series="payload"]');
+  const payloadKey = legend.locator('.lab-legend-swatch[data-series="payload"]');
   const hatch = power.locator(".lab-plot pattern");
   for (const [theme, scheme] of [["night", "light"], ["day", "dark"]] as const) {
     await chooseTheme(page, theme);
@@ -656,8 +660,14 @@ test("matches distinct power legend shapes to the plot in forced colours", async
 
         await expect(baseKey).toBeVisible();
         await expect(baseKey).toHaveCSS("background-color", /^rgba\(\d+, \d+, \d+, 0\)$/);
-        const baseInk = await power.locator('.lab-series-area[data-series="base"]').evaluate(area => getComputedStyle(area).stroke);
-        await expect(baseKey).toHaveCSS("border-top-color", baseInk);
+        await expect(baseBand).toHaveCSS("fill", "none");
+        await expect(baseBand).toHaveCSS("vector-effect", "non-scaling-stroke");
+        const basePaint = await baseBand.evaluate(area => {
+          const { stroke, strokeWidth } = getComputedStyle(area);
+          return { stroke, width: parseFloat(strokeWidth) };
+        });
+        expect(basePaint.width).toBeGreaterThan(0);
+        await expect(baseKey).toHaveCSS("border-top-color", basePaint.stroke);
         await expect(baseKey.locator(".lab-hatch-line")).toHaveCount(0);
         const payloadSwatch = payloadKey.locator("svg > rect");
         await expect(payloadSwatch).toBeVisible();
@@ -704,11 +714,34 @@ test("matches distinct power legend shapes to the plot in forced colours", async
           if (series === "baseline-load") {
             expect(dashes[0]).toBeGreaterThan(paint.width);
             expect(dashes[2], "the baseline has a dot shorter than its stroke width").toBeLessThan(paint.width);
+            expect(paint.width).toBeGreaterThanOrEqual(2 * basePaint.width);
           }
           const trace = power.locator(`.lab-plot path[data-series="${series}"]`);
           await expect(trace).toHaveCSS("stroke-dasharray", paint.strokeDasharray);
           await expect(trace).toHaveCSS("stroke", paint.stroke);
           expect(await trace.evaluate(line => parseFloat(getComputedStyle(line).strokeWidth))).toBe(paint.width);
+        }
+        const plotContrast = await power.evaluate(plotPaintContrast, {
+          surface: ".lab-plot",
+          // The selected PWR-004 record at 40:00 highlights both load bands
+          // during eclipse. Canvas remains the substrate in each case.
+          backdrops: {
+            sunlight: [],
+            eclipse: [".lab-eclipse-band"],
+            supportingInEclipse: [".lab-eclipse-band", '.lab-evidence-band[data-evidence-time="2400"]'],
+          },
+          strokes: [baseBandSelector, ".lab-plot .lab-hatch-line"],
+        });
+        const legendContrast = await power.evaluate(plotPaintContrast, {
+          surface: ".lab-legend",
+          backdrops: { legend: [] },
+          strokes: [".lab-legend .lab-hatch-line"],
+          borders: [baseKeySelector],
+        });
+        for (const { selector, ratios } of [...plotContrast.paints, ...legendContrast.paints]) {
+          for (const [area, ratio] of Object.entries(ratios)) {
+            expect(ratio, `${selector} against ${area}`).toBeGreaterThanOrEqual(3);
+          }
         }
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
       });

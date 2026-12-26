@@ -2113,11 +2113,15 @@ input.lab-scrubber[type="range"]:focus {
 
   .lab-series-area[data-series="base"] {
     fill: none;
-    stroke: GrayText;
+    stroke: CanvasText;
+    /* Keep a thin edge where the wider baseline stroke follows the band.
+       A fixed stroke width also keeps this edge visible on narrow plots. */
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
   }
 
   .lab-hatch-line {
-    stroke: GrayText;
+    stroke: CanvasText;
   }
 
   .lab-legend-swatch {
@@ -2132,10 +2136,7 @@ input.lab-scrubber[type="range"]:focus {
 
   .lab-legend-swatch:is([data-series="base"], [data-series="payload"]) {
     background: none;
-  }
-
-  .lab-legend-swatch[data-series="base"] {
-    border-color: GrayText;
+    border-color: CanvasText;
   }
 
   .lab-legend-line:is([data-series="solar"], [data-series="baseline-load"]) {
