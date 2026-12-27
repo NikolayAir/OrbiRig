@@ -460,16 +460,45 @@ test("keeps sunlight symbols and phase labels readable in both themes", async ({
   await lab.getByText(/^Telemetry samples/).click();
   const disc = 'circle[fill="var(--sun-icon-disc)"]';
   const guide = lab.getByRole("button", { name: "Model guidance" });
+  const size = page.getByRole("combobox", { name: "Text size" });
+  const metrics = lab.locator(".lab-metrics");
+  const symbol = metrics.locator("svg").filter({ has: page.locator(disc) });
+  const battery = metrics.locator("dt").filter({ hasText: /^Battery energy$/ }).locator("svg");
   for (const palette of ["day", "night"]) {
     await chooseTheme(page, palette);
+    if (palette === "day") {
+      const dayIcon = themeControl(page).locator("svg");
+      for (const [shape, geometry] of [["circle", "r"], ["path", "d"]]) {
+        const headerShape = dayIcon.locator(shape);
+        const scientificShape = symbol.locator(shape);
+        await expect(scientificShape).toHaveAttribute(geometry, (await headerShape.getAttribute(geometry))!);
+        await expect(scientificShape).toHaveCSS("stroke-width",
+          await headerShape.evaluate(element => getComputedStyle(element).strokeWidth));
+      }
+    }
     const discFill = palette === "day" ? "rgb(255, 251, 237)" : "rgb(255, 240, 199)";
     for (const selector of [".lab-metrics", ".lab-parameter-list", ".lab-state-timeline", ".lab-telemetry-table"]) {
       await expect(lab.locator(selector).locator(disc)).toHaveCSS("fill", discFill);
     }
-    const paint = await lab.locator(".lab-metrics").evaluate(plotPaintContrast, {
-      surface: `div:has(${disc})`, backdrops: { card: [], disc: [disc] }, strokes: [disc],
+    const scales = [];
+    for (const preference of ["small", "medium", "large"]) {
+      await size.selectOption(preference);
+      const { width } = (await symbol.boundingBox())!;
+      // A constant scale boost would still pass the proportional sizing check.
+      expect(width, `${palette} / ${preference}: Solar generation icon width`)
+        .toBeCloseTo((await battery.boundingBox())!.width);
+      const rootSize = await page.locator("html").evaluate(root => parseFloat(getComputedStyle(root).fontSize));
+      scales.push(width / rootSize);
+    }
+    for (const scale of scales) expect(scale).toBeCloseTo(scales[0], 2);
+    await size.selectOption("medium");
+    const paint = await metrics.evaluate(plotPaintContrast, {
+      surface: `div:has(${disc})`, backdrops: { card: [], disc: [disc] }, strokes: [disc, `svg:has(${disc}) > path`],
     });
-    for (const icon of paint.paints) for (const ratio of Object.values(icon.ratios)) expect(ratio).toBeGreaterThanOrEqual(3);
+    for (const icon of paint.paints) {
+      expect(icon.ratios.card).toBeGreaterThanOrEqual(3);
+      if (icon.selector === disc) expect(icon.ratios.disc).toBeGreaterThanOrEqual(3);
+    }
     const track = lab.locator('.lab-state-segment[data-state="sunlight"]');
     const plotBackground = palette === "day" ? "rgb(255, 255, 255)" : "rgb(40, 60, 81)";
     await expect(lab.locator(".lab-plot").first()).toHaveCSS("background-color", plotBackground);
@@ -505,6 +534,9 @@ test("keeps sunlight symbols and phase labels readable in both themes", async ({
       for (const icon of await lab.locator(disc).all()) {
         await expect(icon).toHaveCSS("fill", canvas);
         await expect(icon).toHaveCSS("stroke", cursor);
+      }
+      for (const rays of await lab.locator(`svg:has(> ${disc}) > path`).all()) {
+        await expect(rays).toHaveCSS("stroke", cursor);
       }
     }
   }
