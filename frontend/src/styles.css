@@ -80,7 +80,8 @@
   :root {
     --sun-icon-disc: Canvas;
     --sun-icon-outline: CanvasText;
-    /* WebKit can retain the theme text colour in inherited SVG strokes. */
+    /* Chromium and WebKit can retain the theme colour for SVG rays that
+       use currentColor in forced colours. Use CanvasText explicitly. */
     --sun-icon-rays: CanvasText;
   }
 }

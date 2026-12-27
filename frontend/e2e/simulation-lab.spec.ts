@@ -468,8 +468,13 @@ test("keeps sunlight symbols and phase labels readable in both themes", async ({
     await chooseTheme(page, palette);
     if (palette === "day") {
       const dayIcon = themeControl(page).locator("svg");
-      await expect(symbol.locator(disc)).toHaveAttribute("r", (await dayIcon.locator("circle").getAttribute("r"))!);
-      await expect(symbol.locator("path")).toHaveAttribute("d", (await dayIcon.locator("path").getAttribute("d"))!);
+      for (const [shape, geometry] of [["circle", "r"], ["path", "d"]]) {
+        const headerShape = dayIcon.locator(shape);
+        const scientificShape = symbol.locator(shape);
+        await expect(scientificShape).toHaveAttribute(geometry, (await headerShape.getAttribute(geometry))!);
+        await expect(scientificShape).toHaveCSS("stroke-width",
+          await headerShape.evaluate(element => getComputedStyle(element).strokeWidth));
+      }
     }
     const discFill = palette === "day" ? "rgb(255, 251, 237)" : "rgb(255, 240, 199)";
     for (const selector of [".lab-metrics", ".lab-parameter-list", ".lab-state-timeline", ".lab-telemetry-table"]) {
