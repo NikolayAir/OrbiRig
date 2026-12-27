@@ -1,14 +1,18 @@
 # OrbiRig
 
-OrbiRig is a verification and data analysis tool for simplified spacecraft scenarios and archived mission telemetry. You can check a recorded command result against a selected scenario, run the bundled eclipse power simulation or compare current measurements around four recorded Mars Express eclipses. Each verification check shows the expected and observed values. The Mars Express investigation links its findings to the source records.
+OrbiRig is a verification and data analysis tool for simplified spacecraft scenarios and archived mission telemetry. You can verify recorded command results, check telemetry from an eclipse power simulation against defined requirements or analyse electrical current measurements from Mars Express.
 
-As a non-operational verification harness, OrbiRig works with simplified test targets and recorded observations. For a command check, choose a **scenario** that defines the expected behaviour. Provide an **observation** containing the command and what the program reported.
+As a non-operational verification harness, OrbiRig checks observations from simplified test targets or saved records against independently defined expectations. For a command check, you choose a **scenario** that defines the expected behaviour and supply an **observation** containing the command and what the program reported.
 
 The command scenarios describe a simplified spacecraft with two operating modes. `NOMINAL` is normal operation, and `SAFE` is a protective mode. OrbiRig checks the modes before and after the command, the **acknowledgement** (whether the program reported accepting or rejecting the command) and **telemetry** (a separate report of the operating mode).
 
-**Evidence** is a JSON document (structured text) for an observation, a verified execution, a sequence of verified executions, a simulation run or a Mars Express investigation. A verified execution keeps the observation, chosen scenario and check results together so you can review them later. A completed simulation record keeps the readings and verification results. If OrbiRig cannot collect usable readings, the record carries a diagnostic that explains the problem.
+For command verification, OrbiRig shows the expected and observed values for each of the four checks. An expected rejection can pass verification when all four checks pass. If any check finds a mismatch, the command verification result is `FAIL`. If OrbiRig cannot collect a usable observation, there is no verification result.
 
-A saved Mars Express investigation keeps its source observations, analysis settings and calculated findings together, so you can reopen the file to recheck the results.
+An **evidence** document uses JSON (structured text) to record a command observation, a verified execution, a sequence of verified executions, a simulation run or a Mars Express investigation. A verified execution keeps the observation, chosen scenario and check results together for later review.
+
+In **Simulation Lab**, OrbiRig checks telemetry from the simplified eclipse power simulator against defined requirements for power, battery energy, operating mode and measurement age. A completed run records the readings and verification results. A collection error or invalid telemetry produces a diagnostic without a verdict.
+
+The [Mars Express investigation](docs/mars-express.md) uses archived measurements from the European Space Agency's Mars Express Power Challenge dataset. You can compare current readings around four recorded eclipses and trace the findings to individual source records. When you reopen a saved investigation, OrbiRig repeats the analysis using the stored observations and settings to check the saved findings.
 
 ## What you can do with OrbiRig
 
