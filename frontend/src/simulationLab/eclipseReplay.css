@@ -117,17 +117,29 @@
 
   .lab-replay-sun circle,
   .lab-planet circle:first-child {
-    fill: light-dark(Canvas, CanvasText);
+    fill: Canvas;
   }
 
   .lab-planet > path {
-    fill: light-dark(CanvasText, Canvas);
+    fill: CanvasText;
   }
 
   .lab-shadow-key::before {
     forced-color-adjust: none;
     border-color: CanvasText;
     background: color-mix(in srgb, CanvasText 18%, Canvas);
+  }
+}
+
+/* In a dark forced palette, CanvasText is the lighter system colour. */
+@media (forced-colors: active) and (prefers-color-scheme: dark) {
+  .lab-replay-sun circle,
+  .lab-planet circle:first-child {
+    fill: CanvasText;
+  }
+
+  .lab-planet > path {
+    fill: Canvas;
   }
 }
 

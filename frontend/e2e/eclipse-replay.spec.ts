@@ -389,6 +389,15 @@ test.describe("Eclipse replay layout", () => {
     if (await page.evaluate(() => matchMedia("(forced-colors: active)").matches)) {
       for (const colorScheme of ["dark", "light"] as const) {
         await page.emulateMedia({ forcedColors: "active", colorScheme });
+        const scene = replay.locator(".lab-scene");
+        const { backgroundColor, color } = await scene.evaluate(node => {
+          const style = getComputedStyle(node);
+          return { backgroundColor: style.backgroundColor, color: style.color };
+        });
+        const [lit, shaded] = colorScheme === "dark" ? [color, backgroundColor] : [backgroundColor, color];
+        await expect(scene.locator(".lab-replay-sun circle")).toHaveCSS("fill", lit);
+        await expect(scene.locator(".lab-planet circle:first-child")).toHaveCSS("fill", lit);
+        await expect(scene.locator(".lab-planet > path")).toHaveCSS("fill", shaded);
         for (const minute of [9, 10, 30, 49, 50, 51]) {
           await slider.fill(String(minute * 60));
           await expectMinute(replay, minute);
