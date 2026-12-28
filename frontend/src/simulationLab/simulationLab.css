@@ -1954,6 +1954,17 @@ input.lab-scrubber[type="range"]:focus {
 
 /* Give readings the full row and reduce padding when space is tight. */
 @container (max-width: 16rem) {
+  /* The solar baseline loses a digit at eclipse entry. Give the comparison
+     its own line so the browser does not scroll to compensate for a reflow. */
+  .lab-metric-baseline {
+    flex-direction: column;
+  }
+
+  /* Keep the first timeline track within reach below the replay. */
+  .lab-eclipse-replay {
+    padding-block: 0.375rem;
+  }
+
   /* At high text zoom the timing note can sit above the visible readings. */
   .lab-comparison-time {
     display: block;
@@ -2033,10 +2044,6 @@ input.lab-scrubber[type="range"]:focus {
     margin-block-start: 0;
     margin-inline-end: 0.35em;
     vertical-align: -0.22em;
-  }
-
-  .lab-eclipse-replay {
-    padding-block: 0.375rem;
   }
 
   .lab-eclipse-replay,

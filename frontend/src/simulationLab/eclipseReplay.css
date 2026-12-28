@@ -148,9 +148,9 @@
   }
 }
 
-/* Stack both columns together when only one reading fits. Switching between
-   fresh and stale deliveries then keeps the controls below in place. */
-@container (width < 12.5rem) {
+/* Stack the readings before the payload or final interval wraps on its
+   own and moves the timeline during replay. */
+@container (width < 13.5rem) {
   .lab-eclipse-replay figcaption {
     line-height: 1.25;
   }
@@ -175,5 +175,13 @@
   .lab-path-readings {
     margin-block-start: 0.2rem;
     padding-block-start: 0.2rem;
+  }
+}
+
+@container (width < 8.5rem) {
+  /* At high text zoom the payload and its power can take two lines.
+     Keep that space when the payload is off or the reading is stale. */
+  .lab-path-readings .lab-path-row:nth-child(2) {
+    min-block-size: 3lh;
   }
 }
