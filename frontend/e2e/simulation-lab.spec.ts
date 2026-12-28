@@ -45,6 +45,8 @@ test("distinguishes out-of-range stored energy in rechecked evidence", async ({ 
   const evidence = withEditedDeliveries(await (await original).body(), {
     600: { battery_energy_j: -1 }, 660: { battery_energy_j: 360_001 },
     720: { battery_energy_j: 0 }, 780: { battery_energy_j: 360_000 },
+    840: { battery_energy_j: Number.MIN_SAFE_INTEGER },
+    900: { battery_energy_j: Number.MAX_SAFE_INTEGER },
   });
   await lab.getByLabel("Run evidence file", { exact: true }).setInputFiles({
     name: "out-of-range-energy.json", mimeType: "application/json", buffer: evidence,
@@ -68,6 +70,24 @@ test("distinguishes out-of-range stored energy in rechecked evidence", async ({ 
     await slider.fill(time);
     await expect(replay.getByText(`Battery ${reading}`, { exact: true })).toBeVisible();
     await expect(battery.locator(".lab-metric-value")).toHaveText(reading);
+  }
+
+  // A diagnostic reading can use every digit the evidence format accepts.
+  // At high zoom, allow breaks between thousands groups but keep each group intact.
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "calc(200% * var(--text-scale))";
+  });
+  for (const [time, exact] of [["840", "-9,007,199,254,740,991 J"], ["900", "9,007,199,254,740,991 J"]]) {
+    await slider.fill(time);
+    const reading = replay.getByText(`Battery ${exact}`, { exact: true });
+    await expect(reading).toBeVisible();
+    expect(await reading.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+    expect(await replay.evaluate(card => card.scrollWidth <= card.clientWidth)).toBe(true);
+    const bounds = await reading.evaluate(visualViewportBounds);
+    expect(bounds.left).toBeGreaterThanOrEqual(0);
+    expect(bounds.right).toBeGreaterThanOrEqual(0);
   }
 });
 

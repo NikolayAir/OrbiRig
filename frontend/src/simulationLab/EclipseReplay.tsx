@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { Fragment, useId } from "react";
 
 import type { ScenarioConfiguration, TelemetrySample } from "./contract";
 import { EclipseScene } from "./EclipseScene";
@@ -9,6 +9,18 @@ import "./eclipseReplay.css";
 interface EclipseReplayProps {
   configuration: ScenarioConfiguration;
   sample: TelemetrySample;
+}
+
+// Keep the exact joule value together when it fits. On very narrow cards
+// allow a line break after each thousands separator without changing the text.
+function diagnosticEnergy(energyJ: number) {
+  const [first, ...groups] = formatJ(energyJ).split(",");
+  return (
+    <span className="lab-reading-part">
+      {first}
+      {groups.map((group, index) => <Fragment key={index}>,<wbr />{group}</Fragment>)}
+    </span>
+  );
 }
 
 export function EclipseReplay({ configuration, sample }: EclipseReplayProps) {
@@ -59,7 +71,7 @@ export function EclipseReplay({ configuration, sample }: EclipseReplayProps) {
               <span>Solar {formatW(sample.solar_power_w)}</span>
             </div>
             <div className="lab-path-row">
-              <span>Battery {outsideCapacity ? formatJ(energyJ) : formatWh(energyJ)}</span>
+              <span>Battery {outsideCapacity ? diagnosticEnergy(energyJ) : formatWh(energyJ)}</span>
               <span>{final ? "No next interval" : `Net ${formatSigned(netPowerW(sample), "W")}`}</span>
             </div>
           </>
