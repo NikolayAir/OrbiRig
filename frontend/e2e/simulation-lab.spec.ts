@@ -17,7 +17,13 @@ async function openLab(page: Page) {
   return page.getByRole("region", { name: "Simulation Lab" });
 }
 
-function withEditedDeliveries(evidence: Buffer, edits: Record<number, { copyFrom?: number; base_load_w?: number; battery_energy_j?: number }>) {
+function withEditedDeliveries(evidence: Buffer, edits: Record<number, {
+  copyFrom?: number;
+  base_load_w?: number;
+  battery_energy_j?: number;
+  payload_power_w?: number;
+  solar_power_w?: number;
+}>) {
   // Python recomputes the checks for the edited observations before the browser opens the evidence.
   return execFileSync("python", ["-c", `
 from dataclasses import replace
@@ -37,16 +43,17 @@ stdout.buffer.write(serialize_simulation_run(replace(original, samples=tuple(sam
 `], { cwd: "../src", input: JSON.stringify({ evidence: evidence.toString("utf8"), edits }) });
 }
 
-test("distinguishes out-of-range stored energy in rechecked evidence", async ({ page }) => {
+test("distinguishes out-of-range stored energy and preserves exact power readings in rechecked evidence", async ({ page }) => {
   const lab = await openLab(page);
   const original = page.waitForResponse(reply => new URL(reply.url()).pathname === RUN_PATH);
   await lab.getByRole("button", { name: "Run simulation" }).click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  const max = Number.MAX_SAFE_INTEGER;
   const evidence = withEditedDeliveries(await (await original).body(), {
     600: { battery_energy_j: -1 }, 660: { battery_energy_j: 360_001 },
     720: { battery_energy_j: 0 }, 780: { battery_energy_j: 360_000 },
-    840: { battery_energy_j: Number.MIN_SAFE_INTEGER },
-    900: { battery_energy_j: Number.MAX_SAFE_INTEGER },
+    840: { battery_energy_j: -max, solar_power_w: max, base_load_w: -max, payload_power_w: -max },
+    900: { battery_energy_j: max, solar_power_w: -max, base_load_w: max, payload_power_w: max },
   });
   await lab.getByLabel("Run evidence file", { exact: true }).setInputFiles({
     name: "out-of-range-energy.json", mimeType: "application/json", buffer: evidence,
@@ -72,22 +79,29 @@ test("distinguishes out-of-range stored energy in rechecked evidence", async ({ 
     await expect(battery.locator(".lab-metric-value")).toHaveText(reading);
   }
 
-  // A diagnostic reading can use every digit the evidence format accepts.
-  // At high zoom, allow breaks between thousands groups but keep each group intact.
+  // Net power can exceed the exact integer range of an individual reading.
+  // At high zoom, the formatted values can wrap between thousands groups.
   await page.setViewportSize({ width: 320, height: 900 });
   await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
   await page.evaluate(() => {
     document.documentElement.style.fontSize = "calc(200% * var(--text-scale))";
   });
-  for (const [time, exact] of [["840", "-9,007,199,254,740,991 J"], ["900", "9,007,199,254,740,991 J"]]) {
+  for (const [time, readings] of [
+    ["840", ["Battery -9,007,199,254,740,991 J", "Solar 9,007,199,254,740,991 W",
+      "Payload Reported −9,007,199,254,740,991 W", "Net +27,021,597,764,222,973 W"]],
+    ["900", ["Battery 9,007,199,254,740,991 J", "Solar -9,007,199,254,740,991 W",
+      "Payload On (9,007,199,254,740,991 W)", "Net −27,021,597,764,222,973 W"]],
+  ] as const) {
     await slider.fill(time);
-    const reading = replay.getByText(`Battery ${exact}`, { exact: true });
-    await expect(reading).toBeVisible();
-    expect(await reading.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+    for (const exact of readings) {
+      const reading = replay.getByText(exact, { exact: true });
+      await expect(reading).toBeVisible();
+      expect(await reading.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+      const bounds = await reading.evaluate(visualViewportBounds);
+      expect(bounds.left).toBeGreaterThanOrEqual(0);
+      expect(bounds.right).toBeGreaterThanOrEqual(0);
+    }
     expect(await replay.evaluate(card => card.scrollWidth <= card.clientWidth)).toBe(true);
-    const bounds = await reading.evaluate(visualViewportBounds);
-    expect(bounds.left).toBeGreaterThanOrEqual(0);
-    expect(bounds.right).toBeGreaterThanOrEqual(0);
   }
 });
 

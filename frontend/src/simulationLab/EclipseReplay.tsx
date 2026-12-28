@@ -2,7 +2,7 @@ import { Fragment, useId } from "react";
 
 import type { ScenarioConfiguration, TelemetrySample } from "./contract";
 import { EclipseScene } from "./EclipseScene";
-import { ageS, formatJ, formatS, formatSigned, formatW, formatWh, isFresh, netPowerW, timeLabel } from "./format";
+import { NUMBER, ageS, formatJ, formatS, formatSigned, formatWh, isFresh, netPowerW, timeLabel } from "./format";
 import { payloadState, replayPhase } from "./spacecraftState";
 import "./eclipseReplay.css";
 
@@ -11,10 +11,11 @@ interface EclipseReplayProps {
   sample: TelemetrySample;
 }
 
-// Keep the exact joule value together when it fits. On very narrow cards
-// allow a line break after each thousands separator without changing the text.
-function diagnosticEnergy(energyJ: number) {
-  const [first, ...groups] = formatJ(energyJ).split(",");
+// Keep readings together when they fit. Permit breaks between digit groups
+// on narrow cards without changing the value or separating it from its unit.
+function groupedReading(reading: string) {
+  const [first, ...groups] = reading.split(",");
+  if (groups.length === 0) return reading;
   return (
     <span className="lab-reading-part">
       {first}
@@ -27,11 +28,14 @@ export function EclipseReplay({ configuration, sample }: EclipseReplayProps) {
   const titleId = useId();
   const { duration_s, eclipse_start_s, eclipse_end_s, max_telemetry_age_s } = configuration;
   const time = sample.t_s;
-  // The scenario still determines illumination at delivery, even for a repeated reading.
+  // Use the time the simulator reported this record for illumination.
+  // A stale record can repeat a measurement taken in a different phase.
   const progress = replayPhase(configuration, time);
-  // Meeting the age limit does not establish a fresh observation.
+  // An old reading can meet the age limit and still describe an earlier state.
   const fresh = isFresh(sample);
   const age = ageS(sample);
+  // The model uses fresh power readings at the start of each interval.
+  // The last reading has no following interval in this run.
   const final = time === duration_s;
   const energyJ = sample.battery_energy_j;
   const outsideCapacity = energyJ < 0 || energyJ > configuration.battery_capacity_j;
@@ -67,12 +71,12 @@ export function EclipseReplay({ configuration, sample }: EclipseReplayProps) {
         {fresh ? (
           <>
             <div className="lab-path-row">
-              <span>Payload <b>{payloadState(sample.payload_power_w).label}</b></span>
-              <span>Solar {formatW(sample.solar_power_w)}</span>
+              <span>Payload <b>{groupedReading(payloadState(sample.payload_power_w).label)}</b></span>
+              <span>Solar {groupedReading(`${NUMBER.format(sample.solar_power_w)}\u00a0W`)}</span>
             </div>
             <div className="lab-path-row">
-              <span>Battery {outsideCapacity ? diagnosticEnergy(energyJ) : formatWh(energyJ)}</span>
-              <span>{final ? "No next interval" : `Net ${formatSigned(netPowerW(sample), "W")}`}</span>
+              <span>Battery {outsideCapacity ? groupedReading(formatJ(energyJ)) : formatWh(energyJ)}</span>
+              <span>{final ? "No next interval" : <>Net {groupedReading(formatSigned(netPowerW(sample), "W"))}</>}</span>
             </div>
           </>
         ) : (
