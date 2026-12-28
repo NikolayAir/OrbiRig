@@ -43,7 +43,7 @@ describe("Eclipse replay", () => {
   ] as const)("marks delivery at %i s on the configured path", (time, label, phase, y) => {
     const figure = show(time);
     expect(figure).toHaveTextContent(`Simulation time ${label} / 05:00 min:s`);
-    expect(figure).toHaveTextContent("Schematic · Not to scale");
+    expect(figure).toHaveTextContent("Idealised schematic, not to scale");
     expect(figure).toHaveTextContent("Sunlight comes from the left.");
     expect(figure).toHaveTextContent("Full shadow");
     expect(figure).toHaveTextContent("Partial shadow (penumbra) is not modelled.");

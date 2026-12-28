@@ -27,17 +27,15 @@ export function EclipseReplay({ configuration, sample }: EclipseReplayProps) {
   return (
     <figure className="lab-eclipse-replay" aria-labelledby={titleId}>
       <figcaption>
-        <div className="lab-path-row">
-          <h4 id={titleId}>Eclipse replay</h4>
-          <strong>
+        <h4 id={titleId}>Eclipse replay</h4>
+        <div className="lab-replay-status">
+          <strong className="lab-replay-time">
             <span className="visually-hidden">Simulation time </span>
             {timeLabel(time)} / {timeLabel(duration_s)}<span className="visually-hidden"> min:s</span>
           </strong>
+          <strong className="lab-replay-phase">{progress.phase === "eclipse" ? "In eclipse" : "In sunlight"}</strong>
         </div>
-        <div className="lab-path-row">
-          <span>Schematic · Not to scale</span>
-          <strong>{progress.phase === "eclipse" ? "In eclipse" : "In sunlight"}</strong>
-        </div>
+        <span className="lab-replay-subtitle">Idealised schematic, not to scale</span>
       </figcaption>
       <span className="visually-hidden">
         Sunlight comes from the left. The spacecraft crosses a planet’s shadow from top to bottom.

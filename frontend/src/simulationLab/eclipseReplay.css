@@ -25,6 +25,35 @@
   color: var(--heading);
 }
 
+.lab-replay-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.35rem;
+  justify-content: space-between;
+}
+
+.lab-replay-subtitle {
+  display: block;
+  text-wrap: balance;
+}
+
+@container (width >= 17rem) {
+  .lab-eclipse-replay figcaption {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    grid-template-areas: "title time" "subtitle phase";
+    align-items: baseline;
+    column-gap: 0.35rem;
+  }
+
+  .lab-eclipse-replay h4 { grid-area: title; }
+  .lab-replay-subtitle { grid-area: subtitle; }
+  .lab-replay-time { grid-area: time; }
+  .lab-replay-phase { grid-area: phase; }
+  .lab-replay-status { display: contents; }
+  .lab-replay-status > strong { justify-self: end; }
+}
+
 .lab-scene {
   background: var(--lab-sunlight);
   color: var(--accent-strong);
@@ -119,18 +148,13 @@
   }
 }
 
-/* Keep the scene still when only the shorter illumination label would
-   fit beside the scale note. The readings can still share a row. */
-@container (width < 14rem) {
-  .lab-eclipse-replay figcaption .lab-path-row:last-child {
-    flex-direction: column;
-    line-height: 1.25;
-  }
-}
-
 /* Stack both columns together when only one reading fits. Switching between
    fresh and stale deliveries then keeps the controls below in place. */
 @container (width < 12.5rem) {
+  .lab-eclipse-replay figcaption {
+    line-height: 1.25;
+  }
+
   .lab-eclipse-replay .lab-path-row {
     flex-direction: column;
     line-height: 1.25;
@@ -139,6 +163,11 @@
 }
 
 @container (width < 10rem) {
+  /* Keep the same number of rows for both phase labels at enlarged sizes. */
+  .lab-replay-status {
+    flex-direction: column;
+  }
+
   .lab-scene {
     margin-block: 0.2rem;
   }

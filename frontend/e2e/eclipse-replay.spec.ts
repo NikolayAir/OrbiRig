@@ -258,6 +258,9 @@ test.describe("Eclipse replay layout", () => {
       await lab.getByLabel("Fault profile").selectOption("stale_telemetry");
       await run.tap();
       const initial = await expectMinute(replay, 60);
+      const subtitle = replay.getByText("Idealised schematic, not to scale", { exact: true });
+      await expect(subtitle).toBeVisible();
+      expect(await replay.ariaSnapshot()).toMatch(/Simulation time[\s\S]*In sunlight[\s\S]*Idealised schematic, not to scale/);
       await expect(replay.getByText("Full shadow", { exact: true })).toBeVisible();
       const note = replay.getByText("Partial shadow (penumbra) is not modelled.", { exact: true });
       await expect(note).toBeVisible();
@@ -284,7 +287,7 @@ test.describe("Eclipse replay layout", () => {
         else expect(Math.sign(bounds.exit)).toBe(Math.sign(minute - 50));
         expect(await replay.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
       }
-      const text = replay.locator("h4, strong, .lab-path-row > span, .lab-shadow-note");
+      const text = replay.locator("h4, strong, .lab-replay-subtitle, .lab-path-row > span, .lab-shadow-note");
       for (const ratio of await text.evaluateAll(visibleTextContrast)) expect(ratio).toBeGreaterThanOrEqual(4.5);
       const { paints } = await replay.evaluate(plotPaintContrast, {
         surface: ".lab-scene", backdrops: { sunlight: [], shadow: [".lab-shadow"] },
