@@ -258,6 +258,11 @@ test.describe("Eclipse replay layout", () => {
       await lab.getByLabel("Fault profile").selectOption("stale_telemetry");
       await run.tap();
       const initial = await expectMinute(replay, 60);
+      await expect(replay.getByText("Full shadow", { exact: true })).toBeVisible();
+      const note = replay.getByText("Partial shadow (penumbra) is not modelled.", { exact: true });
+      await expect(note).toBeVisible();
+      expect(await note.evaluate(isRendered)).toBe(true);
+      expect(await replay.ariaSnapshot()).toContain("Partial shadow (penumbra) is not modelled.");
       if (width === 768) {
         const scene = await replay.locator(".lab-scene").boundingBox();
         const readings = await replay.locator(".lab-path-readings").boundingBox();
@@ -279,7 +284,7 @@ test.describe("Eclipse replay layout", () => {
         else expect(Math.sign(bounds.exit)).toBe(Math.sign(minute - 50));
         expect(await replay.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
       }
-      const text = replay.locator("h4, strong, .lab-path-row > span");
+      const text = replay.locator("h4, strong, .lab-path-row > span, .lab-shadow-note");
       for (const ratio of await text.evaluateAll(visibleTextContrast)) expect(ratio).toBeGreaterThanOrEqual(4.5);
       const { paints } = await replay.evaluate(plotPaintContrast, {
         surface: ".lab-scene", backdrops: { sunlight: [], shadow: [".lab-shadow"] },
@@ -303,17 +308,19 @@ test.describe("Eclipse replay layout", () => {
     await expect(lab.getByLabel("Compare with baseline")).toBeChecked();
     await slider.fill("540");
     await replay.evaluate(node => node.scrollIntoView({ block: "start" }));
-    await expectMinute(replay, 9);
-    const craft = replay.locator(".lab-spacecraft");
+    // Chromium can round a transformed SVG group's intersection ratio below
+    // one. Check the entire scene and the spacecraft bounds within it.
+    const scene = replay.locator(".lab-scene");
+    expect((await expectMinute(replay, 9)).fits).toBe(true);
     const track = lab.locator(".lab-state-row").filter({ hasText: "Illumination" }).locator(".lab-state-track");
-    await expect(craft).toBeInViewport({ ratio: 1 });
+    await expect(scene).toBeInViewport({ ratio: 1 });
     await expect(track).toBeInViewport({ ratio: 1 });
     const scroll = await page.evaluate(() => window.scrollY);
 
     await track.tap();
     await expect(slider).toHaveValue("1800");
-    await expectMinute(replay, 30);
-    await expect(craft).toBeInViewport({ ratio: 1 });
+    expect((await expectMinute(replay, 30)).fits).toBe(true);
+    await expect(scene).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => window.scrollY)).toBe(scroll);
   });
 

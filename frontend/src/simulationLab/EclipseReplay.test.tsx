@@ -45,6 +45,8 @@ describe("Eclipse replay", () => {
     expect(figure).toHaveTextContent(`Simulation time ${label} / 05:00 min:s`);
     expect(figure).toHaveTextContent("Schematic · Not to scale");
     expect(figure).toHaveTextContent("Sunlight comes from the left.");
+    expect(figure).toHaveTextContent("Full shadow");
+    expect(figure).toHaveTextContent("Partial shadow (penumbra) is not modelled.");
     expect(figure).toHaveTextContent(phase);
     expect(figure).toHaveTextContent("00:30–03:30");
     expect(figure.querySelector(".lab-scene")).toHaveAttribute("aria-hidden", "true");

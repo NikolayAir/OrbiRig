@@ -41,12 +41,14 @@ export function EclipseReplay({ configuration, sample }: EclipseReplayProps) {
       </figcaption>
       <span className="visually-hidden">
         Sunlight comes from the left. The spacecraft crosses a planet’s shadow from top to bottom.
+        The recorded scenario sets the eclipse times.
       </span>
       <EclipseScene {...progress} />
       <div className="lab-path-row">
-        <span>Scenario eclipse</span>
+        <span className="lab-shadow-key">Full shadow</span>
         <span>{timeLabel(eclipse_start_s)}–{timeLabel(eclipse_end_s)}</span>
       </div>
+      <p className="lab-shadow-note">Partial shadow (penumbra) is not modelled.</p>
       <div className="lab-path-readings">
         <div className="lab-path-row">
           <strong>Selected run</strong>

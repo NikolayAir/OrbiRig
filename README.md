@@ -51,6 +51,8 @@ Open **Simulation Lab** in the browser. Use **Fault profile** to choose a normal
 
 *At 40:00, PWR-004 detects 12 W of payload draw in SAFE. The passing baseline records the expected 0 W.*
 
+Use the [eclipse replay](docs/web-interface.md#follow-the-eclipse-replay) to compare the sunlight or full shadow prescribed by the scenario with the solar power and operating mode reported at the selected time.
+
 ```mermaid
 ---
 config:

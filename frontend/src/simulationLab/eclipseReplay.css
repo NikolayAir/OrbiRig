@@ -26,22 +26,41 @@
 }
 
 .lab-scene {
-  background: var(--lab-sunlight-track);
+  background: var(--lab-sunlight);
   color: var(--accent-strong);
   display: block;
   inline-size: 100%;
-  border-radius: 0.4rem;
+  border-radius: 0.25rem;
+  outline: 1px solid var(--line);
   margin-block: 0.4rem;
 }
 
-:where(:root[data-theme="day"]) .lab-scene {
-  background: #fcf3d9;
+.lab-replay-sun circle {
+  fill: var(--sun-icon-disc);
+}
+
+.lab-shadow-key::before {
+  content: "";
+  display: inline-block;
+  inline-size: 0.95em;
+  block-size: 0.7em;
+  margin-inline-end: 0.35em;
+  background: var(--lab-eclipse);
+  border-block: 1px dashed var(--lab-reference-ink);
+}
+
+.lab-shadow-note {
+  margin: 0.15rem 0 0;
+  text-wrap: balance;
 }
 
 @container (width < 17rem) {
-  .lab-spacecraft,
+  .lab-spacecraft {
+    stroke-width: 2;
+  }
+
   .lab-arc {
-    stroke-width: 2.25;
+    stroke-width: 1.75;
   }
 }
 
@@ -76,8 +95,10 @@
     fill: light-dark(CanvasText, Canvas);
   }
 
-  .lab-planet > g {
-    display: none;
+  .lab-shadow-key::before {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: color-mix(in srgb, CanvasText 18%, Canvas);
   }
 }
 
@@ -91,7 +112,7 @@
     align-self: center;
     border-block-start: 0;
     border-inline-start: 1px solid var(--line);
-    grid-area: 2 / 2 / 4 / 3;
+    grid-area: 2 / 2 / 5 / 3;
     line-height: 2;
     margin: 0 0 0 1rem;
     padding: 0 0 0 1rem;

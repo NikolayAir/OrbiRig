@@ -205,7 +205,7 @@ describe("Scenario parameters", () => {
     const guide = within(screen.getByRole("dialog", { name: "Model assumptions and limitations" }));
     expect(disclosure).not.toHaveAttribute("open");
     const eclipses = guide.getByRole("tabpanel", { name: "Eclipses" });
-    expect(eclipses).toHaveTextContent("Solar generation switches instantly between the configured sunlight power and zero at the fixed eclipse boundaries");
+    expect(eclipses).toHaveTextContent("Solar generation switches instantly between the configured sunlight power and zero.");
     const phases = within(eclipses).getAllByRole("listitem");
     expect(phases).toHaveLength(3);
     for (const [phase, power, timing] of [
@@ -216,10 +216,11 @@ describe("Scenario parameters", () => {
       expect(within(phase).getByText(power, { exact: true })).toBeVisible();
       expect(within(phase).getByText(timing, { exact: true })).toBeVisible();
     }
-    expect(eclipses).toHaveTextContent("omits partial shadow and orbital geometry");
-    expect(eclipses).toHaveTextContent("In Eclipse replay, a planet blocks sunlight.");
-    expect(eclipses).toHaveTextContent("The spacecraft follows the curve from top to bottom.");
-    expect(eclipses).toHaveTextContent("Its centre crosses the shadow edges at the times set by the scenario.");
+    expect(eclipses).toHaveTextContent("The recorded scenario sets the eclipse times.");
+    expect(eclipses).toHaveTextContent("The model assumes full sunlight or full shadow (umbra).");
+    expect(eclipses).toHaveTextContent("Partial shadow (penumbra) is not modelled.");
+    expect(eclipses).toHaveTextContent("the spacecraft symbol follows the curve from top to bottom.");
+    expect(eclipses).toHaveTextContent("Its centre crosses the shadow edges at the recorded eclipse times.");
     expect(eclipses).toHaveTextContent(
       "The model does not calculate spacecraft position, orbital velocity, orbital period, attitude or shadow geometry.",
     );
