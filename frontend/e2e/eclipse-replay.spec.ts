@@ -311,12 +311,14 @@ test.describe("Eclipse replay layout", () => {
     await expect(lab.getByLabel("Compare with baseline")).toBeChecked();
     await slider.fill("540");
     await replay.evaluate(node => node.scrollIntoView({ block: "start" }));
-    // Chromium can round a transformed SVG group's intersection ratio below
-    // one. Check the entire scene and the spacecraft bounds within it.
     const scene = replay.locator(".lab-scene");
+    const craft = replay.locator(".lab-spacecraft");
     expect((await expectMinute(replay, 9)).fits).toBe(true);
     const track = lab.locator(".lab-state-row").filter({ hasText: "Illumination" }).locator(".lab-state-track");
     await expect(scene).toBeInViewport({ ratio: 1 });
+    // The intersection ratio detects clipping of the group, with room for
+    // Chromium's rounding on transformed SVG.
+    await expect(craft).toBeInViewport({ ratio: 0.99 });
     await expect(track).toBeInViewport({ ratio: 1 });
     const scroll = await page.evaluate(() => window.scrollY);
 
@@ -324,6 +326,7 @@ test.describe("Eclipse replay layout", () => {
     await expect(slider).toHaveValue("1800");
     expect((await expectMinute(replay, 30)).fits).toBe(true);
     await expect(scene).toBeInViewport({ ratio: 1 });
+    await expect(craft).toBeInViewport({ ratio: 0.99 });
     expect(await page.evaluate(() => window.scrollY)).toBe(scroll);
   });
 
