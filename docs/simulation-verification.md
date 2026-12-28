@@ -1,6 +1,6 @@
 # EPS simulation verification
 
-OrbiRig starts a separate electrical power subsystem (EPS) simulator, collects one telemetry document and checks it against the fixed eclipse scenario. The [target model and subprocess protocol](eps-simulator.md) describe the simplified model. Measurements use seconds, joules and watts. A delivery time describes when the target reports a measurement. Its measurement time may be earlier.
+OrbiRig starts a separate electrical power subsystem (EPS) simulator, collects one telemetry document and checks it against the fixed eclipse scenario. The [target model and subprocess protocol](eps-simulator.md) describe the simplified model. Measurements use seconds, joules and watts. The delivery time records when the target reported the measurement. The target may have taken it earlier.
 
 In the browser, you can start a normal run or reproduce a specific fault, then open the requirement checks behind the verdict. See [Simulation Lab](web-interface.md#simulation-lab).
 
@@ -21,17 +21,17 @@ The collector starts a five-second deadline before launching the bundled target.
 
 ## Independent checks
 
-The scenario defines the expectations. The selected fault is recorded as provenance. Valid telemetry supplies all 61 delivery slots in order. Time and measurement fields must be exact integers. Powers and energy must be exact JSON integers within ±(2⁵³ − 1). This permits physically incorrect values as observations for verification. Missing deliveries or malformed telemetry produce an invalid-telemetry attempt.
+The scenario defines the expectations. The selected fault is recorded as provenance. Valid telemetry contains one record for each of the 61 scheduled reporting times, in order. Time and measurement fields must be exact integers. Powers and energy must be exact JSON integers within ±(2⁵³ − 1). This permits physically incorrect values as observations for verification. Missing records or malformed telemetry produce an invalid-telemetry diagnostic.
 
-The checks for power, energy and mode use fresh measurements, taken and reported in the same delivery slot. A stale measurement can meet the age limit while leaving the simulated state at its delivery time unknown.
+The checks for power, energy and mode use fresh measurements, taken and reported at the same simulation time. A stale measurement can meet the age limit even though the state when it was reported remains unknown.
 
-Direct evaluation applies the same delivery-time validation as the telemetry reader. The reader accepts documents up to 64 KiB.
+The verifier checks the schedule and order of records even when it receives them directly. The reader accepts documents up to 64 KiB.
 
 | Requirement | Evaluation |
 | --- | --- |
 | PWR-001 | Check starting energy of 144,000 J, energy within 0–360,000 J and the clamped balance between consecutive fresh measurements. Check solar generation against the eclipse schedule, base load against mode, and payload power in NOMINAL. |
-| PWR-002 | Start in NOMINAL. When energy reaches 108,000 J or lower, enter SAFE no later than the next scheduled delivery slot. SAFE must then remain latched. If energy first reaches the threshold in the final NOMINAL slot, the deadline falls outside the observed run. |
-| PWR-003 | Every delivery must have a measurement age of at most 60 s. |
+| PWR-002 | Start in NOMINAL. When energy reaches 108,000 J or lower, enter SAFE by the next scheduled reporting time. SAFE must then remain latched. If energy first reaches the threshold in the final NOMINAL slot, the deadline falls outside the observed run. |
+| PWR-003 | Each measurement must be at most 60 s old when reported. |
 | PWR-004 | Every fresh SAFE measurement must report 0 W payload consumption. |
 
 Individual checks report `PASS`, `FAIL` or `UNAVAILABLE`. A verdict requires one result for each requirement. A demonstrated violation takes precedence over gaps in the supporting observations. The verdict is `FAIL` when any check fails, `INCONCLUSIVE` when some checks are unavailable and none fail, and `PASS` when every check passes. The balance uses the measured load in SAFE, so a correctly reported stuck load can fail the payload check while the energy balance passes.
@@ -48,7 +48,7 @@ Individual checks report `PASS`, `FAIL` or `UNAVAILABLE`. A verdict requires one
 
 - `PASS` links representative readings. PWR-001 links the start, eclipse entry, eclipse exit and end of the run. PWR-004 links the first fresh SAFE reading, which shows 0 W of payload draw. A run that stays in NOMINAL has no SAFE readings to link.
 - `FAIL` links the readings that establish the reported violation, including both ends of an interval when the balance fails.
-- `UNAVAILABLE` links the deliveries where fresh readings are missing, or the final reading when the SAFE deadline falls after the run.
+- `UNAVAILABLE` links to the records without fresh readings, or the final reading when the SAFE deadline falls after the run.
 
 ## Versioned run evidence
 
@@ -91,12 +91,12 @@ Reopening compares saved values with the reconstructed document. Stored check ti
 
 New runs use requirements version 2. Inspection keeps the version recorded in the file. Version 1 could leave PWR-002 unresolved after a gap even when later readings established premature SAFE entry. A version 1 verdict of `INCONCLUSIVE` can therefore be valid for the saved rules even if version 2 would report `FAIL` for the same observations.
 
-When fresh readings in adjacent slots establish premature entry, version 2 cites the first SAFE delivery and the NOMINAL delivery immediately before it. Version 1 cited only the SAFE delivery when it detected premature entry.
+When fresh readings in adjacent slots establish premature entry, version 2 cites the first SAFE record and the NOMINAL record immediately before it. Version 1 cited only the SAFE record when it detected premature entry.
 
 Consider a run that starts above the threshold in NOMINAL. The first SAFE reading is at 180 s with 149,400 J.
 
-- If the 60 s delivery repeats an old measurement and a fresh NOMINAL reading at 120 s shows 147,600 J, a crossing at 60 s would have required SAFE by 120 s. Both fresh readings are above the threshold. Version 2 reports `FAIL` and cites 120 and 180 s.
-- If only the 120 s delivery is stale, the missing measurement could explain SAFE at 180 s. Both versions report `UNAVAILABLE` for PWR-002.
+- If the record at 60 s repeats an old measurement and a fresh NOMINAL reading at 120 s shows 147,600 J, a crossing at 60 s would have required SAFE by 120 s. Both fresh readings are above the threshold. Version 2 reports `FAIL` and cites 120 and 180 s.
+- If only the record at 120 s is stale, the missing measurement could explain SAFE at 180 s. Both versions report `UNAVAILABLE` for PWR-002.
 
 The [original version 1 files](../tests/fixtures/eps-v1/README.md) preserve both examples.
 

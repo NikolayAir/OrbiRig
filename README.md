@@ -2,7 +2,7 @@
 
 OrbiRig is a verification and data analysis tool for simplified spacecraft scenarios and archived mission telemetry. You can verify recorded command results, check telemetry from an eclipse power simulation against defined requirements or analyse electrical current measurements from Mars Express.
 
-As a non-operational verification harness, OrbiRig checks observations from simplified test targets or saved records against independently defined expectations. For a command check, you choose a **scenario** that defines the expected behaviour and supply an **observation** containing the command and what the program reported.
+As a non-operational verification harness, OrbiRig checks observations from simplified test targets or saved records against independently defined expectations. For a command check, you choose a **scenario** that defines the expected behaviour and submit an **observation** containing the command and what the program reported.
 
 The command scenarios describe a simplified spacecraft with two operating modes. `NOMINAL` is normal operation, and `SAFE` is a protective mode. OrbiRig checks the modes before and after the command, the **acknowledgement** (whether the program reported accepting or rejecting the command) and **telemetry** (a separate report of the operating mode).
 
@@ -44,7 +44,7 @@ See the [web-interface guide](docs/web-interface.md) to run it locally or use th
 Open **Simulation Lab** in the browser. Use **Fault profile** to choose a normal run or a problem for the simulator to reproduce.
 
 1. Select **No fault** and choose **Run simulation**. The Lab shows **Verification PASS** for this baseline run.
-2. Select **Payload stuck on** and run again. Choose **Verification FAIL**, then select **Payload shutdown in SAFE**. Replay moves to 40:00, where the check shows an expected draw of 0 W and an observed draw of 12 W. With **Compare with baseline** on, the readings also show 0 W for the passing run at the same delivery time.
+2. Select **Payload stuck on** and run again. Choose **Verification FAIL**, then select **Payload shutdown in SAFE**. Replay moves to 40:00, where the check shows an expected draw of 0 W and an observed draw of 12 W. With **Compare with baseline** on, the readings also show 0 W for the passing run at 40:00.
 3. Choose **Export evidence** to save the run or its diagnostic as JSON. Use **Open evidence** to recheck a saved file and replay the recorded readings of a completed run. Keep the file to reopen the run after closing the page.
 
 ![Simulation Lab replay at 40:00 with Verification FAIL, the No fault baseline and PWR-004 selected](docs/images/orbirig-simulation-lab-payload-stuck-on.png)

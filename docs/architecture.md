@@ -144,11 +144,11 @@ flowchart TD
 
 **Open evidence** sends the selected JSON to `POST /api/simulation/eps/inspect`. Python validates the versioned record and recomputes the checks for completed runs from their recorded telemetry using the saved requirements version. Inspection supports [requirements versions 1 and 2](simulation-verification.md#version-compatibility). It returns valid diagnostic records with their saved run metadata. The browser replays the returned readings from memory. The simulator starts only on the run route. Run results live on the current page, and exported JSON provides the saved record.
 
-A completed record must contain the four required checks in order and a verdict consistent with their outcomes. A diagnostic record must use a supported code that matches its status. For example, `target_timed_out` must have the status `collection_error`. The browser displays the results supplied by Python. It plots battery energy and power from the recorded readings, replays them by delivery time and moves to the readings that a selected check cites.
+A completed record must contain the four required checks in order and a verdict consistent with their outcomes. A diagnostic record must use a supported code that matches its status. For example, `target_timed_out` must have the status `collection_error`. The browser displays Python's run results. It plots recorded battery energy and power. Replay uses the simulation time when each record was reported and can jump to readings cited by a check.
 
-[Eclipse replay](web-interface.md#follow-the-eclipse-replay) uses the displayed run's recorded configuration to show illumination at the selected delivery time. The schematic shares the selection with the plots, State timeline and supporting records. The simulator and verifier use the scenario schedule independently of the drawing.
+[Eclipse replay](web-interface.md#follow-the-eclipse-replay) uses the displayed run's recorded configuration to show illumination at the selected simulation time. The schematic shares the selection with the plots, State timeline and supporting records. The simulator and verifier use the scenario schedule independently of the drawing.
 
-The Lab keeps the latest passing **No fault** run on the page. It compares readings at the same delivery time when the scenario settings, model and requirements match.
+The Lab keeps the latest passing **No fault** run on the page. Comparison requires matching scenario settings, model and requirements version. The Lab calculates differences when both runs have a fresh reading at the selected time.
 
 ## Recorded Mars Express investigations
 
