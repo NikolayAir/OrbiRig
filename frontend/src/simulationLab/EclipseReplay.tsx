@@ -1,0 +1,81 @@
+import { useId } from "react";
+
+import type { ScenarioConfiguration, TelemetrySample } from "./contract";
+import { EclipseScene } from "./EclipseScene";
+import { ageS, formatJ, formatS, formatSigned, formatW, formatWh, isFresh, netPowerW, timeLabel } from "./format";
+import { payloadState, replayPhase } from "./spacecraftState";
+import "./eclipseReplay.css";
+
+interface EclipseReplayProps {
+  configuration: ScenarioConfiguration;
+  sample: TelemetrySample;
+}
+
+export function EclipseReplay({ configuration, sample }: EclipseReplayProps) {
+  const titleId = useId();
+  const { duration_s, eclipse_start_s, eclipse_end_s, max_telemetry_age_s } = configuration;
+  const time = sample.t_s;
+  // The scenario still determines illumination at delivery, even for a repeated reading.
+  const progress = replayPhase(configuration, time);
+  // Meeting the age limit does not establish a fresh observation.
+  const fresh = isFresh(sample);
+  const age = ageS(sample);
+  const final = time === duration_s;
+  const energyJ = sample.battery_energy_j;
+  const outsideCapacity = energyJ < 0 || energyJ > configuration.battery_capacity_j;
+
+  return (
+    <figure className="lab-eclipse-replay" aria-labelledby={titleId}>
+      <figcaption>
+        <div className="lab-path-row">
+          <h4 id={titleId}>Eclipse replay</h4>
+          <strong>
+            <span className="visually-hidden">Simulation time </span>
+            {timeLabel(time)} / {timeLabel(duration_s)}<span className="visually-hidden"> min:s</span>
+          </strong>
+        </div>
+        <div className="lab-path-row">
+          <span>Schematic · Not to scale</span>
+          <strong>{progress.phase === "eclipse" ? "In eclipse" : "In sunlight"}</strong>
+        </div>
+      </figcaption>
+      <span className="visually-hidden">
+        Sunlight comes from the left. The spacecraft crosses a planet’s shadow from top to bottom.
+      </span>
+      <EclipseScene {...progress} />
+      <div className="lab-path-row">
+        <span>Scenario eclipse</span>
+        <span>{timeLabel(eclipse_start_s)}–{timeLabel(eclipse_end_s)}</span>
+      </div>
+      <div className="lab-path-readings">
+        <div className="lab-path-row">
+          <strong>Selected run</strong>
+          <strong>{fresh ? sample.mode : "Stale reading"}</strong>
+        </div>
+        {fresh ? (
+          <>
+            <div className="lab-path-row">
+              <span>Payload <b>{payloadState(sample.payload_power_w).label}</b></span>
+              <span>Solar {formatW(sample.solar_power_w)}</span>
+            </div>
+            <div className="lab-path-row">
+              <span>Battery {outsideCapacity ? formatJ(energyJ) : formatWh(energyJ)}</span>
+              <span>{final ? "No next interval" : `Net ${formatSigned(netPowerW(sample), "W")}`}</span>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="lab-path-row">
+              <span>Measured {timeLabel(sample.sampled_at_s)}</span>
+              <span>Age {formatS(age)}</span>
+            </div>
+            <div className="lab-path-row">
+              <span>{final ? "No next interval" : "No fresh state"}</span>
+              <span>{age > max_telemetry_age_s ? "Over age limit" : "Within age limit"}</span>
+            </div>
+          </>
+        )}
+      </div>
+    </figure>
+  );
+}

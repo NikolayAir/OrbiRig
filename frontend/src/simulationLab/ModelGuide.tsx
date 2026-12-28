@@ -83,6 +83,12 @@ export function ModelGuide({ configuration, onClose }: {
         </p>
         <EclipsePhases configuration={configuration} />
         <p>
+          In Eclipse replay, a planet blocks sunlight. The spacecraft follows the curve from top to bottom.
+          Its centre crosses the shadow edges at the times set by the scenario.
+          The model does not calculate spacecraft position, orbital velocity, orbital period,
+          attitude or shadow geometry.
+        </p>
+        <p>
           Power is constant within each simulation interval. Eclipse boundaries coincide with sample times.
           Operating mode and payload power change only at sample times.
         </p>

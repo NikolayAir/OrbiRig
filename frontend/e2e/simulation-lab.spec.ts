@@ -44,6 +44,7 @@ test("distinguishes out-of-range stored energy in rechecked evidence", async ({ 
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
   const evidence = withEditedDeliveries(await (await original).body(), {
     600: { battery_energy_j: -1 }, 660: { battery_energy_j: 360_001 },
+    720: { battery_energy_j: 0 }, 780: { battery_energy_j: 360_000 },
   });
   await lab.getByLabel("Run evidence file", { exact: true }).setInputFiles({
     name: "out-of-range-energy.json", mimeType: "application/json", buffer: evidence,
@@ -52,14 +53,21 @@ test("distinguishes out-of-range stored energy in rechecked evidence", async ({ 
   await expect(lab.getByRole("button", { name: /PWR-001.*FAIL/ })).toBeVisible();
   const slider = lab.getByRole("slider", { name: "Simulation time" });
   const battery = lab.locator(".lab-metrics > div").filter({ has: page.locator("dt").filter({ hasText: /^Battery energy$/ }) });
+  const replay = lab.getByRole("figure", { name: "Eclipse replay" });
   for (const [time, exact, detail] of [["600", "-1 J", "Below zero energy"], ["660", "360,001 J", "Above battery capacity"]]) {
     await slider.fill(time);
+    await expect(replay.getByText(`Battery ${exact}`, { exact: true })).toBeVisible();
     await expect(battery).toContainText(exact);
     await expect(battery.getByText(detail, { exact: true })).toBeVisible();
     await expect(battery.getByText(/% of capacity/)).toHaveCount(0);
     await expect(battery.locator("svg rect")).toHaveCount(0);
     await expect(battery.locator('svg path[d="M8 12h6"]')).toHaveCount(1);
     await expect(lab.getByRole("link", { name: "Verification FAIL" })).toBeVisible();
+  }
+  for (const [time, reading] of [["720", "0.0 Wh"], ["780", "100.0 Wh"]]) {
+    await slider.fill(time);
+    await expect(replay.getByText(`Battery ${reading}`, { exact: true })).toBeVisible();
+    await expect(battery.locator(".lab-metric-value")).toHaveText(reading);
   }
 });
 

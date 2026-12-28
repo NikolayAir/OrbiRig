@@ -2,7 +2,8 @@ import { type MouseEvent, useId } from "react";
 
 import { OutlineIcon } from "../OutlineIcon";
 import type { ScenarioConfiguration, TelemetrySample } from "./contract";
-import { NUMBER, formatSigned, isFresh, timeLabel } from "./format";
+import { isFresh, timeLabel } from "./format";
+import { illuminationSegments, payloadState } from "./spacecraftState";
 
 interface Segment {
   start: number;
@@ -37,20 +38,6 @@ function observedSegments(
     else segments.push({ start: sample.t_s, end, state, label });
   });
   return segments;
-}
-
-function illuminationSegments({ duration_s: durationS, eclipse_start_s: start, eclipse_end_s: end }: ScenarioConfiguration) {
-  return [
-    { start: 0, end: start, state: "sunlight", label: "Sunlight" },
-    { start, end, state: "eclipse", label: "Eclipse" },
-    { start: end, end: durationS, state: "sunlight", label: "Sunlight" },
-  ].filter(segment => segment.end > segment.start);
-}
-
-function payloadState(watts: number) {
-  if (watts === 0) return { state: "off", label: "Off" };
-  if (watts < 0) return { state: "negative", label: `Reported ${formatSigned(watts, "W")}` };
-  return { state: "on", label: `On (${NUMBER.format(watts)} W)` };
 }
 
 export function StateTimeline({ configuration, samples, selectedTime, evidenceTimes, onSeek }: StateTimelineProps) {

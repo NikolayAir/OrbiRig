@@ -46,6 +46,29 @@ If the browser rejects a file before sending it, the file error replaces the pre
 
 Switching away from Simulation Lab cancels an unfinished local file read. A request already submitted to the server can still complete.
 
+### Follow the eclipse replay
+
+**Eclipse replay** shows the selected delivery time and the duration of the displayed run. Move the **Simulation time** slider, step between samples or choose **Play replay**. The marker also follows your selection on a plot or the **State timeline**. You can jump to a delivery from a requirement's supporting records or from **Telemetry samples**. During baseline comparison, the schematic shows only the **Selected run**.
+
+On a small screen, tap the **Illumination** track below the schematic to select a time while keeping the spacecraft in view.
+
+Follow the curve from top to bottom. The arrows show sunlight coming from the left. A planet blocks the light, casting a shadow behind it. This illustrates why solar generation falls to zero during eclipse and resumes in sunlight.
+
+The recorded scenario sets the eclipse times. The centre of the spacecraft symbol reaches the upper dashed line at entry and the lower one at exit. Eclipse includes the entry time. Sunlight resumes at the exit time. The changes are instantaneous, with no partial shadow. When the symbol straddles a line, read **In eclipse** or **In sunlight** for the selected time.
+
+The drawing is schematic and not to scale. Each section of the curve shows progress through one phase. Use **Simulation time** to read elapsed time. The model does not calculate spacecraft position, orbital velocity, orbital period, attitude or shadow geometry.
+
+Try these times in **No fault**.
+
+- **10:00** — Solar generation drops to 0 W. The battery still holds 45.0 Wh from the preceding intervals. The 30 W deficit reduces it to 44.5 Wh by 11:00.
+- **40:00** — The first SAFE measurement shows the payload off. Compare **Payload stuck on** at the same time. The mode is also SAFE, but the payload still draws 12 W.
+- **50:00** — Sunlight returns and solar generation resumes at 60 W. The mode remains SAFE.
+- **60:00** — The final record has no following power interval.
+
+For a stale delivery, the schematic still shows the prescribed illumination. In place of the spacecraft readings, it shows the earlier measurement time, the age of the reading and whether it meets the age limit. Even a reading within the limit leaves the state at delivery unknown.
+
+### Read the telemetry and checks
+
 For the selected time, the telemetry summary shows battery energy in Wh, the exact joule value and, within the configured range, the percentage of capacity. The battery icon fills in proportion to the recorded energy relative to capacity. For a stale record, the fill still represents the value at measurement time. The icon shows a dash for readings below zero or above capacity.
 
 The summary also shows the operating mode, solar generation, total load split into base load and payload, and net power. In the power plot, the filled base-load band and hatched payload band add up to the total load line. In forced colours, an outline marks the base load and diagonal hatching marks the payload. **Scenario parameters** lists the timeline, battery values, power levels and telemetry age limit recorded in the run evidence.
@@ -88,9 +111,9 @@ The Lab keeps the last result when you switch workflows. Selecting a different *
 
 If the Lab cannot reach the simulation service, it shows a connection message and keeps the previous result available while you try again.
 
-![Simulation Lab replay at 42:00, showing a passing baseline, the failed telemetry age check and the table with both stale delivery statuses](images/orbirig-simulation-lab.png)
+![Spacecraft in the planet's shadow at 42:00 with no fresh state, the No fault baseline, the failed telemetry age check and the stale deliveries](images/orbirig-simulation-lab.png)
 
-*At 41:00, the repeated measurement is 60 s old and meets the age limit. At 42:00 and 43:00, it is 120 s and 180 s old. The next fresh reading arrives at 44:00.*
+*The schematic shows eclipse at 42:00. The most recent measurement was at 40:00. At 41:00, the repeated measurement is 60 s old and meets the age limit. At 42:00 and 43:00, it is 120 s and 180 s old. The next fresh reading arrives at 44:00.*
 
 See the [EPS simulation verification guide](simulation-verification.md) for the model, HTTP endpoints and run format.
 

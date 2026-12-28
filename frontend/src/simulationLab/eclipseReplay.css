@@ -1,0 +1,129 @@
+.lab-eclipse-replay {
+  color: var(--muted);
+  container-type: inline-size;
+  display: grid;
+  font-size: 0.8rem;
+  grid-auto-columns: minmax(0, 1fr);
+  line-height: 1.4;
+  margin: 0;
+}
+
+.lab-path-row {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.35rem;
+  justify-content: space-between;
+}
+
+.lab-eclipse-replay h4 {
+  font-size: 1rem;
+  margin: 0;
+}
+
+.lab-eclipse-replay :is(h4, strong) {
+  color: var(--heading);
+}
+
+.lab-scene {
+  background: var(--lab-sunlight-track);
+  color: var(--accent-strong);
+  display: block;
+  inline-size: 100%;
+  border-radius: 0.4rem;
+  margin-block: 0.4rem;
+}
+
+:where(:root[data-theme="day"]) .lab-scene {
+  background: #fcf3d9;
+}
+
+@container (width < 17rem) {
+  .lab-spacecraft,
+  .lab-arc {
+    stroke-width: 2.25;
+  }
+}
+
+.lab-path-readings {
+  border-block-start: 1px solid var(--line);
+  color: var(--ink);
+  margin-block-start: 0.4rem;
+  padding-block-start: 0.4rem;
+}
+
+@media (forced-colors: active) {
+  /* Use system colours for every paint, keeping the sunlit side lighter
+     even when the browser would replace both gradient fills. */
+  .lab-scene {
+    forced-color-adjust: none;
+    color-scheme: light dark;
+    background: Canvas;
+    color: CanvasText;
+    --lab-sunlight-ink: CanvasText;
+    --lab-reference-ink: CanvasText;
+    --lab-eclipse: color-mix(in srgb, CanvasText 18%, Canvas);
+    --surface: Canvas;
+    --secondary-surface: Canvas;
+  }
+
+  .lab-replay-sun circle,
+  .lab-planet circle:first-child {
+    fill: light-dark(Canvas, CanvasText);
+  }
+
+  .lab-planet > path {
+    fill: light-dark(CanvasText, Canvas);
+  }
+
+  .lab-planet > g {
+    display: none;
+  }
+}
+
+/* The single-column Lab can give the replay a whole tablet width. */
+@container (width >= 29rem) {
+  .lab-eclipse-replay figcaption {
+    grid-column: span 2;
+  }
+
+  .lab-path-readings {
+    align-self: center;
+    border-block-start: 0;
+    border-inline-start: 1px solid var(--line);
+    grid-area: 2 / 2 / 4 / 3;
+    line-height: 2;
+    margin: 0 0 0 1rem;
+    padding: 0 0 0 1rem;
+  }
+}
+
+/* Keep the scene still when only the shorter illumination label would
+   fit beside the scale note. The readings can still share a row. */
+@container (width < 14rem) {
+  .lab-eclipse-replay figcaption .lab-path-row:last-child {
+    flex-direction: column;
+    line-height: 1.25;
+  }
+}
+
+/* Stack both columns together when only one reading fits. Switching between
+   fresh and stale deliveries then keeps the controls below in place. */
+@container (width < 12.5rem) {
+  .lab-eclipse-replay .lab-path-row {
+    flex-direction: column;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+}
+
+@container (width < 10rem) {
+  .lab-scene {
+    margin-block: 0.2rem;
+  }
+
+  .lab-path-readings {
+    margin-block-start: 0.2rem;
+    padding-block-start: 0.2rem;
+  }
+}
