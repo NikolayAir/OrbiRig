@@ -179,8 +179,9 @@
 }
 
 @container (width < 8.5rem) {
-  /* At high text zoom the payload and its power can take two lines.
-     Keep that space when the payload is off or the reading is stale. */
+  /* At high text zoom the payload label and power can take two lines,
+     with solar power on a third. Keep three lines when the payload is
+     off or the replay shows the time and age of an earlier measurement. */
   .lab-path-readings .lab-path-row:nth-child(2) {
     min-block-size: 3lh;
   }

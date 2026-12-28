@@ -705,8 +705,8 @@ input.lab-scrubber[type="range"]:focus {
   font-size: 0.8rem;
 }
 
-/* Match the stale notice in the two-column layout. A taller notice would
-   move the replay and trigger scroll anchoring when a check selects a gap. */
+/* Match the stale notice in the two-column layout so a check can select
+   an older reading without moving the replay card down the page. */
 @container (width > 51rem) {
   .lab-sample-status {
     font-size: 0.875rem;
@@ -1779,7 +1779,8 @@ input.lab-scrubber[type="range"]:focus {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* Keep the replay beside the readings without changing keyboard order. */
+  /* Place the read-only replay just below the readings. Controls keep
+     their existing keyboard order. */
   .lab-run-sidebar {
     display: contents;
   }
@@ -1954,8 +1955,8 @@ input.lab-scrubber[type="range"]:focus {
 
 /* Give readings the full row and reduce padding when space is tight. */
 @container (max-width: 16rem) {
-  /* The solar baseline loses a digit at eclipse entry. Give the comparison
-     its own line so the browser does not scroll to compensate for a reflow. */
+  /* Stack comparison values and differences at both solar power levels.
+     This keeps the timeline in place when a tap crosses the shadow edge. */
   .lab-metric-baseline {
     flex-direction: column;
   }

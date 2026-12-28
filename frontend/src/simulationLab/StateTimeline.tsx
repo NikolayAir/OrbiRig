@@ -22,8 +22,8 @@ interface StateTimelineProps {
 
 const NOT_OBSERVED = { state: "unobserved", label: "Not observed" };
 
-// Each fresh measurement applies until the next delivery. An interval that begins
-// with a stale delivery has no fresh state to show.
+// Each band shows the fresh state at the start of the interval. If the
+// record repeats an earlier measurement, mark the interval as unobserved.
 function observedSegments(
   samples: readonly TelemetrySample[],
   classify: (sample: TelemetrySample) => { state: string; label: string },
@@ -63,6 +63,7 @@ export function StateTimeline({ configuration, samples, selectedTime, evidenceTi
     if (!track.clientWidth) return;
     const x = event.clientX - track.getBoundingClientRect().left - track.clientLeft;
     const fraction = Math.max(0, Math.min(1, x / track.clientWidth));
+    // Clicks and taps move the slider to the nearest recorded time.
     onSeek(Math.round(fraction * durationS / intervalS) * intervalS);
   }
 

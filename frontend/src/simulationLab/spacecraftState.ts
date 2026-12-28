@@ -20,8 +20,9 @@ export interface PhaseProgress {
   fraction: number;
 }
 
-// Entry belongs to eclipse, exit to sunlight. A boundary at either end of
-// the run leaves no time to traverse the corresponding sunlit section.
+// Eclipse starts at the entry time and sunlight resumes at the exit time.
+// A boundary at the start or end of the run leaves no time to traverse
+// the corresponding sunlit section in the drawing.
 export function replayPhase(configuration: ScenarioConfiguration, time: number): PhaseProgress {
   const { duration_s: duration, eclipse_start_s: start, eclipse_end_s: end } = configuration;
   if (time < start) return { phase: "before", fraction: time / start };
