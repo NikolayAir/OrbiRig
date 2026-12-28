@@ -237,6 +237,41 @@ function replayBounds(figure: Element, minute: number) {
   };
 }
 
+function orbitGeometry(figure: Element) {
+  const arc = figure.querySelector<SVGPathElement>(".lab-arc")!;
+  const planet = figure.querySelector(".lab-planet circle")!.getBoundingClientRect();
+  const centre = new DOMPoint(planet.left + planet.width / 2, planet.top + planet.height / 2);
+  const transform = arc.getScreenCTM()!;
+  const length = arc.getTotalLength();
+  const point = (fraction: number) => arc.getPointAtLength(length * fraction).matrixTransform(transform);
+  const distance = (a: DOMPoint, b: DOMPoint) => Math.hypot(a.x - b.x, a.y - b.y);
+  const radius = distance(point(0.5), centre);
+  const fractions = [0, 0.125, 0.25, 0.375, 0.5];
+  const radiusError = Math.max(...fractions.map(fraction => Math.max(
+    Math.abs(distance(point(fraction), centre) - radius),
+    Math.abs(distance(point(1 - fraction), centre) - radius),
+  )));
+  const symmetryError = Math.max(...fractions.map(fraction => {
+    const upper = point(fraction);
+    const lower = point(1 - fraction);
+    return Math.hypot(upper.x - lower.x, upper.y + lower.y - 2 * centre.y);
+  }));
+
+  const arrow = figure.querySelector<SVGPathElement>(".lab-arc + path")!;
+  const arrowTransform = arrow.getScreenCTM()!;
+  const firstWing = arrow.getPointAtLength(0).matrixTransform(arrowTransform);
+  const secondWing = arrow.getPointAtLength(arrow.getTotalLength()).matrixTransform(arrowTransform);
+  const tip = arrow.getPointAtLength(arrow.getTotalLength() / 2).matrixTransform(arrowTransform);
+  const arrowX = tip.x - (firstWing.x + secondWing.x) / 2;
+  const arrowY = tip.y - (firstWing.y + secondWing.y) / 2;
+  const end = point(1);
+  // A tangent is perpendicular to the radius and points down on the right-hand arc.
+  const radialComponent = (arrowX * (end.x - centre.x) + arrowY * (end.y - centre.y))
+    / (Math.hypot(arrowX, arrowY) * radius);
+
+  return { radiusError, symmetryError, tipError: distance(tip, end), radialComponent, arrowY };
+}
+
 test.describe("Eclipse replay layout", () => {
   test.use({ hasTouch: true, reducedMotion: "reduce" });
 
@@ -271,6 +306,12 @@ test.describe("Eclipse replay layout", () => {
         const readings = await replay.locator(".lab-path-readings").boundingBox();
         expect(readings!.x).toBeGreaterThanOrEqual(scene!.x + scene!.width - 1);
       }
+      const orbit = await replay.evaluate(orbitGeometry);
+      expect(orbit.radiusError, "Constant distance from the planet centre").toBeLessThan(0.5);
+      expect(orbit.symmetryError, "Mirror symmetry about the planet centre").toBeLessThan(0.5);
+      expect(orbit.tipError, "Arrow tip at the end of the trajectory").toBeLessThan(0.5);
+      expect(Math.abs(orbit.radialComponent), "Arrow tangent to the circular arc").toBeLessThan(0.02);
+      expect(orbit.arrowY).toBeGreaterThan(0);
       let previousY = -1;
       for (const minute of [0, 9, 10, 11, 30, 42, 49, 50, 51, 60]) {
         await slider.fill(String(minute * 60));
@@ -346,7 +387,7 @@ test.describe("Eclipse replay layout", () => {
     if (await page.evaluate(() => matchMedia("(forced-colors: active)").matches)) {
       for (const colorScheme of ["dark", "light"] as const) {
         await page.emulateMedia({ forcedColors: "active", colorScheme });
-        for (const minute of [9, 10, 49, 50]) {
+        for (const minute of [9, 10, 30, 49, 50, 51]) {
           await slider.fill(String(minute * 60));
           await expectMinute(replay, minute);
         }

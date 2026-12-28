@@ -2,12 +2,31 @@ import { useId } from "react";
 
 import type { PhaseProgress } from "./spacecraftState";
 
-// The planet stays the same size for every schedule. Map each phase onto
-// its section of the arc so the centre crosses the shadow at the recorded times.
+const PLANET_X = 156;
 const RADIUS = 48;
+// The drawing uses arbitrary SVG units. The planet's radius sets the band's
+// half-height.
+const ORBIT_RADIUS = 144;
+// End the path short of the top and bottom so the whole symbol fits.
 const HALF_HEIGHT = 72;
-const END_X = 224;
-const ARC_DEPTH = 90;
+const END_ANGLE = Math.asin(HALF_HEIGHT / ORBIT_RADIUS);
+// Rotate a right-pointing arrow so it follows the direction of the curve at its end.
+const TANGENT_ANGLE = 90 + END_ANGLE * 180 / Math.PI;
+const DASH = 5;
+const GAP = 4;
+const HALF_ARC_LENGTH = ORBIT_RADIUS * END_ANGLE;
+
+function orbitX(y: number) {
+  // Every point on the arc is the same distance from the planet's centre.
+  // Pythagoras gives the horizontal offset from the chosen vertical offset.
+  return PLANET_X + Math.sqrt(ORBIT_RADIUS ** 2 - y ** 2);
+}
+
+const END_X = orbitX(HALF_HEIGHT);
+
+// The selected simulation time and eclipse boundaries give the phase and
+// the fraction elapsed in it. At entry the eclipse section begins at
+// -RADIUS, the top edge of the shadow. At exit sunlight resumes at +RADIUS.
 const sections = {
   before: [-HALF_HEIGHT, -RADIUS],
   eclipse: [-RADIUS, RADIUS],
@@ -17,11 +36,8 @@ const sections = {
 function Spacecraft({ phase, fraction }: PhaseProgress) {
   const [start, end] = sections[phase];
   const y = start + (end - start) * fraction;
-  // The Bézier control point is halfway down and twice as far out as
-  // the crest. This makes y linear within each phase and x quadratic.
-  const x = END_X + ARC_DEPTH * (1 - (y / HALF_HEIGHT) ** 2);
   return (
-    <g className="lab-spacecraft" transform={`translate(${x} ${y})`}
+    <g className="lab-spacecraft" transform={`translate(${orbitX(y)} ${y})`}
       fill="var(--surface)" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
       <path d="M-10 0H10M0 -7V-11m-3 0h6" />
       <rect x="-7" y="-7" width="14" height="14" rx="2" />
@@ -51,18 +67,20 @@ export function EclipseScene(progress: PhaseProgress) {
           <path key={y} d="M65 0h34m-5 -3 5 3 -5 3" transform={`translate(0 ${y})`} strokeWidth="1.25" />
         ))}
       </g>
-      <rect className="lab-shadow" x="156" y={-RADIUS} width="204" height={2 * RADIUS} fill="var(--lab-eclipse)" />
-      <path className="lab-shadow-edges" d={`M156 ${-RADIUS}H360 M156 ${RADIUS}H360`}
+      <rect className="lab-shadow" x={PLANET_X} y={-RADIUS} width={360 - PLANET_X} height={2 * RADIUS} fill="var(--lab-eclipse)" />
+      <path className="lab-shadow-edges" d={`M${PLANET_X} ${-RADIUS}H360 M${PLANET_X} ${RADIUS}H360`}
         stroke="var(--lab-reference-ink)" strokeDasharray="3 4" strokeWidth="1.3" />
-      <g className="lab-planet" transform="translate(156 0)">
+      <g className="lab-planet" transform={`translate(${PLANET_X} 0)`}>
         <circle r={RADIUS} fill={`url(#${id}-planet)`} />
         <path d="M0 -48C-12 -35 -12 35 0 48A48 48 0 0 0 0 -48" fill="#435e76" />
         <circle r={RADIUS} stroke="var(--lab-reference-ink)" strokeWidth="1.25" />
       </g>
+      {/* Centre a dash on the horizontal axis so the pattern mirrors as well as the arc. */}
       <path className="lab-arc"
-        d={`M${END_X} ${-HALF_HEIGHT} Q${END_X + 2 * ARC_DEPTH} 0 ${END_X} ${HALF_HEIGHT}`}
-        stroke="var(--lab-reference-ink)" strokeWidth="1.4" strokeDasharray="5 4" />
-      <path d="M6 -7L0 0l9 1" transform={`translate(${END_X} ${HALF_HEIGHT})`}
+        d={`M${END_X} ${-HALF_HEIGHT} A${ORBIT_RADIUS} ${ORBIT_RADIUS} 0 0 1 ${END_X} ${HALF_HEIGHT}`}
+        stroke="var(--lab-reference-ink)" strokeWidth="1.4"
+        strokeDasharray={`${DASH} ${GAP}`} strokeDashoffset={DASH / 2 - HALF_ARC_LENGTH} />
+      <path d="M-9 -4L0 0l-9 4" transform={`translate(${END_X} ${HALF_HEIGHT}) rotate(${TANGENT_ANGLE})`}
         stroke="var(--lab-reference-ink)" strokeWidth="1.4" strokeLinejoin="round" />
       <Spacecraft {...progress} />
     </svg>
