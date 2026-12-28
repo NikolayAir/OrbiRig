@@ -269,7 +269,8 @@ function orbitGeometry(figure: Element) {
   const radialComponent = (arrowX * (end.x - centre.x) + arrowY * (end.y - centre.y))
     / (Math.hypot(arrowX, arrowY) * radius);
 
-  return { radiusError, symmetryError, tipError: distance(tip, end), radialComponent, arrowY };
+  const radiusRatio = radius / (planet.width / 2);
+  return { radiusRatio, radiusError, symmetryError, tipError: distance(tip, end), radialComponent, arrowY };
 }
 
 test.describe("Eclipse replay layout", () => {
@@ -307,6 +308,7 @@ test.describe("Eclipse replay layout", () => {
         expect(readings!.x).toBeGreaterThanOrEqual(scene!.x + scene!.width - 1);
       }
       const orbit = await replay.evaluate(orbitGeometry);
+      expect(orbit.radiusRatio, "Illustrative orbit radius relative to the planet").toBeCloseTo(2, 1);
       expect(orbit.radiusError, "Constant distance from the planet centre").toBeLessThan(0.5);
       expect(orbit.symmetryError, "Mirror symmetry about the planet centre").toBeLessThan(0.5);
       expect(orbit.tipError, "Arrow tip at the end of the trajectory").toBeLessThan(0.5);

@@ -5,8 +5,8 @@ import type { PhaseProgress } from "./spacecraftState";
 const PLANET_X = 156;
 const RADIUS = 48;
 // The drawing uses arbitrary SVG units. The planet's radius sets the band's
-// half-height.
-const ORBIT_RADIUS = 144;
+// half-height, and twice that radius gives the path room beside the planet.
+const ORBIT_RADIUS = 2 * RADIUS;
 // End the path short of the top and bottom so the whole symbol fits.
 const HALF_HEIGHT = 72;
 const END_ANGLE = Math.asin(HALF_HEIGHT / ORBIT_RADIUS);
