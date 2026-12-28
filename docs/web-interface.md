@@ -42,7 +42,7 @@ When you reopen a version 1 run, the Lab flags an unresolved PWR-002 check with 
 
 Before the first run, **Open evidence** appears beside **Run simulation** when both fit. Once a result is available, **Open evidence** and **Export evidence** share a row when there is room. When space is limited, the file-opening action can use its folder icon and **Compare with baseline** can appear below the file actions.
 
-If the browser rejects a file before sending it, the file error replaces the previous request message. Any previous run remains visible and available to export.
+If the browser or server rejects the file, any previous run remains visible and available to export. When the browser rejects a file before sending it, the file error replaces the previous request message.
 
 Switching away from Simulation Lab cancels an unfinished local file read. A request already submitted to the server can still complete.
 
@@ -56,16 +56,18 @@ Follow the curve from top to bottom. The arrows show sunlight coming from the le
 
 The model assumes full sunlight or full shadow (umbra). Partial shadow (penumbra) is not modelled. The centre of the spacecraft symbol reaches the upper dashed line at entry and the lower one at exit. Eclipse includes the entry time. Sunlight resumes at the exit time. When the symbol straddles a line, read **In eclipse** or **In sunlight** for the selected time.
 
-The drawing is schematic and not to scale. Each section of the curve shows progress through one phase. Use **Simulation time** to read elapsed time. The model does not calculate spacecraft position, orbital velocity, orbital period, attitude or shadow geometry.
+The drawing is labelled **Idealised schematic, not to scale**. Each section of the curve shows progress through one phase. Read elapsed time from **Simulation time**. The model does not calculate spacecraft position, orbital velocity, orbital period, attitude or shadow geometry.
 
 Try these times in **No fault**.
 
 - **10:00** — Solar generation drops to 0 W. The battery still holds 45.0 Wh from the preceding intervals. The 30 W deficit reduces it to 44.5 Wh by 11:00.
 - **40:00** — The first SAFE measurement shows the payload off. Compare **Payload stuck on** at the same time. The mode is also SAFE, but the payload still draws 12 W.
 - **50:00** — Sunlight returns and solar generation resumes at 60 W. The mode remains SAFE.
-- **60:00** — The final record has no following power interval.
+- **60:00** — The last reading has no following power interval. The replay shows **No next interval**.
 
 For a stale delivery, the schematic still shows the prescribed illumination. In place of the spacecraft readings, it shows the earlier measurement time, the age of the reading and whether it meets the age limit. Even a reading within the limit leaves the state at delivery unknown.
+
+For fresh readings, the replay shows stored energy in Wh from zero to battery capacity. Values below zero or above capacity appear in exact joules.
 
 ### Read the telemetry and checks
 
@@ -313,7 +315,7 @@ On narrower layouts, the labelled actions appear below the workflow diagram. Whe
 
 **Browser guide** opens on the active workflow. You can switch instruction tabs without changing the workflow on the page. In **Simulation Lab** and **Telemetry investigation**, follow the numbered steps first, then expand a topic for details.
 
-- **Simulation Lab** covers faults and verdicts, replay controls and baseline comparisons. Open **Saved runs, requests and further reading** for file checks, cancellation and documentation.
+- **Simulation Lab** covers faults and verdicts, the Eclipse replay schematic and baseline comparisons. Open **Saved runs, requests and further reading** for file checks, cancellation and a link to the replay walkthrough.
 - **Telemetry investigation** covers eclipse phases, current statistics, source records and operations. Open **Data checks, sources and further reading** for the archive details and analysis guide. For help with the current view, choose **How to read this** in the investigation.
 
 The guide keeps one section open at a time. Switching tabs or workflows, or reopening the guide, starts with the sections closed.

@@ -118,7 +118,11 @@ for (const [size, theme] of [["medium", "day"], ["large", "night"]]) {
         }
       }
       const links = panel.locator("details[open]").getByRole("link");
-      await expect(links).toHaveCount(name === "Simulation Lab" ? 3 : 1);
+      await expect(links).toHaveCount(name === "Simulation Lab" ? 4 : 1);
+      if (name === "Simulation Lab") {
+        await expect(links.filter({ hasText: "How to read Eclipse replay" }))
+          .toHaveAttribute("href", /\/web-interface\.md#follow-the-eclipse-replay$/);
+      }
       for (const link of await links.all()) {
         await page.keyboard.press(tab);
         await expectFocusedControlFullyVisible(link);

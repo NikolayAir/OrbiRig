@@ -72,7 +72,9 @@ A run file is a UTF-8 JSON object. Its form and versions are specific to simulat
 
 Each check has a `requirement_id`, `title`, `outcome`, `expected`, `actual` and `evidence_times_s`. The [supporting deliveries](#supporting-deliveries) section explains how those times are selected. The list may be empty.
 
-Inspection accepts at most 128 KiB. It rejects duplicate fields at any depth, unsupported versions, configuration changes and stored checks or verdicts that disagree with the recomputed results. Consistent saved FAIL results can be reopened. Unsuccessful attempts are checked against the permitted status and diagnostic combinations. The metadata records the configured invocation. The format provides no signature or proof of origin.
+Inspection accepts run files up to 128 KiB. For requirements versions 1 and 2, the recorded configuration must match the bundled scenario, including its 60 s sampling interval.
+
+The reader rejects duplicate fields at any depth, unsupported versions, configuration changes and stored checks or verdicts that disagree with the recomputed results. Consistent saved FAIL results can be reopened. Unsuccessful attempts are checked against the permitted status and diagnostic combinations. The metadata records the configured invocation. The format provides no signature or proof of origin.
 
 ### Version compatibility
 

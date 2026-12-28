@@ -62,13 +62,18 @@ describe("App help", () => {
     expect(results).toHaveTextContent("diagnostic without a verdict");
     fireEvent.click(within(panel).getByText("Replay and baseline comparisons"));
     expect(results).not.toHaveAttribute("open");
-    expect(panel.querySelector("details[open]")).toHaveTextContent(
+    const replay = panel.querySelector("details[open]");
+    expect(replay).toHaveTextContent("Eclipse replay shows the illumination set by the scenario at the selected time.");
+    expect(replay).toHaveTextContent("tap the Illumination track in State timeline to select a time");
+    expect(replay).toHaveTextContent("During comparison, the marker represents the selected run.");
+    expect(replay).toHaveTextContent(
       /same scenario, settings and target.*Versions must match.*model, requirements, evidence format and telemetry format/,
     );
     fireEvent.click(within(panel).getByText("Saved runs, requests and further reading"));
     expect(panel.querySelector("details[open]")).toHaveTextContent(/Open evidence rechecks a saved run under its recorded rules/);
     expect(within(panel).getAllByRole("link").map(link => link.getAttribute("href"))).toEqual([
       expect.stringMatching(/README\.md#run-an-eclipse-simulation$/),
+      expect.stringMatching(/web-interface\.md#follow-the-eclipse-replay$/),
       expect.stringMatching(/simulation-verification\.md$/),
       expect.stringMatching(/simulation-verification\.md#run-and-replay$/),
     ]);

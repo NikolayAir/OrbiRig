@@ -146,6 +146,8 @@ flowchart TD
 
 A completed record must contain the four required checks in order and a verdict consistent with their outcomes. A diagnostic record must use a supported code that matches its status. For example, `target_timed_out` must have the status `collection_error`. The browser displays the results supplied by Python. It plots battery energy and power from the recorded readings, replays them by delivery time and moves to the readings that a selected check cites.
 
+[Eclipse replay](web-interface.md#follow-the-eclipse-replay) uses the displayed run's recorded configuration to show illumination at the selected delivery time. The schematic shares the selection with the plots, State timeline and supporting records. The simulator and verifier use the scenario schedule independently of the drawing.
+
 The Lab keeps the latest passing **No fault** run on the page. It compares readings at the same delivery time when the scenario settings, model and requirements match.
 
 ## Recorded Mars Express investigations
