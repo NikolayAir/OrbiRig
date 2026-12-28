@@ -2,7 +2,7 @@ import { useId } from "react";
 
 import type { PhaseProgress } from "./spacecraftState";
 
-const PLANET_X = 156;
+const PLANET_X = 170;
 const RADIUS = 48;
 // The drawing uses arbitrary SVG units. The planet's radius sets the band's
 // half-height, and twice that radius gives the path room beside the planet.
@@ -64,7 +64,7 @@ export function EclipseScene(progress: PhaseProgress) {
           <path key={i} d="M31 -16v-5" transform={`rotate(${i * 45} 31 0)`} strokeWidth="1.6" />
         ))}
         {[-26, 0, 26].map(y => (
-          <path key={y} d="M65 0h34m-5 -3 5 3 -5 3" transform={`translate(0 ${y})`} strokeWidth="1.25" />
+          <path key={y} d="M65 0h46m-5 -3 5 3 -5 3" transform={`translate(0 ${y})`} strokeWidth="1.25" />
         ))}
       </g>
       <rect className="lab-shadow" x={PLANET_X} y={-RADIUS} width={360 - PLANET_X} height={2 * RADIUS} fill="var(--lab-eclipse)" />
