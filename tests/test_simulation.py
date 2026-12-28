@@ -447,7 +447,7 @@ def test_direct_evaluation_and_diagnostics_reject_unsupported_versions(version: 
 
 
 @pytest.mark.parametrize("version", [1, 2])
-@pytest.mark.parametrize("field", ["requirements_version", "outcome", "evidence_times_s", "verdict"])
+@pytest.mark.parametrize("field", ["requirements_version", "sample_period_s", "outcome", "evidence_times_s", "verdict"])
 def test_replay_checks_saved_results_under_the_recorded_rules(version: int, field: str) -> None:
     raw = (EPS_V1 / "gap-60s.json").read_bytes()
     old = deserialize_simulation_run(raw)
@@ -458,7 +458,10 @@ def test_replay_checks_saved_results_under_the_recorded_rules(version: int, fiel
     assert revised["requirements_version"] == 2
     assert deserialize_simulation_run(serialize_simulation_run(current).encode()) == current
     document, other = (original, revised) if version == 1 else (revised, original)
-    if field in ("outcome", "evidence_times_s"):
+    if field == "sample_period_s":
+        assert document["configuration"][field] == 60
+        document["configuration"][field] = 30
+    elif field in ("outcome", "evidence_times_s"):
         document["checks"][1][field] = other["checks"][1][field]
     else:
         document[field] = other[field]

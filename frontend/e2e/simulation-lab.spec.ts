@@ -1140,6 +1140,25 @@ stdout.buffer.write(serialize_simulation_run(run).encode("utf-8"))
   const identity = lab.getByLabel("Displayed run");
   const slider = lab.getByRole("slider", { name: "Simulation time" });
   const evidence = lab.getByRole("group", { name: "PWR-002 evidence" });
+  const replay = lab.getByRole("figure", { name: "Eclipse replay" });
+
+  async function rejectChangedInterval(saved: Buffer, verdict: Locator, time: string) {
+    const altered = JSON.parse(saved.toString("utf8"));
+    expect(altered.configuration.sample_period_s).toBe(60);
+    altered.configuration.sample_period_s = 30;
+    const checked = page.waitForResponse(reply => new URL(reply.url()).pathname === OPEN_PATH);
+    await file.setInputFiles({
+      name: "altered-interval.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(altered)),
+    });
+    const response = await checked;
+    expect(response.status()).toBe(422);
+    expect((await response.json()).detail.code).toBe("invalid_evidence");
+    await expect(lab.getByRole("alert")).toContainText("The server could not validate this run evidence.");
+    await expect(verdict).toBeVisible();
+    await expect(evidence).toBeVisible();
+    await expect(replay).toContainText(`${time} / 60:00`);
+  }
+
   const legacyNotice = "PWR-002 is unresolved. Requirements v1 could miss premature SAFE entry after a telemetry gap.";
   await file.setInputFiles({ name: "original.json", mimeType: "application/json", buffer: original });
   await expect(identity).toContainText("Requirements v1");
@@ -1150,6 +1169,7 @@ stdout.buffer.write(serialize_simulation_run(run).encode("utf-8"))
   await lab.getByRole("button", { name: /PWR-002.*UNAVAILABLE/ }).click();
   await expect(slider).toHaveValue("60");
   await expect(evidence.getByRole("button")).toHaveText(["Go to 01:00 (60 s)"]);
+  await rejectChangedInterval(original, legacyVerdict, "01:00");
   const download = page.waitForEvent("download");
   await lab.getByRole("button", { name: "Export evidence" }).click();
   const saved = await download;
@@ -1166,6 +1186,7 @@ stdout.buffer.write(serialize_simulation_run(run).encode("utf-8"))
   await expect(evidence.getByRole("button")).toHaveText(["Go to 02:00 (120 s)", "Go to 03:00 (180 s)"]);
   await evidence.getByRole("button", { name: "Go to 03:00 (180 s)" }).click();
   await expect(slider).toHaveValue("180");
+  await rejectChangedInterval(current, currentVerdict, "03:00");
 });
 
 test("opens and exports a diagnostic by keyboard with enlarged text in both themes", async ({ page, browserName }) => {
