@@ -197,13 +197,19 @@ On Linux, use `npx playwright install --with-deps chromium firefox webkit` to in
 
 Run the three complete browser suites in sequence. Each command above allows 45 minutes for server startup and tests. Playwright uses one worker and no automatic retries. For shorter local runs, the default timeout is 20 minutes. Use `--project` and `--grep` to select an engine and relevant tests.
 
-CI distributes Chromium across 6 shards, Firefox across 8 and WebKit across 10. Each shard uses one worker and its own FastAPI and Vite servers. The [Playwright reporter](frontend/e2e/browser-shard.ts) assigns consecutive tests to successive shards in discovery order, starting again at shard 1 after the last shard. This spreads expensive cases from the same file across runners. To run one shard locally from `frontend/`, for example:
+CI runs 6 Chromium shards, 8 Firefox shards and 10 WebKit shards. Each shard uses one worker and its own FastAPI and Vite servers. The [Playwright reporter](frontend/e2e/browser-shard.ts) assigns tests in discovery order, cycling through the shards from 1 to the last. This spreads consecutive layout tests across runners.
+
+Tests in the same file must run independently. The reporter can split even a `serial` group across runners, so tests cannot rely on shared state or execution order. A `beforeAll` hook can run on each worker that receives tests from its group.
+
+To run WebKit shard 2 of 10 locally from `frontend/`:
 
 ```bash
 uv run --no-sync npm run test:e2e -- --project=webkit --shard=2/10 --global-timeout=2700000
 ```
 
-Append `--list` to inspect a shard. Keep the configured reporters because overriding them with `--reporter` restores Playwright's default file-based sharding. Playwright applies project and title filters before assigning tests, so adding `--grep` can change shard membership. Run shards sequentially on one machine because their servers use the same local ports. A local shard run does not measure GitHub runner availability or the duration of the complete hosted matrix.
+Append `--list` to inspect the selection. Keep the configured reporters because overriding them with `--reporter` restores Playwright's default file-based sharding. Playwright applies project and title filters before assigning tests, so adding `--grep` can change shard membership.
+
+Run shards sequentially on one machine because their servers use the same local ports. A local shard run does not measure GitHub runner availability or the duration of the complete hosted matrix.
 
 ### Coverage and limits
 
@@ -280,6 +286,8 @@ If the Checks workflow changes, the scope check uses the runner's `yq` to compar
 Each .NET interoperability job installs Python 3.12, the .NET 10 SDK and the `test` extra. It runs the [real-target interoperability tests](tests/test_dotnet_stateful_target.py) with `ORBIRIG_TEST_DOTNET=1`. A missing SDK or a failed build fails the job. Only the tests that require macOS immutable file flags may skip on Ubuntu. macOS requires the full suite to pass. See the [.NET guide](docs/dotnet-stateful-target.md#automated-checks) for the local command and supported environments.
 
 `CI passed` waits for check selection, the Python 3.12 job, the compatibility matrix, the macOS Python compatibility job, .NET interoperability and all 24 browser shard jobs. Each shard calls the same reusable workflow. When browser tests are selected, the gate requires a successful result from each shard and fails if a result is missing, failed, cancelled or skipped. When the scope check intentionally omits browser tests, all 24 shard jobs must be skipped. Pushes to `main` also require all 4 Ubuntu Python versions and .NET interoperability.
+
+When changing shard counts, check that each engine covers every index from 1 to its total exactly once. Match each job ID to one entry in `ci-passed.needs` and one line in `BROWSER_RESULTS` that reads that job's own result. The gate cannot detect an omitted line or a reference to the wrong successful job.
 
 A newly queued first attempt for a pull request cancels the running or pending first attempt for that same pull request. Reruns, pushes and manual runs each use a separate group for their run and attempt. A rerun of an older revision can therefore finish without displacing checks for a newer revision. Hosted timings depend on runner availability and shard balance: local selection counts and checks do not establish hosted wall-clock time or total runner minutes.
 
