@@ -705,6 +705,15 @@ input.lab-scrubber[type="range"]:focus {
   font-size: 0.8rem;
 }
 
+/* Match the stale notice in the two-column layout so a check can select
+   an older reading without moving the replay card down the page. */
+@container (width > 51rem) {
+  .lab-sample-status {
+    font-size: 0.875rem;
+    padding-block: calc(0.3rem + 1px);
+  }
+}
+
 /* Break between sentences first, then within a sentence on narrow screens. */
 .lab-sample-status > span {
   display: inline-block;
@@ -1037,7 +1046,14 @@ input.lab-scrubber[type="range"]:focus {
   grid-template-columns: minmax(0, 2.25fr) minmax(17rem, 1fr);
 }
 
+.lab-run-sidebar {
+  display: grid;
+  gap: 0.85rem;
+  min-inline-size: 0;
+}
+
 .lab-plots,
+.lab-eclipse-replay,
 .lab-requirements {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -1763,6 +1779,16 @@ input.lab-scrubber[type="range"]:focus {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* Place the read-only replay just below the readings. Controls keep
+     their existing keyboard order. */
+  .lab-run-sidebar {
+    display: contents;
+  }
+
+  .lab-eclipse-replay {
+    order: -1;
+  }
+
   .lab-parameter-list {
     --lab-parameter-columns: 2;
   }
@@ -1915,6 +1941,7 @@ input.lab-scrubber[type="range"]:focus {
   .lab-run-controls,
   .lab-telemetry-section,
   .lab-plots,
+  .lab-eclipse-replay,
   .lab-requirements {
     padding-inline: 0.75rem;
   }
@@ -1928,6 +1955,17 @@ input.lab-scrubber[type="range"]:focus {
 
 /* Give readings the full row and reduce padding when space is tight. */
 @container (max-width: 16rem) {
+  /* Stack comparison values and differences at both solar power levels.
+     This keeps the timeline in place when a tap crosses the shadow edge. */
+  .lab-metric-baseline {
+    flex-direction: column;
+  }
+
+  /* Keep the first timeline track within reach below the replay. */
+  .lab-eclipse-replay {
+    padding-block: 0.375rem;
+  }
+
   /* At high text zoom the timing note can sit above the visible readings. */
   .lab-comparison-time {
     display: block;
@@ -1961,6 +1999,7 @@ input.lab-scrubber[type="range"]:focus {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .lab-eclipse-replay,
   .lab-requirements {
     padding-inline: 0.375rem;
   }
@@ -2008,6 +2047,7 @@ input.lab-scrubber[type="range"]:focus {
     vertical-align: -0.22em;
   }
 
+  .lab-eclipse-replay,
   .lab-requirements {
     margin-inline: -0.25rem;
     padding-inline: 0.0625rem;

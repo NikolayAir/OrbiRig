@@ -122,6 +122,7 @@ describe("Simulation Lab response handling", () => {
     expect(screen.getByText("No verification result")).toBeVisible();
     expect(screen.getByRole("button", { name: "Export evidence" })).toBeVisible();
     expect(screen.queryByText("Verification requirements")).toBeNull();
+    expect(screen.queryByRole("figure", { name: "Eclipse replay" })).toBeNull();
     expect(screen.queryByRole("link", { name: /^Verification/ })).toBeNull();
   });
 

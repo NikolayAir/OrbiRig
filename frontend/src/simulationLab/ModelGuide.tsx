@@ -76,12 +76,20 @@ export function ModelGuide({ configuration, onClose }: {
       content: <>
         <h3>Eclipse transitions</h3>
         <p>
-          Solar generation switches instantly between the configured sunlight power and zero
-          at the fixed eclipse boundaries. The entry time is included in eclipse,
-          and sunlight generation resumes at the exit time.
-          The model omits partial shadow and orbital geometry.
+          The recorded scenario sets the eclipse times. The model assumes full sunlight or full shadow
+          (umbra). Partial shadow (penumbra) is not modelled.
         </p>
         <EclipsePhases configuration={configuration} />
+        <p>
+          Solar generation switches instantly between the configured sunlight power and zero.
+          The entry time is included in eclipse, and sunlight generation resumes at the exit time.
+        </p>
+        <p>
+          In Eclipse replay, the spacecraft symbol follows the curve from top to bottom.
+          Its centre crosses the shadow edges at the recorded eclipse times.
+          The model does not calculate spacecraft position, orbital velocity, orbital period,
+          attitude or shadow geometry.
+        </p>
         <p>
           Power is constant within each simulation interval. Eclipse boundaries coincide with sample times.
           Operating mode and payload power change only at sample times.

@@ -1,0 +1,112 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+
+import type { ScenarioConfiguration, TelemetrySample } from "./contract";
+import { EclipseReplay } from "./EclipseReplay";
+
+// A presentation fixture, independent of the bundled schedule accepted by the file reader.
+const configuration: ScenarioConfiguration = {
+  duration_s: 300, sample_period_s: 30, eclipse_start_s: 30, eclipse_end_s: 210,
+  battery_capacity_j: 180_000, initial_energy_j: 90_000, safe_threshold_j: 72_000,
+  sunlight_solar_power_w: 48, nominal_base_load_w: 16, safe_base_load_w: 8,
+  nominal_payload_power_w: 9, max_telemetry_age_s: 90,
+};
+
+function show(time: number, readings: Partial<TelemetrySample> = {}, scenario = configuration) {
+  const sample: TelemetrySample = {
+    t_s: time, sampled_at_s: time, mode: "SAFE", battery_energy_j: 72_000,
+    base_load_w: 8, solar_power_w: 0, payload_power_w: 9, ...readings,
+  };
+  render(<EclipseReplay configuration={scenario} sample={sample} />);
+  return screen.getByRole("figure", { name: "Eclipse replay" });
+}
+
+function markerY(figure: HTMLElement) {
+  const transform = figure.querySelector(".lab-spacecraft")!.getAttribute("transform")!;
+  return Number(/^translate\([\d.]+ ([-\d.]+)\)/.exec(transform)?.[1]);
+}
+
+afterEach(cleanup);
+
+describe("Eclipse replay", () => {
+  // The three phases last 30, 180 and 90 seconds. Their drawn heights stay
+  // fixed, so a single fraction of elapsed time would miss both boundaries.
+  it.each([
+    [0, "00:00", "In sunlight", -72],
+    [30, "00:30", "In eclipse", -48],
+    [60, "01:00", "In eclipse", -32],
+    [120, "02:00", "In eclipse", 0],
+    [180, "03:00", "In eclipse", 32],
+    [210, "03:30", "In sunlight", 48],
+    [240, "04:00", "In sunlight", 56],
+    [300, "05:00", "In sunlight", 72],
+  ] as const)("marks delivery at %i s on the configured path", (time, label, phase, y) => {
+    const figure = show(time);
+    expect(figure).toHaveTextContent(`Simulation time ${label} / 05:00 min:s`);
+    expect(figure).toHaveTextContent("Idealised schematic, not to scale");
+    expect(figure).toHaveTextContent("Sunlight comes from the left.");
+    expect(figure).toHaveTextContent("Full shadow");
+    expect(figure).toHaveTextContent("Partial shadow (penumbra) is not modelled.");
+    expect(figure).toHaveTextContent(phase);
+    expect(figure).toHaveTextContent("00:30–03:30");
+    expect(figure.querySelector(".lab-scene")).toHaveAttribute("aria-hidden", "true");
+    const shadow = figure.querySelector(".lab-shadow");
+    expect(shadow).toHaveAttribute("y", "-48");
+    expect(shadow).toHaveAttribute("height", "96");
+    expect(markerY(figure)).toBeCloseTo(y);
+  });
+
+  it.each([
+    [0, "In eclipse", -48],
+    [300, "In sunlight", 48],
+  ] as const)("places the centre on the shadow edge when a run starts or ends there at %i s", (time, phase, y) => {
+    const figure = show(time, {}, { ...configuration, eclipse_start_s: 0, eclipse_end_s: 300 });
+    expect(figure).toHaveTextContent(phase);
+    expect(markerY(figure)).toBeCloseTo(y);
+  });
+
+  it("keeps contradictory power readings separate from the prescribed phase and mode", () => {
+    const figure = show(210);
+    expect(figure).toHaveTextContent("In sunlight");
+    expect(figure).toHaveTextContent("Solar 0 W");
+    expect(figure).toHaveTextContent("SAFE");
+    expect(figure).toHaveTextContent("Payload On (9 W)");
+    expect(figure).toHaveTextContent("Net −17 W");
+  });
+
+  it.each([
+    [-1, "-1 J"],
+    [0, "0.0 Wh"],
+    [180_000, "50.0 Wh"],
+    [180_001, "180,001 J"],
+  ] as const)("shows exact joules only outside the configured range at %i J", (energy, expected) => {
+    expect(show(30, { battery_energy_j: energy })).toHaveTextContent(`Battery ${expected}`);
+  });
+
+  it("keeps negative payload power distinct from a shutdown", () => {
+    const figure = show(30, { payload_power_w: -2 });
+    expect(figure).toHaveTextContent("Payload Reported −2 W");
+  });
+
+  it.each([
+    [210, "Within age limit"],
+    [240, "Over age limit"],
+    [300, "Over age limit"],
+  ] as const)("shows sunlight without carrying a measurement across exit at %i s", (time, limit) => {
+    const figure = show(time, { sampled_at_s: 120 });
+    expect(figure).toHaveTextContent("In sunlight");
+    expect(figure).toHaveTextContent("Measured 02:00");
+    expect(figure).toHaveTextContent(limit);
+    expect(figure).toHaveTextContent(time === 300 ? "No next interval" : "No fresh state");
+    expect(figure).not.toHaveTextContent(/SAFE|NOMINAL|Payload|Solar|Battery|Net/);
+  });
+
+  it("shows a fresh final measurement without extending the power balance", () => {
+    const figure = show(300, { payload_power_w: 0, solar_power_w: 48 });
+    expect(figure).toHaveTextContent("Payload Off");
+    expect(figure).toHaveTextContent("Solar 48 W");
+    expect(figure).toHaveTextContent("Battery 20.0 Wh");
+    expect(figure).toHaveTextContent("No next interval");
+    expect(figure).not.toHaveTextContent("Net");
+  });
+});

@@ -1,0 +1,200 @@
+.lab-eclipse-replay {
+  color: var(--muted);
+  container-type: inline-size;
+  display: grid;
+  font-size: 0.8rem;
+  grid-auto-columns: minmax(0, 1fr);
+  line-height: 1.4;
+  margin: 0;
+}
+
+.lab-path-row {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.35rem;
+  justify-content: space-between;
+}
+
+.lab-eclipse-replay h4 {
+  font-size: 1rem;
+  margin: 0;
+}
+
+.lab-eclipse-replay :is(h4, strong) {
+  color: var(--heading);
+}
+
+.lab-replay-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.35rem;
+  justify-content: space-between;
+}
+
+.lab-replay-subtitle {
+  display: block;
+  text-wrap: balance;
+}
+
+@container (width >= 17rem) {
+  .lab-eclipse-replay figcaption {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    grid-template-areas: "title time" "subtitle phase";
+    align-items: baseline;
+    column-gap: 0.35rem;
+  }
+
+  .lab-eclipse-replay h4 { grid-area: title; }
+  .lab-replay-subtitle { grid-area: subtitle; }
+  .lab-replay-time { grid-area: time; }
+  .lab-replay-phase { grid-area: phase; }
+  .lab-replay-status { display: contents; }
+  .lab-replay-status > strong { justify-self: end; }
+}
+
+.lab-scene {
+  background: var(--lab-sunlight);
+  color: var(--accent-strong);
+  display: block;
+  inline-size: 100%;
+  border-radius: 0.25rem;
+  outline: 1px solid var(--line);
+  margin-block: 0.4rem;
+}
+
+.lab-replay-sun circle {
+  fill: var(--sun-icon-disc);
+}
+
+.lab-shadow-key::before {
+  content: "";
+  display: inline-block;
+  inline-size: 0.95em;
+  block-size: 0.7em;
+  margin-inline-end: 0.35em;
+  background: var(--lab-eclipse);
+  border-block: 1px dashed var(--lab-reference-ink);
+}
+
+.lab-shadow-note {
+  margin: 0.15rem 0 0;
+  text-wrap: balance;
+}
+
+@container (width < 17rem) {
+  .lab-spacecraft {
+    stroke-width: 2;
+  }
+
+  .lab-arc {
+    stroke-width: 1.75;
+  }
+}
+
+.lab-path-readings {
+  border-block-start: 1px solid var(--line);
+  color: var(--ink);
+  margin-block-start: 0.4rem;
+  padding-block-start: 0.4rem;
+}
+
+@media (forced-colors: active) {
+  /* Use system colours for every paint, keeping the sunlit side lighter
+     even when the browser would replace both gradient fills. */
+  .lab-scene {
+    forced-color-adjust: none;
+    color-scheme: light dark;
+    background: Canvas;
+    color: CanvasText;
+    --lab-sunlight-ink: CanvasText;
+    --lab-reference-ink: CanvasText;
+    --lab-eclipse: color-mix(in srgb, CanvasText 18%, Canvas);
+    --surface: Canvas;
+    --secondary-surface: Canvas;
+  }
+
+  .lab-replay-sun circle,
+  .lab-planet circle:first-child {
+    fill: Canvas;
+  }
+
+  .lab-planet > path {
+    fill: CanvasText;
+  }
+
+  .lab-shadow-key::before {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: color-mix(in srgb, CanvasText 18%, Canvas);
+  }
+}
+
+/* In a dark forced palette, CanvasText is the lighter system colour. */
+@media (forced-colors: active) and (prefers-color-scheme: dark) {
+  .lab-replay-sun circle,
+  .lab-planet circle:first-child {
+    fill: CanvasText;
+  }
+
+  .lab-planet > path {
+    fill: Canvas;
+  }
+}
+
+/* The single-column Lab can give the replay a whole tablet width. */
+@container (width >= 29rem) {
+  .lab-eclipse-replay figcaption {
+    grid-column: span 2;
+  }
+
+  .lab-path-readings {
+    align-self: center;
+    border-block-start: 0;
+    border-inline-start: 1px solid var(--line);
+    grid-area: 2 / 2 / 5 / 3;
+    line-height: 2;
+    margin: 0 0 0 1rem;
+    padding: 0 0 0 1rem;
+  }
+}
+
+/* Stack the readings before the payload or final interval wraps on its
+   own and moves the timeline during replay. */
+@container (width < 13.5rem) {
+  .lab-eclipse-replay figcaption {
+    line-height: 1.25;
+  }
+
+  .lab-eclipse-replay .lab-path-row {
+    flex-direction: column;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+}
+
+@container (width < 10rem) {
+  /* Keep the same number of rows for both phase labels at enlarged sizes. */
+  .lab-replay-status {
+    flex-direction: column;
+  }
+
+  .lab-scene {
+    margin-block: 0.2rem;
+  }
+
+  .lab-path-readings {
+    margin-block-start: 0.2rem;
+    padding-block-start: 0.2rem;
+  }
+}
+
+@container (width < 8.5rem) {
+  /* At high text zoom the payload label and power can take two lines,
+     with solar power on a third. Keep three lines when the payload is
+     off or the replay shows the time and age of an earlier measurement. */
+  .lab-path-readings .lab-path-row:nth-child(2) {
+    min-block-size: 3lh;
+  }
+}

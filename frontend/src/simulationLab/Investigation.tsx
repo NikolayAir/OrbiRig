@@ -7,6 +7,7 @@ import {
   type RequirementResult,
   type TelemetrySample,
 } from "./contract";
+import { EclipseReplay } from "./EclipseReplay";
 import { NUMBER, ageS, energyWh, formatS, isFresh, timeLabel, totalLoadW } from "./format";
 import { RequirementPanel } from "./RequirementPanel";
 import { UTC_TIME } from "./RunDetails";
@@ -29,6 +30,8 @@ interface InvestigationProps {
   active: boolean;
 }
 
+// This is the pause between displayed records. Simulation time advances
+// by the recorded sampling interval on each step.
 const REPLAY_STEP_MS = 200;
 
 const storedWh = (sample: TelemetrySample) => energyWh(sample.battery_energy_j);
@@ -80,6 +83,8 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
   const [playing, setPlaying] = useState(false);
   const [selectedCheck, setSelectedCheck] = useState<RequirementResult | null>(null);
   const comparison = baseline?.evidence ?? null;
+  // Evidence contains one record for each scheduled time, in order. The
+  // schematic and plots share this selection even during comparison.
   const sample = run.samples[time / intervalS];
   const baselineSample = comparison?.samples.find(value => value.t_s === time);
   const heldTimes = run.samples.filter(value => !isFresh(value)).map(value => value.t_s);
@@ -259,11 +264,14 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
               description={`Each bar shows the age of a stale reading when reported. Ages above ${ageLimitS} s exceed the limit.`} />
           )}
         </div>
-        <RequirementPanel run={run} headingId={requirementsId} selected={selectedCheck} onSelect={selectCheck}
-          onShowDelivery={deliveryTime => {
-            seek(deliveryTime);
-            slider.current?.focus();
-          }} />
+        <div className="lab-run-sidebar">
+          <EclipseReplay configuration={run.configuration} sample={sample} />
+          <RequirementPanel run={run} headingId={requirementsId} selected={selectedCheck} onSelect={selectCheck}
+            onShowDelivery={deliveryTime => {
+              seek(deliveryTime);
+              slider.current?.focus();
+            }} />
+        </div>
       </div>
       <TelemetryTable configuration={run.configuration} samples={run.samples} selectedTime={time}
         evidenceTimes={evidenceTimes} onSeek={seek} />

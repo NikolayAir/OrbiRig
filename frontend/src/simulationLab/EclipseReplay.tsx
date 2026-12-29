@@ -1,0 +1,97 @@
+import { Fragment, useId } from "react";
+
+import type { ScenarioConfiguration, TelemetrySample } from "./contract";
+import { EclipseScene } from "./EclipseScene";
+import { NUMBER, ageS, formatJ, formatS, formatSigned, formatWh, isFresh, netPowerW, timeLabel } from "./format";
+import { payloadState, replayPhase } from "./spacecraftState";
+import "./eclipseReplay.css";
+
+interface EclipseReplayProps {
+  configuration: ScenarioConfiguration;
+  sample: TelemetrySample;
+}
+
+// Keep readings together when they fit. Permit breaks between digit groups
+// on narrow cards without changing the value or separating it from its unit.
+function groupedReading(reading: string) {
+  const [first, ...groups] = reading.split(",");
+  if (groups.length === 0) return reading;
+  return (
+    <span className="lab-reading-part">
+      {first}
+      {groups.map((group, index) => <Fragment key={index}>,<wbr />{group}</Fragment>)}
+    </span>
+  );
+}
+
+export function EclipseReplay({ configuration, sample }: EclipseReplayProps) {
+  const titleId = useId();
+  const { duration_s, eclipse_start_s, eclipse_end_s, max_telemetry_age_s } = configuration;
+  const time = sample.t_s;
+  // Use the time the simulator reported this record for illumination.
+  // A stale record can repeat a measurement taken in a different phase.
+  const progress = replayPhase(configuration, time);
+  // An old reading can meet the age limit and still describe an earlier state.
+  const fresh = isFresh(sample);
+  const age = ageS(sample);
+  // The model uses fresh power readings at the start of each interval.
+  // The last reading has no following interval in this run.
+  const final = time === duration_s;
+  const energyJ = sample.battery_energy_j;
+  const outsideCapacity = energyJ < 0 || energyJ > configuration.battery_capacity_j;
+
+  return (
+    <figure className="lab-eclipse-replay" aria-labelledby={titleId}>
+      <figcaption>
+        <h4 id={titleId}>Eclipse replay</h4>
+        <div className="lab-replay-status">
+          <strong className="lab-replay-time">
+            <span className="visually-hidden">Simulation time </span>
+            {timeLabel(time)} / {timeLabel(duration_s)}<span className="visually-hidden"> min:s</span>
+          </strong>
+          <strong className="lab-replay-phase">{progress.phase === "eclipse" ? "In eclipse" : "In sunlight"}</strong>
+        </div>
+        <span className="lab-replay-subtitle">Idealised schematic, not to scale</span>
+      </figcaption>
+      <span className="visually-hidden">
+        Sunlight comes from the left. The spacecraft crosses a planet’s shadow from top to bottom.
+        The recorded scenario sets the eclipse times.
+      </span>
+      <EclipseScene {...progress} />
+      <div className="lab-path-row">
+        <span className="lab-shadow-key">Full shadow</span>
+        <span>{timeLabel(eclipse_start_s)}–{timeLabel(eclipse_end_s)}</span>
+      </div>
+      <p className="lab-shadow-note">Partial shadow (penumbra) is not modelled.</p>
+      <div className="lab-path-readings">
+        <div className="lab-path-row">
+          <strong>Selected run</strong>
+          <strong>{fresh ? sample.mode : "Stale reading"}</strong>
+        </div>
+        {fresh ? (
+          <>
+            <div className="lab-path-row">
+              <span>Payload <b>{groupedReading(payloadState(sample.payload_power_w).label)}</b></span>
+              <span>Solar {groupedReading(`${NUMBER.format(sample.solar_power_w)}\u00a0W`)}</span>
+            </div>
+            <div className="lab-path-row">
+              <span>Battery {outsideCapacity ? groupedReading(formatJ(energyJ)) : formatWh(energyJ)}</span>
+              <span>{final ? "No next interval" : <>Net {groupedReading(formatSigned(netPowerW(sample), "W"))}</>}</span>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="lab-path-row">
+              <span>Measured {timeLabel(sample.sampled_at_s)}</span>
+              <span>Age {formatS(age)}</span>
+            </div>
+            <div className="lab-path-row">
+              <span>{final ? "No next interval" : "No fresh state"}</span>
+              <span>{age > max_telemetry_age_s ? "Over age limit" : "Within age limit"}</span>
+            </div>
+          </>
+        )}
+      </div>
+    </figure>
+  );
+}

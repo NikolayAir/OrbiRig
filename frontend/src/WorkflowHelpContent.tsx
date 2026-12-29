@@ -267,6 +267,11 @@ export function SimulationHelpContent(props: HelpContentProps) {
         {...props}
       >
         <p>
+          <strong>Eclipse replay</strong> shows the illumination set by the scenario at the selected time.
+          On a small screen, tap the <strong>Illumination</strong> track in <strong>State timeline</strong>
+          {" "}to select a time without returning to the slider. During comparison, the marker represents the selected run.
+        </p>
+        <p>
           In <strong>Telemetry samples</strong>, <strong>Measured</strong> shows when the reading was taken
           and <strong>Delivered</strong> shows when it was reported. A stale record carries an earlier measurement.
           Choose a time in the <strong>Delivered</strong> column to move replay there.
@@ -296,6 +301,7 @@ export function SimulationHelpContent(props: HelpContentProps) {
         </p>
         <ul className="workflow-help-links">
           <li><DocLink href={LINKS.simulationQuickStart}>Simulation Lab quick start and diagrams</DocLink></li>
+          <li><DocLink href={LINKS.eclipseReplay}>How to read Eclipse replay</DocLink></li>
           <li><DocLink href={LINKS.simulation}>EPS scenario and simulation evidence</DocLink></li>
           <li><DocLink href={LINKS.simulationCommands}>Run or recheck from the terminal</DocLink></li>
         </ul>

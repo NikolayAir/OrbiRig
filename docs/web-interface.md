@@ -22,15 +22,15 @@ When you expand a result section, the page reveals the full section if it fits. 
 
 Open **Simulation Lab** to check how a simplified spacecraft uses power during an eclipse. The simulator reports the power the spacecraft produces and consumes, the energy stored in its battery and whether it is in normal operation (`NOMINAL`) or a protective mode (`SAFE`).
 
-Each telemetry record has two times on the simulation clock. The delivery time is when the record was reported. The measurement time is when the reading was taken.
+Each telemetry record has two times on the simulation clock. **Delivered** shows when the simulator reported the record. **Measured** shows when it took the reading.
 
 Use **Fault profile** to choose a normal run or a problem for the simulator to reproduce. New runs use **Requirements v2** for every fault profile.
 
 1. Select **No fault** and choose **Run simulation** to see a passing baseline.
 2. Select **Payload stuck on** to keep the spacecraft's payload equipment drawing power after SAFE entry. Select **Stale telemetry** to report the first SAFE measurement again in the next three records. Choose **Run simulation** again.
-3. Use the verdict link to open the requirement list. Select a check to see its acceptance criterion, the observed values and what the outcome means. If the check cites readings, the Lab moves to the earliest cited delivery time. The plots, state timeline and telemetry table highlight those times.
-4. Move through the run with the **Simulation time** slider, the arrow buttons or **Play replay**. Click an isolated energy point to select its reading. Clicking elsewhere on a plot selects the nearest delivery time.
-5. After a fault run, **Compare with baseline** shows or hides the baseline readings at the selected delivery time. While comparison is on, the battery plot shows baseline energy and the power plot shows baseline total load. The Lab keeps the latest passing **No fault** run on the current page. Comparison requires matching scenario settings, model and requirements version.
+3. Use the verdict link to open the requirement list. Select a check to see its acceptance criterion, the observed values and what the outcome means. If the check cites readings, the Lab selects the earliest cited record. The plots, state timeline and telemetry table highlight those times.
+4. Move through the run with the **Simulation time** slider, the arrow buttons or **Play replay**. Click an isolated energy point to select its reading. Clicking elsewhere on a plot selects the nearest record in time.
+5. After a fault run, **Compare with baseline** shows or hides the baseline readings at the selected simulation time. While comparison is on, the battery plot shows baseline energy and the power plot shows baseline total load. The Lab keeps the latest passing **No fault** run on the current page. Comparison requires matching scenario settings, model and requirements version.
 6. Choose **Export evidence** to download the JSON exactly as the server returned it. The file name includes the fault profile and the first eight characters of the run ID. A collection error or invalid telemetry can be exported with its diagnostic.
 7. Choose **Open evidence** and select a JSON file from Simulation Lab or the CLI. Use UTF-8 without a byte-order mark (BOM) and a file size of up to 128 KiB. Python validates the file and recalculates completed run checks under the recorded rules. **Reopened run** shows the fault profile, UTC time and requirements version for a completed run.
 
@@ -42,9 +42,34 @@ When you reopen a version 1 run, the Lab flags an unresolved PWR-002 check with 
 
 Before the first run, **Open evidence** appears beside **Run simulation** when both fit. Once a result is available, **Open evidence** and **Export evidence** share a row when there is room. When space is limited, the file-opening action can use its folder icon and **Compare with baseline** can appear below the file actions.
 
-If the browser rejects a file before sending it, the file error replaces the previous request message. Any previous run remains visible and available to export.
+If the browser or server rejects the file, any previous run remains visible and available to export. When the browser rejects a file before sending it, the file error replaces the previous request message.
 
 Switching away from Simulation Lab cancels an unfinished local file read. A request already submitted to the server can still complete.
+
+### Follow the eclipse replay
+
+**Eclipse replay** shows the selected simulation time and the duration of the displayed run. Move the **Simulation time** slider, step between samples or choose **Play replay**. The marker also follows your selection on a plot or the **State timeline**. Select a time in a requirement's supporting records or in **Telemetry samples** to jump there. During baseline comparison, the schematic shows only the **Selected run**.
+
+On a small screen, tap the **Illumination** track below the schematic to select a time while keeping the spacecraft in view.
+
+Follow the curve from top to bottom. The arrows show sunlight coming from the left. The shaded band behind the planet shows **Full shadow**. The times below the drawing give the start and end of eclipse in the recorded scenario.
+
+The model assumes full sunlight or full shadow (umbra). Partial shadow (penumbra) is not modelled. The centre of the spacecraft symbol reaches the upper dashed line at entry and the lower one at exit. Eclipse includes the entry time. Sunlight resumes at the exit time. When the symbol straddles a line, read **In eclipse** or **In sunlight** for the selected time.
+
+The drawing is labelled **Idealised schematic, not to scale**. Each section of the curve shows progress through one phase. Read elapsed time from **Simulation time**. The model does not calculate spacecraft position, orbital velocity, orbital period, attitude or shadow geometry.
+
+Try these times in **No fault**.
+
+- **10:00** — Solar generation drops to 0 W. The battery still holds 45.0 Wh from the preceding intervals. The 30 W deficit reduces it to 44.5 Wh by 11:00.
+- **40:00** — The first SAFE measurement shows the payload off. Compare **Payload stuck on** at the same time. The mode is also SAFE, but the payload still draws 12 W.
+- **50:00** — Sunlight returns and solar generation resumes at 60 W. The mode remains SAFE.
+- **60:00** — The last reading has no following power interval. The replay shows **No next interval**.
+
+When a record repeats an earlier measurement, the schematic still shows the illumination set by the scenario. It shows when the measurement was taken, how old it was when reported and whether it meets the age limit. The spacecraft state at the selected time remains unknown even if the earlier measurement meets the age limit.
+
+For fresh readings, the replay shows stored energy in Wh from zero to battery capacity. Values below zero or above capacity appear in exact joules.
+
+### Read the telemetry and checks
 
 For the selected time, the telemetry summary shows battery energy in Wh, the exact joule value and, within the configured range, the percentage of capacity. The battery icon fills in proportion to the recorded energy relative to capacity. For a stale record, the fill still represents the value at measurement time. The icon shows a dash for readings below zero or above capacity.
 
@@ -56,19 +81,19 @@ Choose **Model guidance** next to **Scenario parameters** to open **Model assump
 
 *The guide uses the settings of the displayed run. In this example, solar generation is 60 W in sunlight and 0 W during the configured eclipse.*
 
-When the measurement time precedes the delivery time, the Lab marks the record as **Stale**. The summary shows when the reading was taken and how old it was when reported. The Lab plots the age of each stale record against the 60 s limit. In forced colours, a dot at the top of a bar marks a reading above the limit, matching the legend. The Lab hides the age plot when every reading is fresh. It calculates baseline differences only when both runs have a fresh measurement at the selected time.
+When **Measured** is earlier than **Delivered**, the Lab marks the record as **Stale**. The summary shows when the reading was taken and how old it was when reported. The Lab plots the age of each stale record against the 60 s limit. In forced colours, a dot at the top of a bar marks a reading above the limit, matching the legend. The Lab hides the age plot when every reading is fresh. It calculates baseline differences only when both runs have a fresh measurement at the selected time.
 
 A dashed top edge marks stale bands in the plots, including where supporting records are highlighted. The battery curve breaks at each stale record. The power plot shows only intervals that start with a fresh reading. In **Stale telemetry**, the power measured at 40:00 applies until 41:00. The plot then shows a gap until the next fresh reading at 44:00.
 
 **Net power** shows solar generation minus total load. The battery can remain at full capacity during a power surplus or at zero during a deficit. The final record shows power and stored energy at its measurement time. If the record is stale, those values come from an earlier reading.
 
-The battery plot shows a single point for a fresh energy reading with no adjacent fresh reading. The Lab shows energy differences that would round to 0.0 Wh in joules. When space is tight, the plots show fewer time labels on their shared scale. Every delivery time remains selectable.
+The battery plot shows a single point for a fresh energy reading with no adjacent fresh reading. The Lab shows energy differences that would round to 0.0 Wh in joules. When space is tight, the plots show fewer time labels on their shared scale. You can still select every recorded time on the plot.
 
 The solid vertical cursor marks the selected time. A dashed vertical line marks the first fresh SAFE reading or a fresh reading that reports a change of operating mode. After a telemetry gap, the mode may have changed before the marked reading. When the cursor reaches a dashed marker, the dashes remain visible on either side of it. The dotted horizontal line in the battery plot marks the SAFE energy threshold.
 
 The state timeline shows illumination from the scenario and the operating mode and payload power from fresh measurements. Where space permits, the tracks and numerical plots align horizontally on the same simulation time scale. The illumination track and plot backgrounds identify sunlight and eclipse as separate phases. The payload track shows **Off** at zero power and displays any other recorded value. The mode and payload tracks mark intervals that begin with a stale record as **Not observed**. Short intervals may appear without a label inside the track.
 
-**Telemetry samples** lists the delivery and measurement times, age, status and values for each record. Choose a time in the **Delivered** column to move replay there.
+**Telemetry samples** lists when each reading was taken and reported, its age, status and values. Choose a time in the **Delivered** column to move replay there.
 
 With the telemetry table focused, use the Left and Right arrow keys to scroll through its columns. The headings stay visible when you scroll down. On wider layouts, the **Delivered** column stays visible as you scroll across the values.
 
@@ -88,9 +113,9 @@ The Lab keeps the last result when you switch workflows. Selecting a different *
 
 If the Lab cannot reach the simulation service, it shows a connection message and keeps the previous result available while you try again.
 
-![Simulation Lab replay at 42:00, showing a passing baseline, the failed telemetry age check and the table with both stale delivery statuses](images/orbirig-simulation-lab.png)
+![Spacecraft in the planet's shadow at 42:00 with no fresh state, the No fault baseline, the failed telemetry age check and the stale telemetry records](images/orbirig-simulation-lab.png)
 
-*At 41:00, the repeated measurement is 60 s old and meets the age limit. At 42:00 and 43:00, it is 120 s and 180 s old. The next fresh reading arrives at 44:00.*
+*The schematic shows eclipse at 42:00. The most recent measurement was at 40:00. At 41:00, the repeated measurement is 60 s old and meets the age limit. At 42:00 and 43:00, it is 120 s and 180 s old. The next fresh reading arrives at 44:00.*
 
 See the [EPS simulation verification guide](simulation-verification.md) for the model, HTTP endpoints and run format.
 
@@ -112,7 +137,7 @@ When you select **Comparison**, **Day timeline** or an eclipse, the page keeps t
 
 The bars use the current plot’s scale for the selected channel. Coverage describes each window across the three channels. A mean of zero has an empty track. An unavailable mean has no track. **No paired interval** means the records lack a complete pair of full-shadow boundaries.
 
-Choose **Show more digits** to see the means supplied by Python. The extra digits do not indicate measurement accuracy. On narrow screens each eclipse has its own phase labels. If long numbers need more room, scroll the comparison sideways or focus it and use Left Arrow and Right Arrow.
+The browser usually rounds the means it receives from Python. Choose **Show more digits** to see the values before this rounding. The extra digits do not indicate measurement accuracy. On narrow screens each eclipse has its own phase labels. If long numbers need more room, scroll the comparison sideways or focus it and use Left Arrow and Right Arrow.
 
 ![Mean currents and sample counts for four eclipses on channel NPWD2372, with bars on a shared scale from 0 to 0.4 A](images/orbirig-mars-express-comparison.png)
 
@@ -290,7 +315,7 @@ On narrower layouts, the labelled actions appear below the workflow diagram. Whe
 
 **Browser guide** opens on the active workflow. You can switch instruction tabs without changing the workflow on the page. In **Simulation Lab** and **Telemetry investigation**, follow the numbered steps first, then expand a topic for details.
 
-- **Simulation Lab** covers faults and verdicts, replay controls and baseline comparisons. Open **Saved runs, requests and further reading** for file checks, cancellation and documentation.
+- **Simulation Lab** covers faults and verdicts, the Eclipse replay schematic and baseline comparisons. Open **Saved runs, requests and further reading** for file checks, cancellation and a link to the replay walkthrough.
 - **Telemetry investigation** covers eclipse phases, current statistics, source records and operations. Open **Data checks, sources and further reading** for the archive details and analysis guide. For help with the current view, choose **How to read this** in the investigation.
 
 The guide keeps one section open at a time. Switching tabs or workflows, or reopening the guide, starts with the sections closed.
@@ -348,7 +373,7 @@ uv run --no-sync python -m uvicorn orbirig.web:app
 
 Open <http://127.0.0.1:8000>. The build writes assets to the ignored `src/orbirig/static` directory. Python wheels and source distributions do not bundle those assets, so the complete interface requires this checkout-based build.
 
-FastAPI checks for `index.html` and the `assets` directory at startup. If either is missing, the API remains available and frontend URLs return `404`. The header and browser tab use the same SVG mark. `/favicon.png` supplies a transparent fallback for browsers that lack SVG favicon support, such as Safari before version 26. After rebuilding the frontend, restart FastAPI to serve the new files.
+FastAPI checks for `index.html` and the `assets` directory at startup. If either is missing, the API remains available and frontend URLs return `404`. The header and browser tab use the same SVG mark. `/favicon.png` is a transparent fallback for browsers that lack SVG favicon support, such as Safari before version 26. After rebuilding the frontend, restart FastAPI to serve the new files.
 
 The build uses [Vite 8's default browser targets](https://v8.vite.dev/guide/build#browser-compatibility): Chrome/Edge 111, Firefox 114 and Safari 16.4. These settings control generated code. Automated browser coverage and its limits are described in [Browser tests](../CONTRIBUTING.md#browser-tests).
 
@@ -371,7 +396,7 @@ The server decodes both request types as UTF-8. Send JSON without a byte-order m
 
 For verification, `scenario_id` is one of the [scenario string values](verification.md#supported-scenarios). `observation_evidence` contains JSON as a string, not a nested object. FastAPI passes this string unchanged to `deserialize_execution_evidence(...)`, then delegates verification to `build_verified_execution_record(...)`.
 
-For inspection, FastAPI decodes the submitted text and passes it to the matching evidence reader for validation. In both forms, the browser submits evidence as text, preserving repeated field names for Python to reject. If you open a file, the browser preserves its original line endings for submission until you edit the evidence text. The browser displays the results supplied by Python.
+For inspection, FastAPI decodes the submitted text and passes it to the matching evidence reader for validation. In both forms, the browser submits evidence as text, preserving repeated field names for Python to reject. If you open a file, the browser preserves its original line endings for submission until you edit the evidence text. The browser displays Python's verification and inspection results.
 
 ### Send an example request
 
@@ -442,7 +467,7 @@ Content-type checks run before body-size checks. The server enforces the size li
 
 Render's [native Python runtime also provides Node.js and npm](https://render.com/docs/native-runtimes#tools-and-utilities) for building the frontend. The Blueprint sets `NODE_VERSION=26.15.1` for these build tools. This [setting takes precedence](https://render.com/docs/node-version) over the root `.node-version`. Keep the two values aligned. The build prints the selected uv and Node.js versions before installing dependencies. Check these values in the service's build logs after a Blueprint sync.
 
-The Python installation uses `uv sync --locked` with only the `web` extra and no default dependency groups. A missing or out-of-date `uv.lock` fails the build rather than being updated. OrbiRig is installed in editable mode in `.venv`, so it can serve the assets subsequently built into `src/orbirig/static`. The start command runs `.venv/bin/python` directly, using the installed environment without resolving dependencies again. This installation also supplies the EPS target for Simulation Lab.
+The Python installation uses `uv sync --locked` with only the `web` extra and no default dependency groups. A missing or out-of-date `uv.lock` fails the build rather than being updated. OrbiRig is installed in editable mode in `.venv`, so it can serve the assets subsequently built into `src/orbirig/static`. The start command runs `.venv/bin/python` directly, using the installed environment without resolving dependencies again. This installation includes the EPS target that Simulation Lab uses.
 
 When applied, Render's [`PYTHON_VERSION` setting takes precedence](https://render.com/docs/python-version) over `.python-version`. The sync command explicitly selects that version and disables Python downloads by uv: Render must provide the declared interpreter. Changing the local development default does not change this runtime selection. Render provides uv when a root-level `uv.lock` is present; [`UV_VERSION`](https://render.com/docs/uv-version) pins its version.
 

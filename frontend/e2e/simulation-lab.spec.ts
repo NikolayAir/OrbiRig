@@ -17,7 +17,13 @@ async function openLab(page: Page) {
   return page.getByRole("region", { name: "Simulation Lab" });
 }
 
-function withEditedDeliveries(evidence: Buffer, edits: Record<number, { copyFrom?: number; base_load_w?: number; battery_energy_j?: number }>) {
+function withEditedDeliveries(evidence: Buffer, edits: Record<number, {
+  copyFrom?: number;
+  base_load_w?: number;
+  battery_energy_j?: number;
+  payload_power_w?: number;
+  solar_power_w?: number;
+}>) {
   // Python recomputes the checks for the edited observations before the browser opens the evidence.
   return execFileSync("python", ["-c", `
 from dataclasses import replace
@@ -37,13 +43,17 @@ stdout.buffer.write(serialize_simulation_run(replace(original, samples=tuple(sam
 `], { cwd: "../src", input: JSON.stringify({ evidence: evidence.toString("utf8"), edits }) });
 }
 
-test("distinguishes out-of-range stored energy in rechecked evidence", async ({ page }) => {
+test("distinguishes out-of-range stored energy and preserves exact power readings in rechecked evidence", async ({ page }) => {
   const lab = await openLab(page);
   const original = page.waitForResponse(reply => new URL(reply.url()).pathname === RUN_PATH);
   await lab.getByRole("button", { name: "Run simulation" }).click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+  const max = Number.MAX_SAFE_INTEGER;
   const evidence = withEditedDeliveries(await (await original).body(), {
     600: { battery_energy_j: -1 }, 660: { battery_energy_j: 360_001 },
+    720: { battery_energy_j: 0 }, 780: { battery_energy_j: 360_000 },
+    840: { battery_energy_j: -max, solar_power_w: max, base_load_w: -max, payload_power_w: -max },
+    900: { battery_energy_j: max, solar_power_w: -max, base_load_w: max, payload_power_w: max },
   });
   await lab.getByLabel("Run evidence file", { exact: true }).setInputFiles({
     name: "out-of-range-energy.json", mimeType: "application/json", buffer: evidence,
@@ -52,14 +62,46 @@ test("distinguishes out-of-range stored energy in rechecked evidence", async ({ 
   await expect(lab.getByRole("button", { name: /PWR-001.*FAIL/ })).toBeVisible();
   const slider = lab.getByRole("slider", { name: "Simulation time" });
   const battery = lab.locator(".lab-metrics > div").filter({ has: page.locator("dt").filter({ hasText: /^Battery energy$/ }) });
+  const replay = lab.getByRole("figure", { name: "Eclipse replay" });
   for (const [time, exact, detail] of [["600", "-1 J", "Below zero energy"], ["660", "360,001 J", "Above battery capacity"]]) {
     await slider.fill(time);
+    await expect(replay.getByText(`Battery ${exact}`, { exact: true })).toBeVisible();
     await expect(battery).toContainText(exact);
     await expect(battery.getByText(detail, { exact: true })).toBeVisible();
     await expect(battery.getByText(/% of capacity/)).toHaveCount(0);
     await expect(battery.locator("svg rect")).toHaveCount(0);
     await expect(battery.locator('svg path[d="M8 12h6"]')).toHaveCount(1);
     await expect(lab.getByRole("link", { name: "Verification FAIL" })).toBeVisible();
+  }
+  for (const [time, reading] of [["720", "0.0 Wh"], ["780", "100.0 Wh"]]) {
+    await slider.fill(time);
+    await expect(replay.getByText(`Battery ${reading}`, { exact: true })).toBeVisible();
+    await expect(battery.locator(".lab-metric-value")).toHaveText(reading);
+  }
+
+  // Net power can exceed the exact integer range of an individual reading.
+  // At high zoom, the formatted values can wrap between thousands groups.
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "calc(200% * var(--text-scale))";
+  });
+  for (const [time, readings] of [
+    ["840", ["Battery -9,007,199,254,740,991 J", "Solar 9,007,199,254,740,991 W",
+      "Payload Reported −9,007,199,254,740,991 W", "Net +27,021,597,764,222,973 W"]],
+    ["900", ["Battery 9,007,199,254,740,991 J", "Solar -9,007,199,254,740,991 W",
+      "Payload On (9,007,199,254,740,991 W)", "Net −27,021,597,764,222,973 W"]],
+  ] as const) {
+    await slider.fill(time);
+    for (const exact of readings) {
+      const reading = replay.getByText(exact, { exact: true });
+      await expect(reading).toBeVisible();
+      expect(await reading.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+      const bounds = await reading.evaluate(visualViewportBounds);
+      expect(bounds.left).toBeGreaterThanOrEqual(0);
+      expect(bounds.right).toBeGreaterThanOrEqual(0);
+    }
+    expect(await replay.evaluate(card => card.scrollWidth <= card.clientWidth)).toBe(true);
   }
 });
 
@@ -1132,6 +1174,25 @@ stdout.buffer.write(serialize_simulation_run(run).encode("utf-8"))
   const identity = lab.getByLabel("Displayed run");
   const slider = lab.getByRole("slider", { name: "Simulation time" });
   const evidence = lab.getByRole("group", { name: "PWR-002 evidence" });
+  const replay = lab.getByRole("figure", { name: "Eclipse replay" });
+
+  async function rejectChangedInterval(saved: Buffer, verdict: Locator, time: string) {
+    const altered = JSON.parse(saved.toString("utf8"));
+    expect(altered.configuration.sample_period_s).toBe(60);
+    altered.configuration.sample_period_s = 30;
+    const checked = page.waitForResponse(reply => new URL(reply.url()).pathname === OPEN_PATH);
+    await file.setInputFiles({
+      name: "altered-interval.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(altered)),
+    });
+    const response = await checked;
+    expect(response.status()).toBe(422);
+    expect((await response.json()).detail.code).toBe("invalid_evidence");
+    await expect(lab.getByRole("alert")).toContainText("The server could not validate this run evidence.");
+    await expect(verdict).toBeVisible();
+    await expect(evidence).toBeVisible();
+    await expect(replay).toContainText(`${time} / 60:00`);
+  }
+
   const legacyNotice = "PWR-002 is unresolved. Requirements v1 could miss premature SAFE entry after a telemetry gap.";
   await file.setInputFiles({ name: "original.json", mimeType: "application/json", buffer: original });
   await expect(identity).toContainText("Requirements v1");
@@ -1142,6 +1203,7 @@ stdout.buffer.write(serialize_simulation_run(run).encode("utf-8"))
   await lab.getByRole("button", { name: /PWR-002.*UNAVAILABLE/ }).click();
   await expect(slider).toHaveValue("60");
   await expect(evidence.getByRole("button")).toHaveText(["Go to 01:00 (60 s)"]);
+  await rejectChangedInterval(original, legacyVerdict, "01:00");
   const download = page.waitForEvent("download");
   await lab.getByRole("button", { name: "Export evidence" }).click();
   const saved = await download;
@@ -1158,6 +1220,7 @@ stdout.buffer.write(serialize_simulation_run(run).encode("utf-8"))
   await expect(evidence.getByRole("button")).toHaveText(["Go to 02:00 (120 s)", "Go to 03:00 (180 s)"]);
   await evidence.getByRole("button", { name: "Go to 03:00 (180 s)" }).click();
   await expect(slider).toHaveValue("180");
+  await rejectChangedInterval(current, currentVerdict, "03:00");
 });
 
 test("opens and exports a diagnostic by keyboard with enlarged text in both themes", async ({ page, browserName }) => {
