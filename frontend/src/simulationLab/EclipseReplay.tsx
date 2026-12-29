@@ -66,7 +66,7 @@ export function EclipseReplay({ configuration, sample, onSeek }: EclipseReplayPr
       </div>
       <div className="lab-replay-notes">
         <p className="lab-shadow-note">Partial shadow (penumbra) is not modelled.</p>
-        {onSeek && <p>Drag the symbol or tap the arc.</p>}
+        {onSeek && <p>Drag the spacecraft or tap the arc.</p>}
       </div>
       <div className="lab-path-readings">
         <div className="lab-path-row">

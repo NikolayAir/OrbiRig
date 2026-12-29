@@ -393,7 +393,7 @@ test.describe("Eclipse replay layout", () => {
       const note = replay.getByText("Partial shadow (penumbra) is not modelled.", { exact: true });
       await expect(note).toBeVisible();
       expect(await note.evaluate(isRendered)).toBe(true);
-      await expect(replay.getByText("Drag the symbol or tap the arc.")).toBeVisible();
+      await expect(replay.getByText("Drag the spacecraft or tap the arc.")).toBeVisible();
       expect(await replay.ariaSnapshot()).toContain("Partial shadow (penumbra) is not modelled.");
       if (width === 768) {
         const scene = await replay.locator(".lab-scene").boundingBox();
