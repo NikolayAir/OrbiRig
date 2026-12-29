@@ -20,7 +20,7 @@ export default defineConfig({
   // Bound shorter local runs, including startup checks outside webServer timeouts.
   // The full-suite commands in CONTRIBUTING.md and CI set per-engine timeouts.
   globalTimeout: 1_200_000,
-  reporter: [["list"], ["html", { open: "never" }]],
+  reporter: [["./e2e/browser-shard.ts"], ["list"], ["html", { open: "never" }]],
   use: {
     baseURL: E2E_FRONTEND_URL,
     trace: "retain-on-failure",

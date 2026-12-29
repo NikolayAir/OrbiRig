@@ -114,6 +114,9 @@ jobs:
           python-version: "3.12"
           check-latest: true
 
+      - name: Check browser shard jobs and aggregate results
+        run: python scripts/check_browser_shards.py
+
       - name: Set up uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
@@ -399,124 +402,244 @@ jobs:
           PY
 
   browser-chromium-1:
-    name: Chromium 1/3
+    name: Chromium 1/6
     needs: compatibility-scope
     if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
     uses: ./.github/workflows/browser-shard.yml
     with:
       browser: chromium
       shard: 1
-      total: 3
+      total: 6
 
   browser-chromium-2:
-    name: Chromium 2/3
+    name: Chromium 2/6
     needs: compatibility-scope
     if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
     uses: ./.github/workflows/browser-shard.yml
     with:
       browser: chromium
       shard: 2
-      total: 3
+      total: 6
 
   browser-chromium-3:
-    name: Chromium 3/3
+    name: Chromium 3/6
     needs: compatibility-scope
     if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
     uses: ./.github/workflows/browser-shard.yml
     with:
       browser: chromium
       shard: 3
-      total: 3
+      total: 6
+
+  browser-chromium-4:
+    name: Chromium 4/6
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: chromium
+      shard: 4
+      total: 6
+
+  browser-chromium-5:
+    name: Chromium 5/6
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: chromium
+      shard: 5
+      total: 6
+
+  browser-chromium-6:
+    name: Chromium 6/6
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: chromium
+      shard: 6
+      total: 6
 
   browser-firefox-1:
-    name: Firefox 1/4
+    name: Firefox 1/8
     needs: compatibility-scope
     if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
     uses: ./.github/workflows/browser-shard.yml
     with:
       browser: firefox
       shard: 1
-      total: 4
+      total: 8
 
   browser-firefox-2:
-    name: Firefox 2/4
+    name: Firefox 2/8
     needs: compatibility-scope
     if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
     uses: ./.github/workflows/browser-shard.yml
     with:
       browser: firefox
       shard: 2
-      total: 4
+      total: 8
 
   browser-firefox-3:
-    name: Firefox 3/4
+    name: Firefox 3/8
     needs: compatibility-scope
     if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
     uses: ./.github/workflows/browser-shard.yml
     with:
       browser: firefox
       shard: 3
-      total: 4
+      total: 8
 
   browser-firefox-4:
-    name: Firefox 4/4
+    name: Firefox 4/8
     needs: compatibility-scope
     if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
     uses: ./.github/workflows/browser-shard.yml
     with:
       browser: firefox
       shard: 4
-      total: 4
+      total: 8
+
+  browser-firefox-5:
+    name: Firefox 5/8
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: firefox
+      shard: 5
+      total: 8
+
+  browser-firefox-6:
+    name: Firefox 6/8
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: firefox
+      shard: 6
+      total: 8
+
+  browser-firefox-7:
+    name: Firefox 7/8
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: firefox
+      shard: 7
+      total: 8
+
+  browser-firefox-8:
+    name: Firefox 8/8
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: firefox
+      shard: 8
+      total: 8
 
   browser-webkit-1:
-    name: WebKit 1/5
+    name: WebKit 1/10
     needs: compatibility-scope
     if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
     uses: ./.github/workflows/browser-shard.yml
     with:
       browser: webkit
       shard: 1
-      total: 5
+      total: 10
 
   browser-webkit-2:
-    name: WebKit 2/5
+    name: WebKit 2/10
     needs: compatibility-scope
     if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
     uses: ./.github/workflows/browser-shard.yml
     with:
       browser: webkit
       shard: 2
-      total: 5
+      total: 10
 
   browser-webkit-3:
-    name: WebKit 3/5
+    name: WebKit 3/10
     needs: compatibility-scope
     if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
     uses: ./.github/workflows/browser-shard.yml
     with:
       browser: webkit
       shard: 3
-      total: 5
+      total: 10
 
   browser-webkit-4:
-    name: WebKit 4/5
+    name: WebKit 4/10
     needs: compatibility-scope
     if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
     uses: ./.github/workflows/browser-shard.yml
     with:
       browser: webkit
       shard: 4
-      total: 5
+      total: 10
 
   browser-webkit-5:
-    name: WebKit 5/5
+    name: WebKit 5/10
     needs: compatibility-scope
     if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
     uses: ./.github/workflows/browser-shard.yml
     with:
       browser: webkit
       shard: 5
-      total: 5
+      total: 10
+
+  browser-webkit-6:
+    name: WebKit 6/10
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: webkit
+      shard: 6
+      total: 10
+
+  browser-webkit-7:
+    name: WebKit 7/10
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: webkit
+      shard: 7
+      total: 10
+
+  browser-webkit-8:
+    name: WebKit 8/10
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: webkit
+      shard: 8
+      total: 10
+
+  browser-webkit-9:
+    name: WebKit 9/10
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: webkit
+      shard: 9
+      total: 10
+
+  browser-webkit-10:
+    name: WebKit 10/10
+    needs: compatibility-scope
+    if: ${{ needs.compatibility-scope.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-shard.yml
+    with:
+      browser: webkit
+      shard: 10
+      total: 10
 
   ci-passed:
     name: CI passed
@@ -524,8 +647,11 @@ jobs:
     needs:
       [compatibility-scope, checks, compatibility, macos-compatibility, dotnet,
        browser-chromium-1, browser-chromium-2, browser-chromium-3,
+       browser-chromium-4, browser-chromium-5, browser-chromium-6,
        browser-firefox-1, browser-firefox-2, browser-firefox-3, browser-firefox-4,
-       browser-webkit-1, browser-webkit-2, browser-webkit-3, browser-webkit-4, browser-webkit-5]
+       browser-firefox-5, browser-firefox-6, browser-firefox-7, browser-firefox-8,
+       browser-webkit-1, browser-webkit-2, browser-webkit-3, browser-webkit-4, browser-webkit-5,
+       browser-webkit-6, browser-webkit-7, browser-webkit-8, browser-webkit-9, browser-webkit-10]
     # Report a failing summary even when an earlier job fails, is cancelled or is skipped.
     if: ${{ always() }}
     runs-on: ubuntu-latest
@@ -544,15 +670,27 @@ jobs:
             browser-chromium-1 ${{ needs.browser-chromium-1.result }}
             browser-chromium-2 ${{ needs.browser-chromium-2.result }}
             browser-chromium-3 ${{ needs.browser-chromium-3.result }}
+            browser-chromium-4 ${{ needs.browser-chromium-4.result }}
+            browser-chromium-5 ${{ needs.browser-chromium-5.result }}
+            browser-chromium-6 ${{ needs.browser-chromium-6.result }}
             browser-firefox-1 ${{ needs.browser-firefox-1.result }}
             browser-firefox-2 ${{ needs.browser-firefox-2.result }}
             browser-firefox-3 ${{ needs.browser-firefox-3.result }}
             browser-firefox-4 ${{ needs.browser-firefox-4.result }}
+            browser-firefox-5 ${{ needs.browser-firefox-5.result }}
+            browser-firefox-6 ${{ needs.browser-firefox-6.result }}
+            browser-firefox-7 ${{ needs.browser-firefox-7.result }}
+            browser-firefox-8 ${{ needs.browser-firefox-8.result }}
             browser-webkit-1 ${{ needs.browser-webkit-1.result }}
             browser-webkit-2 ${{ needs.browser-webkit-2.result }}
             browser-webkit-3 ${{ needs.browser-webkit-3.result }}
             browser-webkit-4 ${{ needs.browser-webkit-4.result }}
             browser-webkit-5 ${{ needs.browser-webkit-5.result }}
+            browser-webkit-6 ${{ needs.browser-webkit-6.result }}
+            browser-webkit-7 ${{ needs.browser-webkit-7.result }}
+            browser-webkit-8 ${{ needs.browser-webkit-8.result }}
+            browser-webkit-9 ${{ needs.browser-webkit-9.result }}
+            browser-webkit-10 ${{ needs.browser-webkit-10.result }}
           DOTNET_RESULT: ${{ needs.dotnet.result }}
         run: |
           if [[ "$SCOPE_RESULT" != "success" ]]; then
