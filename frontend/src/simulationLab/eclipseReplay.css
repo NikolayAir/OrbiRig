@@ -64,6 +64,21 @@
   margin-block: 0.4rem;
 }
 
+.lab-path-controls {
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.lab-path-controls .lab-spacecraft {
+  cursor: grab;
+}
+
+.lab-path-controls:active,
+.lab-path-controls:active .lab-spacecraft {
+  cursor: grabbing;
+}
+
 .lab-replay-sun circle {
   fill: var(--sun-icon-disc);
 }
@@ -78,7 +93,7 @@
   border-block: 1px dashed var(--lab-reference-ink);
 }
 
-.lab-shadow-note {
+.lab-replay-notes p {
   margin: 0.15rem 0 0;
   text-wrap: balance;
 }

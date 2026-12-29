@@ -1779,7 +1779,7 @@ input.lab-scrubber[type="range"]:focus {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* Place the read-only replay just below the readings. Controls keep
+  /* Place the replay just below the readings. Controls keep
      their existing keyboard order. */
   .lab-run-sidebar {
     display: contents;

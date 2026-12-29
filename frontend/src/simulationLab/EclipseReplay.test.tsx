@@ -2,6 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { ScenarioConfiguration, TelemetrySample } from "./contract";
+import { nearestReportTime } from "./eclipsePath";
 import { EclipseReplay } from "./EclipseReplay";
 
 // A presentation fixture, independent of the bundled schedule accepted by the file reader.
@@ -35,12 +36,15 @@ describe("Eclipse replay", () => {
     [0, "00:00", "In sunlight", -72],
     [30, "00:30", "In eclipse", -48],
     [60, "01:00", "In eclipse", -32],
+    [90, "01:30", "In eclipse", -16],
     [120, "02:00", "In eclipse", 0],
+    [150, "02:30", "In eclipse", 16],
     [180, "03:00", "In eclipse", 32],
     [210, "03:30", "In sunlight", 48],
     [240, "04:00", "In sunlight", 56],
+    [270, "04:30", "In sunlight", 64],
     [300, "05:00", "In sunlight", 72],
-  ] as const)("marks delivery at %i s on the configured path", (time, label, phase, y) => {
+  ] as const)("maps the record at %i s to the arc and back", (time, label, phase, y) => {
     const figure = show(time);
     expect(figure).toHaveTextContent(`Simulation time ${label} / 05:00 min:s`);
     expect(figure).toHaveTextContent("Idealised schematic, not to scale");
@@ -54,6 +58,16 @@ describe("Eclipse replay", () => {
     expect(shadow).toHaveAttribute("y", "-48");
     expect(shadow).toHaveAttribute("height", "96");
     expect(markerY(figure)).toBeCloseTo(y);
+    expect(nearestReportTime(configuration, markerY(figure))).toBe(time);
+  });
+
+  it("chooses the nearest report time within each section and stops at both ends", () => {
+    // At 30 s per record, adjacent positions are 24, 16 and 8 SVG units
+    // apart. Select just above and below a midpoint in each section.
+    for (const [y, time] of [[-90, 0], [-61, 0], [-59, 30], [-41, 30], [-39, 60],
+      [51, 210], [53, 240], [90, 300]]) {
+      expect(nearestReportTime(configuration, y)).toBe(time);
+    }
   });
 
   it.each([

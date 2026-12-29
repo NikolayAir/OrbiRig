@@ -3,12 +3,14 @@ import { Fragment, useId } from "react";
 import type { ScenarioConfiguration, TelemetrySample } from "./contract";
 import { EclipseScene } from "./EclipseScene";
 import { NUMBER, ageS, formatJ, formatS, formatSigned, formatWh, isFresh, netPowerW, timeLabel } from "./format";
-import { payloadState, replayPhase } from "./spacecraftState";
+import { nearestReportTime, replayPosition } from "./eclipsePath";
+import { payloadState } from "./spacecraftState";
 import "./eclipseReplay.css";
 
 interface EclipseReplayProps {
   configuration: ScenarioConfiguration;
   sample: TelemetrySample;
+  onSeek?: (time: number) => void;
 }
 
 // Keep readings together when they fit. Permit breaks between digit groups
@@ -24,13 +26,13 @@ function groupedReading(reading: string) {
   );
 }
 
-export function EclipseReplay({ configuration, sample }: EclipseReplayProps) {
+export function EclipseReplay({ configuration, sample, onSeek }: EclipseReplayProps) {
   const titleId = useId();
   const { duration_s, eclipse_start_s, eclipse_end_s, max_telemetry_age_s } = configuration;
   const time = sample.t_s;
   // Use the time the simulator reported this record for illumination.
   // A stale record can repeat a measurement taken in a different phase.
-  const progress = replayPhase(configuration, time);
+  const { y, inEclipse } = replayPosition(configuration, time);
   // An old reading can meet the age limit and still describe an earlier state.
   const fresh = isFresh(sample);
   const age = ageS(sample);
@@ -49,7 +51,7 @@ export function EclipseReplay({ configuration, sample }: EclipseReplayProps) {
             <span className="visually-hidden">Simulation time </span>
             {timeLabel(time)} / {timeLabel(duration_s)}<span className="visually-hidden"> min:s</span>
           </strong>
-          <strong className="lab-replay-phase">{progress.phase === "eclipse" ? "In eclipse" : "In sunlight"}</strong>
+          <strong className="lab-replay-phase">{inEclipse ? "In eclipse" : "In sunlight"}</strong>
         </div>
         <span className="lab-replay-subtitle">Idealised schematic, not to scale</span>
       </figcaption>
@@ -57,12 +59,15 @@ export function EclipseReplay({ configuration, sample }: EclipseReplayProps) {
         Sunlight comes from the left. The spacecraft crosses a planet’s shadow from top to bottom.
         The recorded scenario sets the eclipse times.
       </span>
-      <EclipseScene {...progress} />
+      <EclipseScene y={y} onSelectY={onSeek && (pointerY => onSeek(nearestReportTime(configuration, pointerY)))} />
       <div className="lab-path-row">
         <span className="lab-shadow-key">Full shadow</span>
         <span>{timeLabel(eclipse_start_s)}–{timeLabel(eclipse_end_s)}</span>
       </div>
-      <p className="lab-shadow-note">Partial shadow (penumbra) is not modelled.</p>
+      <div className="lab-replay-notes">
+        <p className="lab-shadow-note">Partial shadow (penumbra) is not modelled.</p>
+        {onSeek && <p>Drag the symbol or tap the arc.</p>}
+      </div>
       <div className="lab-path-readings">
         <div className="lab-path-row">
           <strong>Selected run</strong>

@@ -265,7 +265,9 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
           )}
         </div>
         <div className="lab-run-sidebar">
-          <EclipseReplay configuration={run.configuration} sample={sample} />
+          {/* Remove the pointer targets when leaving the Lab or loading a run.
+              A drag from the previous view cannot select a time on return. */}
+          <EclipseReplay configuration={run.configuration} sample={sample} onSeek={active ? seek : undefined} />
           <RequirementPanel run={run} headingId={requirementsId} selected={selectedCheck} onSelect={selectCheck}
             onShowDelivery={deliveryTime => {
               seek(deliveryTime);

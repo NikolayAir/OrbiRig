@@ -1,15 +1,10 @@
-import { useId } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, type PointerEvent } from "react";
 
-import type { PhaseProgress } from "./spacecraftState";
+import { ARC_HALF_HEIGHT, PLANET_RADIUS as RADIUS } from "./eclipsePath";
 
 const PLANET_X = 170;
-const RADIUS = 48;
-// The drawing uses arbitrary SVG units. The planet's radius sets the band's
-// half-height, and twice that radius gives the path room beside the planet.
 const ORBIT_RADIUS = 2 * RADIUS;
-// End the path short of the top and bottom so the whole symbol fits.
-const HALF_HEIGHT = 72;
-const END_ANGLE = Math.asin(HALF_HEIGHT / ORBIT_RADIUS);
+const END_ANGLE = Math.asin(ARC_HALF_HEIGHT / ORBIT_RADIUS);
 // Rotate a right-pointing arrow so it follows the direction of the curve at its end.
 const TANGENT_ANGLE = 90 + END_ANGLE * 180 / Math.PI;
 const DASH = 5;
@@ -22,20 +17,11 @@ function orbitX(y: number) {
   return PLANET_X + Math.sqrt(ORBIT_RADIUS ** 2 - y ** 2);
 }
 
-const END_X = orbitX(HALF_HEIGHT);
+const END_X = orbitX(ARC_HALF_HEIGHT);
 
-// The selected simulation time and eclipse boundaries give the phase and
-// the fraction elapsed in it. At entry the eclipse section begins at
-// -RADIUS, the top edge of the shadow. At exit sunlight resumes at +RADIUS.
-const sections = {
-  before: [-HALF_HEIGHT, -RADIUS],
-  eclipse: [-RADIUS, RADIUS],
-  after: [RADIUS, HALF_HEIGHT],
-};
+const ARC = `M${END_X} ${-ARC_HALF_HEIGHT} A${ORBIT_RADIUS} ${ORBIT_RADIUS} 0 0 1 ${END_X} ${ARC_HALF_HEIGHT}`;
 
-function Spacecraft({ phase, fraction }: PhaseProgress) {
-  const [start, end] = sections[phase];
-  const y = start + (end - start) * fraction;
+function Spacecraft({ y }: { y: number }) {
   return (
     <g className="lab-spacecraft" transform={`translate(${orbitX(y)} ${y})`}
       fill="var(--surface)" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
@@ -48,7 +34,88 @@ function Spacecraft({ phase, fraction }: PhaseProgress) {
   );
 }
 
-export function EclipseScene(progress: PhaseProgress) {
+interface SceneProps {
+  y: number;
+  onSelectY?: (y: number) => void;
+}
+
+function PathControls({ y, onSelectY }: Required<SceneProps>) {
+  const controls = useRef<SVGGElement>(null);
+  const drag = useRef<{ pointerId: number; grabOffsetY: number; centreClientY: number } | null>(null);
+
+  useEffect(() => {
+    // A browser can start scrolling mid-drag even with touch-action on
+    // SVG shapes. Only intercept touches that start on the symbol or arc.
+    const group = controls.current!;
+    function preventTouchScroll(event: TouchEvent) {
+      if (event.cancelable && event.touches.length === 1) event.preventDefault();
+    }
+    group.addEventListener("touchstart", preventTouchScroll, { passive: false });
+    return () => group.removeEventListener("touchstart", preventTouchScroll);
+  }, []);
+
+  useLayoutEffect(() => {
+    // A stale reading can add rows above the arc. Scroll by the distance
+    // the arc moved so it stays under the pointer as the readings change.
+    if (!drag.current) return;
+    const transform = controls.current?.getScreenCTM();
+    if (!transform) return;
+    const shift = transform.f - drag.current.centreClientY;
+    if (Math.abs(shift) >= 0.5) window.scrollBy({ top: shift, behavior: "instant" });
+  }, [y]);
+
+  function startDrag(event: PointerEvent<SVGGElement>) {
+    if (drag.current || !event.isPrimary || event.button !== 0) return;
+    const transform = event.currentTarget.getScreenCTM();
+    if (!transform?.d) return;
+    // The scene scales without rotation. Subtract the planet's centre
+    // position in the viewport (f), then divide by the pixels per SVG unit (d).
+    const pointerY = (event.clientY - transform.f) / transform.d;
+
+    // Remember how far above or below the symbol's centre the drag began.
+    // Pressing a solar panel must pause replay without changing the time.
+    const onSymbol = (event.target as Element).closest(".lab-spacecraft");
+    drag.current = {
+      pointerId: event.pointerId,
+      grabOffsetY: onSymbol ? pointerY - y : 0,
+      centreClientY: transform.f,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    onSelectY(onSymbol ? y : pointerY);
+  }
+
+  function updateDrag(event: PointerEvent<SVGGElement>) {
+    const current = drag.current;
+    if (current?.pointerId !== event.pointerId) return;
+    // If another button is still down, releasing the primary button
+    // sends pointermove. Waiting for pointerup would keep dragging.
+    if (event.pointerType === "mouse" && !(event.buttons & 1)) {
+      endDrag(event);
+      return;
+    }
+    const transform = event.currentTarget.getScreenCTM();
+    if (!transform?.d) return;
+    // Measure from the original centre even if the page has yet to scroll.
+    const pointerY = (event.clientY - current.centreClientY) / transform.d;
+    onSelectY(pointerY - current.grabOffsetY);
+  }
+
+  function endDrag(event: PointerEvent<SVGGElement>) {
+    if (drag.current?.pointerId === event.pointerId) drag.current = null;
+  }
+
+  return (
+    <g ref={controls} className="lab-path-controls" onPointerDown={startDrag} onPointerMove={updateDrag}
+      onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={endDrag}>
+      {/* The transparent stroke covers the gaps between dashes.
+          Keep it 32 CSS pixels wide even when the drawing shrinks. */}
+      <path d={ARC} stroke="transparent" strokeWidth="32" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      <Spacecraft y={y} />
+    </g>
+  );
+}
+
+export function EclipseScene({ y, onSelectY }: SceneProps) {
   const id = useId();
   return (
     <svg className="lab-scene" viewBox="0 -90 360 180" aria-hidden="true" fill="none">
@@ -76,13 +143,12 @@ export function EclipseScene(progress: PhaseProgress) {
         <circle r={RADIUS} stroke="var(--lab-reference-ink)" strokeWidth="1.25" />
       </g>
       {/* Centre a dash on the horizontal axis so the pattern mirrors as well as the arc. */}
-      <path className="lab-arc"
-        d={`M${END_X} ${-HALF_HEIGHT} A${ORBIT_RADIUS} ${ORBIT_RADIUS} 0 0 1 ${END_X} ${HALF_HEIGHT}`}
+      <path className="lab-arc" d={ARC}
         stroke="var(--lab-reference-ink)" strokeWidth="1.4"
         strokeDasharray={`${DASH} ${GAP}`} strokeDashoffset={DASH / 2 - HALF_ARC_LENGTH} />
-      <path d="M-9 -4L0 0l-9 4" transform={`translate(${END_X} ${HALF_HEIGHT}) rotate(${TANGENT_ANGLE})`}
+      <path d="M-9 -4L0 0l-9 4" transform={`translate(${END_X} ${ARC_HALF_HEIGHT}) rotate(${TANGENT_ANGLE})`}
         stroke="var(--lab-reference-ink)" strokeWidth="1.4" strokeLinejoin="round" />
-      <Spacecraft {...progress} />
+      {onSelectY ? <PathControls y={y} onSelectY={onSelectY} /> : <Spacecraft y={y} />}
     </svg>
   );
 }
