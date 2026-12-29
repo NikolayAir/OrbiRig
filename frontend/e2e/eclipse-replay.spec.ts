@@ -185,6 +185,98 @@ test("keeps the path in place when following checks and stale deliveries", async
   expect(await replay.evaluate(node => node.getAnimations({ subtree: true }).length)).toBe(0);
 });
 
+async function spacecraftCentre(replay: Locator) {
+  return replay.locator(".lab-spacecraft circle").evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) };
+  });
+}
+
+async function centreScene(replay: Locator) {
+  await replay.locator(".lab-scene").evaluate(node => node.scrollIntoView({ block: "center", behavior: "instant" }));
+}
+
+test("selects the same times on the arc and slider at both shadow crossings", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { replay, run, slider } = await openLab(page);
+  await run.click();
+  // Minute 32 lies in the first gap below the central dash.
+  for (const minute of [0, 9, 10, 11, 32, 49, 50, 51, 60]) {
+    await slider.fill(String(minute * 60));
+    await centreScene(replay);
+    const point = await spacecraftCentre(replay);
+    // Move the symbol away so the click hits the arc at the saved point.
+    // The arc must select the same time as the slider.
+    await slider.fill(minute < 30 ? "3600" : "0");
+    await centreScene(replay);
+    await page.mouse.click(point.x, point.y);
+    await expect(slider).toHaveValue(String(minute * 60));
+    await expectMinute(replay, minute);
+  }
+});
+
+async function expectReplayMidpoint(lab: Locator, replay: Locator, slider: Locator) {
+  await expect(slider).toHaveValue("1800");
+  await expectMinute(replay, 30);
+  await expect(lab.locator(".lab-state-cursor").first()).toHaveAttribute("style", /left: 50%/);
+  const cursors = lab.locator(".lab-cursor-line");
+  await expect(cursors).toHaveCount(2);
+  for (const cursor of await cursors.all()) {
+    const fraction = await cursor.evaluate(line =>
+      Number(line.getAttribute("x1")) / (line as SVGLineElement).ownerSVGElement!.viewBox.baseVal.width);
+    expect(fraction).toBeCloseTo(0.5);
+  }
+  await expect(lab.locator(".lab-telemetry-table tr[aria-current]")).toContainText("30:00");
+}
+
+test("drags either solar panel while comparing runs and pauses playback", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { lab, replay, run, slider } = await openLab(page);
+  await run.click();
+  await expectMinute(replay, 60);
+  await lab.getByLabel("Fault profile").selectOption("payload_stuck_on");
+  await run.click();
+  const check = lab.getByRole("button", { name: /PWR-004.*FAIL/ });
+  await check.click();
+  await expectMinute(replay, 40);
+  await centreScene(replay);
+  // Start the drag between replay ticks, then advance past the next tick.
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(10_000);
+  const play = lab.getByRole("button", { name: "Play replay" });
+  for (const side of [-1, 1]) {
+    await play.evaluate(button => (button as HTMLButtonElement).click());
+    const centre = await spacecraftCentre(replay);
+    const scene = (await replay.locator(".lab-scene").boundingBox())!;
+    const scale = scene.width / 360;
+    const x = Math.round(centre.x + side * 16 * scale);
+    // Grab below the centre. Seeking straight to this height would move time.
+    await page.mouse.move(x, centre.y + 3);
+    await page.mouse.down();
+    await page.clock.fastForward(500);
+    await expect(slider).toHaveValue("2400");
+    await expect(play).toBeVisible();
+    await page.mouse.move(x, scene.y - 20);
+    await expect(slider).toHaveValue("0");
+    await page.mouse.move(x, scene.y + scene.height + 20);
+    await expect(slider).toHaveValue("3600");
+    // The shadow spans 96 SVG units over 40 minutes. Move up 24 units
+    // from the grab point to go back ten minutes, from 40:00 to 30:00.
+    await page.mouse.move(x, centre.y + 3 - Math.round(24 * scale));
+    await expectReplayMidpoint(lab, replay, slider);
+    await expect(check).toHaveAttribute("aria-pressed", "true");
+    await expect(lab.getByLabel("Compare with baseline")).toBeChecked();
+    await expect(replay.locator(".lab-spacecraft")).toHaveCount(1);
+    await page.mouse.move(x, scene.y + scene.height + 20);
+    await page.mouse.up();
+    await page.mouse.move(centre.x, centre.y);
+    await expectMinute(replay, 60);
+    await page.mouse.click(centre.x, centre.y);
+    await expectMinute(replay, 40);
+    await expect(replay).toContainText("Payload On (12 W)");
+  }
+});
+
 function replayBounds(figure: Element, minute: number) {
   const box = figure.getBoundingClientRect();
   const scene = figure.querySelector(".lab-scene")!.getBoundingClientRect();
@@ -301,6 +393,7 @@ test.describe("Eclipse replay layout", () => {
       const note = replay.getByText("Partial shadow (penumbra) is not modelled.", { exact: true });
       await expect(note).toBeVisible();
       expect(await note.evaluate(isRendered)).toBe(true);
+      await expect(replay.getByText("Drag the spacecraft or tap the arc.")).toBeVisible();
       expect(await replay.ariaSnapshot()).toContain("Partial shadow (penumbra) is not modelled.");
       if (width === 768) {
         const scene = await replay.locator(".lab-scene").boundingBox();
@@ -330,7 +423,7 @@ test.describe("Eclipse replay layout", () => {
         else expect(Math.sign(bounds.exit)).toBe(Math.sign(minute - 50));
         expect(await replay.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
       }
-      const text = replay.locator("h4, strong, .lab-replay-subtitle, .lab-path-row > span, .lab-shadow-note");
+      const text = replay.locator("h4, strong, .lab-replay-subtitle, .lab-path-row > span, .lab-replay-notes p");
       for (const ratio of await text.evaluateAll(visibleTextContrast)) expect(ratio).toBeGreaterThanOrEqual(4.5);
       const { paints } = await replay.evaluate(plotPaintContrast, {
         surface: ".lab-scene", backdrops: { sunlight: [], shadow: [".lab-shadow"] },
@@ -342,6 +435,111 @@ test.describe("Eclipse replay layout", () => {
       }
     });
   }
+
+  for (const offset of [-12, 12]) {
+    test(`selects 30:00 with a tap offset by ${offset} px from the arc`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 740 });
+      const { lab, replay, slider, run } = await openLab(page);
+      await run.tap();
+      await expectMinute(replay, 60);
+      await centreScene(replay);
+
+      // The midpoint marks 30:00 in the bundled run. Apply the offset
+      // after scaling so the tap stays 12 CSS pixels from the visible arc.
+      const point = await replay.locator(".lab-arc").evaluate((arc: SVGPathElement) => {
+        const middle = arc.getPointAtLength(arc.getTotalLength() / 2);
+        const { x, y } = middle.matrixTransform(arc.getScreenCTM()!);
+        return { x, y };
+      });
+      // A minute spans fewer than two pixels here. Choose the closest
+      // pixel before a browser can truncate the tap to the previous minute.
+      await page.touchscreen.tap(point.x + offset, Math.round(point.y));
+      await expectReplayMidpoint(lab, replay, slider);
+    });
+  }
+
+  test("taps the arc to pause replay and inspect repeated measurements in saved runs", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    const { lab, replay, slider, run } = await openLab(page);
+    await lab.getByLabel("Fault profile").selectOption("stale_telemetry");
+    await run.tap();
+    await expectMinute(replay, 60);
+    const download = page.waitForEvent("download");
+    await lab.getByRole("button", { name: "Export evidence" }).click();
+    const file = lab.getByLabel("Run evidence file");
+    await file.setInputFiles(await (await download).path());
+    await expect(lab.getByRole("heading", { name: "Reopened run" })).toBeVisible();
+
+    for (const version of [2, 1]) {
+      if (version === 1) {
+        const buffer = await readFile(new URL("../../tests/fixtures/eps-v1/gap-60s.json", import.meta.url));
+        await file.setInputFiles({ name: "gap-60s.json", mimeType: "application/json", buffer });
+      }
+      await expect(lab.getByLabel("Displayed run")).toContainText(`Requirements v${version}`);
+      const minute = version === 1 ? 1 : 42;
+      await slider.fill(String(minute * 60));
+      await centreScene(replay);
+      const point = await spacecraftCentre(replay);
+      await slider.fill("1800");
+      await centreScene(replay);
+      const scene = replay.locator(".lab-scene");
+      const top = (await scene.boundingBox())!.y;
+      const play = lab.getByRole("button", { name: "Play replay" });
+      await play.evaluate(button => (button as HTMLButtonElement).click());
+      await expect(lab.getByRole("button", { name: "Pause replay" })).toBeVisible();
+      await page.touchscreen.tap(point.x, point.y);
+      await expect(play).toBeVisible();
+      await expect(slider).toHaveValue(String(minute * 60));
+      await expectMinute(replay, minute);
+      if (version === 1) await expectStaleReading(replay, "00:00", 60, "Within age limit");
+      else await expectStaleReading(replay, "40:00", 120, "Over age limit");
+      // The summary above the scene can grow when the reading is stale.
+      expect(Math.abs((await scene.boundingBox())!.y - top)).toBeLessThan(1);
+      await expect(replay.locator(".lab-spacecraft")).toBeInViewport({ ratio: 0.99 });
+    }
+  });
+
+  test("drags by touch across stale readings and scrolls outside the arc", async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "Continuous touch input uses the Chromium DevTools Protocol.");
+    await page.setViewportSize({ width: 360, height: 740 });
+    const { lab, replay, slider, run } = await openLab(page);
+    await run.tap();
+    await expectMinute(replay, 60);
+    await lab.getByLabel("Fault profile").selectOption("stale_telemetry");
+    await run.tap();
+    await expect(lab.getByLabel("Compare with baseline")).toBeChecked();
+    await slider.fill("1800");
+    await centreScene(replay);
+    const scene = replay.locator(".lab-scene");
+    const box = (await scene.boundingBox())!;
+    const centre = await spacecraftCentre(replay);
+    const session = await page.context().newCDPSession(page);
+    function touch(type: "touchStart" | "touchMove", x: number, y: number) {
+      return session.send("Input.dispatchTouchEvent", { type, touchPoints: [{ x, y }] });
+    }
+
+    // A tap alone misses browsers taking over the drag to scroll the page.
+    await touch("touchStart", centre.x, centre.y);
+    const shadow = (await replay.locator(".lab-shadow").boundingBox())!;
+    for (const minute of [10, 40, 42, 50, 30]) {
+      await touch("touchMove", centre.x, centre.y + (minute - 30) * shadow.height / 40);
+      await expect(slider).toHaveValue(String(minute * 60));
+      expect(Math.abs((await scene.boundingBox())!.y - box.y)).toBeLessThan(1);
+    }
+    await session.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+    await touch("touchStart", centre.x, centre.y);
+    await touch("touchMove", centre.x, box.y - 20);
+    await expect(slider).toHaveValue("0");
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+
+    const scroll = await page.evaluate(() => window.scrollY);
+    const planetX = box.x + box.width / 2;
+    await touch("touchStart", planetX, centre.y);
+    for (const distance of [15, 30, 50, 80]) await touch("touchMove", planetX, centre.y - distance);
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(scroll);
+    await expect(slider).toHaveValue("0");
+  });
 
   test("keeps the spacecraft in view when tapping the Illumination track", async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
@@ -371,6 +569,15 @@ test.describe("Eclipse replay layout", () => {
     await expect(scene).toBeInViewport({ ratio: 1 });
     await expect(craft).toBeInViewport({ ratio: 0.99 });
     expect(await page.evaluate(() => window.scrollY)).toBe(scroll);
+
+    // Selecting a requirement adds Supporting records to the legend.
+    // Check that the first track stays in reach below the stale reading.
+    await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).tap();
+    await expect(slider).toHaveValue("2520");
+    await expect(lab.locator(".lab-timeline-key")).toContainText("Supporting records");
+    await replay.evaluate(node => node.scrollIntoView({ block: "start" }));
+    await expect(track).toBeInViewport({ ratio: 1 });
+    await expect(craft).toBeInViewport({ ratio: 0.99 });
   });
 
   test("distinguishes the spacecraft and phase boundaries in forced colours", async ({ page }) => {

@@ -51,7 +51,7 @@ Open **Simulation Lab** in the browser. Use **Fault profile** to choose a normal
 
 *At 40:00, PWR-004 detects 12 W of payload draw in SAFE. The passing baseline records the expected 0 W.*
 
-Use [Eclipse replay](docs/web-interface.md#follow-the-eclipse-replay) to follow the sunlight and shadow set by the scenario alongside fresh solar power and operating mode readings from the selected run.
+In [Eclipse replay](docs/web-interface.md#follow-the-eclipse-replay), drag the spacecraft symbol to the lower edge of the shadow or select that point on the dashed arc. In **No fault**, sunlight returns at 50:00. Solar generation resumes at 60 W while the spacecraft stays in SAFE.
 
 ```mermaid
 ---

@@ -64,6 +64,7 @@ describe("App help", () => {
     expect(results).not.toHaveAttribute("open");
     const replay = panel.querySelector("details[open]");
     expect(replay).toHaveTextContent("Eclipse replay shows the illumination set by the scenario at the selected time.");
+    expect(replay).toHaveTextContent(/Drag the spacecraft symbol.*click or tap the dashed arc.*Both actions pause replay/);
     expect(replay).toHaveTextContent("tap the Illumination track in State timeline to select a time");
     expect(replay).toHaveTextContent("During comparison, the marker represents the selected run.");
     expect(replay).toHaveTextContent(

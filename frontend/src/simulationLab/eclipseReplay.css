@@ -64,6 +64,21 @@
   margin-block: 0.4rem;
 }
 
+.lab-path-controls {
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.lab-path-controls .lab-spacecraft {
+  cursor: grab;
+}
+
+.lab-path-controls:active,
+.lab-path-controls:active .lab-spacecraft {
+  cursor: grabbing;
+}
+
 .lab-replay-sun circle {
   fill: var(--sun-icon-disc);
 }
@@ -78,12 +93,24 @@
   border-block: 1px dashed var(--lab-reference-ink);
 }
 
-.lab-shadow-note {
+.lab-replay-notes p {
   margin: 0.15rem 0 0;
   text-wrap: balance;
 }
 
 @container (width < 17rem) {
+  /* Leave room for the Illumination track below the replay when the
+     heading and the hint about dragging wrap onto extra lines. */
+  .lab-eclipse-replay figcaption,
+  .lab-replay-notes,
+  .lab-path-readings {
+    line-height: 1.25;
+  }
+
+  .lab-scene {
+    margin-block: 0.2rem;
+  }
+
   .lab-spacecraft {
     stroke-width: 2;
   }
@@ -163,13 +190,8 @@
 /* Stack the readings before the payload or final interval wraps on its
    own and moves the timeline during replay. */
 @container (width < 13.5rem) {
-  .lab-eclipse-replay figcaption {
-    line-height: 1.25;
-  }
-
   .lab-eclipse-replay .lab-path-row {
     flex-direction: column;
-    line-height: 1.25;
     text-wrap: balance;
   }
 }
@@ -178,10 +200,6 @@
   /* Keep the same number of rows for both phase labels at enlarged sizes. */
   .lab-replay-status {
     flex-direction: column;
-  }
-
-  .lab-scene {
-    margin-block: 0.2rem;
   }
 
   .lab-path-readings {

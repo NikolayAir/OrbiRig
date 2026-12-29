@@ -120,6 +120,53 @@ describe("Simulation Lab replay", () => {
     expect(screen.getByRole("button", { name: "Play replay" })).toBeDefined();
   });
 
+  it("ends a drag when the Lab is hidden and ignores extra pointers", () => {
+    const view = (active: boolean) => <Investigation run={shortRun} baseline={null} baselineHint={null}
+      source="simulation" active={active} />;
+    const { rerender } = render(view(true));
+    const controls = replay().querySelector(".lab-path-controls")!;
+    // With the planet centred at 200 px, each SVG unit spans 2 px.
+    // Drag from the last record (344 px) to eclipse exit (296 px).
+    // The report at 01:30 repeats the measurement taken at 01:00.
+    const getScreenCTM = () => ({ f: 200, d: 2 });
+    Object.assign(controls, { getScreenCTM, setPointerCapture: vi.fn() });
+    const symbol = controls.querySelector(".lab-spacecraft")!;
+    const press = { pointerId: 1, isPrimary: true, clientY: 344, button: 0 };
+    fireEvent.pointerDown(symbol, { ...press, button: 2 });
+    fireEvent.pointerDown(symbol, { ...press, isPrimary: false });
+    expect(controls.setPointerCapture).not.toHaveBeenCalled();
+
+    fireEvent.pointerDown(symbol, press);
+    expect(controls.setPointerCapture).toHaveBeenCalledWith(1);
+    fireEvent.pointerDown(controls, { ...press, pointerId: 2, clientY: 56 });
+    fireEvent.pointerMove(controls, { pointerId: 2, clientY: 56 });
+    expect(slider()).toHaveValue("120");
+    fireEvent.pointerMove(controls, { pointerId: 1, clientY: 296 });
+    expect(slider()).toHaveValue("90");
+    expect(replay()).toHaveTextContent("In sunlight");
+    expect(replay()).toHaveTextContent("Measured 01:00");
+
+    rerender(view(false));
+    rerender(view(true));
+    const restored = replay().querySelector(".lab-path-controls")!;
+    Object.assign(restored, { getScreenCTM });
+    fireEvent.pointerMove(restored, { pointerId: 1, clientY: 56 });
+    expect(slider()).toHaveValue("90");
+  });
+
+  it.each(["pointercancel", "lostpointercapture"])("ignores later moves after %s", eventType => {
+    render(<Investigation run={shortRun} baseline={null} baselineHint={null} source="simulation" active />);
+    const controls = replay().querySelector(".lab-path-controls")!;
+    Object.assign(controls, { getScreenCTM: () => ({ f: 100, d: 1 }), setPointerCapture: vi.fn() });
+    const touch = { pointerId: 7, isPrimary: true, pointerType: "touch", button: 0 };
+    fireEvent.pointerDown(controls.querySelector(".lab-spacecraft")!, { ...touch, clientY: 172 });
+    fireEvent.pointerMove(controls, { ...touch, clientY: 100 });
+    expect(slider()).toHaveValue("60");
+    fireEvent(controls, new PointerEvent(eventType, { ...touch, bubbles: true }));
+    fireEvent.pointerMove(controls, { ...touch, clientY: 52 });
+    expect(slider()).toHaveValue("60");
+  });
+
   it("steps and follows supporting records on a 30-second schedule", () => {
     render(<Investigation run={shortRun} baseline={null} baselineHint={null} source="simulation" active />);
     fireEvent.click(screen.getByRole("button", { name: /PWR-002/ }));

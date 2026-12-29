@@ -268,6 +268,10 @@ export function SimulationHelpContent(props: HelpContentProps) {
       >
         <p>
           <strong>Eclipse replay</strong> shows the illumination set by the scenario at the selected time.
+          Drag the spacecraft symbol to move through the run. You can also click or tap the dashed arc.
+          Both actions pause replay. Use the arrow buttons to step between records.
+        </p>
+        <p>
           On a small screen, tap the <strong>Illumination</strong> track in <strong>State timeline</strong>
           {" "}to select a time without returning to the slider. During comparison, the marker represents the selected run.
         </p>
