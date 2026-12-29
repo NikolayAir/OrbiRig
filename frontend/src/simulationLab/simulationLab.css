@@ -1955,6 +1955,11 @@ input.lab-scrubber[type="range"]:focus {
 
 /* Give readings the full row and reduce padding when space is tight. */
 @container (max-width: 16rem) {
+  /* Keep the replay and Illumination track closer when their text wraps. */
+  .lab-evidence-layout {
+    row-gap: 0.5rem;
+  }
+
   /* Stack comparison values and differences at both solar power levels.
      This keeps the timeline in place when a tap crosses the shadow edge. */
   .lab-metric-baseline {
