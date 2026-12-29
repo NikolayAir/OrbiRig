@@ -48,7 +48,11 @@ Switching away from Simulation Lab cancels an unfinished local file read. A requ
 
 ### Follow the eclipse replay
 
-**Eclipse replay** shows the selected simulation time and the duration of the displayed run. Move the **Simulation time** slider, step between samples or choose **Play replay**. The marker also follows your selection on a plot or the **State timeline**. Select a time in a requirement's supporting records or in **Telemetry samples** to jump there. During baseline comparison, the schematic shows only the **Selected run**.
+**Eclipse replay** shows the selected time and the duration of the run. Drag the spacecraft symbol down the dashed arc to move forwards in time or up to go back. You can also click or tap the arc, including the gaps between dashes. The Lab selects the nearest time in the **Delivered** column of **Telemetry samples**.
+
+Both gestures pause playback. To inspect adjacent records, use the arrow buttons or focus the **Simulation time** slider and press the Left or Right arrow key. Choose **Play replay** to resume.
+
+The plots, **State timeline** and telemetry table follow the selected time. Choosing a time in any of these views or in a requirement's supporting records also moves the symbol. During baseline comparison, the schematic shows only the **Selected run**.
 
 On a small screen, tap the **Illumination** track below the schematic to select a time while keeping the spacecraft in view.
 
