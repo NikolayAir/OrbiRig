@@ -197,13 +197,13 @@ On Linux, use `npx playwright install --with-deps chromium firefox webkit` to in
 
 Run the three complete browser suites in sequence. Each command above allows 45 minutes for server startup and tests. Playwright uses one worker and no automatic retries. For shorter local runs, the default timeout is 20 minutes. Use `--project` and `--grep` to select an engine and relevant tests.
 
-CI distributes Chromium across 3 shards, Firefox across 4 and WebKit across 5. Each shard uses one worker and its own FastAPI and Vite servers. Playwright distributes whole test files across shards. To run one shard locally from `frontend/`, for example:
+CI distributes Chromium across 3 shards, Firefox across 4 and WebKit across 5. Each shard uses one worker and its own FastAPI and Vite servers. The [Playwright reporter](frontend/e2e/browser-shard.ts) assigns consecutive tests to successive shards in discovery order, starting again at shard 1 after the last shard. This spreads expensive cases from the same file across runners. To run one shard locally from `frontend/`, for example:
 
 ```bash
 uv run --no-sync npm run test:e2e -- --project=webkit --shard=2/5 --global-timeout=2700000
 ```
 
-Shard indices start at 1. Run shards sequentially on one machine because their servers use the same local ports. A local shard run does not measure GitHub runner availability or the duration of the complete hosted matrix.
+Append `--list` to inspect a shard. Keep the configured reporters because overriding them with `--reporter` restores Playwright's default file-based sharding. Playwright applies project and title filters before assigning tests, so adding `--grep` can change shard membership. Run shards sequentially on one machine because their servers use the same local ports. A local shard run does not measure GitHub runner availability or the duration of the complete hosted matrix.
 
 ### Coverage and limits
 
@@ -271,7 +271,7 @@ Every Python test job checks dependency consistency and package imports, then ru
 
 The Ubuntu `Python 3.12` job also runs Ruff, Pyright and branch coverage. It type-checks, tests and builds the frontend, checks isolated distributions and verifies that FastAPI serves the built page and favicon.
 
-Each browser shard installs Python 3.12, the Node.js version from `.node-version` and the selected browser with system dependencies. Before running, it checks that its Playwright selection contains at least one test. The Python 3.12 job type-checks the frontend and browser tests. Chromium uses the headless shell. If a shard fails, the others keep running. Open the failed shard in the workflow run and download `<browser>-<index>-of-<total>-failure-diagnostics-attempt-<attempt>` for its available reports, traces, screenshots and videos. The attempt number starts at 1 and increases on each rerun. Artifacts are retained for 7 days.
+Each browser shard installs Python 3.12, the Node.js version from `.node-version` and the selected browser with system dependencies. Playwright rejects an empty shard during discovery, before running any tests. The Python 3.12 job type-checks the frontend and browser tests. Chromium uses the headless shell. If a shard fails, the others keep running. Open the failed shard in the workflow run and download `<browser>-<index>-of-<total>-failure-diagnostics-attempt-<attempt>` for its available reports, traces, screenshots and videos. The attempt number starts at 1 and increases on each rerun. Artifacts are retained for 7 days.
 
 Release pull requests, manual runs and pushes to `main` always run all 3 engines. For ordinary pull requests, the scope check skips them when changes are confined to Markdown documentation, documentation images, Dependabot configuration, the Allure workflow and its report tooling, or the independent compatibility and .NET jobs in the Checks workflow. Changes to the [reusable Browser shard workflow](.github/workflows/browser-shard.yml), other browser or shared workflow configuration, application code, web dependencies, documentation examples and other paths select all 3 engines.
 
