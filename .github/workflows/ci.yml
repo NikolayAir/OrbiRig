@@ -114,6 +114,9 @@ jobs:
           python-version: "3.12"
           check-latest: true
 
+      - name: Check browser shard jobs and aggregate results
+        run: python scripts/check_browser_shards.py
+
       - name: Set up uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:

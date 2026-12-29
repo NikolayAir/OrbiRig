@@ -199,7 +199,7 @@ Run the three complete browser suites in sequence. Each command above allows 45 
 
 CI runs 6 Chromium shards, 8 Firefox shards and 10 WebKit shards. Each shard uses one worker and its own FastAPI and Vite servers. The [Playwright reporter](frontend/e2e/browser-shard.ts) assigns tests in discovery order, cycling through the shards from 1 to the last. This spreads consecutive layout tests across runners.
 
-Tests in the same file must run independently. The reporter can split even a `serial` group across runners, so tests cannot rely on shared state or execution order. A `beforeAll` hook can run on each worker that receives tests from its group.
+Tests from one file can run on different runners, even within a `serial` group. Each test must run independently, without relying on shared state or execution order. Group hooks and worker-scoped fixtures can run separately on each participating worker. Reassess sharding before adding setup or teardown projects.
 
 To run WebKit shard 2 of 10 locally from `frontend/`:
 
@@ -287,7 +287,7 @@ Each .NET interoperability job installs Python 3.12, the .NET 10 SDK and the `te
 
 `CI passed` waits for check selection, the Python 3.12 job, the compatibility matrix, the macOS Python compatibility job, .NET interoperability and all 24 browser shard jobs. Each shard calls the same reusable workflow. When browser tests are selected, the gate requires a successful result from each shard and fails if a result is missing, failed, cancelled or skipped. When the scope check intentionally omits browser tests, all 24 shard jobs must be skipped. Pushes to `main` also require all 4 Ubuntu Python versions and .NET interoperability.
 
-When changing shard counts, check that each engine covers every index from 1 to its total exactly once. Match each job ID to one entry in `ci-passed.needs` and one line in `BROWSER_RESULTS` that reads that job's own result. The gate cannot detect an omitted line or a reference to the wrong successful job.
+The Ubuntu `Python 3.12` job checks the shard declarations, direct dependencies and result mappings even when browser tests are omitted. When changing shard counts, update `SHARDS` in [the checker](scripts/check_browser_shards.py) and the [Checks workflow](.github/workflows/ci.yml) together. With the runner's `yq` on your path, run `python scripts/check_browser_shards.py` from the repository root.
 
 A newly queued first attempt for a pull request cancels the running or pending first attempt for that same pull request. Reruns, pushes and manual runs each use a separate group for their run and attempt. A rerun of an older revision can therefore finish without displacing checks for a newer revision. Hosted timings depend on runner availability and shard balance: local selection counts and checks do not establish hosted wall-clock time or total runner minutes.
 
