@@ -215,6 +215,20 @@ test("selects the same times on the arc and slider at both shadow crossings", as
   }
 });
 
+async function expectReplayMidpoint(lab: Locator, replay: Locator, slider: Locator) {
+  await expect(slider).toHaveValue("1800");
+  await expectMinute(replay, 30);
+  await expect(lab.locator(".lab-state-cursor").first()).toHaveAttribute("style", /left: 50%/);
+  const cursors = lab.locator(".lab-cursor-line");
+  await expect(cursors).toHaveCount(2);
+  for (const cursor of await cursors.all()) {
+    const fraction = await cursor.evaluate(line =>
+      Number(line.getAttribute("x1")) / (line as SVGLineElement).ownerSVGElement!.viewBox.baseVal.width);
+    expect(fraction).toBeCloseTo(0.5);
+  }
+  await expect(lab.locator(".lab-telemetry-table tr[aria-current]")).toContainText("30:00");
+}
+
 test("drags either solar panel while comparing runs and pauses playback", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { lab, replay, run, slider } = await openLab(page);
@@ -249,16 +263,7 @@ test("drags either solar panel while comparing runs and pauses playback", async 
     // The shadow spans 96 SVG units over 40 minutes. Move up 24 units
     // from the grab point to go back ten minutes, from 40:00 to 30:00.
     await page.mouse.move(x, centre.y + 3 - Math.round(24 * scale));
-    await expectMinute(replay, 30);
-    await expect(lab.locator(".lab-state-cursor").first()).toHaveAttribute("style", /left: 50%/);
-    const cursors = lab.locator(".lab-cursor-line");
-    await expect(cursors).toHaveCount(2);
-    for (const cursor of await cursors.all()) {
-      const fraction = await cursor.evaluate(line =>
-        Number(line.getAttribute("x1")) / (line as SVGLineElement).ownerSVGElement!.viewBox.baseVal.width);
-      expect(fraction).toBeCloseTo(0.5);
-    }
-    await expect(lab.locator(".lab-telemetry-table tr[aria-current]")).toContainText("30:00");
+    await expectReplayMidpoint(lab, replay, slider);
     await expect(check).toHaveAttribute("aria-pressed", "true");
     await expect(lab.getByLabel("Compare with baseline")).toBeChecked();
     await expect(replay.locator(".lab-spacecraft")).toHaveCount(1);
@@ -428,6 +433,28 @@ test.describe("Eclipse replay layout", () => {
         expect(paint.ratios.sunlight).toBeGreaterThanOrEqual(3);
         expect(paint.ratios.shadow).toBeGreaterThanOrEqual(3);
       }
+    });
+  }
+
+  for (const offset of [-12, 12]) {
+    test(`selects 30:00 with a tap offset by ${offset} px from the arc`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 740 });
+      const { lab, replay, slider, run } = await openLab(page);
+      await run.tap();
+      await expectMinute(replay, 60);
+      await centreScene(replay);
+
+      // The midpoint marks 30:00 in the bundled run. Apply the offset
+      // after scaling so the tap stays 12 CSS pixels from the visible arc.
+      const point = await replay.locator(".lab-arc").evaluate((arc: SVGPathElement) => {
+        const middle = arc.getPointAtLength(arc.getTotalLength() / 2);
+        const { x, y } = middle.matrixTransform(arc.getScreenCTM()!);
+        return { x, y };
+      });
+      // A minute spans fewer than two pixels here. Choose the closest
+      // pixel before a browser can truncate the tap to the previous minute.
+      await page.touchscreen.tap(point.x + offset, Math.round(point.y));
+      await expectReplayMidpoint(lab, replay, slider);
     });
   }
 
