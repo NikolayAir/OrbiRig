@@ -569,6 +569,15 @@ test.describe("Eclipse replay layout", () => {
     await expect(scene).toBeInViewport({ ratio: 1 });
     await expect(craft).toBeInViewport({ ratio: 0.99 });
     expect(await page.evaluate(() => window.scrollY)).toBe(scroll);
+
+    // Selecting a requirement adds Supporting records to the legend.
+    // Check that the first track stays in reach below the stale reading.
+    await lab.getByRole("button", { name: /PWR-003.*FAIL/ }).tap();
+    await expect(slider).toHaveValue("2520");
+    await expect(lab.locator(".lab-timeline-key")).toContainText("Supporting records");
+    await replay.evaluate(node => node.scrollIntoView({ block: "start" }));
+    await expect(track).toBeInViewport({ ratio: 1 });
+    await expect(craft).toBeInViewport({ ratio: 0.99 });
   });
 
   test("distinguishes the spacecraft and phase boundaries in forced colours", async ({ page }) => {
