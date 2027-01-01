@@ -2662,6 +2662,21 @@ test("keeps the sample buttons and focused record in view after selecting a mark
   }
 });
 
+test("reveals the selected event and sample buttons without visualViewport", async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 460 });
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "visualViewport", { value: undefined });
+  });
+  const { panel } = await openCase(page);
+  expect(await page.evaluate(() => window.visualViewport)).toBeUndefined();
+
+  await panel.getByRole("button", { name: /^Investigate eclipse 4/ }).press("Enter");
+  await panel.getByRole("button", { name: "Umbra entry 21:24:57 UTC" }).press("Enter");
+  await expectRevealedSource(panel, "2009-04-15 21:24:57.000 UTC");
+  const source = panel.getByRole("region", { name: "Source records" });
+  await expect(source.getByText("MAR_UMBRA_START", { exact: true })).toBeVisible();
+});
+
 test("reveals the focused source and event time after panning at pinch zoom", async ({ page, context, browserName }) => {
   test.skip(browserName !== "chromium", "Pinch zoom uses Chromium's DevTools Protocol.");
   await page.emulateMedia({ reducedMotion: "reduce" });
