@@ -29,10 +29,12 @@ The verifier checks the schedule and order of records even when it receives them
 
 | Requirement | Evaluation |
 | --- | --- |
-| PWR-001 | Check starting energy of 144,000 J, energy within 0–360,000 J and the clamped balance between consecutive fresh measurements. Check solar generation against the eclipse schedule, base load against mode, and payload power in NOMINAL. |
-| PWR-002 | Start in NOMINAL. When energy reaches 108,000 J or lower, enter SAFE by the next scheduled reporting time. SAFE must then remain latched. If energy first reaches the threshold in the final NOMINAL slot, the deadline falls outside the observed run. |
+| PWR-001 | Check starting energy of 144,000 J, energy within 0–360,000 J and the clamped energy balance for each 60-second interval with fresh readings at both ends. Check solar generation against the eclipse schedule, base load against mode, and payload power in NOMINAL. |
+| PWR-002 | Start in NOMINAL. Enter SAFE when energy first reaches 108,000 J or lower, or at the next scheduled reporting time. Earlier entry violates the requirement. SAFE must then remain latched. If energy first reaches the threshold in the final NOMINAL slot, the deadline falls outside the observed run. |
 | PWR-003 | Each measurement must be at most 60 s old when reported. |
 | PWR-004 | Every fresh SAFE measurement must report 0 W payload consumption. |
+
+PWR-001 uses the power measured at the start of the interval. It never joins readings across a stale report. A fresh reading at 3,600 s starts no further interval. PWR-001 still checks solar generation and base load at that time, and payload power if the mode is NOMINAL.
 
 Individual checks report `PASS`, `FAIL` or `UNAVAILABLE`. A verdict requires one result for each requirement. A demonstrated violation takes precedence over gaps in the supporting observations. The verdict is `FAIL` when any check fails, `INCONCLUSIVE` when some checks are unavailable and none fail, and `PASS` when every check passes. The balance uses the measured load in SAFE, so a correctly reported stuck load can fail the payload check while the energy balance passes.
 

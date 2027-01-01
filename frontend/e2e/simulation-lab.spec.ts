@@ -105,6 +105,42 @@ test("distinguishes out-of-range stored energy and preserves exact power reading
   }
 });
 
+test("distinguishes a one-joule excess at SAFE entry in both checks' supporting records", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  const lab = await openLab(page);
+  await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "calc(200% * var(--text-scale))";
+  });
+  const replay = lab.getByRole("figure", { name: "Eclipse replay" });
+  const original = page.waitForResponse(reply => new URL(reply.url()).pathname === RUN_PATH);
+  await lab.getByRole("button", { name: "Run simulation" }).click();
+  await lab.getByRole("button", { name: /PWR-002.*PASS/ }).click();
+  const records = lab.getByRole("list", { name: "Supporting telemetry records" });
+  await expect(records).toContainText("SAFE · 108,000 J");
+  await expect(replay).toContainText("Battery 30.0 Wh");
+
+  // Both readings round to 30.0 Wh, but 108,001 J is above the SAFE threshold.
+  const evidence = withEditedDeliveries(await (await original).body(), { 2400: { battery_energy_j: 108_001 } });
+  await lab.getByLabel("Run evidence file").setInputFiles({
+    name: "early-safe.json", mimeType: "application/json", buffer: evidence,
+  });
+  await expect(lab.getByRole("heading", { name: "Reopened run" })).toBeVisible();
+  for (const check of [/PWR-001.*FAIL/, /PWR-002.*FAIL/]) {
+    await lab.getByRole("button", { name: check }).click();
+    await expect(records.getByRole("listitem")).toHaveCount(2);
+    await expect(records.getByRole("listitem")).toContainText(["NOMINAL · 109,800 J", "SAFE · 108,001 J"]);
+    expect(await records.evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+    expect(await records.evaluate(list => list.scrollWidth <= list.clientWidth)).toBe(true);
+    await expect(replay).toContainText("39:00 / 60:00");
+    await records.getByRole("button", { name: "Go to 40:00 (2,400 s)" }).click();
+    await expect(lab.getByRole("slider", { name: "Simulation time" })).toHaveValue("2400");
+    await expect(replay).toContainText("40:00 / 60:00");
+    await expect(replay).toContainText("Battery 30.0 Wh");
+    await expect(lab.locator(".lab-metrics")).toContainText("108,001 J");
+  }
+});
+
 test("follows supporting readings, compares fault runs and reopens exported evidence", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const lab = await openLab(page);
@@ -149,6 +185,9 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   // With the payload off, total load follows the upper edge of the base-load fill.
   await chooseTheme(page, "day");
   await lab.getByRole("button", { name: /PWR-001.*PASS/ }).click();
+  await expect(lab.getByRole("group", { name: "PWR-001 evidence" })).toContainText(
+    "The energy balance requires fresh readings at both ends of each reporting interval.",
+  );
   await timings.fill("3000");
   const power = lab.getByRole("figure", { name: "Generated and consumed power (W)" });
   const eclipse = ".lab-eclipse-band";
@@ -169,6 +208,12 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await expect(run).toHaveAttribute("aria-disabled", "false");
   await run.click();
   await expect(lab.getByRole("link", { name: "Verification FAIL" })).toBeVisible();
+  await lab.getByRole("button", { name: /PWR-001.*PASS/ }).click();
+  const balance = lab.getByRole("group", { name: "PWR-001 evidence" });
+  await expect(balance).toContainText("All measured powers and energies agree with the scenario and interval balance.");
+  await expect(balance).toContainText(
+    "It uses the measured payload power in SAFE. PWR-004 checks that the payload draws 0 W in SAFE.",
+  );
   const shutdown = lab.getByRole("button", { name: /PWR-004.*FAIL/ });
   await shutdown.click();
   await expect(lab.getByText("Payload consumed 12 W in SAFE at 2400 s.")).toBeVisible();
@@ -1203,6 +1248,8 @@ stdout.buffer.write(serialize_simulation_run(run).encode("utf-8"))
   await lab.getByRole("button", { name: /PWR-002.*UNAVAILABLE/ }).click();
   await expect(slider).toHaveValue("60");
   await expect(evidence.getByRole("button")).toHaveText(["Go to 01:00 (60 s)"]);
+  await expect(evidence.getByRole("list")).toContainText("Measured at 00:00 · reported 60 s later");
+  await expect(evidence.getByRole("list")).not.toContainText(/\b(?:J|Wh)\b/);
   await rejectChangedInterval(original, legacyVerdict, "01:00");
   const download = page.waitForEvent("download");
   await lab.getByRole("button", { name: "Export evidence" }).click();
@@ -1220,7 +1267,11 @@ stdout.buffer.write(serialize_simulation_run(run).encode("utf-8"))
   await expect(evidence.getByRole("button")).toHaveText(["Go to 02:00 (120 s)", "Go to 03:00 (180 s)"]);
   await evidence.getByRole("button", { name: "Go to 03:00 (180 s)" }).click();
   await expect(slider).toHaveValue("180");
+  await expect(evidence.getByRole("listitem")).toContainText(["NOMINAL · 147,600 J", "SAFE · 149,400 J"]);
   await rejectChangedInterval(current, currentVerdict, "03:00");
+  const currentDownload = page.waitForEvent("download");
+  await lab.getByRole("button", { name: "Export evidence" }).click();
+  expect(await readFile(await (await currentDownload).path())).toEqual(current);
 });
 
 test("opens and exports a diagnostic by keyboard with enlarged text in both themes", async ({ page, browserName }) => {

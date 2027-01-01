@@ -27,12 +27,16 @@ Each telemetry record has two times on the simulation clock. **Delivered** shows
 Use **Fault profile** to choose a normal run or a problem for the simulator to reproduce. New runs use **Requirements v2** for every fault profile.
 
 1. Select **No fault** and choose **Run simulation** to see a passing baseline.
-2. Select **Payload stuck on** to keep the spacecraft's payload equipment drawing power after SAFE entry. Select **Stale telemetry** to report the first SAFE measurement again in the next three records. Choose **Run simulation** again.
+2. Choose one fault profile for the next run. **Payload stuck on** keeps the payload drawing power in SAFE. **Stale telemetry** repeats the first SAFE measurement in the next three reports. Choose **Run simulation** again.
 3. Use the verdict link to open the requirement list. Select a check to see its acceptance criterion, the observed values and what the outcome means. If the check cites readings, the Lab selects the earliest cited record. The plots, state timeline and telemetry table highlight those times.
 4. Move through the run with the **Simulation time** slider, the arrow buttons or **Play replay**. Click an isolated energy point to select its reading. Clicking elsewhere on a plot selects the nearest record in time.
 5. After a fault run, **Compare with baseline** shows or hides the baseline readings at the selected simulation time. While comparison is on, the battery plot shows baseline energy and the power plot shows baseline total load. The Lab keeps the latest passing **No fault** run on the current page. Comparison requires matching scenario settings, model and requirements version.
 6. Choose **Export evidence** to download the JSON exactly as the server returned it. The file name includes the fault profile and the first eight characters of the run ID. A collection error or invalid telemetry can be exported with its diagnostic.
 7. Choose **Open evidence** and select a JSON file from Simulation Lab or the CLI. Use UTF-8 without a byte-order mark (BOM) and a file size of up to 128 KiB. Python validates the file and recalculates completed run checks under the recorded rules. **Reopened run** shows the fault profile, UTC time and requirements version for a completed run.
+
+For PWR-001 (energy balance) and PWR-002 (SAFE entry), the supporting records show fresh battery readings in whole joules. The SAFE threshold of 108,000 J and a reading of 108,001 J both round to 30.0 Wh in the replay. Choose **Go to** beside a reading to inspect it at the reported time.
+
+In **Payload stuck on**, PWR-001 passes because the energy balance accounts for the measured 12 W of payload power in SAFE. PWR-004 fails because the payload still draws power.
 
 To compare saved runs, first open a matching passing **No fault** run, then reopen the fault run. For a version 1 fault run, use a saved version 1 baseline.
 
@@ -88,6 +92,8 @@ Choose **Model guidance** next to **Scenario parameters** to open **Model assump
 When **Measured** is earlier than **Delivered**, the Lab marks the record as **Stale**. The summary shows when the reading was taken and how old it was when reported. The Lab plots the age of each stale record against the 60 s limit. In forced colours, a dot at the top of a bar marks a reading above the limit, matching the legend. The Lab hides the age plot when every reading is fresh. It calculates baseline differences only when both runs have a fresh measurement at the selected time.
 
 A dashed top edge marks stale bands in the plots, including where supporting records are highlighted. The battery curve breaks at each stale record. The power plot shows only intervals that start with a fresh reading. In **Stale telemetry**, the power measured at 40:00 applies until 41:00. The plot then shows a gap until the next fresh reading at 44:00.
+
+PWR-001 needs fresh readings at both ends of a 60-second interval to check the energy balance. It cannot check the interval from 40:00 to 41:00 or use 44:00 in place of 41:00.
 
 **Net power** shows solar generation minus total load. The battery can remain at full capacity during a power surplus or at zero during a deficit. The final record shows power and stored energy at its measurement time. If the record is stale, those values come from an earlier reading.
 
