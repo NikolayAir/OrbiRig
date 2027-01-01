@@ -81,6 +81,15 @@ def test_reader_rejects_changed_metadata(field: str, value: object) -> None:
         inspect_investigation(canonical_json(document))
 
 
+def test_reader_rejects_a_different_pointing_index_in_the_recorded_case() -> None:
+    document = json.loads(example_evidence())
+    eclipses = document["results"]["eclipses"]
+    assert [e["pointing_at_entry"] for e in eclipses] == [[1], [7], [15], [22]]
+    eclipses[0]["pointing_at_entry"] = [0]
+    with pytest.raises(InvestigationEvidenceError, match="differs"):
+        inspect_investigation(canonical_json(document))
+
+
 def test_reader_rejects_a_rehashed_snapshot_with_stale_results() -> None:
     document = json.loads(example_evidence())
     snapshot = document["snapshot"]
