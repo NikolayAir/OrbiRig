@@ -200,7 +200,7 @@ def test_current_gaps_require_more_than_70_seconds_even_for_empty_rows() -> None
                 (T + 20_000, "MAR_UMBRA_START"), (T + 30_000, "MAR_UMBRA_END"),
                 (T + 40_000, "MAR_UMBRA_START"), (T + 50_000, "MAR_UMBRA_END"),
             ),
-            [1], 2, 3.0, id="first-of-two-umbrae",
+            [1, 2], 2, 3.0, id="first-of-two-umbrae",
         ),
         pytest.param((), [0], 0, None, id="penumbra-only"),
     ],
@@ -221,6 +221,7 @@ def test_pointing_uses_first_umbra_or_penumbra_entry_without_moving_the_windows(
         commands=(),
         pointings=(
             (T + 10_000, T + 20_000, "SLEW", False),
+            (T + 15_000, T + 25_000, "NADIR", False),
             (T + 20_000, T + 40_000, "EARTH", True),
             (T + 40_000, T + 60_000, "INERTIAL", False),
         ),
