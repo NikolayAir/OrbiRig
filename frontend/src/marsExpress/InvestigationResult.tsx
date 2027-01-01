@@ -228,21 +228,25 @@ export function InvestigationResult({ document, ref, guideTrigger, onOpenGuide }
     revealNextRecord.current = false;
     const heading = observationsHeading.current;
     if (!heading) return;
+    const viewport = window.visualViewport;
     const start = observationsStart.current;
     const recordBottom = start?.querySelector(".mars-cursor-time")?.getBoundingClientRect().bottom;
     let target: HTMLElement = heading;
     if (start && recordBottom !== undefined) {
       // Prioritise the step buttons when the full controls and record exceed the available height.
+      const availableHeight = viewport?.height ?? window.innerHeight;
       const steps = start.querySelector<HTMLElement>(".mars-sample-steps");
       target = [start, steps].find(candidate => {
         if (!candidate) return false;
         const margin = parseFloat(getComputedStyle(candidate).scrollMarginBlockStart) || 0;
         const height = recordBottom - candidate.getBoundingClientRect().top + margin;
         // Leave a pixel for browsers that round the scroll position.
-        return Math.ceil(height) < window.innerHeight;
+        return Math.ceil(height) < availableHeight;
       }) ?? heading;
     }
-    focusAndScrollToResult(target, heading, { smooth: false });
+    // At pinch zoom, nearest alignment can leave the heading text and time off screen.
+    const inline = viewport && heading.getBoundingClientRect().width > viewport.width ? "start" : "nearest";
+    focusAndScrollToResult(target, heading, { inline, smooth: false });
   }, [selection]);
 
   function showDay() {

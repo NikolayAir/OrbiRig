@@ -2617,6 +2617,46 @@ test("keeps the sample buttons and focused record in view after selecting a mark
   }
 });
 
+test("reveals the focused source and event time after panning at pinch zoom", async ({ page, context, browserName }) => {
+  test.skip(browserName !== "chromium", "Pinch zoom uses Chromium's DevTools Protocol.");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { panel } = await openCase(page);
+  await panel.getByRole("button", { name: /^Investigate eclipse 4/ }).press("Enter");
+  const marker = panel.getByRole("button", { name: "Umbra entry 21:24:57 UTC" });
+  const source = panel.getByRole("region", { name: "Source records" });
+  const heading = source.getByRole("heading", { name: "Source records" });
+  const time = "2009-04-15 21:24:57.000 UTC";
+  const slider = panel.getByRole("slider", { name: "Current sample" });
+  const session = await context.newCDPSession(page);
+
+  // The step buttons fit above the record only in the taller viewport.
+  for (const height of [460, 290]) {
+    await page.setViewportSize({ width: 820, height });
+    await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2.5 });
+    await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(2.5);
+    await marker.focus();
+    await marker.evaluate(button => button.scrollIntoView({ block: "center", inline: "center" }));
+    await expect.poll(async () => (await heading.evaluate(visualViewportBounds)).left).toBeLessThan(0);
+    await page.keyboard.press("Enter");
+    await expect(heading).toBeFocused();
+    await expect(source.getByText("MAR_UMBRA_START", { exact: true })).toBeVisible();
+    await expect(slider).toHaveAttribute("aria-valuetext", "Selected time " + time);
+    // The heading spans the panel, but its label and the full timestamp fit.
+    const { top, left } = await heading.evaluate(visualViewportBounds);
+    const outline = await heading.evaluate(node => {
+      const style = getComputedStyle(node);
+      return parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+    });
+    expect(Math.min(top, left)).toBeGreaterThanOrEqual(outline);
+    const { pageLeft, ...gaps } = await source.getByText(time, { exact: true }).evaluate(visualViewportBounds);
+    expect(Math.min(...Object.values(gaps))).toBeGreaterThanOrEqual(0);
+    if (height === 460) {
+      const steps = await panel.locator(".mars-sample-steps").evaluate(visualViewportBounds);
+      expect(Math.min(steps.left, steps.right, steps.top, steps.bottom)).toBeGreaterThanOrEqual(0);
+    }
+  }
+});
+
 test.describe("touch sample navigation", () => {
   test.use({ hasTouch: true, viewport: { width: 768, height: 1024 } });
 
