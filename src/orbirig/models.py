@@ -266,18 +266,19 @@ class VerifiedExecutionRecord:
                 "observation command does not match the selected scenario",
             )
 
-        if not self.invariant_results:
+        # Preserve the original check results so later changes to the input list
+        # cannot make the recorded checks and outcome inconsistent.
+        invariant_results = tuple(self.invariant_results)
+        if not invariant_results:
             raise ValueError("invariant_results must not be empty")
 
+        object.__setattr__(self, "invariant_results", invariant_results)
         object.__setattr__(
             self,
             "outcome",
             (
                 ExecutionOutcome.PASS
-                if all(
-                    result.passed
-                    for result in self.invariant_results
-                )
+                if all(result.passed for result in invariant_results)
                 else ExecutionOutcome.FAIL
             ),
         )
