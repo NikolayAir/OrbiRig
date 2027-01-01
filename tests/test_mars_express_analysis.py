@@ -158,6 +158,111 @@ def test_alignment_uses_angle_rows_with_measurements() -> None:
     assert coverage["angle_gaps_ms"] == [(T + 15_000, T + 125_000)]
 
 
+def test_current_gaps_require_more_than_70_seconds_even_for_empty_rows() -> None:
+    snapshot = Snapshot(
+        currents=(
+            (T, (0.0, None, 1.0)),
+            (T + 70_000, (None, None, None)),
+            (T + 140_001, (4.0, None, None)),
+        ),
+        angles=((T + 70_000, (90.0, None, None, None)),),
+        events=((T + 150_000, "MAR_PENUMBRA_START"), (T + 180_000, "MAR_PENUMBRA_END")),
+        commands=(),
+        pointings=(),
+        daily_context=None,
+    )
+    result = analyse(snapshot)
+    coverage = result["coverage"]
+    assert isinstance(coverage, dict)
+    assert coverage["current_gaps_ms"] == [(T + 70_000, T + 140_001)]
+    assert coverage["day_current_rows"] == 3
+    assert coverage["matched_current_rows"] == 1
+    assert coverage["alignment"] == [
+        (T, None, None), (T + 70_000, T + 70_000, 0), (T + 140_001, None, None),
+    ]
+    eclipses = result["eclipses"]
+    assert isinstance(eclipses, list)
+    before = eclipses[0]["before"]
+    assert before["rows"] == 3
+    assert before["coverage"] == "partial"
+    assert before["channels"] == {
+        "NPWD2372": {"count": 2, "mean_a": 2.0, "median_a": 2.0, "min_a": 0.0, "max_a": 4.0},
+        "NPWD2721": {"count": 0, "mean_a": None, "median_a": None, "min_a": None, "max_a": None},
+        "NPWD2771": {"count": 1, "mean_a": 1.0, "median_a": 1.0, "min_a": 1.0, "max_a": 1.0},
+    }
+
+
+@pytest.mark.parametrize(
+    ("umbra_events", "expected_pointing", "umbra_rows", "umbra_mean_a"),
+    [
+        pytest.param(
+            (
+                (T + 20_000, "MAR_UMBRA_START"), (T + 30_000, "MAR_UMBRA_END"),
+                (T + 40_000, "MAR_UMBRA_START"), (T + 50_000, "MAR_UMBRA_END"),
+            ),
+            [1], 2, 3.0, id="first-of-two-umbrae",
+        ),
+        pytest.param((), [0], 0, None, id="penumbra-only"),
+    ],
+)
+def test_pointing_uses_first_umbra_or_penumbra_entry_without_moving_the_windows(
+    umbra_events: Events, expected_pointing: list[int], umbra_rows: int, umbra_mean_a: float | None,
+) -> None:
+    # Each window has a reading at its start and 99 A exactly at its excluded end.
+    snapshot = Snapshot(
+        currents=(
+            (T - 590_000, (1.0, 0.0, 0.0)), (T + 10_000, (99.0, 0.0, 0.0)),
+            (T + 20_000, (2.0, 0.0, 0.0)), (T + 30_000, (99.0, 0.0, 0.0)),
+            (T + 40_000, (4.0, 0.0, 0.0)), (T + 50_000, (99.0, 0.0, 0.0)),
+            (T + 60_000, (5.0, 0.0, 0.0)), (T + 660_000, (99.0, 0.0, 0.0)),
+        ),
+        angles=(),
+        events=((T + 10_000, "MAR_PENUMBRA_START"), *umbra_events, (T + 60_000, "MAR_PENUMBRA_END")),
+        commands=(),
+        pointings=(
+            (T + 10_000, T + 20_000, "SLEW", False),
+            (T + 20_000, T + 40_000, "EARTH", True),
+            (T + 40_000, T + 60_000, "INERTIAL", False),
+        ),
+        daily_context=None,
+    )
+    eclipses = analyse(snapshot)["eclipses"]
+    assert isinstance(eclipses, list)
+    assert len(eclipses) == 1
+    eclipse = eclipses[0]
+    assert eclipse["pointing_at_entry"] == expected_pointing
+    assert eclipse["before"]["windows_ms"] == ((T - 590_000, T + 10_000),)
+    assert eclipse["after"]["windows_ms"] == ((T + 60_000, T + 660_000),)
+    assert eclipse["before"]["channels"]["NPWD2372"]["mean_a"] == 1.0
+    assert eclipse["after"]["channels"]["NPWD2372"]["mean_a"] == 5.0
+    assert eclipse["umbra"]["rows"] == umbra_rows
+    assert eclipse["umbra"]["channels"]["NPWD2372"]["mean_a"] == umbra_mean_a
+
+
+def test_utc_day_selects_overlapping_penumbrae_and_preserves_source_indices() -> None:
+    end = T + 86_400_000
+    snapshot = Snapshot(
+        currents=(
+            (T - 1, (1.0, 2.0, 3.0)), (T, (1.0, 2.0, 3.0)),
+            (end - 1, (1.0, 2.0, 3.0)), (end, (1.0, 2.0, 3.0)),
+        ),
+        angles=(), commands=(), pointings=(), daily_context=None,
+        events=(
+            (T - 1_000, "MAR_PENUMBRA_START"), (T, "MAR_PENUMBRA_END"),
+            (end - 1, "MAR_PENUMBRA_START"), (end + 1, "MAR_PENUMBRA_END"),
+        ),
+    )
+    result = analyse(snapshot)
+    coverage = result["coverage"]
+    assert isinstance(coverage, dict)
+    assert coverage["alignment"] == [(T, None, None), (end - 1, None, None)]
+    assert result["eclipse_check"] == {"status": "consistent", "paired_phases": 2, "issues": []}
+    eclipses = result["eclipses"]
+    assert isinstance(eclipses, list)
+    assert [e["penumbra_ms"] for e in eclipses] == [(end - 1, end + 1)]
+    assert eclipses[0]["penumbra_markers"] == (2, 3)
+
+
 def test_phase_statistics_use_observed_values_and_half_open_bounds() -> None:
     points = ((T - 1, (99.0, None, 1.0)), (T, (1.0, None, 3.0)),
               (T + 50000, (5.0, 7.0, 3.0)), (T + 160000, (99.0, 2.0, 3.0)))
@@ -176,11 +281,17 @@ def test_phase_statistics_use_observed_values_and_half_open_bounds() -> None:
     assert empty["rows"] == 0
 
 
-def test_phase_statistics_expose_unobserved_edges_without_an_internal_gap() -> None:
-    points = ((T + 100_000, (2.0, 3.0, 4.0)),)
-    result = phase_statistics(points, ((T, T + 200_000),), [])
+@pytest.mark.parametrize(
+    ("offset_ms", "coverage"),
+    [(69_999, "partial"), (70_000, "observed"), (70_001, "partial")],
+)
+def test_phase_statistics_check_both_edges_without_an_internal_gap(
+    offset_ms: int, coverage: str,
+) -> None:
+    points = ((T + offset_ms, (2.0, 3.0, 4.0)),)
+    result = phase_statistics(points, ((T, T + 140_000),), [])
     assert result["rows"] == 1
-    assert result["coverage"] == "partial"
+    assert result["coverage"] == coverage
 
 
 @pytest.mark.parametrize(

@@ -12,7 +12,7 @@ An **evidence** document uses JSON (structured text) to record a command observa
 
 In **Simulation Lab**, OrbiRig checks telemetry from the simplified eclipse power simulator against defined requirements for power, battery energy, operating mode and measurement age. A completed run records the readings and verification results. A collection error or invalid telemetry produces a diagnostic without a verdict.
 
-The [Mars Express investigation](docs/mars-express.md) uses archived measurements from the European Space Agency's Mars Express Power Challenge dataset. You can compare current readings around four recorded eclipses and trace the findings to individual source records. When you reopen a saved investigation, OrbiRig repeats the analysis using the stored observations and settings to check the saved findings.
+The [Mars Express investigation](docs/mars-express.md) uses archived measurements from the European Space Agency's Mars Express Power Challenge dataset. You can compare current readings around four recorded eclipses and trace the findings to individual source records. When you reopen a saved investigation, OrbiRig repeats the analysis from the stored observations and checks the saved settings and findings against the recorded analysis version.
 
 ## What you can do with OrbiRig
 
