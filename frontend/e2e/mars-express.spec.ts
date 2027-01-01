@@ -2483,13 +2483,13 @@ test("reports a rejected first investigation without offering a download", async
 test("keeps the recorded case through invalid files and a transport error", async ({ page }) => {
   const { panel, example } = await openCase(page);
   const download = panel.getByRole("button", { name: "Download JSON" });
-  async function save() {
+  async function downloadEvidenceBytes() {
     const downloaded = page.waitForEvent("download");
     await download.click();
     return downloadBytes(await downloaded);
   }
   const original = await example.body();
-  expect(await save()).toEqual(original);
+  expect(await downloadEvidenceBytes()).toEqual(original);
   const retained = "Showing the previous investigation. Download JSON saves its observations and results.";
   const channel = panel.getByRole("combobox", { name: "Thermal current channel" });
   await channel.selectOption("1");
@@ -2520,7 +2520,7 @@ test("keeps the recorded case through invalid files and a transport error", asyn
   await expect(day).toHaveAttribute("aria-pressed", "true");
   await expect(channel).toHaveValue("1");
   await expect(time).toHaveAttribute("datetime", "2009-04-15T21:44:40.437Z");
-  expect(await save()).toEqual(original);
+  expect(await downloadEvidenceBytes()).toEqual(original);
 
   let inspections = 0;
   page.on("request", request => { if (request.url().endsWith(INSPECT)) inspections += 1; });
@@ -2556,7 +2556,7 @@ test("keeps the recorded case through invalid files and a transport error", asyn
   await expect(alert).toContainText(retained);
   await expect(reload).toBeFocused();
   await expect(time).toHaveAttribute("datetime", "2009-04-15T21:44:40.437Z");
-  expect(await save()).toEqual(original);
+  expect(await downloadEvidenceBytes()).toEqual(original);
   await setFile(Buffer.alloc(512 * 1024 + 1, 32));
   await expect(alert).toHaveCount(1);
   await expect(alert).toHaveText(
@@ -2573,7 +2573,7 @@ test("keeps the recorded case through invalid files and a transport error", asyn
   await expect(panel.getByRole("status", { name: "Investigation status" })).toHaveText("Investigation evidence rechecked.");
   await expect(alert).toHaveCount(0);
   await expect(panel.getByText(/These observations differ from the bundled ESA excerpt/)).toBeVisible();
-  expect(await save()).toEqual(replacement);
+  expect(await downloadEvidenceBytes()).toEqual(replacement);
 });
 
 test("follows eclipse markers and geometry findings to their source records", async ({ page }) => {
