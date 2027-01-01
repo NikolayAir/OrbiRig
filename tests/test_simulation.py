@@ -2,13 +2,14 @@
 
 import json
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time
 from pathlib import Path
 from typing import cast
 
 import pytest
 from simulation_support import EPS_V1, _eps_samples, _json_bytes, _stale, _telemetry
 
+from orbirig.models import InvalidExecutionMetadataError
 from orbirig.simulation.evidence import (
     DiagnosticCode,
     SimulationEvidenceError,
@@ -393,6 +394,16 @@ def test_simulation_request_rejects_invalid_documents(document: object) -> None:
 def test_simulation_request_constructor_requires_a_typed_fault_profile() -> None:
     with pytest.raises(TypeError, match="fault_profile must be a FaultProfile"):
         SimulationRequest("eps_eclipse", cast(FaultProfile, "none"))
+
+
+@pytest.mark.parametrize("diagnostic", [None, DiagnosticCode.TARGET_TIMED_OUT])
+def test_manual_run_rejects_a_utc_time_without_a_date(diagnostic: DiagnosticCode | None) -> None:
+    samples = _verified().samples if diagnostic is None else ()
+    with pytest.raises(InvalidExecutionMetadataError, match="executed_at must be a datetime"):
+        SimulationRun(
+            RUN_ID, cast(datetime, time(12, tzinfo=UTC)), REQUEST,
+            samples=samples, diagnostic=diagnostic,
+        )
 
 
 @pytest.mark.parametrize("gap_s", [60, 120])

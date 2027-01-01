@@ -2,7 +2,7 @@
 
 import subprocess
 import sys
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import UTC, datetime, time, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -220,6 +220,8 @@ def test_verified_subprocess_workflow_uses_selected_scenario_command():
             EXECUTED_AT,
             "execution_id must not be empty or whitespace-only",
         ),
+        (42, EXECUTED_AT, "execution_id must be a string"),
+        ("clock-only", time(12, tzinfo=UTC), "executed_at must be a datetime"),
         ("before\ud800after", EXECUTED_AT, "surrogate code points"),
         ("before\udfffafter", EXECUTED_AT, "surrogate code points"),
         (
@@ -234,7 +236,10 @@ def test_verified_subprocess_workflow_uses_selected_scenario_command():
             "executed_at must be timezone-aware UTC",
         ),
     ],
-    ids=["blank-execution-id", "high-surrogate", "low-surrogate", "non-utc-execution-time"],
+    ids=[
+        "blank-execution-id", "non-string-id", "time-without-date",
+        "high-surrogate", "low-surrogate", "non-utc-execution-time",
+    ],
 )
 def test_verified_subprocess_workflow_rejects_invalid_metadata_before_collection(
     monkeypatch,
@@ -242,17 +247,10 @@ def test_verified_subprocess_workflow_rejects_invalid_metadata_before_collection
     executed_at,
     message,
 ):
-    collection_called = False
+    def unexpected_collection(**_kwargs):
+        pytest.fail("invalid metadata must stop collection before the subprocess starts")
 
-    def track_unexpected_collection(**_kwargs):
-        nonlocal collection_called
-        collection_called = True
-
-    monkeypatch.setattr(
-        execution_module,
-        "collect_subprocess_observation",
-        track_unexpected_collection,
-    )
+    monkeypatch.setattr(execution_module, "collect_subprocess_observation", unexpected_collection)
 
     with pytest.raises(InvalidExecutionMetadataError, match=message):
         execute_verified_subprocess_workflow(
@@ -261,8 +259,6 @@ def test_verified_subprocess_workflow_rejects_invalid_metadata_before_collection
             execution_id=execution_id,
             executed_at=executed_at,
         )
-
-    assert collection_called is False
 
 
 def test_behavioural_mismatch_produces_canonical_fail_with_diagnosis():

@@ -1,11 +1,16 @@
 """Tests for verified execution records and primary evidence."""
 
 import json
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import UTC, datetime, time, timedelta, timezone
+from enum import Enum, StrEnum
 
 import pytest
 
-from orbirig.evidence import serialize_verified_execution_evidence
+from orbirig.evidence import (
+    deserialize_verified_execution_sequence_evidence,
+    serialize_verified_execution_evidence,
+    serialize_verified_execution_sequence_evidence,
+)
 from orbirig.execution import (
     build_verified_execution_record,
     execute_verified_reference_workflow,
@@ -24,6 +29,7 @@ from orbirig.models import (
     VerifiedExecutionRecord,
 )
 from orbirig.reference_sut import ReferenceSpacecraft
+from orbirig.verification import verify_execution_sequence
 
 EXECUTION_ID = "execution-0001"
 EXECUTED_AT = datetime(
@@ -176,6 +182,8 @@ def test_acknowledgement_error_does_not_build_a_verified_record(monkeypatch):
             EXECUTED_AT,
             "execution_id must not be empty or whitespace-only",
         ),
+        (42, EXECUTED_AT, "execution_id must be a string"),
+        ("clock-only", time(12, tzinfo=UTC), "executed_at must be a datetime"),
         ("before\ud800after", EXECUTED_AT, "surrogate code points"),
         ("before\udfffafter", EXECUTED_AT, "surrogate code points"),
         (
@@ -191,15 +199,24 @@ def test_acknowledgement_error_does_not_build_a_verified_record(monkeypatch):
             "executed_at must be timezone-aware UTC",
         ),
     ],
-    ids=["blank-execution-id", "high-surrogate", "low-surrogate", "non-utc-execution-time"],
+    ids=[
+        "blank-execution-id", "non-string-id", "time-without-date",
+        "high-surrogate", "low-surrogate", "non-utc-execution-time",
+    ],
 )
 def test_reference_workflow_rejects_invalid_metadata_before_state_mutation(
+    monkeypatch,
     execution_id,
     executed_at,
     message,
 ):
     spacecraft = ReferenceSpacecraft()
     initial_state = spacecraft.read_state()
+
+    def unexpected_command(command):
+        pytest.fail("invalid metadata must prevent the reference command from running")
+
+    monkeypatch.setattr(spacecraft, "handle_command", unexpected_command)
 
     with pytest.raises(InvalidExecutionMetadataError, match=message):
         execute_verified_reference_workflow(
@@ -209,6 +226,33 @@ def test_reference_workflow_rejects_invalid_metadata_before_state_mutation(
         )
 
     assert spacecraft.read_state() == initial_state
+
+
+def test_string_enum_ids_keep_their_text_in_records_and_continuity_checks():
+    class Entry(StrEnum):
+        FIRST = "  enter SAFE  "
+
+    class Exit(str, Enum):
+        SECOND = "return 🚀"
+
+    spacecraft = ReferenceSpacecraft()
+    first = execute_verified_reference_workflow(
+        spacecraft=spacecraft, execution_id=Entry.FIRST, executed_at=EXECUTED_AT,
+    )
+    second = execute_verified_reference_workflow(
+        spacecraft=spacecraft, execution_id=Exit.SECOND, executed_at=EXECUTED_AT,
+        scenario_id=ScenarioId.SAFE_TO_NOMINAL_MODE,
+    )
+
+    document = json.loads(serialize_verified_execution_evidence(first))
+    assert document["execution"]["execution_id"] == "  enter SAFE  "
+    sequence = verify_execution_sequence([first, second])
+    saved = serialize_verified_execution_sequence_evidence(sequence)
+    reopened = deserialize_verified_execution_sequence_evidence(saved)
+    assert [record.execution_id for record in reopened.records] == ["  enter SAFE  ", "return 🚀"]
+    boundary, = reopened.continuity_results
+    assert boundary.previous_execution_id == "  enter SAFE  "
+    assert boundary.next_execution_id == "return 🚀"
 
 
 def test_public_builder_verifies_inconsistent_observation_as_fail():
