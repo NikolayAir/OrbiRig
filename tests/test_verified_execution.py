@@ -1,6 +1,7 @@
 """Tests for verified execution records and primary evidence."""
 
 import json
+from dataclasses import replace
 from datetime import UTC, datetime, time, timedelta, timezone
 from enum import Enum, StrEnum
 
@@ -556,6 +557,19 @@ def test_public_builder_preserves_unicode_execution_ids(execution_id):
 
     assert record.execution_id == execution_id
     assert record.outcome is ExecutionOutcome.PASS
+
+
+def test_verified_record_keeps_its_checks_when_the_caller_replaces_list_items():
+    failed = _build_record(_observation(accepted=False))
+    passed = _build_record(_observation(accepted=True))
+    checks = list(failed.invariant_results)
+    record = replace(failed, invariant_results=checks)
+
+    checks[:] = passed.invariant_results
+
+    assert record.invariant_results == failed.invariant_results
+    assert record.outcome is ExecutionOutcome.FAIL
+    assert serialize_verified_execution_evidence(record) == serialize_verified_execution_evidence(failed)
 
 
 def test_verified_record_rejects_empty_invariant_results():

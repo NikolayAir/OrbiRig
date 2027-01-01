@@ -266,18 +266,17 @@ class VerifiedExecutionRecord:
                 "observation command does not match the selected scenario",
             )
 
-        if not self.invariant_results:
+        results = tuple(self.invariant_results)
+        if not results:
             raise ValueError("invariant_results must not be empty")
 
+        object.__setattr__(self, "invariant_results", results)
         object.__setattr__(
             self,
             "outcome",
             (
                 ExecutionOutcome.PASS
-                if all(
-                    result.passed
-                    for result in self.invariant_results
-                )
+                if all(result.passed for result in results)
                 else ExecutionOutcome.FAIL
             ),
         )
