@@ -190,6 +190,22 @@ def test_interval_balance_detects_mutated_measurements(index, field, value, time
     assert run.checks[0].evidence_times_s == times
 
 
+def test_final_safe_base_load_is_checked_without_a_following_interval() -> None:
+    samples = _eps_samples()
+    samples[-1]["base_load_w"] = 11
+
+    run = _verified(samples)
+
+    # The preceding interval still adds 50 W × 60 s to the 129,000 J at 3540 s.
+    assert run.samples[-1].battery_energy_j == 132_000
+    check = run.checks[0]
+    assert check.requirement_id == "PWR-001"
+    assert check.outcome == "FAIL"
+    assert check.actual == "SAFE base load was 11 W at 3600 s."
+    assert check.evidence_times_s == (3600,)
+    assert run.verdict == "FAIL"
+
+
 def test_interval_balance_allows_energy_to_saturate_at_both_bounds() -> None:
     samples = _eps_samples()
     for sample in samples:
