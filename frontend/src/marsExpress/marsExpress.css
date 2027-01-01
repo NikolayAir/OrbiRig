@@ -1076,11 +1076,13 @@
 .mars-source-records,
 .mars-sample-steps {
   scroll-margin-block-start: 0.25rem;
+  scroll-margin-inline-start: 0.25rem;
 }
 
 .mars-observations h4 {
   line-height: 1.25;
   scroll-margin-block-start: 0.5rem;
+  scroll-margin-inline-start: 0.5rem;
 }
 
 /* Firefox can omit :focus-visible when the previous control has just been removed. */

@@ -2483,13 +2483,13 @@ test("reports a rejected first investigation without offering a download", async
 test("keeps the recorded case through invalid files and a transport error", async ({ page }) => {
   const { panel, example } = await openCase(page);
   const download = panel.getByRole("button", { name: "Download JSON" });
-  async function save() {
+  async function downloadEvidenceBytes() {
     const downloaded = page.waitForEvent("download");
     await download.click();
     return downloadBytes(await downloaded);
   }
   const original = await example.body();
-  expect(await save()).toEqual(original);
+  expect(await downloadEvidenceBytes()).toEqual(original);
   const retained = "Showing the previous investigation. Download JSON saves its observations and results.";
   const channel = panel.getByRole("combobox", { name: "Thermal current channel" });
   await channel.selectOption("1");
@@ -2520,7 +2520,7 @@ test("keeps the recorded case through invalid files and a transport error", asyn
   await expect(day).toHaveAttribute("aria-pressed", "true");
   await expect(channel).toHaveValue("1");
   await expect(time).toHaveAttribute("datetime", "2009-04-15T21:44:40.437Z");
-  expect(await save()).toEqual(original);
+  expect(await downloadEvidenceBytes()).toEqual(original);
 
   let inspections = 0;
   page.on("request", request => { if (request.url().endsWith(INSPECT)) inspections += 1; });
@@ -2556,7 +2556,7 @@ test("keeps the recorded case through invalid files and a transport error", asyn
   await expect(alert).toContainText(retained);
   await expect(reload).toBeFocused();
   await expect(time).toHaveAttribute("datetime", "2009-04-15T21:44:40.437Z");
-  expect(await save()).toEqual(original);
+  expect(await downloadEvidenceBytes()).toEqual(original);
   await setFile(Buffer.alloc(512 * 1024 + 1, 32));
   await expect(alert).toHaveCount(1);
   await expect(alert).toHaveText(
@@ -2573,7 +2573,7 @@ test("keeps the recorded case through invalid files and a transport error", asyn
   await expect(panel.getByRole("status", { name: "Investigation status" })).toHaveText("Investigation evidence rechecked.");
   await expect(alert).toHaveCount(0);
   await expect(panel.getByText(/These observations differ from the bundled ESA excerpt/)).toBeVisible();
-  expect(await save()).toEqual(replacement);
+  expect(await downloadEvidenceBytes()).toEqual(replacement);
 });
 
 test("follows eclipse markers and geometry findings to their source records", async ({ page }) => {
@@ -2659,6 +2659,61 @@ test("keeps the sample buttons and focused record in view after selecting a mark
       await expect(panel.getByRole("slider", { name: "Current sample" })).toBeInViewport({ ratio: 1 });
       await expect(eclipse).toHaveAttribute("aria-pressed", "true");
     });
+  }
+});
+
+test("reveals the selected event and sample buttons without visualViewport", async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 460 });
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "visualViewport", { value: undefined });
+  });
+  const { panel } = await openCase(page);
+  expect(await page.evaluate(() => window.visualViewport)).toBeUndefined();
+
+  await panel.getByRole("button", { name: /^Investigate eclipse 4/ }).press("Enter");
+  await panel.getByRole("button", { name: "Umbra entry 21:24:57 UTC" }).press("Enter");
+  await expectRevealedSource(panel, "2009-04-15 21:24:57.000 UTC");
+  const source = panel.getByRole("region", { name: "Source records" });
+  await expect(source.getByText("MAR_UMBRA_START", { exact: true })).toBeVisible();
+});
+
+test("reveals the focused source and event time after panning at pinch zoom", async ({ page, context, browserName }) => {
+  test.skip(browserName !== "chromium", "Pinch zoom uses Chromium's DevTools Protocol.");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { panel } = await openCase(page);
+  await panel.getByRole("button", { name: /^Investigate eclipse 4/ }).press("Enter");
+  const marker = panel.getByRole("button", { name: "Umbra entry 21:24:57 UTC" });
+  const source = panel.getByRole("region", { name: "Source records" });
+  const heading = source.getByRole("heading", { name: "Source records" });
+  const time = "2009-04-15 21:24:57.000 UTC";
+  const slider = panel.getByRole("slider", { name: "Current sample" });
+  const session = await context.newCDPSession(page);
+
+  // The step buttons fit above the record only in the taller viewport.
+  for (const height of [460, 290]) {
+    await page.setViewportSize({ width: 820, height });
+    await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2.5 });
+    await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(2.5);
+    await marker.focus();
+    await marker.evaluate(button => button.scrollIntoView({ block: "center", inline: "center" }));
+    await expect.poll(async () => (await heading.evaluate(visualViewportBounds)).left).toBeLessThan(0);
+    await page.keyboard.press("Enter");
+    await expect(heading).toBeFocused();
+    await expect(source.getByText("MAR_UMBRA_START", { exact: true })).toBeVisible();
+    await expect(slider).toHaveAttribute("aria-valuetext", "Selected time " + time);
+    // The heading spans the panel, but its label and the full timestamp fit.
+    const { top, left } = await heading.evaluate(visualViewportBounds);
+    const outline = await heading.evaluate(node => {
+      const style = getComputedStyle(node);
+      return parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+    });
+    expect(Math.min(top, left)).toBeGreaterThanOrEqual(outline);
+    const { pageLeft, ...gaps } = await source.getByText(time, { exact: true }).evaluate(visualViewportBounds);
+    expect(Math.min(...Object.values(gaps))).toBeGreaterThanOrEqual(0);
+    if (height === 460) {
+      const steps = await panel.locator(".mars-sample-steps").evaluate(visualViewportBounds);
+      expect(Math.min(steps.left, steps.right, steps.top, steps.bottom)).toBeGreaterThanOrEqual(0);
+    }
   }
 });
 
