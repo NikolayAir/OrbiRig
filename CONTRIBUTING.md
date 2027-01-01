@@ -258,7 +258,7 @@ The HTML report is saved in `frontend/playwright-report/`. Failed tests retain t
 
 The [Checks workflow](.github/workflows/ci.yml) selects this matrix:
 
-| Trigger | Python versions and operating systems | .NET interoperability | Total jobs |
+| Trigger | Python versions and operating systems | .NET interoperability | Jobs run |
 | --- | --- | --- | --- |
 | Ordinary pull request | Python 3.12–3.15 on Ubuntu, Python 3.12 on Windows, Python 3.12 and 3.15 on macOS when selected | Ubuntu | 8–9 without browser tests, 32–33 with browser tests |
 | Pull request from `release/*` | Python 3.12–3.15 on Ubuntu and Windows, Python 3.12 and 3.15 on macOS | Ubuntu and macOS | 37 |

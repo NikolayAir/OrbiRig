@@ -141,7 +141,7 @@ OrbiRig starts one process for each command and passes `argv` directly to it wit
 
 `ObservationCollectionError` from `orbirig.subprocess_collection` covers a program that cannot start, times out or exits with a non-zero status. It also covers an invalid response, including invalid UTF-8, invalid evidence or a different command in the returned observation. OrbiRig has no usable observation to verify. Use a separate check to find out whether the target changed state.
 
-The program runs with the same permissions as the caller. The timeout limits how long OrbiRig waits. It captures the program's standard output and error streams in memory, with no output size limit. The web API's 4 MiB request-body limit applies to HTTP requests.
+The program runs with the same permissions as the caller. The timeout limits how long OrbiRig waits. It captures the program's standard output and error streams in memory, with no output size limit. The HTTP endpoints for command verification and command evidence inspection accept request bodies up to 4 MiB.
 
 For collection without verification, `collect_subprocess_observation(...)` takes `argv`, `command` and `timeout` and returns a `CommandExecutionObservation`. To verify this observation later, choose the expected scenario separately and pass it to the verifier.
 
