@@ -780,6 +780,30 @@ describe("MarsInvestigation", () => {
     expect(scroll).toHaveBeenCalledTimes(2);
   });
 
+  it("only identifies a retained download after an investigation has opened", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>()
+      .mockRejectedValueOnce(new TypeError())
+      .mockResolvedValueOnce(new Response(JSON.stringify(investigation(true))))
+      .mockRejectedValueOnce(new TypeError()));
+    render(<MarsInvestigation active />);
+    const open = screen.getByRole("button", { name: "Open recorded case" });
+    const error = "The investigation service is unreachable. Try again.";
+
+    fireEvent.click(open);
+    expect((await screen.findByRole("alert")).textContent).toBe(error);
+    expect(screen.queryByRole("button", { name: "Download JSON" })).toBeNull();
+
+    fireEvent.click(open);
+    const download = await screen.findByRole("button", { name: "Download JSON" });
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Reload recorded case" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      error + " Showing the previous investigation. Download JSON saves its observations and results.",
+    );
+    expect(download).toBeEnabled();
+  });
+
   it.each([
     ["a missing eclipse record", [null]],
     ["a marker reference outside the event list", [eclipse(DAY_MS, 2_404_000, 99)]],

@@ -166,7 +166,12 @@ export function MarsInvestigation({ active }: { active: boolean }) {
           {showRequestFeedback && state.kind === "cancelled" && <p className="mars-note">{current
             ? "Opening cancelled. The previous investigation is still available." : "Opening cancelled."}</p>}
         </div>
-        {showRequestFeedback && state.kind === "error" && <p role="alert" className="mars-error">{state.message}</p>}
+        {showRequestFeedback && state.kind === "error" && <p role="alert" className="mars-error">
+          {state.message}
+          {current && <>
+            <br /> Showing the previous investigation. <strong>Download JSON</strong> saves its observations and results.
+          </>}
+        </p>}
         {downloadFailed && <p role="alert" className="mars-error">The investigation could not be downloaded. Try again.</p>}
       </>}
       {current && <InvestigationResult key={current.document.snapshot_sha256} ref={resultFocusRef} document={current.document}
