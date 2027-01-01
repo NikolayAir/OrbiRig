@@ -219,6 +219,8 @@ Choose **Download JSON** to save the observations and calculated results togethe
 
 If the browser rejects a file, the file error takes the place of the previous check message and identifies any earlier investigation that remains on screen.
 
+If the service rejects a file or cannot be reached while an investigation is open, the error identifies the previous investigation. Your view and selection stay in place. **Download JSON** still saves the observations and results on screen.
+
 You can keep using the results while Python checks the file. Reopening the same snapshot preserves the view and selection. Keyboard focus stays on the control you were using in the results. If a different snapshot removes the focused result control, focus moves to **Thermal current channel**. Focus stays on **Download JSON** or in the reading guide if you move there during the check.
 
 If **Cancel request** has focus when the check succeeds, focus moves to **Open recorded case** as the cancel button disappears.
