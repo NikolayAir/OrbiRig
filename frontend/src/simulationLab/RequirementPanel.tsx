@@ -1,6 +1,6 @@
 import { OutlineIcon, StatusIcon } from "../OutlineIcon";
 import type { CompletedRun, RequirementResult, TelemetrySample } from "./contract";
-import { ageS, formatRequirementText, formatS, formatW, formatWh, isFresh, timeLabel, totalLoadW } from "./format";
+import { ageS, formatJ, formatRequirementText, formatS, formatW, formatWh, isFresh, timeLabel, totalLoadW } from "./format";
 
 interface RequirementPanelProps {
   run: Pick<CompletedRun, "verdict" | "samples" | "checks">;
@@ -23,13 +23,15 @@ const VERDICT_MEANING: Record<CompletedRun["verdict"], string> = {
   INCONCLUSIVE: "No requirement failed, but at least one could not be decided from the telemetry.",
 };
 
-function describeDelivery(sample: TelemetrySample) {
+function describeDelivery(sample: TelemetrySample, requirementId: string) {
   if (!isFresh(sample)) {
     return `Measured at ${timeLabel(sample.sampled_at_s)} · reported ${formatS(ageS(sample))} later`;
   }
+  // Rounding to 0.1 Wh can hide a one-joule imbalance or a premature SAFE entry.
+  const formatEnergy = requirementId === "PWR-001" || requirementId === "PWR-002" ? formatJ : formatWh;
   return (
     <>
-      {sample.mode} · {formatWh(sample.battery_energy_j)} · solar {formatW(sample.solar_power_w)} ·{" "}
+      {sample.mode} · {formatEnergy(sample.battery_energy_j)} · solar {formatW(sample.solar_power_w)} ·{" "}
       load {formatW(totalLoadW(sample))}{" "}
       <span className="lab-reading-part">{`(payload ${formatW(sample.payload_power_w)})`}</span>
     </>
@@ -77,6 +79,12 @@ export function RequirementPanel({ run, headingId, selected, onSelect, onShowDel
             <div><dt>Observed</dt><dd>{formatRequirementText(selected.actual)}</dd></div>
             <div><dt>Outcome</dt><dd>{OUTCOME_MEANING[selected.outcome]}</dd></div>
           </dl>
+          {selected.requirement_id === "PWR-001" && (
+            <p className="lab-muted lab-check-hint">
+              The energy balance requires fresh readings at both ends of each reporting interval.
+              It uses the measured payload power in SAFE. PWR-004 checks that the payload draws 0&nbsp;W in SAFE.
+            </p>
+          )}
           {supporting.length > 0 ? (
             <>
               <p className="lab-muted lab-check-hint">
@@ -90,7 +98,7 @@ export function RequirementPanel({ run, headingId, selected, onSelect, onShowDel
                       <OutlineIcon name="crosshair" className="lab-delivery-icon" />
                       Go to {timeLabel(sample.t_s)} ({formatS(sample.t_s)})
                     </button>
-                    <span className="lab-muted">{describeDelivery(sample)}</span>
+                    <span className="lab-muted">{describeDelivery(sample, selected.requirement_id)}</span>
                   </li>
                 ))}
               </ul>
