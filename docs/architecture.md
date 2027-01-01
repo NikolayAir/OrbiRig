@@ -17,16 +17,17 @@ config:
 ---
 flowchart TD
     accTitle: Observation collection and independent verification
-    accDescr: The Python core loads an observation from JSON or collects one by executing the selected scenario's command. It compares the observation with the scenario's expectations. A verified record stores the execution ID, UTC time, four checks and a PASS or FAIL outcome. An input error or a collection error stops verification before it creates a record.
-    saved["Observation JSON"] ---> load("Validate and load JSON")
-    scenario["Selected scenario"] -->|Command| collect("Collect observation from<br/>ReferenceSpacecraft<br/>or a separate program")
-    collect ---> observation
+    accDescr: The Python core loads an observation from JSON or collects one by executing the selected scenario's command. Unsuccessful collection produces a collection error. Invalid saved data or a command mismatch at verification produces an input error. Both errors stop before record creation. Python compares a compatible observation with the scenario's expectations. The verified record stores the execution ID, UTC time, four checks and a PASS or FAIL outcome.
+    saved["Observation JSON"] --> load("Validate and load JSON")
+    load -->|Invalid data| error["<b>Input error</b><br/>no verified record"]
     load --> observation["<b>Observation</b><br/>command + reported values"]
-    scenario -->|Expectations| verifier("Run 4 checks in the Python core")
-    observation --> verifier
-    verifier -->|Command mismatch| error["<b>Input error</b><br/>no verified record"]
-    load -->|Invalid data| error
+    scenario["Selected scenario"] -->|Command| collect("Collect observation from<br/>ReferenceSpacecraft<br/>or a separate program")
+    scenario --> match
+    collect --> observation
     collect -->|Collection failure| collectionError["<b>Collection error</b><br/>no verified record"]
+    observation --> match{"Does the command<br/>match the scenario?"}
+    match -->|No| error
+    match -->|Yes| verifier("Run 4 checks against<br/>the scenario's expectations")
     metadata["Execution ID<br/>UTC timestamp"] --> record["<b>Verified execution record</b><br/>scenario + observation + checks<br/>PASS or FAIL"]
     verifier --> record
     record -->|Export| evidence["Versioned JSON evidence"]
@@ -47,7 +48,7 @@ Start with the [NOMINAL-to-SAFE observation](examples/nominal-to-safe.json). It 
 1. **Submit the form.** React mounts `App` from `main.tsx`. When you choose **Verify observation**, `verifyObservation()` in `App` checks that the required fields are filled and starts the request with the current inputs. [Browser entry point](../frontend/src/main.tsx), [App](../frontend/src/App.tsx)
 2. **Send the observation as text.** `verifyObservationRequest()` puts the original text in the `observation_evidence` string of `POST /api/verify/observation`. Keeping the observation as text lets Python detect repeated JSON field names. [API client](../frontend/src/apiClient.ts)
 3. **Validate the input.** `verify_observation_evidence()` reads the HTTP request, resolves the selected scenario and calls `deserialize_execution_evidence()` to read a `CommandExecutionObservation`. The handler passes the observation and execution metadata to the verifier. [HTTP adapter](../src/orbirig/web.py), [Evidence reader](../src/orbirig/evidence.py)
-4. **Calculate the checks.** `build_verified_execution_record()` uses the selected scenario's expectations. The ending-mode check in this example expects `SAFE` and finds `SAFE`. All four checks pass, giving the record a `PASS` outcome. [Verification core](../src/orbirig/verification.py)
+4. **Check the command and calculate the results.** `build_verified_execution_record()` first checks that the observation's command matches the selected scenario. A mismatch stops with an input error. For a matching command, Python evaluates the four checks. The ending-mode check in this example expects `SAFE` and finds `SAFE`. All four checks pass, giving the record a `PASS` outcome. [Verification core](../src/orbirig/verification.py)
 5. **Display and save the result.** The handler returns display data and the canonical record in `verified_execution_evidence`, produced by `serialize_verified_execution_evidence()`. The browser checks the response shape, displays the results and uses that string for **Download result JSON**. [HTTP adapter](../src/orbirig/web.py), [Response checks](../frontend/src/apiResponses.ts), [Verification panel](../frontend/src/VerificationPanel.tsx), [Evidence details](../frontend/src/EvidenceDetails.tsx)
 
 To follow the file back into the browser, inspect it as **Verified execution**. In Python, `deserialize_verified_execution_evidence()` recomputes the checks and outcome, then compares them with the saved values. A consistent `FAIL` record is valid evidence. When inspecting a sequence, the reader also checks continuity in the document's original record order. [Save and reopen a result](web-interface.md#save-and-reopen-a-result), [Evidence formats](evidence-formats.md)

@@ -109,7 +109,7 @@ The [CLI guide](docs/cli.md) explains how to save a record, check a telemetry mi
 
 ## How verification works
 
-The browser, command line and Python API use the same rules to verify command observations. The diagram shows how the Python core validates a recorded observation before running the four checks.
+The browser, command line and Python API use the same rules to verify command observations. Python validates the observation and checks that its command matches the selected scenario before evaluating the four checks.
 
 ```mermaid
 ---
@@ -122,12 +122,13 @@ config:
 ---
 flowchart TD
     accTitle: Verification overview
-    accDescr: Recorded observations are validated before Python compares their reported values with expectations from an independently selected scenario. Valid, compatible input produces a verified record with 4 checks and a PASS or FAIL outcome, ready for JSON export. Invalid input or a command that does not match the selected scenario produces an input error without a record.
+    accDescr: Python validates the observation and checks whether its command matches the selected scenario. Invalid data or a command mismatch produces an input error without a verified record. A matching command leads to four checks against the scenario's expectations. The resulting record contains a PASS or FAIL outcome and can be exported as JSON.
     observation["<b>Observation</b><br/>command + reported values"] --> validate("Validate observation")
-    validate --> verifier
-    scenario["Selected scenario"] --->|Expectations| verifier("Run 4 checks in the Python core")
+    validate --> match{"Does the command<br/>match the scenario?"}
+    scenario["Selected scenario"] --> match
     validate -->|Invalid data| error["<b>Input error</b><br/>no verified record"]
-    verifier -->|Command mismatch| error
+    match -->|No| error
+    match -->|Yes| verifier("Run 4 checks against<br/>the scenario's expectations")
     verifier --> record["<b>Verified execution record</b><br/>scenario + observation + checks<br/>PASS or FAIL"]
     record -->|Export| evidence["Versioned JSON evidence"]
     classDef action fill:#3b82f633
