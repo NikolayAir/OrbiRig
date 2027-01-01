@@ -30,6 +30,24 @@ const run = {
 afterEach(cleanup);
 
 describe("Requirement panel", () => {
+  it.each([
+    [-1, "-1\u00a0J"],
+    [360_001, "360,001\u00a0J"],
+  ] as const)("shows the exact PWR-001 reading one joule outside the battery limits (%i J)", (energy, exact) => {
+    const check = {
+      requirement_id: "PWR-001", title: "Eclipse power and energy balance", outcome: "FAIL",
+      expected: "Stored energy stays within 0 to 360000 J.", actual: `Stored energy was ${energy} J at 60 s.`,
+      evidence_times_s: [60],
+    } satisfies RequirementResult;
+    const samples = [{ ...sample(60, 60), battery_energy_j: energy }];
+    render(<RequirementPanel run={{ verdict: "FAIL", samples, checks: [check] }} headingId="requirements"
+      selected={check} onSelect={() => undefined} onShowDelivery={() => undefined} />);
+
+    const records = screen.getByRole("list", { name: "Supporting telemetry records" });
+    expect(records.textContent).toContain(exact);
+    expect(records).not.toHaveTextContent("Wh");
+  });
+
   it("keeps units with values in the displayed criterion and observation", () => {
     render(<RequirementPanel run={run} headingId="requirements" selected={failed} onSelect={() => undefined}
       onShowDelivery={() => undefined} />);

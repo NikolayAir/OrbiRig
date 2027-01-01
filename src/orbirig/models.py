@@ -111,6 +111,11 @@ def validate_execution_metadata(
 ) -> None:
     """Validate the execution ID and UTC execution timestamp."""
 
+    if not isinstance(execution_id, str):
+        raise InvalidExecutionMetadataError("execution_id must be a string")
+
+    # A string enum can display its member name instead of its underlying text.
+    execution_id = str.__str__(execution_id)
     if not execution_id.strip():
         raise InvalidExecutionMetadataError(
             "execution_id must not be empty or whitespace-only",
@@ -120,6 +125,9 @@ def validate_execution_metadata(
         raise InvalidExecutionMetadataError(
             "execution_id must not contain surrogate code points",
         )
+
+    if not isinstance(executed_at, datetime):
+        raise InvalidExecutionMetadataError("executed_at must be a datetime")
 
     if (
         executed_at.tzinfo is None
@@ -248,6 +256,7 @@ class VerifiedExecutionRecord:
             execution_id=self.execution_id,
             executed_at=self.executed_at,
         )
+        object.__setattr__(self, "execution_id", str.__str__(self.execution_id))
 
         if (
             self.observation.command
@@ -257,18 +266,19 @@ class VerifiedExecutionRecord:
                 "observation command does not match the selected scenario",
             )
 
-        if not self.invariant_results:
+        # Preserve the original check results so later changes to the input list
+        # cannot make the recorded checks and outcome inconsistent.
+        invariant_results = tuple(self.invariant_results)
+        if not invariant_results:
             raise ValueError("invariant_results must not be empty")
 
+        object.__setattr__(self, "invariant_results", invariant_results)
         object.__setattr__(
             self,
             "outcome",
             (
                 ExecutionOutcome.PASS
-                if all(
-                    result.passed
-                    for result in self.invariant_results
-                )
+                if all(result.passed for result in invariant_results)
                 else ExecutionOutcome.FAIL
             ),
         )

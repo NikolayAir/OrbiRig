@@ -2417,6 +2417,7 @@ test("keeps the previous results usable after cancelling an investigation file c
     await release();
   }
   await expect(status).toHaveText("Opening cancelled. The previous investigation is still available.");
+  await expect(panel.getByRole("alert")).toHaveCount(0);
   await expect(day).toHaveAttribute("aria-pressed", "true");
   await expect(channel).toHaveValue("1");
   const comparison = panel.getByRole("button", { name: "Comparison", exact: true });
@@ -2466,10 +2467,35 @@ test("replaces the old investigation status when the browser rejects a file", as
   expect(inspections).toBe(2);
 });
 
+test("reports a rejected first investigation without offering a download", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Show Telemetry investigation" }).click();
+  const panel = page.getByRole("region", { name: "Mars Express", exact: true });
+  const inspection = page.waitForResponse(response => response.url().endsWith(INSPECT));
+  await panel.getByLabel("Investigation file", { exact: true }).setInputFiles({
+    name: "empty.json", mimeType: "application/json", buffer: Buffer.from("{}"),
+  });
+  expect((await inspection).status()).toBe(422);
+  await expect(panel.getByRole("alert")).toHaveText("unsupported investigation document fields");
+  await expect(panel.getByRole("button", { name: "Download JSON" })).toHaveCount(0);
+});
+
 test("keeps the recorded case through invalid files and a transport error", async ({ page }) => {
   const { panel, example } = await openCase(page);
+  const download = panel.getByRole("button", { name: "Download JSON" });
+  async function save() {
+    const downloaded = page.waitForEvent("download");
+    await download.click();
+    return downloadBytes(await downloaded);
+  }
+  const original = await example.body();
+  expect(await save()).toEqual(original);
+  const retained = "Showing the previous investigation. Download JSON saves its observations and results.";
   const channel = panel.getByRole("combobox", { name: "Thermal current channel" });
   await channel.selectOption("1");
+  await panel.getByRole("button", { name: /^Investigate eclipse 4/ }).press("Enter");
+  const time = panel.locator(".mars-cursor-time time");
+  await expect(time).toHaveAttribute("datetime", "2009-04-15T21:44:40.437Z");
   const alert = panel.getByRole("alert");
   const file = panel.getByLabel("Investigation file", { exact: true });
   const changed = await example.json();
@@ -2478,6 +2504,7 @@ test("keeps the recorded case through invalid files and a transport error", asyn
   const setFile = (buffer: Buffer) => file.setInputFiles({ name: "saved.json", mimeType: "application/json", buffer });
   const day = panel.getByRole("button", { name: "Day timeline" });
   const release = await holdInspectionResponse(page);
+  const inspection = page.waitForResponse(response => response.url().endsWith(INSPECT));
   try {
     await setFile(evidence);
     await expect(panel.getByRole("status", { name: "Investigation status" })).toHaveText("Checking investigation evidence…");
@@ -2486,10 +2513,14 @@ test("keeps the recorded case through invalid files and a transport error", asyn
   } finally {
     await release();
   }
+  expect((await inspection).status()).toBe(422);
   await expect(alert).toContainText("differs from the recalculated document");
+  await expect(alert).toContainText(retained);
   await expect(day).toBeFocused();
   await expect(day).toHaveAttribute("aria-pressed", "true");
   await expect(channel).toHaveValue("1");
+  await expect(time).toHaveAttribute("datetime", "2009-04-15T21:44:40.437Z");
+  expect(await save()).toEqual(original);
 
   let inspections = 0;
   page.on("request", request => { if (request.url().endsWith(INSPECT)) inspections += 1; });
@@ -2507,7 +2538,6 @@ test("keeps the recorded case through invalid files and a transport error", asyn
   await expect(reading).toBeFocused();
   await expect(reading).toBeInViewport({ ratio: 1 });
   await expect(alert).toHaveCount(0);
-  const download = panel.getByRole("button", { name: "Download JSON" });
   await download.focus();
   await expect(download).toBeFocused();
   await expect(download).toBeInViewport({ ratio: 1 });
@@ -2520,15 +2550,30 @@ test("keeps the recorded case through invalid files and a transport error", asyn
   expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
   expect(inspections).toBe(0);
   await page.route("**" + EXAMPLE, route => route.abort());
-  await panel.getByRole("button", { name: "Reload recorded case" }).click();
+  const reload = panel.getByRole("button", { name: "Reload recorded case" });
+  await reload.press("Enter");
   await expect(alert).toContainText("The investigation service is unreachable");
+  await expect(alert).toContainText(retained);
+  await expect(reload).toBeFocused();
+  await expect(time).toHaveAttribute("datetime", "2009-04-15T21:44:40.437Z");
+  expect(await save()).toEqual(original);
   await setFile(Buffer.alloc(512 * 1024 + 1, 32));
   await expect(alert).toHaveCount(1);
-  await expect(alert).toContainText("exceeds 512 KiB");
+  await expect(alert).toHaveText(
+    "The JSON file exceeds 512 KiB. Choose a smaller evidence document. " +
+    "The file was not sent for checking. Showing the previous investigation.",
+  );
   expect(inspections).toBe(0);
   await expect(day).toHaveAttribute("aria-pressed", "true");
   await expect(channel).toHaveValue("1");
   await expect(panel.getByRole("heading", { name: "15 April 2009 UTC" })).toBeVisible();
+
+  const replacement = investigationWithout("commands");
+  await setFile(replacement);
+  await expect(panel.getByRole("status", { name: "Investigation status" })).toHaveText("Investigation evidence rechecked.");
+  await expect(alert).toHaveCount(0);
+  await expect(panel.getByText(/These observations differ from the bundled ESA excerpt/)).toBeVisible();
+  expect(await save()).toEqual(replacement);
 });
 
 test("follows eclipse markers and geometry findings to their source records", async ({ page }) => {

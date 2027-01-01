@@ -81,11 +81,15 @@ The [CLI example](cli.md#verify-the-bundled-example) produces this form of recor
 
 `execution_id` must be a string containing at least 1 non-whitespace character. Unicode surrogate code points (U+D800–U+DFFF) are rejected because they cannot be encoded as valid UTF-8 text. Other valid Unicode characters, including emoji, are preserved without replacement or normalisation.
 
+For a Python subclass of `str`, such as `StrEnum`, the verified record and sequence continuity checks keep the ID's underlying text, including any leading and trailing spaces.
+
 Paired surrogate escapes in JSON, such as `\ud83d\ude80`, decode to the valid character `🚀` and are accepted. Decoded IDs containing unpaired surrogates are rejected. The validation applies to new records, saved records and nested sequence members.
 
 ### UTC execution timestamps
 
-`executed_at` describes when the recorded execution took place, not when verification ran. New Python records require a timezone-aware `datetime` with a zero UTC offset. Saved evidence, the HTTP verification endpoint and the CLI share the same timestamp-text validation.
+`executed_at` describes when the recorded execution took place, not when verification ran. New Python records require a timezone-aware `datetime` with a zero UTC offset. The Python workflows check the ID and timestamp before sending a command to `ReferenceSpacecraft` or starting an external program. A UTC time without a date is invalid.
+
+Saved evidence, the HTTP verification endpoint and the CLI share the same timestamp-text validation.
 
 Use `YYYY-MM-DDTHH:MM:SS[.fraction](Z|+00:00)`, for example `2026-10-21T10:00:00Z`. Dates and times must be valid, hours must be `00`–`23` and the timezone must be explicitly zero. Non-zero offsets are rejected rather than converted.
 

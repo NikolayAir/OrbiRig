@@ -2,13 +2,14 @@
 
 import json
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time
 from pathlib import Path
 from typing import cast
 
 import pytest
 from simulation_support import EPS_V1, _eps_samples, _json_bytes, _stale, _telemetry
 
+from orbirig.models import InvalidExecutionMetadataError
 from orbirig.simulation.evidence import (
     DiagnosticCode,
     SimulationEvidenceError,
@@ -188,6 +189,22 @@ def test_interval_balance_detects_mutated_measurements(index, field, value, time
 
     assert run.checks[0].outcome == "FAIL"
     assert run.checks[0].evidence_times_s == times
+
+
+def test_final_safe_base_load_is_checked_without_a_following_interval() -> None:
+    samples = _eps_samples()
+    samples[-1]["base_load_w"] = 11
+
+    run = _verified(samples)
+
+    # The preceding interval still adds 50 W × 60 s to the 129,000 J at 3540 s.
+    assert run.samples[-1].battery_energy_j == 132_000
+    check = run.checks[0]
+    assert check.requirement_id == "PWR-001"
+    assert check.outcome == "FAIL"
+    assert check.actual == "SAFE base load was 11 W at 3600 s."
+    assert check.evidence_times_s == (3600,)
+    assert run.verdict == "FAIL"
 
 
 def test_interval_balance_allows_energy_to_saturate_at_both_bounds() -> None:
@@ -393,6 +410,16 @@ def test_simulation_request_rejects_invalid_documents(document: object) -> None:
 def test_simulation_request_constructor_requires_a_typed_fault_profile() -> None:
     with pytest.raises(TypeError, match="fault_profile must be a FaultProfile"):
         SimulationRequest("eps_eclipse", cast(FaultProfile, "none"))
+
+
+@pytest.mark.parametrize("diagnostic", [None, DiagnosticCode.TARGET_TIMED_OUT])
+def test_manual_run_rejects_a_utc_time_without_a_date(diagnostic: DiagnosticCode | None) -> None:
+    samples = _verified().samples if diagnostic is None else ()
+    with pytest.raises(InvalidExecutionMetadataError, match="executed_at must be a datetime"):
+        SimulationRun(
+            RUN_ID, cast(datetime, time(12, tzinfo=UTC)), REQUEST,
+            samples=samples, diagnostic=diagnostic,
+        )
 
 
 @pytest.mark.parametrize("gap_s", [60, 120])
