@@ -41,6 +41,8 @@ See the [web-interface guide](docs/web-interface.md) to run it locally or use th
 
 ### Run an eclipse simulation
 
+During an eclipse, the battery discharges when solar generation falls below the spacecraft’s power demand. In NOMINAL, the model’s normal operating mode, the spacecraft powers its payload, the equipment that carries out its task. The model enters SAFE, its protective mode, at the first simulation step with stored energy at or below the threshold. In SAFE, the payload should switch off to reduce power demand.
+
 Open **Simulation Lab** in the browser and keep **Scenario** set to **Partial-shadow eclipse**, the default.
 
 1. With **No fault** selected, choose **Run simulation**. The Lab shows **Verification PASS** and keeps this run as the baseline.
