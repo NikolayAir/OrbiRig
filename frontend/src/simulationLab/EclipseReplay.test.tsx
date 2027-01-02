@@ -124,3 +124,39 @@ describe("Eclipse replay", () => {
     expect(figure).not.toHaveTextContent("Net");
   });
 });
+
+describe("Partial shadow", () => {
+  // Use different times from the bundled scenario to catch hard-coded boundaries.
+  const partial = { ...configuration, umbra_start_s: 90, umbra_end_s: 150 };
+
+  it.each([
+    [0, "Sunlight", -72],
+    [30, "Partial shadow", -48],
+    [60, "Partial shadow", -40.5],
+    [90, "Full shadow", -33],
+    [120, "Full shadow", 0],
+    [150, "Partial shadow", 33],
+    [180, "Partial shadow", 40.5],
+    [210, "Sunlight", 48],
+    [300, "Sunlight", 72],
+  ] as const)("maps delivery at %i s to the configured phase and back", (time, phase, y) => {
+    const figure = show(time, { solar_power_w: 49 }, partial);
+    expect(figure.querySelector(".lab-replay-phase")).toHaveTextContent(phase);
+    expect(figure).toHaveTextContent("Solar 49 W");
+    expect(figure).not.toHaveTextContent("not modelled");
+    expect(figure).toHaveTextContent("01:30–02:30");
+    expect(figure.querySelector(".lab-shadow")).toHaveAttribute("height", "66");
+    expect(markerY(figure)).toBeCloseTo(y);
+    expect(nearestReportTime(partial, y)).toBe(time);
+  });
+
+  it("shows the scheduled exit from full shadow even when the reading predates it", () => {
+    const figure = show(150, { sampled_at_s: 120 }, partial);
+    expect(figure.querySelector(".lab-replay-phase")).toHaveTextContent("Partial shadow");
+    expect(figure).toHaveTextContent("Measured 02:00");
+    expect(figure).toHaveTextContent("Age 30 s");
+    expect(figure).toHaveTextContent("Within age limit");
+    expect(figure).toHaveTextContent("No fresh state");
+    expect(figure).not.toHaveTextContent(/Solar|SAFE|Payload/);
+  });
+});

@@ -22,7 +22,11 @@ export const FAULT_PROFILES = {
 export type FaultProfile = keyof typeof FAULT_PROFILES;
 export type VerificationVerdict = "PASS" | "FAIL" | "INCONCLUSIVE";
 
-export interface ScenarioConfiguration {
+// The binary eclipse has no separate full-shadow boundaries.
+export type ScenarioConfiguration = (
+  | { umbra_start_s?: never; umbra_end_s?: never }
+  | { umbra_start_s: number; umbra_end_s: number }
+) & {
   duration_s: number;
   sample_period_s: number;
   eclipse_start_s: number;
@@ -35,7 +39,7 @@ export interface ScenarioConfiguration {
   safe_base_load_w: number;
   nominal_payload_power_w: number;
   max_telemetry_age_s: number;
-}
+};
 
 export interface TelemetrySample {
   t_s: number;

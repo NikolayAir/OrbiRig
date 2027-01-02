@@ -5,6 +5,7 @@ import { restoreButtonFocus } from "../formHelpers";
 import { OutlineIcon, type OutlineIconName } from "../OutlineIcon";
 import type { ScenarioConfiguration } from "./contract";
 import { NUMBER, formatJ, formatPercent, formatS, formatW, formatWh, timeLabel } from "./format";
+import { shadowSegments } from "./spacecraftState";
 import { ModelGuide } from "./ModelGuide";
 
 export function ScenarioParameters({ configuration }: { configuration: ScenarioConfiguration }) {
@@ -12,7 +13,7 @@ export function ScenarioParameters({ configuration }: { configuration: ScenarioC
   const guideTrigger = useRef<HTMLButtonElement>(null);
   const noticeId = useId();
   const {
-    duration_s: durationS, sample_period_s: periodS, eclipse_start_s: eclipseStartS, eclipse_end_s: eclipseEndS,
+    duration_s: durationS, sample_period_s: periodS,
     battery_capacity_j: capacityJ, initial_energy_j: initialJ, safe_threshold_j: thresholdJ,
     sunlight_solar_power_w: sunlightW, nominal_base_load_w: nominalBaseW, safe_base_load_w: safeBaseW,
     nominal_payload_power_w: payloadW, max_telemetry_age_s: maxAgeS,
@@ -23,10 +24,12 @@ export function ScenarioParameters({ configuration }: { configuration: ScenarioC
       label: "Duration", icon: "timer", value: `${NUMBER.format(durationS / 60)}\u00a0min`,
       detail: `${formatS(durationS)} · ${durationS / periodS + 1} telemetry records, one every ${formatS(periodS)}`,
     },
-    {
-      label: "Eclipse", icon: "eclipse", value: `${timeLabel(eclipseStartS)}–${timeLabel(eclipseEndS)}`,
-      detail: `${NUMBER.format(eclipseStartS)}–${formatS(eclipseEndS)} · ${formatW(0)} solar generation`,
-    },
+    ...shadowSegments(configuration).map(({ label, state, start, end }) => ({
+      label, icon: "eclipse" as const, value: `${timeLabel(start)}–${timeLabel(end)}`,
+      detail: state === "partial"
+        ? `${NUMBER.format(start)}–${formatS(end)} · reduced solar generation`
+        : `${NUMBER.format(start)}–${formatS(end)} · ${formatW(0)} solar generation`,
+    })),
     { label: "Solar generation in sunlight", icon: "sun", value: formatW(sunlightW) },
     { label: "Battery capacity", icon: "battery", value: formatWh(capacityJ), detail: formatJ(capacityJ) },
     {
@@ -79,7 +82,7 @@ export function ScenarioParameters({ configuration }: { configuration: ScenarioC
         </p>
         <dl className="lab-parameter-list">
           {parameters.map(({ label, icon, value, detail }) => (
-            <div key={label}>
+            <div key={label + value}>
               <dt><OutlineIcon name={icon} className="lab-parameter-icon" />{label}</dt>
               <dd>
                 <strong className="lab-parameter-value">{value}</strong>

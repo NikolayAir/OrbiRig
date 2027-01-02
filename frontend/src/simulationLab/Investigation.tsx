@@ -13,6 +13,7 @@ import { RequirementPanel } from "./RequirementPanel";
 import { UTC_TIME } from "./RunDetails";
 import { ScenarioParameters } from "./ScenarioParameters";
 import type { Baseline } from "./SimulationLab";
+import { shadowSegments } from "./spacecraftState";
 import { StateTimeline } from "./StateTimeline";
 import { type ChartSeries, TelemetryChart } from "./TelemetryChart";
 import { TelemetrySummary } from "./TelemetrySummary";
@@ -74,11 +75,12 @@ const shortRunId = (runId: string) => runId.slice(0, 8);
 export function Investigation({ run, source, baseline, baselineHint, active }: InvestigationProps) {
   const headingId = useId();
   const sliderId = useId();
+  const phaseId = useId();
   const requirementsId = useId();
   const legacySafeEntryNoticeId = useId();
   const slider = useRef<HTMLInputElement>(null);
   const { sample_period_s: intervalS, duration_s: durationS, safe_threshold_j: safeThresholdJ,
-    eclipse_start_s: eclipseStartS, eclipse_end_s: eclipseEndS, max_telemetry_age_s: ageLimitS } = run.configuration;
+    max_telemetry_age_s: ageLimitS } = run.configuration;
   const [time, setTime] = useState(durationS);
   const [playing, setPlaying] = useState(false);
   const [selectedCheck, setSelectedCheck] = useState<RequirementResult | null>(null);
@@ -223,17 +225,21 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
           </div>
         </div>
         <input ref={slider} id={sliderId} className="lab-scrubber" type="range" min={0} max={durationS} step={intervalS}
-          value={time} aria-valuetext={elapsedText(time)}
+          value={time} aria-valuetext={elapsedText(time)} aria-describedby={phaseId}
           onChange={event => seek(Number(event.currentTarget.value))} />
         <TelemetrySummary sample={sample} baselineSample={baselineSample} configuration={run.configuration} />
       </div>
       <div className="lab-evidence-layout">
         <div className="lab-plots">
           <ul className="lab-timeline-key" aria-label="Timeline markers">
-            <li>
-              <OutlineIcon name="eclipse" className="lab-eclipse-icon" />
-              Eclipse {timeLabel(eclipseStartS)}–{timeLabel(eclipseEndS)}
-            </li>
+            {shadowSegments(run.configuration).map(segment => (
+              <li key={segment.start}>
+                {segment.state === "partial"
+                  ? <span className="lab-partial-key" aria-hidden="true" />
+                  : <OutlineIcon name="eclipse" className="lab-eclipse-icon" />}
+                {segment.label} {timeLabel(segment.start)}–{timeLabel(segment.end)}
+              </li>
+            ))}
             {changes.map(change => (
               <li key={change.t_s}>
                 <button type="button" className="lab-marker-button" onClick={() => seek(change.t_s)}>
@@ -267,7 +273,8 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
         <div className="lab-run-sidebar">
           {/* Remove the pointer targets when leaving the Lab or loading a run.
               A drag from the previous view cannot select a time on return. */}
-          <EclipseReplay configuration={run.configuration} sample={sample} onSeek={active ? seek : undefined} />
+          <EclipseReplay configuration={run.configuration} sample={sample} phaseId={phaseId}
+            onSeek={active ? seek : undefined} />
           <RequirementPanel run={run} headingId={requirementsId} selected={selectedCheck} onSelect={selectCheck}
             onShowDelivery={deliveryTime => {
               seek(deliveryTime);

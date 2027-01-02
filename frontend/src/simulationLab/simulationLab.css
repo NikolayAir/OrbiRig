@@ -1103,6 +1103,23 @@ input.lab-scrubber[type="range"]:focus {
   fill: var(--lab-eclipse);
 }
 
+.lab-partial-key::before,
+.lab-state-segment[data-state="partial"] {
+  background: radial-gradient(var(--lab-reference-ink) 1px, transparent 1.2px) center / 6px 6px;
+}
+
+.lab-partial-key::before {
+  content: "";
+  display: inline-block;
+  inline-size: 0.95em;
+  block-size: 0.7em;
+  border: 1px solid var(--lab-reference-ink);
+}
+
+.lab-shadow-times .lab-partial-key::before {
+  margin-inline-end: 0.35em;
+}
+
 .lab-eclipse-icon {
   background: var(--lab-eclipse);
   border: 1px solid var(--control-line);
@@ -2276,6 +2293,19 @@ input.lab-scrubber[type="range"]:focus {
 
   .lab-state-segment {
     border: 1px solid CanvasText;
+  }
+
+  .lab-partial-key::before,
+  .lab-state-segment[data-state="partial"],
+  .lab-partial-band {
+    forced-color-adjust: none;
+    --lab-reference-ink: CanvasText;
+  }
+
+  .lab-state-segment[data-state="eclipse"] {
+    forced-color-adjust: none;
+    color: CanvasText;
+    background: color-mix(in srgb, CanvasText 18%, Canvas);
   }
 
   .lab-state-cursor {

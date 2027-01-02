@@ -69,21 +69,48 @@ export function ModelGuide({ configuration, onClose }: {
   configuration: ScenarioConfiguration;
   onClose: () => void;
 }) {
+  const partial = configuration.umbra_start_s !== undefined;
   const categories = [
     {
       id: "eclipses",
       label: "Eclipses",
       content: <>
         <h3>Eclipse transitions</h3>
-        <p>
-          The recorded scenario sets the eclipse times. The model assumes full sunlight or full shadow
-          (umbra). Partial shadow (penumbra) is not modelled.
-        </p>
-        <EclipsePhases configuration={configuration} />
-        <p>
-          Solar generation switches instantly between the configured sunlight power and zero.
-          The entry time is included in eclipse, and sunlight generation resumes at the exit time.
-        </p>
+        {partial ? (
+          <>
+            <p>
+              The scenario prescribes solar generation in steps. Each step includes its start and ends
+              when the next one begins. The replay shows the reported watts for fresh readings.
+            </p>
+            <ul>
+              <li>
+                Sunlight before {timeLabel(configuration.eclipse_start_s)} and from {timeLabel(configuration.eclipse_end_s)}
+                {" "}provides {formatW(configuration.sunlight_solar_power_w)}.
+              </li>
+              <li>
+                In partial shadow (penumbra), generation falls to 50, 30 and 10&nbsp;W
+                in successive {formatS(configuration.sample_period_s)} intervals.
+              </li>
+              <li>
+                Full shadow (umbra) lasts from {timeLabel(configuration.umbra_start_s)}
+                {" "}until {timeLabel(configuration.umbra_end_s)}. Generation is 0&nbsp;W.
+              </li>
+              <li>In partial shadow on exit, generation rises to 10, 30 and 50&nbsp;W.</li>
+            </ul>
+          </>
+        ) : (
+          <>
+            <p>
+              The recorded scenario sets the eclipse times. The model assumes full sunlight or full shadow
+              (umbra). Partial shadow (penumbra) is not modelled.
+            </p>
+            <EclipsePhases configuration={configuration} />
+            <p>
+              Solar generation switches instantly between the configured sunlight power and zero.
+              The entry time is included in eclipse, and sunlight generation resumes at the exit time.
+            </p>
+          </>
+        )}
         <p>
           In Eclipse replay, the spacecraft symbol follows the curve from top to bottom.
           Its centre crosses the shadow edges at the recorded eclipse times.
@@ -94,7 +121,12 @@ export function ModelGuide({ configuration, onClose }: {
           Power is constant within each simulation interval. Eclipse boundaries coincide with sample times.
           Operating mode and payload power change only at sample times.
         </p>
-        <p>See <strong>Timing</strong> for an example of why battery energy peaks at eclipse entry in the bundled <strong>No&nbsp;fault</strong> run.</p>
+        {!partial && (
+          <p>
+            See <strong>Timing</strong> for an example of why battery energy peaks at eclipse entry
+            in the bundled <strong>No&nbsp;fault</strong> run.
+          </p>
+        )}
       </>,
     },
     {
@@ -161,7 +193,13 @@ export function ModelGuide({ configuration, onClose }: {
           {" "}({formatS(configuration.sample_period_s)} in this run).
           No interval follows the final simulation time.
         </p>
-        <IntervalExample />
+        {partial ? (
+          <p>
+            In the partial-shadow <strong>No&nbsp;fault</strong> run, solar generation falls to 50&nbsp;W
+            at 10:00. With a 30&nbsp;W load, the battery still gains 1,200&nbsp;J over the next minute.
+            At 11:00, generation matches the load and stored energy stays constant for one minute.
+          </p>
+        ) : <IntervalExample />}
         <p>
           A <strong>stale record</strong> reports an earlier measurement. The model continues to update stored energy,
           but the record gives no measurement of that energy at delivery time.

@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, type PointerEvent } from "react";
 
-import { ARC_HALF_HEIGHT, PLANET_RADIUS as RADIUS } from "./eclipsePath";
+import { ARC_HALF_HEIGHT, PLANET_RADIUS as RADIUS, UMBRA_HALF_HEIGHT } from "./eclipsePath";
+import { PartialShadowPattern } from "./PartialShadowPattern";
 
 const PLANET_X = 170;
 const ORBIT_RADIUS = 2 * RADIUS;
@@ -115,11 +116,13 @@ function PathControls({ y, onSelectY }: Required<SceneProps>) {
   );
 }
 
-export function EclipseScene({ y, onSelectY }: SceneProps) {
+export function EclipseScene({ y, onSelectY, partial }: SceneProps & { partial: boolean }) {
+  const full = partial ? UMBRA_HALF_HEIGHT : RADIUS;
   const id = useId();
   return (
     <svg className="lab-scene" viewBox="0 -90 360 180" aria-hidden="true" fill="none">
       <defs>
+        {partial && <PartialShadowPattern id={`${id}-partial`} />}
         <linearGradient id={`${id}-planet`}>
           <stop stopColor="#dceaf2" />
           <stop offset="0.6" stopColor="#9bb9cd" />
@@ -134,7 +137,12 @@ export function EclipseScene({ y, onSelectY }: SceneProps) {
           <path key={y} d="M65 0h46m-5 -3 5 3 -5 3" transform={`translate(0 ${y})`} strokeWidth="1.25" />
         ))}
       </g>
-      <rect className="lab-shadow" x={PLANET_X} y={-RADIUS} width={360 - PLANET_X} height={2 * RADIUS} fill="var(--lab-eclipse)" />
+      {partial && [-RADIUS, full].map(top => (
+        <rect key={top} className="lab-partial-band" x={PLANET_X} y={top} width={360 - PLANET_X}
+          height={RADIUS - full} fill={`url(#${id}-partial)`} />
+      ))}
+      <rect className="lab-shadow" x={PLANET_X} y={-full} width={360 - PLANET_X} height={2 * full} fill="var(--lab-eclipse)" />
+      {partial && <path d={`M${PLANET_X} ${-full}H360 M${PLANET_X} ${full}H360`} stroke="var(--lab-reference-ink)" />}
       <path className="lab-shadow-edges" d={`M${PLANET_X} ${-RADIUS}H360 M${PLANET_X} ${RADIUS}H360`}
         stroke="var(--lab-reference-ink)" strokeDasharray="3 4" strokeWidth="1.3" />
       <g className="lab-planet" transform={`translate(${PLANET_X} 0)`}>
