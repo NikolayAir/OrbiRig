@@ -4,6 +4,11 @@ import { OutlineIcon } from "../OutlineIcon";
 import { LINKS } from "../workflowContent";
 import type { ScenarioConfiguration } from "./contract";
 import { formatJ, formatS, formatW, formatWh, timeLabel } from "./format";
+import { PARTIAL_SHADOW_V3 } from "./solarSchedule";
+
+const stepList = new Intl.ListFormat("en-GB");
+const entrySteps = stepList.format(PARTIAL_SHADOW_V3.entryW.map(String));
+const exitSteps = stepList.format(PARTIAL_SHADOW_V3.exitW.map(String));
 
 function EclipsePhases({ configuration }: { configuration: ScenarioConfiguration }) {
   const { eclipse_start_s, eclipse_end_s, sunlight_solar_power_w } = configuration;
@@ -88,14 +93,14 @@ export function ModelGuide({ configuration, onClose }: {
                 {" "}provides {formatW(configuration.sunlight_solar_power_w)}.
               </li>
               <li>
-                In partial shadow (penumbra), generation falls to 50, 30 and 10&nbsp;W
+                In partial shadow (penumbra), generation falls to {entrySteps}&nbsp;W
                 in successive {formatS(configuration.sample_period_s)} intervals.
               </li>
               <li>
                 Full shadow (umbra) lasts from {timeLabel(configuration.umbra_start_s)}
-                {" "}until {timeLabel(configuration.umbra_end_s)}. Generation is 0&nbsp;W.
+                {" "}until {timeLabel(configuration.umbra_end_s)}. Generation is {formatW(PARTIAL_SHADOW_V3.fullShadowW)}.
               </li>
-              <li>In partial shadow on exit, generation rises to 10, 30 and 50&nbsp;W.</li>
+              <li>In partial shadow on exit, generation rises to {exitSteps}&nbsp;W.</li>
             </ul>
           </>
         ) : (
@@ -195,8 +200,9 @@ export function ModelGuide({ configuration, onClose }: {
         </p>
         {partial ? (
           <p>
-            In the partial-shadow <strong>No&nbsp;fault</strong> run, solar generation falls to 50&nbsp;W
-            at 10:00. With a 30&nbsp;W load, the battery still gains 1,200&nbsp;J over the next minute.
+            In the partial-shadow <strong>No&nbsp;fault</strong> run, solar generation falls
+            to {formatW(PARTIAL_SHADOW_V3.entryW[0])} at {timeLabel(configuration.eclipse_start_s)}.
+            With a 30&nbsp;W load, the battery still gains 1,200&nbsp;J over the next minute.
             At 11:00, generation matches the load and stored energy stays constant for one minute.
           </p>
         ) : <IntervalExample />}
