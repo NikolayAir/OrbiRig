@@ -64,7 +64,9 @@ Follow the curve from top to bottom. The arrows show sunlight coming from the le
 
 In **Binary eclipse**, the shaded band represents full shadow (umbra) from 10:00 until 50:00. In **Partial-shadow eclipse**, the full shadow narrows behind the planet. The dotted regions of partial shadow (penumbra) on either side widen with distance from the planet. The recorded scenario sets the crossing times. The plot backgrounds and **State timeline** also distinguish partial and full shadow.
 
-In **Partial-shadow eclipse**, **Prescribed solar power** shows the scheduled share of full-sun power at the selected report time. For example, at 49:00 the disc shows 50 W of 60 W (about 83%) even if **Solar** reports 49 W. When a report repeats an earlier reading, the disc still shows the power prescribed for the selected report time. The earlier measurement cannot establish the current spacecraft state.
+**Prescribed solar power** shows the scheduled share of full-sun power at the selected report time. In **Binary eclipse**, the disc switches directly from 60 W (100%) to 0 W (0%) at 10:00 and back to 60 W at 50:00. In **Partial-shadow eclipse**, the disc shows each step. For example, at 49:00 it shows 50 W of 60 W (about 83%) even if **Solar** reports 49 W.
+
+If a **Binary eclipse** report at 10:00 repeats the 09:00 measurement, the replay shows its age of 60 s. The disc shows 0 W for 10:00. The earlier measurement cannot establish the current spacecraft state. At 60:00, a fresh reading of 59 W fails **PWR-001** because the scenario still prescribes 60 W, even though no further power interval follows.
 
 The lit area illustrates this share assuming a uniformly bright Sun and generation proportional to visible area with other conditions fixed. Determining actual solar visibility requires the geometry seen from the spacecraft.
 

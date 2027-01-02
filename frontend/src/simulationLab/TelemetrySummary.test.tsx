@@ -253,6 +253,10 @@ describe("Scenario parameters", () => {
     expect(eclipses).toHaveTextContent(
       "The model does not calculate spacecraft position, orbital velocity, orbital period, attitude or shadow geometry.",
     );
+    expect(eclipses).toHaveTextContent(
+      "The Sun disc shows the power prescribed for the selected report time as a share of the power in full sunlight.",
+    );
+    expect(eclipses).toHaveTextContent("uniformly bright Sun");
     expect(eclipses).toHaveTextContent("The entry time is included in eclipse");
     expect(eclipses).toHaveTextContent("sunlight generation resumes at the exit time");
     expect(eclipses).toHaveTextContent(

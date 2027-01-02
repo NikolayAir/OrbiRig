@@ -1224,6 +1224,18 @@ stdout.buffer.write(serialize_simulation_run(run).encode("utf-8"))
   const evidence = lab.getByRole("group", { name: "PWR-002 evidence" });
   const replay = lab.getByRole("figure", { name: "Eclipse replay" });
 
+  async function checkBinarySchedule() {
+    const disc = replay.locator(".lab-solar-disc");
+    for (const [seconds, reading] of [
+      [540, "60 W of 60 W (100%)"], [600, "0 W of 60 W (0%)"], [2940, "0 W of 60 W (0%)"],
+      [3000, "60 W of 60 W (100%)"], [3600, "60 W of 60 W (100%)"],
+    ] as const) {
+      await slider.fill(String(seconds));
+      await expect(slider).toHaveValue(String(seconds));
+      await expect(disc).toContainText(reading);
+    }
+  }
+
   async function rejectChangedInterval(saved: Buffer, verdict: Locator, time: string) {
     const altered = JSON.parse(saved.toString("utf8"));
     expect(altered.configuration.sample_period_s).toBe(60);
@@ -1248,6 +1260,7 @@ stdout.buffer.write(serialize_simulation_run(run).encode("utf-8"))
   await expect(legacyVerdict).toBeVisible();
   await expect(legacyVerdict).toHaveAccessibleDescription(legacyNotice);
   await expect(lab.getByText(legacyNotice, { exact: true })).toBeVisible();
+  await checkBinarySchedule();
   await lab.getByRole("button", { name: /PWR-002.*UNAVAILABLE/ }).click();
   await expect(slider).toHaveValue("60");
   await expect(evidence.getByRole("button")).toHaveText(["Go to 01:00 (60 s)"]);
@@ -1265,6 +1278,7 @@ stdout.buffer.write(serialize_simulation_run(run).encode("utf-8"))
   await expect(currentVerdict).toBeVisible();
   await expect(currentVerdict).toHaveAccessibleDescription("");
   await expect(lab.getByText(legacyNotice, { exact: true })).toHaveCount(0);
+  await checkBinarySchedule();
   await lab.getByRole("button", { name: /PWR-002.*FAIL/ }).click();
   await expect(slider).toHaveValue("120");
   await expect(evidence.getByRole("button")).toHaveText(["Go to 02:00 (120 s)", "Go to 03:00 (180 s)"]);
@@ -3116,11 +3130,45 @@ test("reopens both scenarios against the recorded settings and re-exports the ca
     await lab.getByRole("slider", { name: "Simulation time" }).fill("600");
     await expect(replay).toContainText(`Solar ${power} W`);
     if (version === 3) await expect(replay).toContainText("50 W of 60 W (about 83%)");
-    else await expect(replay.getByText("Prescribed solar power")).toHaveCount(0);
+    else await expect(replay).toContainText("0 W of 60 W (0%)");
     await expect(replay.locator(".lab-replay-phase")).toHaveText(phase);
     expect(await exportedBytes()).toEqual(saved);
     await lab.getByLabel("Fault profile").selectOption("none");
   }
+});
+
+test("keeps Binary eclipse power independent of stale and incorrect solar readings", async ({ page }) => {
+  const lab = await openLab(page, "initial");
+  const original = await page.request.post(RUN_PATH, { data: { scenario_id: "eps_eclipse", fault_profile: "none" } });
+  expect(original.status()).toBe(200);
+  const bytes = await original.body();
+  const file = lab.getByLabel("Run evidence file");
+  const replay = lab.getByRole("figure", { name: "Eclipse replay" });
+  const disc = replay.locator(".lab-solar-disc");
+
+  await file.setInputFiles({
+    name: "stale-entry.json", mimeType: "application/json", buffer: withEditedDeliveries(bytes, { 600: { copyFrom: 540 } }),
+  });
+  await expect(lab.getByRole("link", { name: "Verification INCONCLUSIVE" })).toBeVisible();
+  await lab.getByRole("button", { name: /PWR-001.*UNAVAILABLE/ }).click();
+  await expect(lab.getByRole("slider")).toHaveValue("600");
+  await expect(replay).toContainText("Measured 09:00");
+  await expect(replay).toContainText("Age 60 s");
+  await expect(replay).toContainText("Within age limit");
+  await expect(replay).toContainText("No fresh state");
+  await expect(replay).not.toContainText(/Solar|SAFE|NOMINAL/);
+  await expect(disc).toContainText("0 W of 60 W (0%)");
+
+  await file.setInputFiles({
+    name: "final.json", mimeType: "application/json", buffer: withEditedDeliveries(bytes, { 3600: { solar_power_w: 59 } }),
+  });
+  await expect(lab.getByRole("link", { name: "Verification FAIL" })).toBeVisible();
+  await lab.getByRole("button", { name: /PWR-001.*FAIL/ }).click();
+  await expect(lab.getByRole("slider")).toHaveValue("3600");
+  await expect(replay).toContainText("Solar 59 W");
+  await expect(replay).toContainText("No next interval");
+  await expect(disc).toContainText("60 W of 60 W (100%)");
+  await expect(lab.getByRole("group", { name: "PWR-001 evidence" })).toContainText("The scenario calls for 60 W.");
 });
 
 test("keeps a repeated umbra reading and a solar fault separate from scheduled illumination", async ({ page }) => {
