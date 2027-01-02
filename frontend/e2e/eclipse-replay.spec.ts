@@ -716,7 +716,11 @@ test.describe("Partial-shadow navigation", () => {
       expect(Math.abs(point.y - boundary)).toBeLessThan(1);
       await slider.fill("1800");
       await centreScene(replay);
-      await page.touchscreen.tap(point.x, point.y);
+      // A minute of full shadow spans only 1.4 CSS pixels here. Round
+      // towards the wider partial steps so subpixel touch offsets cannot
+      // turn a tap on the boundary into the next or previous minute.
+      const tapY = edge === "top" ? Math.ceil(boundary) : Math.floor(boundary);
+      await page.touchscreen.tap(point.x, tapY);
       await expect(slider).toHaveValue(String(minute * 60));
       await expect(replay.locator(".lab-replay-phase")).toHaveText(phase);
     }
