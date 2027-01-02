@@ -693,6 +693,28 @@ test("follows the partial-shadow schedule and keeps observations tied to their r
   await expect(readings).not.toContainText("difference unavailable");
 });
 
+// Find the crossing on the rendered arc independently of the replay's
+// time mapping. A sloping edge's bounding box cannot locate this point.
+function arcCrossing(edge: SVGLineElement) {
+  const arc = edge.ownerSVGElement!.querySelector<SVGPathElement>(".lab-arc")!;
+  const transform = edge.getScreenCTM()!;
+  const start = edge.getPointAtLength(0).matrixTransform(transform);
+  const end = edge.getPointAtLength(edge.getTotalLength()).matrixTransform(transform);
+  const slope = (end.y - start.y) / (end.x - start.x);
+  const arcTransform = arc.getScreenCTM()!;
+  // The arc runs downwards and crosses each boundary once.
+  let low = 0;
+  let high = arc.getTotalLength();
+  while (high - low > 0.01) {
+    const middle = (low + high) / 2;
+    const point = arc.getPointAtLength(middle).matrixTransform(arcTransform);
+    if (point.y < start.y + slope * (point.x - start.x)) low = middle;
+    else high = middle;
+  }
+  const { x, y } = arc.getPointAtLength(low).matrixTransform(arcTransform);
+  return { x, y, slope };
+}
+
 test.describe("Partial-shadow navigation", () => {
   test.use({ hasTouch: true, reducedMotion: "reduce" });
 
@@ -705,22 +727,26 @@ test.describe("Partial-shadow navigation", () => {
       /Partial shadow\s*10:00–13:00\s*Full shadow\s*13:00–47:00\s*Partial shadow\s*47:00–50:00/,
     );
     const bands = replay.locator(".lab-partial-band");
-    for (const [minute, index, edge, phase] of [
-      [10, 0, "top", "Partial shadow"], [13, 0, "bottom", "Full shadow"],
-      [47, 1, "top", "Partial shadow"], [50, 1, "bottom", "Sunlight"],
+    const outer = replay.locator(".lab-shadow-edges");
+    const inner = replay.locator(".lab-umbra-edge");
+    for (const [minute, edge, direction, phase] of [
+      [10, outer.first(), -1, "Partial shadow"], [13, inner.first(), 1, "Full shadow"],
+      [47, inner.last(), -1, "Partial shadow"], [50, outer.last(), 1, "Sunlight"],
     ] as const) {
       await slider.fill(String(minute * 60));
       await centreScene(replay);
       const point = await spacecraftCentre(replay);
-      const boundary = await bands.nth(index).evaluate((node, side) => node.getBoundingClientRect()[side], edge);
-      expect(Math.abs(point.y - boundary)).toBeLessThan(1);
+      const crossing = await edge.evaluate(arcCrossing);
+      expect(Math.sign(crossing.slope)).toBe(direction);
+      expect(Math.abs(point.x - crossing.x)).toBeLessThan(1);
+      expect(Math.abs(point.y - crossing.y)).toBeLessThan(1);
       await slider.fill("1800");
       await centreScene(replay);
       // A minute of full shadow spans only 1.4 CSS pixels here. Round
       // towards the wider partial steps so subpixel touch offsets cannot
       // turn a tap on the boundary into the next or previous minute.
-      const tapY = edge === "top" ? Math.ceil(boundary) : Math.floor(boundary);
-      await page.touchscreen.tap(point.x, tapY);
+      const tapY = direction < 0 ? Math.ceil(crossing.y) : Math.floor(crossing.y);
+      await page.touchscreen.tap(Math.round(crossing.x), tapY);
       await expect(slider).toHaveValue(String(minute * 60));
       await expect(replay.locator(".lab-replay-phase")).toHaveText(phase);
     }

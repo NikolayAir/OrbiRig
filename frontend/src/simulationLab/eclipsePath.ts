@@ -1,13 +1,13 @@
 import type { ScenarioConfiguration } from "./contract";
 import { illuminationSegments } from "./spacecraftState";
 
-// The planet casts a band one diameter high. Leave space above and below
-// the arc for the whole spacecraft symbol at the first and last records.
+// Both scenarios cross the outer shadow at one planet radius above
+// and below the centre. Leave room for the symbol at both ends of the arc.
 export const PLANET_RADIUS = 48;
 export const ARC_HALF_HEIGHT = 72;
 
-// Reserve enough space to distinguish both short transitions on a small
-// screen. The bands are illustrative. Their durations come from the run.
+// Half-height at the arc, not at the planet. Leave both short transitions
+// visible on small screens. Their durations come from the recorded run.
 export const UMBRA_HALF_HEIGHT = 33;
 
 function arcSections(configuration: ScenarioConfiguration) {

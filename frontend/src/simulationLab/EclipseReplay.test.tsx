@@ -22,9 +22,14 @@ function show(time: number, readings: Partial<TelemetrySample> = {}, scenario = 
   return screen.getByRole("figure", { name: "Eclipse replay" });
 }
 
-function markerY(figure: HTMLElement) {
+function markerPosition(figure: HTMLElement) {
   const transform = figure.querySelector(".lab-spacecraft")!.getAttribute("transform")!;
-  return Number(/^translate\([\d.]+ ([-\d.]+)\)/.exec(transform)?.[1]);
+  const [, x, y] = /^translate\(([\d.]+) ([-\d.]+)\)/.exec(transform)!;
+  return { x: Number(x), y: Number(y) };
+}
+
+function endpoints(line: Element) {
+  return [1, 2].map(i => [Number(line.getAttribute(`x${i}`)), Number(line.getAttribute(`y${i}`))]);
 }
 
 afterEach(cleanup);
@@ -57,8 +62,8 @@ describe("Eclipse replay", () => {
     const shadow = figure.querySelector(".lab-shadow");
     expect(shadow).toHaveAttribute("y", "-48");
     expect(shadow).toHaveAttribute("height", "96");
-    expect(markerY(figure)).toBeCloseTo(y);
-    expect(nearestReportTime(configuration, markerY(figure))).toBe(time);
+    expect(markerPosition(figure).y).toBeCloseTo(y);
+    expect(nearestReportTime(configuration, markerPosition(figure).y)).toBe(time);
   });
 
   it("chooses the nearest report time within each section and stops at both ends", () => {
@@ -76,7 +81,7 @@ describe("Eclipse replay", () => {
   ] as const)("places the centre on the shadow edge when a run starts or ends there at %i s", (time, phase, y) => {
     const figure = show(time, {}, { ...configuration, eclipse_start_s: 0, eclipse_end_s: 300 });
     expect(figure).toHaveTextContent(phase);
-    expect(markerY(figure)).toBeCloseTo(y);
+    expect(markerPosition(figure).y).toBeCloseTo(y);
   });
 
   it("keeps contradictory power readings separate from the prescribed phase and mode", () => {
@@ -145,9 +150,44 @@ describe("Partial shadow", () => {
     expect(figure).toHaveTextContent("Solar 49 W");
     expect(figure).not.toHaveTextContent("not modelled");
     expect(figure).toHaveTextContent("01:30–02:30");
-    expect(figure.querySelector(".lab-shadow")).toHaveAttribute("height", "66");
-    expect(markerY(figure)).toBeCloseTo(y);
+    expect(markerPosition(figure).y).toBeCloseTo(y);
     expect(nearestReportTime(partial, y)).toBe(time);
+  });
+
+  it("narrows full shadow and widens both partial regions from a common edge behind the planet", () => {
+    const figure = show(120, {}, partial);
+    function points(polygon: Element) {
+      expect(polygon).toHaveAttribute("points");
+      return polygon.getAttribute("points")!.trim().split(/\s+/).map(pair => pair.split(",").map(Number));
+    }
+    const wedges = Array.from(figure.querySelectorAll(".lab-partial-band"), points);
+    const [upperLeft, upperRight, lowerRight, lowerLeft] = points(figure.querySelector(".lab-shadow")!);
+    expect(upperRight[1]).toBeGreaterThan(upperLeft[1]);
+    expect(lowerRight[1]).toBeLessThan(lowerLeft[1]);
+    expect(upperRight[1]).toBeLessThan(lowerRight[1]);
+    const [top, bottom] = Array.from(figure.querySelectorAll(".lab-shadow-edges"), endpoints);
+    const inner = Array.from(figure.querySelectorAll(".lab-umbra-edge"), endpoints);
+    expect(inner).toEqual([[upperLeft, upperRight], [lowerLeft, lowerRight]]);
+    expect(top[0]).toEqual(upperLeft);
+    expect(bottom[0]).toEqual(lowerLeft);
+    expect(top[1][1]).toBeLessThan(upperLeft[1]);
+    expect(bottom[1][1]).toBeGreaterThan(lowerLeft[1]);
+    expect(wedges).toEqual([[...top, upperRight], [...bottom, lowerRight]]);
+  });
+
+  it.each([
+    [30, ".lab-shadow-edges", 0],
+    [90, ".lab-umbra-edge", 0],
+    [150, ".lab-umbra-edge", 1],
+    [210, ".lab-shadow-edges", 1],
+  ] as const)("places the marker on the drawn boundary at %i s", (time, selector, index) => {
+    const figure = show(time, {}, partial);
+    const [[x1, y1], [x2, y2]] = endpoints(figure.querySelectorAll(selector)[index]);
+    const { x, y } = markerPosition(figure);
+    // Rounding a line endpoint can shift the crossing by less than a screen pixel.
+    expect(x).toBeGreaterThan(x1);
+    expect(x).toBeLessThan(x2);
+    expect(y1 + (x - x1) * (y2 - y1) / (x2 - x1)).toBeCloseTo(y, 2);
   });
 
   it("shows the scheduled exit from full shadow even when the reading predates it", () => {
