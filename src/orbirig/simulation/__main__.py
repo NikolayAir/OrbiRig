@@ -20,7 +20,7 @@ from orbirig.simulation.evidence import (
 from orbirig.simulation.execution import run_eps_simulation
 from orbirig.simulation.requirements import SimulationVerdict
 from orbirig.simulation.scenario import (
-    EPS_SCENARIO_ID,
+    EPS_SCENARIO_IDS,
     FaultProfile,
     SimulationRequest,
 )
@@ -29,13 +29,13 @@ from orbirig.simulation.scenario import (
 def _parser() -> argparse.ArgumentParser:
     parser = ArgumentParser(
         prog="python -m orbirig.simulation",
-        description="Run the EPS scenario or replay its saved evidence.",
+        description="Run an EPS scenario or replay its saved evidence.",
         allow_abbrev=False,
     )
     commands = parser.add_subparsers(dest="command", required=True)
 
     run = commands.add_parser("run", help="run the bundled EPS target", allow_abbrev=False)
-    run.add_argument("--scenario", choices=(EPS_SCENARIO_ID,), required=True)
+    run.add_argument("--scenario", choices=EPS_SCENARIO_IDS, required=True)
     run.add_argument("--fault", choices=tuple(FaultProfile), required=True)
 
     inspect = commands.add_parser("inspect", help="replay a saved run", allow_abbrev=False)

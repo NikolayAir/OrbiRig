@@ -29,10 +29,13 @@ from orbirig.simulation.scenario import (
     MAX_TELEMETRY_AGE_S,
     NOMINAL_BASE_LOAD_W,
     NOMINAL_PAYLOAD_POWER_W,
+    PARTIAL_SHADOW_ID,
     SAFE_BASE_LOAD_W,
     SAFE_THRESHOLD_J,
     SAMPLE_PERIOD_S,
     SUNLIGHT_SOLAR_POWER_W,
+    UMBRA_END_S,
+    UMBRA_START_S,
     SimulationRequest,
 )
 from orbirig.simulation.telemetry import (
@@ -44,6 +47,8 @@ from orbirig.simulation.telemetry import (
 
 RUN_SCHEMA_VERSION = 1
 TARGET_MODEL_VERSION = 1
+PARTIAL_SHADOW_RUN_SCHEMA_VERSION = 2
+PARTIAL_SHADOW_MODEL_VERSION = 2
 MAX_RUN_EVIDENCE_BYTES = 128 * 1024
 
 _DOCUMENT_TYPE = "simulation_run"
@@ -110,7 +115,7 @@ class SimulationRun:
             raise SimulationEvidenceError("samples must be a tuple of validated telemetry samples")
         if self.diagnostic is not None and not isinstance(self.diagnostic, DiagnosticCode):
             raise SimulationEvidenceError("unsupported diagnostic code")
-        if not is_supported_requirements_version(self.requirements_version):
+        if not is_supported_requirements_version(self.requirements_version, scenario_id=self.request.scenario_id):
             raise SimulationEvidenceError("unsupported requirements_version")
 
         try:
@@ -123,7 +128,9 @@ class SimulationRun:
         validate_execution_metadata(execution_id=self.run_id, executed_at=self.executed_at)
 
         if self.diagnostic is None:
-            checks = evaluate_eps_requirements(self.samples, requirements_version=self.requirements_version)
+            checks = evaluate_eps_requirements(
+                self.samples, scenario_id=self.request.scenario_id, requirements_version=self.requirements_version,
+            )
             object.__setattr__(self, "status", RunStatus.COMPLETED)
             object.__setattr__(self, "checks", checks)
             object.__setattr__(self, "verdict", verification_verdict(checks))
@@ -150,8 +157,10 @@ def _run_document(run: SimulationRun) -> dict[str, object]:
             "message": _DIAGNOSTIC_MESSAGES[run.diagnostic],
         }
 
+    partial_shadow = run.request.scenario_id == PARTIAL_SHADOW_ID
+    umbra = {"umbra_start_s": UMBRA_START_S, "umbra_end_s": UMBRA_END_S} if partial_shadow else {}
     return {
-        "schema_version": RUN_SCHEMA_VERSION,
+        "schema_version": PARTIAL_SHADOW_RUN_SCHEMA_VERSION if partial_shadow else RUN_SCHEMA_VERSION,
         "document_type": _DOCUMENT_TYPE,
         "run_id": run.run_id,
         "executed_at": run.executed_at.isoformat().replace("+00:00", "Z"),
@@ -162,6 +171,7 @@ def _run_document(run: SimulationRun) -> dict[str, object]:
             "sample_period_s": SAMPLE_PERIOD_S,
             "eclipse_start_s": ECLIPSE_START_S,
             "eclipse_end_s": ECLIPSE_END_S,
+            **umbra,
             "battery_capacity_j": BATTERY_CAPACITY_J,
             "initial_energy_j": INITIAL_ENERGY_J,
             "safe_threshold_j": SAFE_THRESHOLD_J,
@@ -173,7 +183,7 @@ def _run_document(run: SimulationRun) -> dict[str, object]:
         },
         "target": {
             "id": _TARGET_ID,
-            "model_version": TARGET_MODEL_VERSION,
+            "model_version": PARTIAL_SHADOW_MODEL_VERSION if partial_shadow else TARGET_MODEL_VERSION,
             "telemetry_schema_version": TELEMETRY_FORMAT_VERSION,
         },
         "requirements_version": run.requirements_version,
@@ -190,7 +200,7 @@ def serialize_simulation_run(run: SimulationRun) -> str:
     return json.dumps(_run_document(run), indent=2, allow_nan=False) + "\n"
 
 
-def _reconstruct_run(document: dict[str, object], requirements_version: int) -> SimulationRun:
+def _reconstruct_run(document: dict[str, object]) -> SimulationRun:
     run_id = document["run_id"]
     timestamp = document["executed_at"]
     if type(run_id) is not str or type(timestamp) is not str:
@@ -204,6 +214,9 @@ def _reconstruct_run(document: dict[str, object], requirements_version: int) -> 
     except ValueError as exc:
         raise SimulationEvidenceError("invalid scenario, fault profile or run status") from exc
 
+    requirements_version = document["requirements_version"]
+    if not is_supported_requirements_version(requirements_version, scenario_id=request.scenario_id):
+        raise SimulationEvidenceError("unsupported requirements_version")
     executed_at = parse_utc_timestamp(timestamp)
     if status is RunStatus.COMPLETED:
         return SimulationRun(
@@ -237,14 +250,12 @@ def deserialize_simulation_run(raw: bytes) -> SimulationRun:
         raise SimulationEvidenceError("simulation-run document fields are invalid")
     if document["document_type"] != _DOCUMENT_TYPE:
         raise SimulationEvidenceError("unsupported simulation-run document type")
-    if type(document["schema_version"]) is not int or document["schema_version"] != RUN_SCHEMA_VERSION:
+    schema = document["schema_version"]
+    if type(schema) is not int or schema not in (RUN_SCHEMA_VERSION, PARTIAL_SHADOW_RUN_SCHEMA_VERSION):
         raise SimulationEvidenceError("unsupported schema_version")
-    version = document["requirements_version"]
-    if not is_supported_requirements_version(version):
-        raise SimulationEvidenceError("unsupported requirements_version")
 
     try:
-        run = _reconstruct_run(document, version)
+        run = _reconstruct_run(document)
     except (SimulationEvidenceError, InvalidExecutionMetadataError, TelemetryValidationError) as exc:
         raise SimulationEvidenceError("simulation-run inputs are invalid") from exc
 

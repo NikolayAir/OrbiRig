@@ -4,14 +4,18 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 EPS_SCENARIO_ID = "eps_eclipse"
+PARTIAL_SHADOW_ID = "eps_eclipse_partial_shadow"
+EPS_SCENARIO_IDS = (EPS_SCENARIO_ID, PARTIAL_SHADOW_ID)
 DURATION_S = 3_600
 SAMPLE_PERIOD_S = 60
 ECLIPSE_START_S = 600
 ECLIPSE_END_S = 3_000
+UMBRA_START_S = 780
+UMBRA_END_S = 2_820
 BATTERY_CAPACITY_J = 360_000
 INITIAL_ENERGY_J = 144_000
 SAFE_THRESHOLD_J = 108_000
-# Expected power levels. Eclipse generation is 0 W and SAFE payload consumption is 0 W.
+# Expected power levels. Full shadow generation is 0 W and SAFE payload consumption is 0 W.
 SUNLIGHT_SOLAR_POWER_W = 60
 NOMINAL_BASE_LOAD_W = 18
 SAFE_BASE_LOAD_W = 10
@@ -33,7 +37,7 @@ class SimulationRequest:
     fault_profile: FaultProfile
 
     def __post_init__(self) -> None:
-        if type(self.scenario_id) is not str or self.scenario_id != EPS_SCENARIO_ID:
+        if type(self.scenario_id) is not str or self.scenario_id not in EPS_SCENARIO_IDS:
             raise ValueError("unsupported simulation scenario")
         if not isinstance(self.fault_profile, FaultProfile):
             raise TypeError("fault_profile must be a FaultProfile")
