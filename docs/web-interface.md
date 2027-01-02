@@ -62,7 +62,7 @@ On a small screen, tap the **Illumination** track below the schematic to select 
 
 Follow the curve from top to bottom. The arrows show sunlight coming from the left. The spacecraft centre crosses each boundary at the start of the new phase. If the symbol straddles a line, read the phase beside the selected time. The scenario sets that phase at **delivery**. **Solar** shows the power reported in a fresh measurement.
 
-In **Binary eclipse**, the shaded band represents full shadow (umbra) from 10:00 until 50:00. In **Partial shadow**, dotted bands show partial shadow (penumbra) on entry and exit. The plot backgrounds and **State timeline** use the same distinction.
+In **Binary eclipse**, the shaded band represents full shadow (umbra) from 10:00 until 50:00. In **Partial shadow**, the full shadow narrows behind the planet. The dotted regions of partial shadow (penumbra) on either side widen with distance from the planet. The recorded scenario sets the crossing times. The plot backgrounds and **State timeline** also distinguish partial and full shadow.
 
 | Partial shadow scenario (min:s) | Prescribed generation |
 | --- | --- |
@@ -135,9 +135,9 @@ The Lab keeps the last result when you switch workflows. Changing **Scenario** o
 
 If the Lab cannot reach the simulation service, it shows a connection message and keeps the previous result available while you try again.
 
-![Spacecraft in the planet's shadow at 42:00 with no fresh state, the No fault baseline, the failed telemetry age check and the stale telemetry records](images/orbirig-simulation-lab.png)
+![Binary eclipse replay at 42:00 with no fresh state, the No fault baseline, the failed telemetry age check and the repeated 40:00 measurement](images/orbirig-simulation-lab.png)
 
-*In **Binary eclipse**, the schematic shows eclipse at 42:00. The most recent measurement was at 40:00. At 41:00, the repeated measurement is 60 s old and meets the age limit. At 42:00 and 43:00, it is 120 s and 180 s old. The next fresh reading arrives at 44:00.*
+*In **Binary eclipse** with **Stale telemetry**, the reports at 41:00, 42:00 and 43:00 repeat the 40:00 measurement. At 41:00, the reading is 60 s old and meets the age limit. It exceeds the limit at 42:00 (120 s) and 43:00 (180 s). The next fresh reading arrives at 44:00.*
 
 See the [EPS simulation verification guide](simulation-verification.md) for the model, HTTP endpoints and run format.
 
