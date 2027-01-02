@@ -73,13 +73,13 @@ The [evidence format reference](evidence-formats.md) lists the stored command ev
 
 ### Browser modules
 
-[`App.tsx`](../frontend/src/App.tsx) owns navigation, the verification and inspection form inputs and their request state. Simulation Lab owns its selected profile and run, and the Mars Express panel owns its current investigation. The request hooks stay mounted when you switch between panels, preserving inputs and completed results. Command verification, inspection and Simulation Lab keep submitted requests. Switching away from Simulation Lab cancels an unfinished local file read. Leaving Mars Express cancels pending file reads and requests and keeps the last completed investigation available.
+[`App.tsx`](../frontend/src/App.tsx) owns navigation, the verification and inspection form inputs and their request state. Simulation Lab owns its selected scenario, fault profile and run, and the Mars Express panel owns its current investigation. The request hooks stay mounted when you switch between panels, preserving inputs and completed results. Command verification, inspection and Simulation Lab keep submitted requests. Switching away from Simulation Lab cancels an unfinished local file read. Leaving Mars Express cancels pending file reads and requests and keeps the last completed investigation available.
 
 | Module | Responsibility |
 | --- | --- |
 | [Verification panel](../frontend/src/VerificationPanel.tsx) and [inspection panel](../frontend/src/InspectionPanel.tsx) | Render inputs, actions and feedback from the state passed by `App`. |
 | [API client](../frontend/src/apiClient.ts) and [response checks](../frontend/src/apiResponses.ts) | Send the original evidence text and validate replies for command verification and evidence inspection. A verified execution has four checks. A verified sequence has at least two records and one continuity result per adjacent pair. Incomplete replies produce a request error. Python calculates the verification results. |
-| [Simulation Lab](../frontend/src/simulationLab/SimulationLab.tsx) and [run results](../frontend/src/simulationLab/Investigation.tsx) | Manage the selected profile and the run request, then show a diagnostic or the verdict and individual requirement checks. |
+| [Simulation Lab](../frontend/src/simulationLab/SimulationLab.tsx) and [run results](../frontend/src/simulationLab/Investigation.tsx) | Manage the selected scenario, fault profile and run request, then show a diagnostic or the verdict and individual requirement checks. |
 | [Mars Express investigation](../frontend/src/marsExpress/MarsInvestigation.tsx) and [investigation results](../frontend/src/marsExpress/InvestigationResult.tsx) | Open bundled or saved investigations and show comparison statistics, shared UTC plots and supporting source records. |
 | [Request tracking](../frontend/src/useCancellableRequest.ts) | Track each workflow's request separately. Abort browser requests on cancellation or when React removes the application from the page, and ignore late responses after cancellation or retry, including after JSON parsing. |
 | [Completion feedback](../frontend/src/useWorkflowFeedback.ts) and [focus tracking](../frontend/src/useAbandonResultFocus.ts) | Coordinate announcements, focus and scrolling, giving up automatic focus when the user moves elsewhere. |
@@ -111,7 +111,7 @@ A verification download saves the canonical JSON returned by Python. For inspect
 
 To run a passing baseline and inspect a failed requirement in the browser, follow the [README quick start](../README.md#run-an-eclipse-simulation).
 
-[The bundled EPS model](../src/orbirig_eps_target) runs as a separate standard-library Python process. It receives the selected scenario and fault profile on standard input and sends one telemetry document to the collector. The simulation runner owns the deadline and output limit. The app exposes a fixed choice of profiles for this target.
+[The bundled EPS model](../src/orbirig_eps_target) runs as a separate standard-library Python process. It receives the selected scenario and fault profile on standard input and sends one telemetry document to the collector. The simulation runner owns the deadline and output limit. The app exposes fixed choices of scenario and fault profile for this target.
 
 ```mermaid
 ---
@@ -124,8 +124,8 @@ config:
 ---
 flowchart TD
     accTitle: Run an eclipse simulation or reopen saved evidence
-    accDescr: The run route starts the bundled simulator and collects its readings. Python checks usable telemetry against the current requirements. A completed run has a PASS, FAIL or INCONCLUSIVE verdict. A collection error or invalid telemetry produces a diagnostic. When opening a saved file, Python validates the record and recalculates completed run checks under the recorded requirements version. Invalid saved evidence produces an input error. The Lab displays and can export valid records from either route.
-    selection["<b>Simulation Lab</b><br/>selected fault profile"] -->|Accepted run request| collect("Start the bundled EPS simulator<br/>and collect its telemetry")
+    accDescr: The run route starts the bundled simulator with the selected scenario and fault profile and collects its readings. Python checks usable telemetry against the current requirements. A completed run has a PASS, FAIL or INCONCLUSIVE verdict. A collection error or invalid telemetry produces a diagnostic. When opening a saved file, Python validates the record and recalculates completed run checks under the recorded requirements version. Invalid saved evidence produces an input error. The Lab displays and can export valid records from either route.
+    selection["<b>Simulation Lab</b><br/>selected scenario and fault profile"] -->|Accepted run request| collect("Start the bundled EPS simulator<br/>and collect its telemetry")
     collect -->|Usable telemetry| verify("Check readings against the current<br/>eclipse requirements in Python")
     verify --> completed["<b>Completed run record</b><br/>PASS, FAIL or INCONCLUSIVE"]
     collect --->|Collection error or invalid telemetry| diagnostic["<b>Diagnostic run record</b><br/>empty verdict"]
@@ -141,9 +141,9 @@ flowchart TD
 
 [The simulation core](../src/orbirig/simulation) validates the telemetry timeline and checks the observations against the independently defined [scenario and requirements](simulation-verification.md#independent-checks). Saved runs use a simulation-specific schema. FastAPI serves canonical run records through the [run and inspection routes](simulation-verification.md#http).
 
-[The Simulation Lab client](../frontend/src/simulationLab/api.ts) calls `POST /api/simulation/eps/run` and checks that the returned record matches the requested fault profile and fixed scenario parameters. It expects the `orbirig_eps` target, version 1 of the run format and telemetry schema, and requirements version 2 for new runs.
+[The Simulation Lab client](../frontend/src/simulationLab/api.ts) calls `POST /api/simulation/eps/run` with the selected scenario and fault profile. It checks that the returned `orbirig_eps` record matches both selections and the fixed configuration for that scenario. New Binary eclipse runs use run schema and model version 1 with requirements version 2. New Partial-shadow eclipse runs use run schema and model version 2 with requirements version 3. Both use telemetry format 1.
 
-**Open evidence** sends the selected JSON to `POST /api/simulation/eps/inspect`. Python validates the versioned record and recomputes the checks for completed runs from their recorded telemetry using the saved requirements version. Inspection supports [requirements versions 1 and 2](simulation-verification.md#version-compatibility). It returns valid diagnostic records with their saved run metadata. The browser replays the returned readings from memory. The simulator starts only on the run route. Run results live on the current page, and exported JSON provides the saved record.
+**Open evidence** sends the selected JSON to `POST /api/simulation/eps/inspect`. Python validates the versioned record and recomputes the checks for completed runs from their recorded telemetry using the saved requirements version. Inspection accepts Binary eclipse records checked under requirements versions 1 and 2, and Partial-shadow eclipse records checked under version 3. See the [supported version combinations](simulation-verification.md#version-compatibility). It returns valid diagnostic records with their saved run metadata. The browser replays the returned readings from memory. The simulator starts only on the run route. Run results live on the current page, and exported JSON provides the saved record.
 
 A completed record must contain the four required checks in order and a verdict consistent with their outcomes. A diagnostic record must use a supported code that matches its status. For example, `target_timed_out` must have the status `collection_error`. The browser displays Python's run results. It plots recorded battery energy and power. Replay uses the simulation time when each record was reported and can jump to readings cited by a check.
 
