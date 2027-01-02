@@ -136,13 +136,15 @@ describe("Partial shadow", () => {
 
   it.each([
     [0, "Sunlight", -72],
-    [30, "Partial shadow", -48],
-    [60, "Partial shadow", -40.5],
-    [90, "Full shadow", -33],
+    [30, "Partial shadow", -54.851],
+    [60, "Partial shadow", -47.977],
+    [90, "Full shadow", -41.103],
     [120, "Full shadow", 0],
-    [150, "Partial shadow", 33],
-    [180, "Partial shadow", 40.5],
-    [210, "Sunlight", 48],
+    [150, "Partial shadow", 41.103],
+    [180, "Partial shadow", 47.977],
+    [210, "Sunlight", 54.851],
+    [240, "Sunlight", 60.567],
+    [270, "Sunlight", 66.284],
     [300, "Sunlight", 72],
   ] as const)("maps delivery at %i s to the configured phase and back", (time, phase, y) => {
     const figure = show(time, { solar_power_w: 49 }, partial);
@@ -154,7 +156,12 @@ describe("Partial shadow", () => {
     expect(nearestReportTime(partial, y)).toBe(time);
   });
 
-  it("narrows full shadow and widens both partial regions from a common edge behind the planet", () => {
+  it("snaps to the first and last reports outside the partial-shadow arc", () => {
+    expect(nearestReportTime(partial, -90)).toBe(0);
+    expect(nearestReportTime(partial, 90)).toBe(300);
+  });
+
+  it("narrows full shadow and widens the adjoining partial regions", () => {
     const figure = show(120, {}, partial);
     function points(polygon: Element) {
       expect(polygon).toHaveAttribute("points");
@@ -168,11 +175,9 @@ describe("Partial shadow", () => {
     const [top, bottom] = Array.from(figure.querySelectorAll(".lab-shadow-edges"), endpoints);
     const inner = Array.from(figure.querySelectorAll(".lab-umbra-edge"), endpoints);
     expect(inner).toEqual([[upperLeft, upperRight], [lowerLeft, lowerRight]]);
-    expect(top[0]).toEqual(upperLeft);
-    expect(bottom[0]).toEqual(lowerLeft);
-    expect(top[1][1]).toBeLessThan(upperLeft[1]);
-    expect(bottom[1][1]).toBeGreaterThan(lowerLeft[1]);
-    expect(wedges).toEqual([[...top, upperRight], [...bottom, lowerRight]]);
+    expect(top[1][1]).toBeLessThan(top[0][1]);
+    expect(bottom[1][1]).toBeGreaterThan(bottom[0][1]);
+    expect(wedges).toEqual([[...top, upperRight, upperLeft], [...bottom, lowerRight, lowerLeft]]);
   });
 
   it.each([
@@ -180,10 +185,15 @@ describe("Partial shadow", () => {
     [90, ".lab-umbra-edge", 0],
     [150, ".lab-umbra-edge", 1],
     [210, ".lab-shadow-edges", 1],
-  ] as const)("places the marker on the drawn boundary at %i s", (time, selector, index) => {
+  ] as const)("places the marker on the tangent to the planet at %i s", (time, selector, index) => {
     const figure = show(time, {}, partial);
     const [[x1, y1], [x2, y2]] = endpoints(figure.querySelectorAll(selector)[index]);
     const { x, y } = markerPosition(figure);
+    // A tangent starts on the rim and is perpendicular to the radius there.
+    const dx = x1 - 170;
+    expect(Math.hypot(dx, y1)).toBeCloseTo(48, 6);
+    expect(dx * (x2 - x1) + y1 * (y2 - y1)).toBeCloseTo(0, 6);
+    expect(Math.hypot(x - 170, y)).toBeCloseTo(96, 6);
     // Rounding a line endpoint can shift the crossing by less than a screen pixel.
     expect(x).toBeGreaterThan(x1);
     expect(x).toBeLessThan(x2);

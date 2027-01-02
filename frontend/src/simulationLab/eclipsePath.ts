@@ -1,21 +1,39 @@
 import type { ScenarioConfiguration } from "./contract";
 import { illuminationSegments } from "./spacecraftState";
 
-// Both scenarios cross the outer shadow at one planet radius above
-// and below the centre. Leave room for the symbol at both ends of the arc.
+export const PLANET_X = 170;
 export const PLANET_RADIUS = 48;
+export const ORBIT_RADIUS = 2 * PLANET_RADIUS;
+export const SCENE_WIDTH = 360;
+// Leave room for the spacecraft symbol at both ends of the arc.
 export const ARC_HALF_HEIGHT = 72;
 
-// Half-height at the arc, not at the planet. Leave both short transitions
-// visible on small screens. Their durations come from the recorded run.
-export const UMBRA_HALF_HEIGHT = 33;
+function shadowEdge(guideY: number) {
+  // Choose the width of the dotted regions on a guide circle just beyond
+  // the arc. Subtract the angle from its radius to the planet tangent.
+  // These drawing angles have no role in the prescribed illumination.
+  const guideRadius = 108;
+  const angle = Math.asin(guideY / guideRadius) - Math.asin(PLANET_RADIUS / guideRadius);
+  const x = PLANET_X - PLANET_RADIUS * Math.sin(angle);
+  const y = PLANET_RADIUS * Math.cos(angle);
+
+  // The radius and the tangent form a right triangle with the arc radius
+  // as hypotenuse. Use the same crossing for drawing and selecting reports.
+  const toArc = Math.sqrt(ORBIT_RADIUS ** 2 - PLANET_RADIUS ** 2);
+  return {
+    x, y,
+    arcY: y + toArc * Math.sin(angle),
+    endY: y + (SCENE_WIDTH - x) * Math.tan(angle),
+  };
+}
+
+export const PENUMBRA_EDGE = shadowEdge(56);
+export const UMBRA_EDGE = shadowEdge(40);
 
 function arcSections(configuration: ScenarioConfiguration) {
-  const edges = [
-    -ARC_HALF_HEIGHT, -PLANET_RADIUS,
-    ...(configuration.umbra_start_s === undefined ? [] : [-UMBRA_HALF_HEIGHT, UMBRA_HALF_HEIGHT]),
-    PLANET_RADIUS, ARC_HALF_HEIGHT,
-  ];
+  const edges = configuration.umbra_start_s === undefined
+    ? [-ARC_HALF_HEIGHT, -PLANET_RADIUS, PLANET_RADIUS, ARC_HALF_HEIGHT]
+    : [-ARC_HALF_HEIGHT, -PENUMBRA_EDGE.arcY, -UMBRA_EDGE.arcY, UMBRA_EDGE.arcY, PENUMBRA_EDGE.arcY, ARC_HALF_HEIGHT];
   return illuminationSegments(configuration).map((phase, index) => ({
     ...phase, top: edges[index], bottom: edges[index + 1],
   }));

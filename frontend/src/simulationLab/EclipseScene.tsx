@@ -1,11 +1,11 @@
 import { useEffect, useId, useLayoutEffect, useRef, type PointerEvent } from "react";
 
-import { ARC_HALF_HEIGHT, PLANET_RADIUS as RADIUS, UMBRA_HALF_HEIGHT } from "./eclipsePath";
+import {
+  ARC_HALF_HEIGHT, ORBIT_RADIUS, PENUMBRA_EDGE as outer, PLANET_RADIUS as RADIUS,
+  PLANET_X, SCENE_WIDTH, UMBRA_EDGE as inner,
+} from "./eclipsePath";
 import { PartialShadowPattern } from "./PartialShadowPattern";
 
-const PLANET_X = 170;
-const SCENE_WIDTH = 360;
-const ORBIT_RADIUS = 2 * RADIUS;
 const END_ANGLE = Math.asin(ARC_HALF_HEIGHT / ORBIT_RADIUS);
 // Rotate a right-pointing arrow so it follows the direction of the curve at its end.
 const TANGENT_ANGLE = 90 + END_ANGLE * 180 / Math.PI;
@@ -23,31 +23,21 @@ const END_X = orbitX(ARC_HALF_HEIGHT);
 
 const ARC = `M${END_X} ${-ARC_HALF_HEIGHT} A${ORBIT_RADIUS} ${ORBIT_RADIUS} 0 0 1 ${END_X} ${ARC_HALF_HEIGHT}`;
 
-// Start the two edges together behind the planet. Extend each through
-// its prescribed crossing on the arc. These slopes illustrate the shadow
-// without using the Sun symbol's size or position to calculate a phase.
-const ORIGIN_Y = (RADIUS + UMBRA_HALF_HEIGHT) / 2;
-
-function rightEdgeY(crossing: number) {
-  const slope = (crossing - ORIGIN_Y) / (orbitX(crossing) - PLANET_X);
-  return ORIGIN_Y + slope * (SCENE_WIDTH - PLANET_X);
-}
-
-const OUTER_Y = rightEdgeY(RADIUS);
-const INNER_Y = rightEdgeY(UMBRA_HALF_HEIGHT);
-
 function PartialShadow({ patternId }: { patternId: string }) {
+  // Close the patterned regions between the two tangent points. The
+  // planet covers this short chord and the pattern stays out of the umbra.
   return (
     <>
       <polygon className="lab-shadow" fill="var(--lab-eclipse)"
-        points={`${PLANET_X},${-ORIGIN_Y} ${SCENE_WIDTH},${-INNER_Y} ${SCENE_WIDTH},${INNER_Y} ${PLANET_X},${ORIGIN_Y}`} />
+        points={`${inner.x},${-inner.y} ${SCENE_WIDTH},${-inner.endY} ${SCENE_WIDTH},${inner.endY} ${inner.x},${inner.y}`} />
       {[-1, 1].map(side => (
         <g key={side}>
           <polygon className="lab-partial-band" fill={`url(#${patternId})`}
-            points={`${PLANET_X},${side * ORIGIN_Y} ${SCENE_WIDTH},${side * OUTER_Y} ${SCENE_WIDTH},${side * INNER_Y}`} />
-          <line className="lab-shadow-edges" x1={PLANET_X} y1={side * ORIGIN_Y} x2={SCENE_WIDTH} y2={side * OUTER_Y}
+            points={`${outer.x},${side * outer.y} ${SCENE_WIDTH},${side * outer.endY} ` +
+              `${SCENE_WIDTH},${side * inner.endY} ${inner.x},${side * inner.y}`} />
+          <line className="lab-shadow-edges" x1={outer.x} y1={side * outer.y} x2={SCENE_WIDTH} y2={side * outer.endY}
             stroke="var(--lab-reference-ink)" strokeDasharray="3 4" strokeWidth="1.3" />
-          <line className="lab-umbra-edge" x1={PLANET_X} y1={side * ORIGIN_Y} x2={SCENE_WIDTH} y2={side * INNER_Y}
+          <line className="lab-umbra-edge" x1={inner.x} y1={side * inner.y} x2={SCENE_WIDTH} y2={side * inner.endY}
             stroke="var(--lab-reference-ink)" />
         </g>
       ))}

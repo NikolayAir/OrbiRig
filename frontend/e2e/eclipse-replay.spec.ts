@@ -742,13 +742,20 @@ test.describe("Partial-shadow navigation", () => {
       expect(Math.abs(point.y - crossing.y)).toBeLessThan(1);
       await slider.fill("1800");
       await centreScene(replay);
-      // A minute of full shadow spans only 1.4 CSS pixels here. Round
+      // A minute of sunlight spans about 1.2 CSS pixels here. Round
       // towards the wider partial steps so subpixel touch offsets cannot
       // turn a tap on the boundary into the next or previous minute.
       const tapY = direction < 0 ? Math.ceil(crossing.y) : Math.floor(crossing.y);
       await page.touchscreen.tap(Math.round(crossing.x), tapY);
       await expect(slider).toHaveValue(String(minute * 60));
       await expect(replay.locator(".lab-replay-phase")).toHaveText(phase);
+      if (minute === 10 || minute === 50) {
+        const before = minute === 10;
+        await slider.press(before ? "ArrowLeft" : "ArrowRight");
+        await expect(slider).toHaveValue(before ? "540" : "3060");
+        await expect(replay.locator(".lab-replay-phase")).toHaveText("Sunlight");
+        await expect(replay).toContainText("Solar 60 W");
+      }
     }
 
     await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
