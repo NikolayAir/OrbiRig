@@ -479,14 +479,25 @@ test.describe("Eclipse replay layout", () => {
       const minute = version === 1 ? 1 : 42;
       await slider.fill(String(minute * 60));
       await centreScene(replay);
-      const point = await spacecraftCentre(replay);
+      // The stale summary can shift the centred scene by a fraction of a
+      // pixel. Save the marker in SVG coordinates until the tap.
+      const scene = replay.locator(".lab-scene");
+      const target = await scene.evaluate((svg: SVGSVGElement) => {
+        const marker = svg.querySelector<SVGCircleElement>(".lab-spacecraft circle")!;
+        const centre = new DOMPoint().matrixTransform(marker.getScreenCTM()!);
+        const { x, y } = centre.matrixTransform(svg.getScreenCTM()!.inverse());
+        return { x, y };
+      });
       await slider.fill("1800");
       await centreScene(replay);
-      const scene = replay.locator(".lab-scene");
       const top = (await scene.boundingBox())!.y;
       const play = lab.getByRole("button", { name: "Play replay" });
       await play.evaluate(button => (button as HTMLButtonElement).click());
       await expect(lab.getByRole("button", { name: "Pause replay" })).toBeVisible();
+      const point = await scene.evaluate((svg: SVGSVGElement, target) => {
+        const { x, y } = DOMPoint.fromPoint(target).matrixTransform(svg.getScreenCTM()!);
+        return { x: Math.round(x), y: Math.round(y) };
+      }, target);
       await page.touchscreen.tap(point.x, point.y);
       await expect(play).toBeVisible();
       await expect(slider).toHaveValue(String(minute * 60));

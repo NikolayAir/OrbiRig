@@ -54,7 +54,7 @@ test("keeps the selected workflow and its first action in reach", async ({ page 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   const workflows = [
-    ["Simulation Lab", "#simulation-workflow select"],
+    ["Simulation Lab", '#simulation-workflow select[name="scenario_id"]'],
     ["Telemetry investigation", "#telemetry-workflow .mars-open-controls > button"],
     ["Inspect evidence", "#inspection-workflow .workflow-input-actions > button"],
     ["Verify observation", "#verification-workflow .workflow-input-actions > button"],
@@ -74,6 +74,7 @@ test("keeps the selected workflow and its first action in reach", async ({ page 
         await expect(choice).toBeFocused();
         await expect(choice).toBeInViewport({ ratio: 1 });
         const action = page.locator(selector);
+        if (name === "Simulation Lab") await expect(action).toHaveAccessibleName("Scenario");
         const jump = page.getByRole("button", { name: "Go to controls" });
         if (width === 320 && await jump.count()) {
           await expect(jump).toBeInViewport({ ratio: 1 });

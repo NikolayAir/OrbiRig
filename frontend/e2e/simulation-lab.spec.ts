@@ -2273,9 +2273,14 @@ for (const { width, parameterColumns } of [
     await lab.getByText("Scenario parameters", { exact: true }).click();
     await lab.getByText(/^Telemetry samples/).click();
     const metricIcons = lab.locator(".lab-metric-icon");
-    const metaIcons = lab.locator(".lab-meta-icon");
+    const identity = lab.getByLabel("Displayed run");
+    const metaIcons = identity.locator(".lab-meta-icon");
     await expect(metricIcons).toHaveCount(5);
-    await expect(metaIcons).toHaveCount(5);
+    await expect(metaIcons).toHaveCount(6);
+    await expect(identity.locator('dt:has(.lab-meta-icon[aria-hidden="true"][focusable="false"])')).toHaveText([
+      "Scenario", "Fault profile", "Source", "Executed", "Simulation", "Verification",
+    ]);
+    await expect(identity.locator("dd").first()).toHaveText("Binary eclipse");
     await expect(lab.locator('.lab-section-icon[aria-hidden="true"][focusable="false"]')).toHaveCount(7);
     const parameters = lab.locator(".lab-parameter-list");
     await expect(parameters.locator('dt svg[aria-hidden="true"][focusable="false"]')).toHaveCount(9);
