@@ -476,6 +476,7 @@ test.describe("Eclipse replay layout", () => {
         await file.setInputFiles({ name: "gap-60s.json", mimeType: "application/json", buffer });
       }
       await expect(lab.getByLabel("Displayed run")).toContainText(`Requirements v${version}`);
+      await expect(replay.getByText("Prescribed solar power")).toHaveCount(0);
       const minute = version === 1 ? 1 : 42;
       await slider.fill(String(minute * 60));
       await centreScene(replay);
@@ -646,6 +647,7 @@ test("follows the partial-shadow schedule and keeps observations tied to their r
   const fault = lab.getByRole("combobox", { name: "Fault profile" });
   const phase = replay.locator(".lab-replay-phase");
   const readings = lab.locator(".lab-metrics");
+  const disc = replay.locator(".lab-solar-disc");
   const compare = lab.getByRole("checkbox", { name: "Compare with baseline" });
 
   await expect(scenario).toHaveValue("eps_eclipse");
@@ -659,10 +661,15 @@ test("follows the partial-shadow schedule and keeps observations tied to their r
   await expect(lab.getByLabel("Displayed run")).toContainText("Requirements v3");
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
 
+  await expect(disc).toContainText("60 W of 60 W (100%)");
+  await slider.fill("0");
+  await expect(disc).toContainText("60 W of 60 W (100%)");
   await slider.fill("540");
-  for (const [minute, label, watts] of [
-    [10, "Partial shadow", 50], [11, "Partial shadow", 30], [12, "Partial shadow", 10], [13, "Full shadow", 0],
-    [47, "Partial shadow", 10], [48, "Partial shadow", 30], [49, "Partial shadow", 50], [50, "Sunlight", 60],
+  for (const [minute, label, watts, share] of [
+    [10, "Partial shadow", 50, "about 83%"], [11, "Partial shadow", 30, "50%"],
+    [12, "Partial shadow", 10, "about 17%"], [13, "Full shadow", 0, "0%"],
+    [47, "Partial shadow", 10, "about 17%"], [48, "Partial shadow", 30, "50%"],
+    [49, "Partial shadow", 50, "about 83%"], [50, "Sunlight", 60, "100%"],
   ] as const) {
     if (minute === 47) await slider.fill("2760");
     await slider.press("ArrowRight");
@@ -670,6 +677,7 @@ test("follows the partial-shadow schedule and keeps observations tied to their r
     await expect(phase).toHaveText(label);
     await expect(slider).toHaveAccessibleDescription(label);
     await expect(replay).toContainText(`Solar ${watts} W`);
+    await expect(disc).toContainText(`${watts} W of 60 W (${share})`);
     await expect(lab.locator('tr[aria-current="true"] th')).toHaveText(`${minute}:00`);
     const cursor = lab.locator(".lab-state-cursor").first();
     const plotCursor = lab.locator(".lab-cursor-line").first();
@@ -689,6 +697,7 @@ test("follows the partial-shadow schedule and keeps observations tied to their r
   await lab.getByRole("button", { name: /PWR-004.*FAIL/ }).click();
   await expect(slider).toHaveValue("2580");
   await expect(replay).toContainText("Payload On (12 W)");
+  await expect(disc).toContainText("0 W of 60 W (0%)");
   await fault.selectOption("stale_telemetry");
   await run.click();
   await expect(lab.getByRole("button", { name: /PWR-003.*FAIL/ })).toBeVisible();

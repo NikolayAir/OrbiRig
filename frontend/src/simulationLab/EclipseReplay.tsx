@@ -4,12 +4,14 @@ import type { ScenarioConfiguration, TelemetrySample } from "./contract";
 import { EclipseScene } from "./EclipseScene";
 import { NUMBER, ageS, formatJ, formatS, formatSigned, formatWh, isFresh, netPowerW, timeLabel } from "./format";
 import { nearestReportTime, replayPosition } from "./eclipsePath";
+import { SolarDisc } from "./SolarDisc";
 import { payloadState, shadowSegments } from "./spacecraftState";
 import "./eclipseReplay.css";
 
 interface EclipseReplayProps {
   configuration: ScenarioConfiguration;
   sample: TelemetrySample;
+  prescribedW?: number;
   phaseId?: string;
   onSeek?: (time: number) => void;
 }
@@ -27,7 +29,7 @@ function groupedReading(reading: string) {
   );
 }
 
-export function EclipseReplay({ configuration, sample, phaseId, onSeek }: EclipseReplayProps) {
+export function EclipseReplay({ configuration, sample, prescribedW, phaseId, onSeek }: EclipseReplayProps) {
   const titleId = useId();
   const { duration_s, max_telemetry_age_s } = configuration;
   const time = sample.t_s;
@@ -104,6 +106,9 @@ export function EclipseReplay({ configuration, sample, phaseId, onSeek }: Eclips
               <span>{age > max_telemetry_age_s ? "Over age limit" : "Within age limit"}</span>
             </div>
           </>
+        )}
+        {prescribedW !== undefined && (
+          <SolarDisc watts={prescribedW} fullSunW={configuration.sunlight_solar_power_w} />
         )}
       </div>
     </figure>

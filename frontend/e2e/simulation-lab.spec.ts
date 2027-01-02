@@ -3104,6 +3104,8 @@ test("reopens both scenarios against the recorded settings and re-exports the ca
     await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
     await lab.getByRole("slider", { name: "Simulation time" }).fill("600");
     await expect(replay).toContainText(`Solar ${power} W`);
+    if (version === 3) await expect(replay).toContainText("50 W of 60 W (about 83%)");
+    else await expect(replay.getByText("Prescribed solar power")).toHaveCount(0);
     await expect(replay.locator(".lab-replay-phase")).toHaveText(phase);
     expect(await exportedBytes()).toEqual(saved);
     await lab.getByLabel("Fault profile").selectOption("none");
@@ -3131,6 +3133,7 @@ test("keeps a repeated umbra reading and a solar fault separate from scheduled i
   await expect(lab.getByRole("slider")).toHaveValue("2940");
   await expect(replay.locator(".lab-replay-phase")).toHaveText("Partial shadow");
   await expect(replay).toContainText("Solar 49 W");
+  await expect(replay).toContainText("50 W of 60 W (about 83%)");
   await expect(lab.getByRole("group", { name: "PWR-001 evidence" })).toContainText("The scenario calls for 50 W.");
   await lab.getByText(/^Telemetry samples/, { exact: false }).click();
   await lab.getByRole("button", { name: "Show 47:00 in the plots" }).click();
@@ -3140,4 +3143,39 @@ test("keeps a repeated umbra reading and a solar fault separate from scheduled i
   await expect(replay).toContainText("Within age limit");
   await expect(replay).toContainText("No fresh state");
   await expect(replay).not.toContainText("Solar");
+  await expect(replay).toContainText("10 W of 60 W (about 17%)");
+});
+
+test("keeps the replay layout stable across a stale report at full-shadow entry", async ({ page }) => {
+  const lab = await openLab(page);
+  const original = await page.request.post(RUN_PATH, {
+    data: { scenario_id: "eps_eclipse_partial_shadow", fault_profile: "none" },
+  });
+  expect(original.status()).toBe(200);
+  const buffer = withEditedDeliveries(await original.body(), { 780: { copyFrom: 720 } });
+  await lab.getByLabel("Run evidence file").setInputFiles({ name: "stale.json", mimeType: "application/json", buffer });
+  await expect(lab.getByRole("link", { name: "Verification INCONCLUSIVE" })).toBeVisible();
+
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+  await page.addStyleTag({ content: ":root { font-size: calc(200% * var(--text-scale)); }" });
+  await lab.getByRole("button", { name: /PWR-001.*UNAVAILABLE/ }).click();
+  const replay = lab.getByRole("figure", { name: "Eclipse replay" });
+  const slider = lab.getByRole("slider");
+  const disc = replay.locator(".lab-solar-disc");
+  await expect(slider).toHaveValue("780");
+  await expect(replay).toContainText("Measured 12:00");
+  await expect(replay).toContainText("Age 60 s");
+  await expect(replay).toContainText("Within age limit");
+  await expect(replay).toContainText("No fresh state");
+  await expect(replay).not.toContainText(/Solar|SAFE|NOMINAL/);
+  await expect(disc).toContainText("0 W of 60 W (0%)");
+  const height = await replay.evaluate(node => node.clientHeight);
+  await slider.press("ArrowLeft");
+  await expect(slider).toBeFocused();
+  await expect(slider).toHaveValue("720");
+  await expect(replay).toContainText("Solar 10 W");
+  await expect(disc).toContainText("10 W of 60 W (about 17%)");
+  expect(await replay.evaluate(node => node.clientHeight)).toBe(height);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
