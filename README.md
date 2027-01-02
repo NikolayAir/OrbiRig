@@ -41,17 +41,18 @@ See the [web-interface guide](docs/web-interface.md) to run it locally or use th
 
 ### Run an eclipse simulation
 
-Open **Simulation Lab** in the browser. For this example, choose **Binary eclipse** under **Scenario**. Use **Fault profile** to choose a normal run or a problem for the simulator to reproduce.
+Open **Simulation Lab** in the browser and keep **Scenario** set to **Partial-shadow eclipse**, the default.
 
-1. Select **No fault** and choose **Run simulation**. The Lab shows **Verification PASS** for this baseline run.
-2. Select **Payload stuck on** and run again. Choose **Verification FAIL**, then select **Payload shutdown in SAFE**. Replay moves to 40:00, where the check shows an expected draw of 0 W and an observed draw of 12 W. With **Compare with baseline** on, the readings also show 0 W for the passing run at 40:00.
-3. Choose **Export evidence** to save the run or its diagnostic as JSON. Use **Open evidence** to recheck a saved file and replay the recorded readings of a completed run. Keep the file to reopen the run after closing the page.
+1. With **No fault** selected, choose **Run simulation**. The Lab shows **Verification PASS** and keeps this run as the baseline.
+2. Move **Simulation time** to 10:00, when partial shadow begins. In [Eclipse replay](docs/web-interface.md#follow-the-eclipse-replay), **Prescribed solar power** shows 50 W of 60 W (about 83%). The lit area of the Sun disc illustrates this share. **Solar** shows the simulator’s 50 W measurement.
+3. Under **Fault profile**, select **Payload stuck on** and run again. Choose **Verification FAIL**, then **Payload shutdown in SAFE**. The replay moves to 43:00. With **Compare with baseline** on, compare the payload readings under **Total load**.
+4. Choose **Export evidence** to save the fault run as JSON. Use **Open evidence** to reopen the file, recheck the result and replay the recorded readings.
 
-![Binary eclipse replay at 40:00 with Payload stuck on, the No fault baseline and the failed PWR-004 check selected](docs/images/orbirig-simulation-lab-payload-stuck-on.png)
+![Partial-shadow eclipse replay at 43:00 with Payload shutdown in SAFE selected and baseline comparison on](docs/images/orbirig-simulation-lab-payload-stuck-on.png)
 
-*At 40:00, both runs report SAFE. PWR-004 fails because the payload still draws 12 W in the selected run. The passing baseline records the expected 0 W.*
+*Both runs first report SAFE, the simulator’s protective mode, at 43:00 with 108,000 J of stored energy. PWR-004 fails because the payload still draws 12 W in the selected run. The passing baseline records the expected 0 W.*
 
-In [Eclipse replay](docs/web-interface.md#follow-the-eclipse-replay), drag the spacecraft symbol to the lower edge of the shadow or select that point on the dashed arc. In **No fault**, sunlight returns at 50:00. Solar generation resumes at 60 W while the spacecraft stays in SAFE.
+Choose **Binary eclipse** for a simpler scenario that switches directly between sunlight and full shadow.
 
 ```mermaid
 ---
