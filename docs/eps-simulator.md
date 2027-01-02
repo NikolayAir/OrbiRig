@@ -1,6 +1,8 @@
 # EPS eclipse simulator
 
-The independent electrical power subsystem (EPS) target produces deterministic measurements for two simplified eclipse scenarios. Choose `eps_eclipse` (model 1) for an immediate switch between sunlight and full shadow. Choose `eps_eclipse_partial_shadow` (model 2) to see how reduced solar generation on entry and exit affects stored energy and the timing of SAFE mode.
+OrbiRig runs a separate electrical power subsystem (EPS) simulator and checks its readings against independent requirements for the selected eclipse scenario. Choose `eps_eclipse` (model 1) for an immediate switch between sunlight and full shadow. Choose `eps_eclipse_partial_shadow` (model 2) to see how reduced solar generation on entry and exit affects stored energy and when the simulated spacecraft enters SAFE, its protective mode.
+
+With no fault, the simulated spacecraft enters SAFE at 43:00 in `eps_eclipse_partial_shadow` and at 40:00 in `eps_eclipse` (minutes:seconds). At 60:00, the battery in the partial-shadow run holds 139,200 J, which is 7,200 J (2 Wh) more than in `eps_eclipse`.
 
 ## Model
 
@@ -45,7 +47,7 @@ Both scenarios start in sunlight. The table gives the power held from each liste
 
 With no fault, `eps_eclipse` gains 18,000 J in the first 600 s, reaches 162,000 J at eclipse entry and drains at 30 W until it reaches 108,000 J at 2,400 s. It then draws 10 W for the remaining 600 s of eclipse, leaving 102,000 J at 3,000 s. At 3,600 s it has 132,000 J and is still in SAFE.
 
-In `eps_eclipse_partial_shadow`, the three entry intervals from 600 s to 780 s generate (50 + 30 + 10) W × 60 s = 5,400 J. This covers the 30 W load for 180 s, leaving 162,000 J at 780 s. After 1,800 s in full shadow, energy reaches 108,000 J at 2,580 s (43:00). The simulator enters SAFE three minutes later than in `eps_eclipse`.
+In `eps_eclipse_partial_shadow`, the three entry intervals from 600 s to 780 s generate (50 + 30 + 10) W × 60 s = 5,400 J. This covers the 30 W load for 180 s, leaving 162,000 J at 780 s. After 1,800 s in full shadow, energy reaches 108,000 J at 2,580 s (43:00).
 
 With no fault, the remaining 240 s of full shadow cost 2,400 J. Partial shadow on exit adds 5,400 J of generation against 1,800 J of demand. Energy reaches 109,200 J at 3,000 s and 139,200 J at 3,600 s.
 

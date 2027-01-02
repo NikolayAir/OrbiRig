@@ -15,7 +15,7 @@ _SAMPLE_INTERVAL_S = 60
 _ECLIPSE_START_S = 600
 _ECLIPSE_END_S = 3_000
 _STALE_REPLAY_S = 180
-_PARTIAL_POWER_W = {600: 50, 660: 30, 720: 10, 2_820: 10, 2_880: 30, 2_940: 50}
+_PARTIAL_SHADOW_SOLAR_POWER_W = {600: 50, 660: 30, 720: 10, 2_820: 10, 2_880: 30, 2_940: 50}
 
 
 class FaultProfile(StrEnum):
@@ -42,7 +42,7 @@ def _solar_power_w(scenario_id: str, t_s: int) -> int:
     if not _ECLIPSE_START_S <= t_s < _ECLIPSE_END_S:
         return 60
     if scenario_id == PARTIAL_SHADOW_ID:
-        return _PARTIAL_POWER_W.get(t_s, 0)
+        return _PARTIAL_SHADOW_SOLAR_POWER_W.get(t_s, 0)
     return 0
 
 

@@ -27,7 +27,7 @@ SCENARIO = "eps_eclipse_partial_shadow"
 SOLAR_W = [60] * 10 + [50, 30, 10] + [0] * 34 + [10, 30, 50] + [60] * 11
 
 
-def _trace(*, safe_at_s: int = 2_580, stuck: bool = False) -> list[TelemetrySample]:
+def _expected_samples(*, safe_at_s: int = 2_580, stuck: bool = False) -> list[TelemetrySample]:
     # Subtract total demand from initial energy plus cumulative generation.
     # SAFE saves 8 W of base load and, unless stuck, 12 W of payload load.
     generated_j = accumulate((60 * w for w in SOLAR_W[:-1]), initial=0)
@@ -53,7 +53,7 @@ def _checks(samples: list[TelemetrySample]):
 ])
 def test_bundled_target_matches_independent_budget(profile, final_j, verdict) -> None:
     run = run_eps_simulation(SimulationRequest(SCENARIO, profile))
-    assert run.samples == tuple(_trace(stuck=profile is FaultProfile.PAYLOAD_STUCK_ON))
+    assert run.samples == tuple(_expected_samples(stuck=profile is FaultProfile.PAYLOAD_STUCK_ON))
     first_safe = next(sample for sample in run.samples if sample.mode == "SAFE")
     assert (first_safe.t_s, first_safe.battery_energy_j) == (2_580, 108_000)
     assert run.samples[-1].battery_energy_j == final_j
@@ -67,7 +67,7 @@ def test_bundled_target_matches_independent_budget(profile, final_j, verdict) ->
 
 def test_stale_fault_repeats_first_safe_measurement_without_pausing_the_model() -> None:
     run = run_eps_simulation(SimulationRequest(SCENARIO, FaultProfile.STALE_TELEMETRY))
-    expected = _trace()
+    expected = _expected_samples()
     for t_s in (2_640, 2_700, 2_760):
         expected[t_s // 60] = replace(expected[2_580 // 60], t_s=t_s)
     assert run.samples == tuple(expected)
@@ -78,7 +78,7 @@ def test_stale_fault_repeats_first_safe_measurement_without_pausing_the_model() 
 
 
 def test_reconciled_energy_does_not_excuse_wrong_generation() -> None:
-    samples = _trace()
+    samples = _expected_samples()
     samples[49] = replace(samples[49], solar_power_w=49)
     # The missing watt over [2940, 3000) reduces every later reading by 60 J.
     for i in range(50, len(samples)):
@@ -90,7 +90,7 @@ def test_reconciled_energy_does_not_excuse_wrong_generation() -> None:
 
 
 def test_balance_rejects_power_from_the_end_of_the_interval() -> None:
-    samples = _trace()
+    samples = _expected_samples()
     # Applying 30 W from 660 s instead of 50 W from 600 s loses the 1,200 J gain.
     samples[11] = replace(samples[11], battery_energy_j=162_000)
     energy = _checks(samples)[0]
@@ -100,7 +100,7 @@ def test_balance_rejects_power_from_the_end_of_the_interval() -> None:
 
 
 def test_final_power_is_checked_without_extending_the_energy_history() -> None:
-    samples = _trace()
+    samples = _expected_samples()
     samples[-1] = replace(samples[-1], payload_power_w=12)
     energy, _, _, payload = _checks(samples)
     assert energy.outcome == "PASS"
@@ -118,7 +118,7 @@ def test_final_power_is_checked_without_extending_the_energy_history() -> None:
     (2_700, "FAIL", (2_580, 2_640)),
 ])
 def test_safe_entry_is_independent_of_energy_balance(entry_s, outcome, times) -> None:
-    energy, safe, _, _ = _checks(_trace(safe_at_s=entry_s))
+    energy, safe, _, _ = _checks(_expected_samples(safe_at_s=entry_s))
     assert energy.outcome == "PASS"
     assert safe.outcome == outcome
     assert safe.evidence_times_s == times
@@ -126,7 +126,7 @@ def test_safe_entry_is_independent_of_energy_balance(entry_s, outcome, times) ->
 
 @pytest.mark.parametrize(("gap_s", "outcome"), [(2_400, "FAIL"), (2_460, "UNAVAILABLE")])
 def test_only_an_adjacent_gap_can_explain_early_safe_entry(gap_s, outcome) -> None:
-    samples = _trace(safe_at_s=2_520)
+    samples = _expected_samples(safe_at_s=2_520)
     samples[gap_s // 60] = replace(samples[gap_s // 60 - 1], t_s=gap_s)
     safe = _checks(samples)[1]
     assert safe.outcome == outcome
@@ -135,7 +135,7 @@ def test_only_an_adjacent_gap_can_explain_early_safe_entry(gap_s, outcome) -> No
 
 @pytest.mark.parametrize("delivery_s", [600, 780, 2_820, 3_000])
 def test_stale_measurement_does_not_establish_power_in_the_next_phase(delivery_s) -> None:
-    samples = _trace()
+    samples = _expected_samples()
     i = delivery_s // 60
     samples[i] = replace(samples[i - 1], t_s=delivery_s)
     checks = _checks(samples)
