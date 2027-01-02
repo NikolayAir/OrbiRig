@@ -15,6 +15,7 @@ async function openLab(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "Show Simulation Lab" }).click();
   const lab = page.getByRole("region", { name: "Simulation Lab" });
+  await lab.getByRole("combobox", { name: "Scenario", exact: true }).selectOption("eps_eclipse");
   await lab.getByRole("button", { name: "Run simulation" }).click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
   return lab;

@@ -1,6 +1,6 @@
 export const EPS_SCENARIOS = {
+  eps_eclipse_partial_shadow: "Partial-shadow eclipse",
   eps_eclipse: "Binary eclipse",
-  eps_eclipse_partial_shadow: "Partial shadow",
 } as const;
 
 export interface RunSelection {

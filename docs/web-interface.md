@@ -24,7 +24,7 @@ Open **Simulation Lab** to check how a simplified spacecraft uses power during a
 
 Each telemetry record has two times on the simulation clock. **Delivered** shows when the simulator reported the record. **Measured** shows when it took the reading.
 
-Choose a **Scenario** before running the simulation. **Binary eclipse** is the default. It switches directly between sunlight and full shadow and uses **Requirements v2** for new runs. **Partial shadow** adds three one-minute steps on each side of full shadow and uses **Requirements v3**. Both scenarios offer the same fault profiles.
+Simulation Lab starts with **Partial-shadow eclipse** and **No fault**. This scenario uses **Requirements v3** and changes solar power in three one-minute steps on each side of full shadow. Choose **Binary eclipse** under **Scenario** for a direct switch between sunlight and full shadow. New Binary eclipse runs use **Requirements v2**. Both scenarios offer the same fault profiles.
 
 1. Select **No fault** and choose **Run simulation** to see a passing baseline.
 2. Choose one fault profile for the next run. **Payload stuck on** keeps the payload drawing power in SAFE. **Stale telemetry** repeats the first SAFE measurement in the next three reports. Choose **Run simulation** again.
@@ -62,13 +62,13 @@ On a small screen, tap the **Illumination** track below the schematic to select 
 
 Follow the curve from top to bottom. The arrows show sunlight coming from the left. The spacecraft centre crosses each boundary at the start of the new phase. If the symbol straddles a line, read the phase beside the selected time. The scenario sets that phase at **delivery**. **Solar** shows the power reported in a fresh measurement.
 
-In **Binary eclipse**, the shaded band represents full shadow (umbra) from 10:00 until 50:00. In **Partial shadow**, the full shadow narrows behind the planet. The dotted regions of partial shadow (penumbra) on either side widen with distance from the planet. The recorded scenario sets the crossing times. The plot backgrounds and **State timeline** also distinguish partial and full shadow.
+In **Binary eclipse**, the shaded band represents full shadow (umbra) from 10:00 until 50:00. In **Partial-shadow eclipse**, the full shadow narrows behind the planet. The dotted regions of partial shadow (penumbra) on either side widen with distance from the planet. The recorded scenario sets the crossing times. The plot backgrounds and **State timeline** also distinguish partial and full shadow.
 
-In **Partial shadow**, **Prescribed solar power** shows the scheduled share of full-sun power at the selected report time. For example, at 49:00 the disc shows 50 W of 60 W (about 83%) even if **Solar** reports 49 W. When a report repeats an earlier reading, the disc still shows the power prescribed for the selected report time. The earlier measurement cannot establish the current spacecraft state.
+In **Partial-shadow eclipse**, **Prescribed solar power** shows the scheduled share of full-sun power at the selected report time. For example, at 49:00 the disc shows 50 W of 60 W (about 83%) even if **Solar** reports 49 W. When a report repeats an earlier reading, the disc still shows the power prescribed for the selected report time. The earlier measurement cannot establish the current spacecraft state.
 
 The lit area illustrates this share assuming a uniformly bright Sun and generation proportional to visible area with other conditions fixed. Determining actual solar visibility requires the geometry seen from the spacecraft.
 
-| Partial shadow scenario (min:s) | Prescribed generation |
+| Partial-shadow eclipse (min:s) | Prescribed generation |
 | --- | --- |
 | Sunlight before 10:00 | 60 W |
 | Partial shadow from 10:00 | 50 W, then 30 W, then 10 W |
@@ -76,7 +76,7 @@ The lit area illustrates this share assuming a uniformly bright Sun and generati
 | Partial shadow from 47:00 | 10 W, then 30 W, then 50 W |
 | Sunlight from 50:00 | 60 W |
 
-Each step starts at the stated minute or the next minute boundary. Power stays constant until the next report. In **Partial shadow** with **No fault**, the spacecraft still generates 50 W against a 30 W load at 10:00. The battery gains 1,200 J over the next minute. The first SAFE measurement occurs at 43:00 with 108,000 J stored.
+Each step starts at the stated minute or the next minute boundary. Power stays constant until the next report. In **Partial-shadow eclipse** with **No fault**, the spacecraft still generates 50 W against a 30 W load at 10:00. The battery gains 1,200 J over the next minute. The first SAFE measurement occurs at 43:00 with 108,000 J stored.
 
 The drawing is labelled **Idealised schematic, not to scale**. Each section of the curve shows progress through one phase. Read elapsed time from **Simulation time**. The model does not calculate spacecraft position, orbital velocity, orbital period, attitude or shadow geometry.
 
@@ -89,7 +89,7 @@ Try these times in **Binary eclipse** with **No fault**.
 
 When a record repeats an earlier measurement, the schematic still shows the illumination set by the scenario. It shows when the measurement was taken, how old it was when reported and whether it meets the age limit. The spacecraft state at the selected time remains unknown even if the earlier measurement meets the age limit.
 
-In **Partial shadow** with **Stale telemetry**, the 45:00 report repeats the 43:00 measurement. Its age is 120 s. The scenario places the spacecraft in full shadow at 45:00, but the measured mode and payload describe 43:00. The state at 45:00 is unknown.
+In **Partial-shadow eclipse** with **Stale telemetry**, the 45:00 report repeats the 43:00 measurement. Its age is 120 s. The scenario places the spacecraft in full shadow at 45:00, but the measured mode and payload describe 43:00. The state at 45:00 is unknown.
 
 For fresh readings, the replay shows stored energy in Wh from zero to battery capacity. Values below zero or above capacity appear in exact joules.
 

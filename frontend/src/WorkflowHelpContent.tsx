@@ -224,7 +224,8 @@ export function SimulationHelpContent(props: HelpContentProps) {
       <h3 className="workflow-help-task">Compare a normal run with a fault run</h3>
       <ol>
         <li>
-          Choose <strong>Binary eclipse</strong> for an abrupt change in sunlight or <strong>Partial shadow</strong> for a stepped change.
+          <strong>Partial-shadow eclipse</strong> steps solar power down and up.
+          {" "}<strong>Binary eclipse</strong> switches directly between sunlight and full shadow.
           Select <strong>No fault</strong> under <strong>Fault profile</strong> and choose <strong>Run simulation</strong>.
           A passing run is your baseline.
         </li>
