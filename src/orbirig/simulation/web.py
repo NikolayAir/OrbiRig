@@ -100,7 +100,7 @@ async def run_simulation(request: Request) -> Response:
         raise _error(
             HTTPStatus.UNPROCESSABLE_ENTITY,
             "invalid_request",
-            "Supply the eps_eclipse scenario_id and one supported fault_profile.",
+            "Supply a supported scenario_id and fault_profile.",
         ) from None
     return await _run_in_reserved_slot(configuration)
 

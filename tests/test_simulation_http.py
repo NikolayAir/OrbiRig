@@ -112,6 +112,7 @@ def test_http_keeps_fail_verdict_and_reopens_diagnostic_records(
         (b"\xff", "application/json", 422),
         (b'{"scenario_id":"eps_eclipse","fault_profile":"none","fault_profile":"none"}', "application/json", 422),
         (_json_bytes({**HTTP_REQUEST, "argv": ["python"]}), "application/json", 422),
+        (_json_bytes({"fault_profile": "none"}), "application/json", 422),
         (_json_bytes({"scenario_id": "eps_eclipse"}), "application/json", 422),
         (_json_bytes({**HTTP_REQUEST, "scenario_id": "other"}), "application/json", 422),
         (_json_bytes({**HTTP_REQUEST, "fault_profile": "other"}), "application/json", 422),
@@ -372,3 +373,38 @@ def test_reopening_rejects_unusable_evidence(status: int, raw: bytes) -> None:
         response = client.post(INSPECT_ENDPOINT, content=raw, headers={"Content-Type": "application/json"})
     assert response.status_code == status
     assert "verdict" not in response.json()
+
+
+def test_http_reopens_partial_shadow_and_rejects_changed_umbra() -> None:
+    request = {"scenario_id": "eps_eclipse_partial_shadow", "fault_profile": "none"}
+    with TestClient(app) as client:
+        response = client.post(ENDPOINT, json=request)
+        assert response.status_code == 200
+        document = response.json()
+        assert document["scenario_id"] == request["scenario_id"]
+        assert document["verdict"] == "PASS"
+        assert document["samples"][-1]["battery_energy_j"] == 139_200
+        reopened = client.post(INSPECT_ENDPOINT, json=document)
+        assert reopened.status_code == 200
+        assert reopened.content == response.content
+        document["configuration"]["umbra_start_s"] = 600
+        assert client.post(INSPECT_ENDPOINT, json=document).status_code == 422
+
+
+@pytest.mark.parametrize(("requested", "returned", "version"), [
+    ("eps_eclipse", "eps_eclipse_partial_shadow", 2),
+    ("eps_eclipse_partial_shadow", "eps_eclipse", 3),
+])
+def test_wrong_scenario_telemetry_has_no_verdict(monkeypatch, requested, returned, version) -> None:
+    telemetry = {**_telemetry(), "scenario_id": returned}
+    monkeypatch.setattr(execution, "_collect_eps_output", lambda request: _json_bytes(telemetry))
+    with TestClient(app) as client:
+        response = client.post(ENDPOINT, json={"scenario_id": requested, "fault_profile": "none"})
+        assert response.status_code == 502
+        document = response.json()
+        assert document["scenario_id"] == requested
+        assert document["requirements_version"] == version
+        assert document["status"] == document["diagnostic"]["code"] == "invalid_telemetry"
+        assert document["verdict"] is None
+        assert document["samples"] == document["checks"] == []
+        assert client.post(INSPECT_ENDPOINT, json=document).content == response.content
