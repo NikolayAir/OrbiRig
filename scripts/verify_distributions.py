@@ -41,6 +41,7 @@ PACKAGE_FILES = frozenset(
         "orbirig/workflow",
         "orbirig/simulation/__init__",
         "orbirig/simulation/__main__",
+        "orbirig/simulation/circular",
         "orbirig/simulation/evidence",
         "orbirig/simulation/execution",
         "orbirig/simulation/requirements",
@@ -49,6 +50,7 @@ PACKAGE_FILES = frozenset(
         "orbirig/simulation/web",
         "orbirig_eps_target/__init__",
         "orbirig_eps_target/__main__",
+        "orbirig_eps_target/occultation",
     )
 ) | {
     "orbirig/mars_express/data/LICENCE.txt",

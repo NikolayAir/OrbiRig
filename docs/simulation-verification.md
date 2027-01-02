@@ -1,8 +1,8 @@
 # EPS simulation verification
 
-OrbiRig starts a separate electrical power subsystem (EPS) simulator, collects one telemetry document and checks it against the selected eclipse scenario. The [target model and subprocess protocol](eps-simulator.md) describe the simplified model. Measurements use seconds, joules and watts. The delivery time records when the target reported the measurement. The target may have taken it earlier.
+OrbiRig starts a separate electrical power subsystem (EPS) simulator, collects one telemetry document and checks it against the selected eclipse scenario. The [target model and subprocess protocol](eps-simulator.md) describe the simplified model. Times use seconds and reported power uses watts. Telemetry records stored energy in joules for Binary and Partial-shadow eclipse and in microjoules (µJ) for Circular eclipse. The delivery time records when the target reported the measurement. The target may have taken it earlier.
 
-In the browser, you can start a normal run or reproduce a specific fault, then open the requirement checks behind the verdict. See [Simulation Lab](web-interface.md#simulation-lab).
+For Binary and Partial-shadow eclipse, the browser lets you start a normal run or reproduce a specific fault, then open the requirement checks behind the verdict. See [Simulation Lab](web-interface.md#simulation-lab).
 
 ## Run and replay
 
@@ -18,6 +18,13 @@ The run command requires both options. For partial shadow, use the same commands
 ```sh
 uv run --no-sync python -m orbirig.simulation run --scenario eps_eclipse_partial_shadow --fault none > partial.json
 uv run --no-sync python -m orbirig.simulation inspect partial.json
+```
+
+To inspect [solar input between reports](eps-simulator.md#circular-eclipse), run the circular eclipse through the CLI or [HTTP API](#http).
+
+```sh
+uv run --no-sync python -m orbirig.simulation run --scenario eps_eclipse_circular --fault none > circular.json
+uv run --no-sync python -m orbirig.simulation inspect circular.json
 ```
 
 Replace `none` with `payload_stuck_on` to keep the payload drawing power in SAFE, or `stale_telemetry` to repeat an earlier measurement. Inspection uses the saved scenario and requirements version to recompute the verdict from the recorded observations. It reads only the saved file.
@@ -41,9 +48,13 @@ The verifier checks the schedule and order of records even when it receives them
 | PWR-003 | Each measurement must be at most 60 s old when reported. |
 | PWR-004 | Every fresh SAFE measurement must report 0 W payload consumption. |
 
-PWR-001 checks the [prescribed solar generation](eps-simulator.md#solar-generation-and-stored-energy) independently of the simulator. The interval balance uses measured power. For example, 49 W at 2,940 s in partial shadow leaves 60 J less energy at 3,000 s than the prescribed 50 W would. Even if all subsequent energy readings reflect that difference, the solar power reading still fails PWR-001.
+PWR-001 checks the [prescribed solar generation](eps-simulator.md#solar-generation-and-stored-energy) independently of the simulator. For Binary and Partial-shadow eclipse the interval balance uses measured power. For example, 49 W at 2,940 s in partial shadow leaves 60 J less energy at 3,000 s than the prescribed 50 W would. Even if all subsequent energy readings reflect that difference, the solar power reading still fails PWR-001.
 
-The balance uses the power measured at the start of the interval. It never joins readings across a stale report. A fresh reading at 3,600 s starts no further interval. PWR-001 still checks solar generation and base load at that time, and payload power if the mode is NOMINAL.
+For a circular eclipse, PWR-001 checks reported watts at each fresh point and uses a separate **prescribed solar input** for the interval. The balance uses the earlier reading's base and payload loads. It adds 3,600,000,000 µJ for a full interval of sunlight, 0 µJ in full shadow or 554,428,535 µJ for either interval containing a transition. The two mixed values come from an [independent calculation](eps-simulator.md#accuracy-on-the-fixed-track). The verifier applies the same endpoint limits as the model and requires exact agreement in integer microjoules. This checks the change in stored energy. The telemetry supplies no measurement of integrated generation or irradiance.
+
+For example, shifting both transitions three seconds later would add 180 J during entry and remove 180 J during exit. All reported solar powers, modes and final stored energy would agree with the original run. Under the original geometry the first incorrect balance fails PWR-001 and links the 720 s and 780 s readings.
+
+No balance check joins readings across a stale report. A fresh reading at 3,600 s starts no further interval. PWR-001 still checks solar generation and base load at that time, and payload power if the mode is NOMINAL.
 
 Individual checks report `PASS`, `FAIL` or `UNAVAILABLE`. A verdict requires one result for each requirement. A demonstrated violation takes precedence over gaps in the supporting observations. The verdict is `FAIL` when any check fails, `INCONCLUSIVE` when some checks are unavailable and none fail, and `PASS` when every check passes. The balance uses the measured load in SAFE, so a correctly reported stuck load can fail the payload check while the energy balance passes.
 
@@ -57,7 +68,7 @@ Individual checks report `PASS`, `FAIL` or `UNAVAILABLE`. A verdict requires one
 
 `evidence_times_s` lists unique delivery times in chronological order. The times identify the readings used to explain a result in replay.
 
-- `PASS` links representative readings. PWR-001 links the start, eclipse entry, eclipse exit and end of the run. For partial shadow it also links both boundaries of full shadow. PWR-004 links the first fresh SAFE reading, which shows 0 W of payload draw. A run that stays in NOMINAL has no SAFE readings to link.
+- `PASS` links representative readings. PWR-001 links the start, eclipse entry, eclipse exit and end of the run. For partial shadow it also links both boundaries of full shadow. The circular eclipse links the first and last reports and both reports around each crossing. PWR-004 links the first fresh SAFE reading, which shows 0 W of payload draw. A run that stays in NOMINAL has no SAFE readings to link.
 - `FAIL` links the readings that establish the reported violation, including both ends of an interval when the balance fails.
 - `UNAVAILABLE` links to the records without fresh readings, or the final reading when the SAFE deadline falls after the run.
 
@@ -67,13 +78,13 @@ A run file is a UTF-8 JSON object. Its form and versions are specific to simulat
 
 | Field | Type and meaning |
 | --- | --- |
-| `schema_version` | Integer `1` or `2`, determined by the scenario. |
+| `schema_version` | Integer `1`, `2` or `3`, determined by the scenario. |
 | `document_type` | String `"simulation_run"`. |
 | `run_id` | Canonical lowercase UUID v4 identifying the attempt. |
 | `executed_at` | UTC execution start time. Canonical output uses `Z`. |
 | `scenario_id`, `fault_profile` | The configured scenario and fault. |
-| `configuration` | The scenario parameters that the checks applied. Integer timeline fields are `duration_s`, `sample_period_s`, `eclipse_start_s` and `eclipse_end_s`. Schema 2 adds `umbra_start_s` (780) and `umbra_end_s` (2,820) for the start and end of full shadow. Energy fields are `battery_capacity_j`, `initial_energy_j` and `safe_threshold_j`. Power fields are `sunlight_solar_power_w`, `nominal_base_load_w`, `safe_base_load_w` and `nominal_payload_power_w`. Solar generation in full shadow and expected SAFE payload consumption are 0 W. `max_telemetry_age_s` is the PWR-003 age limit. |
-| `target` | Object with `id` set to `"orbirig_eps"` and `model_version` set to integer `1` or `2`. The integer `telemetry_schema_version` is always `1`. |
+| `configuration` | The scenario parameters that the checks applied. All scenarios specify `duration_s` and `sample_period_s`. Schemas 1 and 2 use `eclipse_start_s` and `eclipse_end_s`. Schema 2 adds `umbra_start_s` (780) and `umbra_end_s` (2,820) for the start and end of full shadow. Schema 3 uses `geometry` in place of fixed eclipse boundaries. Energy fields are `battery_capacity_j`, `initial_energy_j` and `safe_threshold_j`. Power fields are `sunlight_solar_power_w`, `nominal_base_load_w`, `safe_base_load_w` and `nominal_payload_power_w`. Solar generation in full shadow and expected SAFE payload consumption are 0 W. `max_telemetry_age_s` is the PWR-003 age limit. |
+| `target` | Object with `id` set to `"orbirig_eps"` and `model_version` set to integer `1`, `2` or `3`. The integer `telemetry_schema_version` identifies the target sample format. |
 | `requirements_version` | Integer identifying the [rules for this scenario](#version-compatibility). |
 | `status` | `"completed"`, `"collection_error"` or `"invalid_telemetry"`. |
 | `verdict` | `"PASS"`, `"FAIL"` or `"INCONCLUSIVE"` for a completed run. Unsuccessful attempts have `null`. |
@@ -83,20 +94,31 @@ A run file is a UTF-8 JSON object. Its form and versions are specific to simulat
 
 Each check has a `requirement_id`, `title`, `outcome`, `expected`, `actual` and `evidence_times_s`. The [supporting deliveries](#supporting-deliveries) section explains how those times are selected. The list may be empty.
 
+### Circular eclipse predictions
+
+Only schema 3 adds the top-level `illumination` field. It is `null` for unsuccessful attempts. On a completed run Python derives the following values from the [fixed track](eps-simulator.md#circular-eclipse). The reader requires the exact decimal strings `sun_radius_rad`, `body_radius_rad` and `angular_speed_rad_s` and the integer `centre_s` in `configuration.geometry`.
+
+- `contacts_us` gives the four contact times in order, rounded to the nearest microsecond with ties to even. These values are for inspection. The simulator integrates at unrounded contacts.
+- `reports` contains 61 predictions keyed by delivery time `t_s`. Each gives `visible_fraction_ppb` in parts per billion of the solar disc, instantaneous `solar_power_w` and `preceding_solar_input_uj` for `[t_s − 60, t_s)`. The first preceding input is `null`. The predictions stay on the delivery grid even if the corresponding sample repeats an older measurement. Every scheduled point is fully lit or dark.
+- `preview` is a model point at `t_us` = 729,250,000 µs. Its neighbours on the ordered report grid are 720 and 780 s. It gives `visible_fraction_ppb` and instantaneous `solar_power_mw` in milliwatts. Only this partial view needs a mask. With the Sun centred at the origin and its radius equal to one, divide `body_radius_ppb` and `body_centre_x_ppb` by one billion to obtain the foreground radius and centre x. The centre y is zero. No telemetry was sampled at the preview time.
+
+### Inspection
+
 Inspection accepts run files up to 128 KiB. The recorded configuration must match the selected scenario exactly, including its 60 s sampling interval.
 
 The reader rejects duplicate fields at any depth, unsupported versions, configuration changes and stored checks or verdicts that disagree with the recomputed results. Consistent saved FAIL results can be reopened. Unsuccessful attempts are checked against the permitted status and diagnostic combinations. The metadata records the configured invocation. The format provides no signature or proof of origin.
 
 ### Version compatibility
 
-Only these combinations are valid for completed runs and diagnostic records. Both scenarios use telemetry format 1.
+Only these combinations are valid for completed runs and diagnostic records. The first two scenarios use telemetry format 1 with `battery_energy_j`. The circular eclipse uses format 2 with `battery_energy_uj`.
 
 | Scenario | Run schema | Target model | Requirements for new runs | Requirements accepted on inspection |
 | --- | --- | --- | --- | --- |
 | `eps_eclipse` | 1 | 1 | 2 | 1 or 2 |
 | `eps_eclipse_partial_shadow` | 2 | 2 | 3 | 3 |
+| `eps_eclipse_circular` | 3 | 3 | 4 | 4 |
 
-Requirements version 3 checks the fixed partial-shadow schedule. It retains the version 2 rules for SAFE entry after gaps. The target enters SAFE at the threshold. Requirements versions 2 and 3 also allow entry at the next scheduled report.
+Requirements version 3 checks the fixed partial-shadow schedule. Version 4 checks the prescribed circular eclipse and the new interval balance. Both retain the version 2 rules for SAFE entry after gaps. The target enters SAFE at the first tick at or below the threshold. The verifier also allows entry at the next scheduled report.
 
 Run file versions are independent of the package version. When a released contract changes, update the version for the part that changed.
 
@@ -138,7 +160,7 @@ On macOS arm64 with Python 3.12.14, the enumeration took about 5.5 s with the de
 
 Both endpoints accept raw UTF-8 JSON with `Content-Type: application/json`.
 
-- `POST /api/simulation/eps/run` accepts exactly `scenario_id` and `fault_profile` with a 256-byte body limit. For example, send `{"scenario_id":"eps_eclipse_partial_shadow","fault_profile":"none"}` for partial shadow or set `scenario_id` to `"eps_eclipse"` for the original eclipse. HTTP 200 returns canonical evidence for a completed run with a verdict of `PASS`, `FAIL` or `INCONCLUSIVE`. HTTP 502 returns run evidence with a collection or telemetry diagnostic and no verdict.
+- `POST /api/simulation/eps/run` accepts exactly `scenario_id` and `fault_profile` with a 256-byte body limit. For example, send `{"scenario_id":"eps_eclipse_partial_shadow","fault_profile":"none"}` for partial shadow or set `scenario_id` to `"eps_eclipse"` for the original eclipse or `"eps_eclipse_circular"` for circular occultation. HTTP 200 returns canonical evidence for a completed run with a verdict of `PASS`, `FAIL` or `INCONCLUSIVE`. HTTP 502 returns run evidence with a collection or telemetry diagnostic and no verdict.
 - `POST /api/simulation/eps/inspect` accepts a saved run document up to 128 KiB. HTTP 200 returns canonical evidence after validation and recomputation. It can return a valid record of an unsuccessful attempt. Unusable evidence returns HTTP 422 with `detail.code` set to `invalid_evidence`.
 
 Unsupported content types return HTTP 415. Oversized requests return HTTP 413. Invalid run requests return HTTP 422. Each of these errors has a `detail` object with a code and message.

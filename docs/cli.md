@@ -2,7 +2,7 @@
 
 Use `orbirig verify-observation` to check a local observation JSON file against the [scenario you choose](verification.md#supported-scenarios). The command writes a [verified execution record](evidence-formats.md#verified-execution-evidence) with the original observation, expected and actual values for each check, and an overall `PASS` or `FAIL` outcome.
 
-For eclipse runs and their saved telemetry, use the [simulation module commands](simulation-verification.md#run-and-replay). Select `--scenario eps_eclipse` or `--scenario eps_eclipse_partial_shadow` when running the target. Inspection reads the scenario from the file.
+For eclipse runs and their saved telemetry, use the [simulation module commands](simulation-verification.md#run-and-replay). Use `--scenario` with `eps_eclipse`, `eps_eclipse_partial_shadow` or `eps_eclipse_circular` when running the target. Inspection reads the scenario from the file.
 
 For archived Mars Express telemetry, use the [Python analysis and evidence examples](mars-express.md#analyse-the-recorded-eclipses).
 

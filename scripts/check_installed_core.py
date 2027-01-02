@@ -183,6 +183,7 @@ def check_cli(distribution: importlib.metadata.Distribution) -> None:
 def check_simulation() -> None:
     """Run the bundled target and reopen its evidence using the installed module."""
     from orbirig.simulation.evidence import deserialize_simulation_run
+    from orbirig.simulation.telemetry import CircularTelemetrySample, TelemetrySample
 
     command = [sys.executable, "-I", "-m", "orbirig.simulation"]
     for scenario, profile, code, verdict, final_energy, failed_checks in (
@@ -192,6 +193,9 @@ def check_simulation() -> None:
         ("eps_eclipse_partial_shadow", "none", 0, "PASS", 139_200, []),
         ("eps_eclipse_partial_shadow", "payload_stuck_on", 1, "FAIL", 126_960, ["PWR-004"]),
         ("eps_eclipse_partial_shadow", "stale_telemetry", 1, "FAIL", 139_200, ["PWR-003"]),
+        ("eps_eclipse_circular", "none", 0, "PASS", 141_508_857_070, []),
+        ("eps_eclipse_circular", "payload_stuck_on", 1, "FAIL", 130_708_857_070, ["PWR-004"]),
+        ("eps_eclipse_circular", "stale_telemetry", 1, "FAIL", 141_508_857_070, ["PWR-003"]),
     ):
         result = subprocess.run(
             [*command, "run", "--scenario", scenario, "--fault", profile],
@@ -202,7 +206,13 @@ def check_simulation() -> None:
         assert run.status == "completed" and run.verdict == verdict
         assert run.request.scenario_id == scenario
         assert run.request.fault_profile == profile
-        assert run.samples[-1].battery_energy_j == final_energy
+        last = run.samples[-1]
+        if scenario == "eps_eclipse_circular":
+            assert isinstance(last, CircularTelemetrySample)
+            assert last.battery_energy_uj == final_energy
+        else:
+            assert isinstance(last, TelemetrySample)
+            assert last.battery_energy_j == final_energy
         assert [check.requirement_id for check in run.checks if check.outcome == "FAIL"] == failed_checks
         evidence = Path("installed simulation run.json")
         evidence.write_bytes(result.stdout)
@@ -213,7 +223,7 @@ def check_simulation() -> None:
         assert reopened.stdout == result.stdout
         evidence.unlink()
     _check_broken_stdout([*command, "run", "--scenario", "eps_eclipse", "--fault", "none"])
-    print("Installed EPS simulation: both scenarios, all profiles, replay and broken pipe passed", flush=True)
+    print("Installed EPS simulation: all three scenarios and profiles, replay and broken pipe passed", flush=True)
 
 
 def check_mars_express_excerpt() -> None:
