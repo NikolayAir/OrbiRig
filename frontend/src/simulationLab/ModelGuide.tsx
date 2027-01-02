@@ -117,7 +117,8 @@ export function ModelGuide({ configuration, onClose }: {
           </>
         )}
         <p>
-          The Sun disc illustrates prescribed power at the report time as a share of full-sun power.
+          The Sun disc shows the power prescribed for the selected report time as a share of the power
+          in full sunlight.
           Its lit area assumes a uniformly bright Sun and generation proportional to visible area
           with other conditions fixed. Actual visibility requires the geometry seen from the spacecraft.
         </p>
