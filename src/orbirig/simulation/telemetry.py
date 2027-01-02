@@ -4,7 +4,12 @@ from dataclasses import dataclass
 
 from orbirig._strict_json import _load_strict_json, _StrictJSONError
 from orbirig.models import OperatingMode
-from orbirig.simulation.scenario import DURATION_S, EPS_SCENARIO_ID, SAMPLE_PERIOD_S
+from orbirig.simulation.scenario import (
+    DURATION_S,
+    EPS_SCENARIO_ID,
+    EPS_SCENARIO_IDS,
+    SAMPLE_PERIOD_S,
+)
 
 DELIVERY_TIMES_S = range(0, DURATION_S + 1, SAMPLE_PERIOD_S)
 TELEMETRY_FORMAT_VERSION = 1
@@ -96,7 +101,9 @@ def parse_samples(value: object) -> tuple[TelemetrySample, ...]:
     return samples
 
 
-def deserialize_eps_telemetry(raw: bytes) -> tuple[TelemetrySample, ...]:
+def deserialize_eps_telemetry(
+    raw: bytes, *, expected_scenario_id: str = EPS_SCENARIO_ID,
+) -> tuple[TelemetrySample, ...]:
     """Read one strict, versioned telemetry document from the EPS target."""
     if len(raw) > MAX_TELEMETRY_BYTES:
         raise TelemetryValidationError("telemetry exceeds the byte limit")
@@ -113,6 +120,6 @@ def deserialize_eps_telemetry(raw: bytes) -> tuple[TelemetrySample, ...]:
     version = document["telemetry_format_version"]
     if type(version) is not int or version != TELEMETRY_FORMAT_VERSION:
         raise TelemetryValidationError("unsupported telemetry format version")
-    if document["scenario_id"] != EPS_SCENARIO_ID:
-        raise TelemetryValidationError("telemetry scenario_id must be eps_eclipse")
+    if expected_scenario_id not in EPS_SCENARIO_IDS or document["scenario_id"] != expected_scenario_id:
+        raise TelemetryValidationError("telemetry must match the requested EPS scenario")
     return parse_samples(document["samples"])

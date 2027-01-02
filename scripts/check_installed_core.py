@@ -185,18 +185,22 @@ def check_simulation() -> None:
     from orbirig.simulation.evidence import deserialize_simulation_run
 
     command = [sys.executable, "-I", "-m", "orbirig.simulation"]
-    for profile, code, verdict, final_energy, failed_checks in (
-        ("none", 0, "PASS", 132_000, []),
-        ("payload_stuck_on", 1, "FAIL", 117_600, ["PWR-004"]),
-        ("stale_telemetry", 1, "FAIL", 132_000, ["PWR-003"]),
+    for scenario, profile, code, verdict, final_energy, failed_checks in (
+        ("eps_eclipse", "none", 0, "PASS", 132_000, []),
+        ("eps_eclipse", "payload_stuck_on", 1, "FAIL", 117_600, ["PWR-004"]),
+        ("eps_eclipse", "stale_telemetry", 1, "FAIL", 132_000, ["PWR-003"]),
+        ("eps_eclipse_partial_shadow", "none", 0, "PASS", 139_200, []),
+        ("eps_eclipse_partial_shadow", "payload_stuck_on", 1, "FAIL", 126_960, ["PWR-004"]),
+        ("eps_eclipse_partial_shadow", "stale_telemetry", 1, "FAIL", 139_200, ["PWR-003"]),
     ):
         result = subprocess.run(
-            [*command, "run", "--scenario", "eps_eclipse", "--fault", profile],
+            [*command, "run", "--scenario", scenario, "--fault", profile],
             capture_output=True, timeout=10, check=False,
         )
         assert result.returncode == code and not result.stderr, (result.returncode, result.stderr)
         run = deserialize_simulation_run(result.stdout)
         assert run.status == "completed" and run.verdict == verdict
+        assert run.request.scenario_id == scenario
         assert run.request.fault_profile == profile
         assert run.samples[-1].battery_energy_j == final_energy
         assert [check.requirement_id for check in run.checks if check.outcome == "FAIL"] == failed_checks
@@ -209,7 +213,7 @@ def check_simulation() -> None:
         assert reopened.stdout == result.stdout
         evidence.unlink()
     _check_broken_stdout([*command, "run", "--scenario", "eps_eclipse", "--fault", "none"])
-    print("Installed EPS simulation: baseline, both faults, replay and broken pipe passed", flush=True)
+    print("Installed EPS simulation: both scenarios, all profiles, replay and broken pipe passed", flush=True)
 
 
 def check_mars_express_excerpt() -> None:

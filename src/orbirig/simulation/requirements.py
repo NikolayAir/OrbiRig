@@ -10,23 +10,33 @@ from orbirig.simulation.scenario import (
     BATTERY_CAPACITY_J,
     ECLIPSE_END_S,
     ECLIPSE_START_S,
+    EPS_SCENARIO_ID,
     INITIAL_ENERGY_J,
     MAX_TELEMETRY_AGE_S,
     NOMINAL_BASE_LOAD_W,
     NOMINAL_PAYLOAD_POWER_W,
+    PARTIAL_SHADOW_ID,
     SAFE_BASE_LOAD_W,
     SAFE_THRESHOLD_J,
     SAMPLE_PERIOD_S,
     SUNLIGHT_SOLAR_POWER_W,
+    UMBRA_END_S,
+    UMBRA_START_S,
 )
 from orbirig.simulation.telemetry import TelemetrySample, validate_delivery_times
 
 REQUIREMENTS_VERSION = 2
-SUPPORTED_REQUIREMENTS_VERSIONS = (1, 2)
+PARTIAL_SHADOW_REQUIREMENTS_VERSION = 3
 
 
-def is_supported_requirements_version(value: object) -> TypeGuard[int]:
-    return type(value) is int and value in SUPPORTED_REQUIREMENTS_VERSIONS
+def is_supported_requirements_version(
+    value: object, *, scenario_id: str = EPS_SCENARIO_ID,
+) -> TypeGuard[int]:
+    if type(scenario_id) is not str or type(value) is not int:
+        return False
+    if scenario_id == EPS_SCENARIO_ID:
+        return value in (1, REQUIREMENTS_VERSION)
+    return scenario_id == PARTIAL_SHADOW_ID and value == PARTIAL_SHADOW_REQUIREMENTS_VERSION
 
 
 class CheckOutcome(StrEnum):
@@ -63,13 +73,23 @@ class _Requirement:
         return CheckResult(self.id, self.title, outcome, self.expected, actual, times)
 
 
-_ENERGY = _Requirement(
-    "PWR-001",
-    "Eclipse power and energy balance",
-    f"Stored energy starts at {INITIAL_ENERGY_J} J, stays within 0 to {BATTERY_CAPACITY_J} J and follows "
-    f"the clamped interval power balance. Eclipse and sunlight deliver 0 W and {SUNLIGHT_SOLAR_POWER_W} W "
-    f"of solar power. NOMINAL draws {NOMINAL_BASE_LOAD_W} W base and {NOMINAL_PAYLOAD_POWER_W} W payload, "
-    f"and SAFE draws {SAFE_BASE_LOAD_W} W base.",
+def _energy_requirement(solar_expectation: str) -> _Requirement:
+    return _Requirement(
+        "PWR-001",
+        "Eclipse power and energy balance",
+        f"Stored energy starts at {INITIAL_ENERGY_J} J, stays within 0 to {BATTERY_CAPACITY_J} J and follows "
+        f"the clamped interval power balance. {solar_expectation} "
+        f"NOMINAL draws {NOMINAL_BASE_LOAD_W} W base and {NOMINAL_PAYLOAD_POWER_W} W payload, "
+        f"and SAFE draws {SAFE_BASE_LOAD_W} W base.",
+    )
+
+
+_ENERGY = _energy_requirement(
+    f"Eclipse and sunlight deliver 0 W and {SUNLIGHT_SOLAR_POWER_W} W of solar power.",
+)
+_PARTIAL_ENERGY = _energy_requirement(
+    "Solar power is 60 W in sunlight and 0 W in full shadow. During partial shadow, "
+    "generation steps through 50, 30 and 10 W on entry and 10, 30 and 50 W on exit. Each step lasts 60 s.",
 )
 _SAFE = _Requirement(
     "PWR-002",
@@ -90,12 +110,24 @@ _PAYLOAD = _Requirement(
 _REQUIREMENT_IDS = frozenset(requirement.id for requirement in (_ENERGY, _SAFE, _AGE, _PAYLOAD))
 
 
+def _expected_solar_w(t_s: int, partial_shadow: bool) -> int:
+    if not ECLIPSE_START_S <= t_s < ECLIPSE_END_S:
+        return SUNLIGHT_SOLAR_POWER_W
+    if not partial_shadow or UMBRA_START_S <= t_s < UMBRA_END_S:
+        return 0
+    if t_s < UMBRA_START_S:
+        return (50, 30, 10)[(t_s - ECLIPSE_START_S) // SAMPLE_PERIOD_S]
+    return (10, 30, 50)[(t_s - UMBRA_END_S) // SAMPLE_PERIOD_S]
+
+
 def _energy_balance(
-    samples: tuple[TelemetrySample, ...], stale_times: tuple[int, ...],
+    samples: tuple[TelemetrySample, ...], stale_times: tuple[int, ...], scenario_id: str,
 ) -> CheckResult:
+    partial_shadow = scenario_id == PARTIAL_SHADOW_ID
+    energy = _PARTIAL_ENERGY if partial_shadow else _ENERGY
     for sample in samples:
         if sample.is_fresh and not 0 <= sample.battery_energy_j <= BATTERY_CAPACITY_J:
-            return _ENERGY.result(
+            return energy.result(
                 CheckOutcome.FAIL,
                 f"Stored energy was {sample.battery_energy_j} J at {sample.t_s} s.",
                 (sample.t_s,),
@@ -109,7 +141,7 @@ def _energy_balance(
             BATTERY_CAPACITY_J, max(0, previous.battery_energy_j + net_power_w * SAMPLE_PERIOD_S),
         )
         if current.battery_energy_j != expected_energy_j:
-            return _ENERGY.result(
+            return energy.result(
                 CheckOutcome.FAIL,
                 f"At {current.t_s} s, stored energy was {current.battery_energy_j} J. "
                 f"The interval balance gives {expected_energy_j} J.",
@@ -118,15 +150,15 @@ def _energy_balance(
 
     initial = samples[0]
     if initial.battery_energy_j != INITIAL_ENERGY_J:
-        return _ENERGY.result(
+        return energy.result(
             CheckOutcome.FAIL, f"Initial stored energy was {initial.battery_energy_j} J.", (0,),
         )
     for sample in samples:
         if not sample.is_fresh:
             continue
-        solar_w = 0 if ECLIPSE_START_S <= sample.t_s < ECLIPSE_END_S else SUNLIGHT_SOLAR_POWER_W
+        solar_w = _expected_solar_w(sample.t_s, partial_shadow)
         if sample.solar_power_w != solar_w:
-            return _ENERGY.result(
+            return energy.result(
                 CheckOutcome.FAIL,
                 f"Solar generation was {sample.solar_power_w} W at {sample.t_s} s. "
                 f"The scenario calls for {solar_w} W.",
@@ -134,26 +166,27 @@ def _energy_balance(
             )
         base_w = NOMINAL_BASE_LOAD_W if sample.mode is OperatingMode.NOMINAL else SAFE_BASE_LOAD_W
         if sample.base_load_w != base_w:
-            return _ENERGY.result(
+            return energy.result(
                 CheckOutcome.FAIL, f"{sample.mode} base load was {sample.base_load_w} W at {sample.t_s} s.",
                 (sample.t_s,),
             )
         if sample.mode is OperatingMode.NOMINAL and sample.payload_power_w != NOMINAL_PAYLOAD_POWER_W:
-            return _ENERGY.result(
+            return energy.result(
                 CheckOutcome.FAIL, f"NOMINAL payload drew {sample.payload_power_w} W at {sample.t_s} s.",
                 (sample.t_s,),
             )
 
     if stale_times:
-        return _ENERGY.result(
+        return energy.result(
             CheckOutcome.UNAVAILABLE,
             "Stale deliveries leave some powers, energies and intervals unobserved.",
             stale_times,
         )
-    return _ENERGY.result(
+    umbra = (UMBRA_START_S, UMBRA_END_S) if partial_shadow else ()
+    return energy.result(
         CheckOutcome.PASS,
         "All measured powers and energies agree with the scenario and interval balance.",
-        (initial.t_s, ECLIPSE_START_S, ECLIPSE_END_S, samples[-1].t_s),
+        (initial.t_s, ECLIPSE_START_S, *umbra, ECLIPSE_END_S, samples[-1].t_s),
     )
 
 
@@ -207,7 +240,7 @@ def _safe_transition(
             threshold_at_s = sample.t_s
         # A crossing hidden in an earlier slot would require SAFE by this
         # fresh NOMINAL slot. Version 1 still considered any earlier gap.
-        if requirements_version == 2:
+        if requirements_version != 1:
             gap_may_explain_entry = False
 
     if stale_times:
@@ -269,15 +302,16 @@ def _payload_shutdown(
 
 
 def evaluate_eps_requirements(
-    samples: tuple[TelemetrySample, ...], *, requirements_version: int = REQUIREMENTS_VERSION,
+    samples: tuple[TelemetrySample, ...], *, scenario_id: str = EPS_SCENARIO_ID,
+    requirements_version: int = REQUIREMENTS_VERSION,
 ) -> tuple[CheckResult, ...]:
     """Evaluate the four requirements over a complete, ordered EPS telemetry timeline."""
-    if not is_supported_requirements_version(requirements_version):
+    if not is_supported_requirements_version(requirements_version, scenario_id=scenario_id):
         raise ValueError("unsupported requirements_version")
     validate_delivery_times(samples)
     stale_times = tuple(sample.t_s for sample in samples if not sample.is_fresh)
     return (
-        _energy_balance(samples, stale_times),
+        _energy_balance(samples, stale_times, scenario_id),
         _safe_transition(samples, stale_times, requirements_version),
         _telemetry_age(samples),
         _payload_shutdown(samples, stale_times),

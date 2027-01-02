@@ -12,7 +12,11 @@ from typing import IO
 from uuid import uuid4
 
 from orbirig.simulation.evidence import DiagnosticCode, SimulationRun
-from orbirig.simulation.scenario import SimulationRequest
+from orbirig.simulation.requirements import (
+    PARTIAL_SHADOW_REQUIREMENTS_VERSION,
+    REQUIREMENTS_VERSION,
+)
+from orbirig.simulation.scenario import PARTIAL_SHADOW_ID, SimulationRequest
 from orbirig.simulation.telemetry import (
     MAX_TELEMETRY_BYTES,
     TelemetryValidationError,
@@ -116,15 +120,18 @@ def run_eps_simulation(request: SimulationRequest) -> SimulationRun:
 
     run_id = str(uuid4())
     executed_at = datetime.now(UTC)
+    version = (
+        PARTIAL_SHADOW_REQUIREMENTS_VERSION if request.scenario_id == PARTIAL_SHADOW_ID else REQUIREMENTS_VERSION
+    )
+    samples = ()
+    diagnostic = None
     try:
         stdout = _collect_eps_output(request)
+        samples = deserialize_eps_telemetry(stdout, expected_scenario_id=request.scenario_id)
     except _CollectionError as exc:
-        return SimulationRun(run_id, executed_at, request, diagnostic=exc.diagnostic)
-
-    try:
-        samples = deserialize_eps_telemetry(stdout)
+        diagnostic = exc.diagnostic
     except TelemetryValidationError:
-        return SimulationRun(
-            run_id, executed_at, request, diagnostic=DiagnosticCode.INVALID_TELEMETRY,
-        )
-    return SimulationRun(run_id, executed_at, request, samples=samples)
+        diagnostic = DiagnosticCode.INVALID_TELEMETRY
+    return SimulationRun(
+        run_id, executed_at, request, samples=samples, diagnostic=diagnostic, requirements_version=version,
+    )
