@@ -47,7 +47,10 @@ export function StateTimeline({ configuration, samples, selectedTime, evidenceTi
   const intervalPosition = (start: number, end: number) => ({ left: percent(start), width: percent(end - start) });
   const halfStep = intervalS / 2;
   const rows = [
-    { name: "Illumination", icon: "sun", source: "scenario", segments: illuminationSegments(configuration) },
+    {
+      name: "Illumination", icon: "sun", source: "scenario",
+      segments: illuminationSegments(configuration).filter(segment => segment.end > segment.start),
+    },
     {
       name: "Operating mode", icon: "shield", source: "observed",
       segments: observedSegments(samples, sample => ({ state: sample.mode.toLowerCase(), label: sample.mode })),

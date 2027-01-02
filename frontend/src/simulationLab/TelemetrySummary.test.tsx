@@ -144,6 +144,15 @@ describe("Telemetry summary", () => {
     expectDelta("Net power", "Baseline +50 W", "−52 W");
   });
 
+  it("identifies a stale baseline and withholds differences even for a fresh selected reading", () => {
+    const base = { ...nominal, sampled_at_s: 2940 };
+    render(<TelemetrySummary sample={stuck} baselineSample={base} configuration={configuration} />);
+    expect(screen.getByText("Stale baseline").parentElement)
+      .toHaveTextContent("Stale baseline measured at 49:00, reported at 50:00. Age 60 s.");
+    expect(screen.getAllByText("difference unavailable")).toHaveLength(4);
+    expect(screen.queryByText(/Δ/)).toBeNull();
+  });
+
   it("marks an earlier measurement as stale and withholds differences from a later baseline", () => {
     const stale = { ...stuck, t_s: 2_520, sampled_at_s: 2_400, battery_energy_j: 108_000, solar_power_w: 0,
       payload_power_w: 0 };
@@ -172,6 +181,23 @@ describe("Telemetry summary", () => {
 
 describe("Scenario parameters", () => {
   setupAppTests();
+
+  it("explains the stepped profile without applying the binary energy example", () => {
+    render(<ScenarioParameters configuration={{ ...configuration, umbra_start_s: 780, umbra_end_s: 2820 }} />);
+    const phases = screen.getAllByText("Partial shadow", { selector: "dt" });
+    expect(phases[0].nextElementSibling).toHaveTextContent("10:00–13:00");
+    expect(phases[1].nextElementSibling).toHaveTextContent("47:00–50:00");
+    expect(screen.getByText("Full shadow", { selector: "dt" }).nextElementSibling)
+      .toHaveTextContent("13:00–47:00 780–2,820 s · 0 W solar generation");
+    fireEvent.click(screen.getByRole("button", { name: "Model guidance" }));
+    const guide = screen.getByRole("dialog");
+    expect(guide).toHaveTextContent("50, 30 and 10 W");
+    expect(guide).toHaveTextContent("10, 30 and 50 W");
+    expect(guide).not.toHaveTextContent("not modelled");
+    fireEvent.click(within(guide).getByRole("tab", { name: "Timing" }));
+    expect(guide).toHaveTextContent("gains 1,200 J");
+    expect(guide).not.toHaveTextContent("160,200 J");
+  });
 
   it("shows the values, units and assumptions from the recorded configuration", () => {
     render(<ScenarioParameters configuration={{

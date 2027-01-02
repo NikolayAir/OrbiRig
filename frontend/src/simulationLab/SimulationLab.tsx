@@ -10,7 +10,7 @@ import { useCancellableRequest } from "../useCancellableRequest";
 import { useResultReveal } from "../useResultReveal";
 import { inspectEpsRun, runEpsSimulation } from "./api";
 import {
-  EPS_REQUIREMENTS_VERSION, FAULT_PROFILES, type CompletedRun, type FaultProfile, type SimulationResponse,
+  EPS_SCENARIOS, FAULT_PROFILES, type CompletedRun, type FaultProfile, type RunSelection, type SimulationResponse,
 } from "./contract";
 import { Investigation, type RunSource } from "./Investigation";
 import { RunDetails } from "./RunDetails";
@@ -20,7 +20,7 @@ import "./simulationLab.css";
 type DisplayedRun = Extract<SimulationResponse, { kind: "evidence" }> & {
   source: RunSource;
   // The selection when this run appeared, so a later change can be reported as pending.
-  selectedProfile: FaultProfile;
+  selection: RunSelection;
   view: number;
 };
 
@@ -35,6 +35,10 @@ type LabState = { run: DisplayedRun | null; baseline: Baseline | null } & (
 const RUN_FILE_LIMIT = { bytes: 128 * 1024, label: "128 KiB" };
 // Most runs finish sooner, so progress controls appear only for slower requests.
 const BUSY_INDICATOR_DELAY_MS = 500;
+
+function sameSelection(a: RunSelection, b: RunSelection) {
+  return a.scenario_id === b.scenario_id && a.fault_profile === b.fault_profile;
+}
 
 function compatibleRuns(baseline: CompletedRun, run: CompletedRun) {
   const settings = Object.entries(run.configuration);
@@ -55,22 +59,29 @@ function comparisonUnavailableHint(run: DisplayedRun, baseline: Baseline | null)
   if (baselineVersion === version) {
     return "The passing baseline has a different scenario configuration, target or run format.";
   }
-  const baselineAction = version === EPS_REQUIREMENTS_VERSION ? "run with No fault or open" : "open";
+  const scenario = EPS_SCENARIOS[run.evidence.scenario_id];
+  const baselineAction = version === 1 ? "open" : "run with No fault or open";
   const returnStep = run.source === "saved"
     ? "Then reopen this file."
     : `Then run the ${FAULT_PROFILES[run.evidence.fault_profile].label} profile again.`;
-  const steps = `To compare, ${baselineAction} a passing No fault run checked under requirements v${version}. ${returnStep}`;
+  const steps = `To compare, ${baselineAction} a passing No fault run for ${scenario} checked under requirements v${version}. ${returnStep}`;
   if (!baseline) return steps;
+  if (baseline.evidence.scenario_id !== run.evidence.scenario_id) {
+    return `This run uses ${scenario} and the baseline uses ${EPS_SCENARIOS[baseline.evidence.scenario_id]}. ${steps}`;
+  }
   return `This run uses requirements v${version} and the baseline uses v${baselineVersion}. ${steps}`;
 }
 
 export function SimulationLab({ active }: { active: boolean }) {
   const titleId = useId();
+  const scenarioId = useId();
+  const profileId = useId();
   const faultHintId = useId();
   const attemptHeadingId = useId();
   const runStatusId = useId();
-  const [profile, setProfile] = useState<FaultProfile>("none");
-  const [profileFocused, setProfileFocused] = useState(false);
+  const [selection, setSelection] = useState<RunSelection>({ scenario_id: "eps_eclipse", fault_profile: "none" });
+  const { scenario_id: scenario, fault_profile: profile } = selection;
+  const [focusedField, setFocusedField] = useState<keyof RunSelection | null>(null);
   const [showBaseline, setShowBaseline] = useState(true);
   const [exportFailed, setExportFailed] = useState(false);
   const runButton = useRef<HTMLButtonElement>(null);
@@ -127,8 +138,7 @@ export function SimulationLab({ active }: { active: boolean }) {
   // Prevent a second operation immediately. Progress feedback can wait.
   const busy = useDelayedFlag(controlsLocked, BUSY_INDICATOR_DELAY_MS);
   // Disabling a focused select drops focus to the page body. The pending
-  // request already has its own profile, so edits apply to the next run.
-  const lockProfile = busy && !profileFocused;
+  // request already has its own selection, so edits apply to the next run.
   const slowRequest = loading && busy;
   const showingPrevious = showRequestFeedback && (slowRequest || state.kind === "error" || state.kind === "cancelled");
   const displayed = run?.evidence;
@@ -137,10 +147,10 @@ export function SimulationLab({ active }: { active: boolean }) {
     + (run ? ` Showing the previous ${completed ? "run" : "attempt"}.` : "");
   const faultRun = completed !== null && completed.fault_profile !== "none";
   const comparable = faultRun && baseline !== null && compatibleRuns(baseline.evidence, completed);
-  const pendingProfile = run !== null && profile !== run.evidence.fault_profile && profile !== run.selectedProfile;
-  // The bundled target is deterministic: running the displayed profile again would repeat this result.
+  const pendingSelection = run && !sameSelection(selection, run.evidence) && !sameSelection(selection, run.selection);
+  // The bundled target is deterministic: repeating both choices would repeat this result.
   const runCompleted = state.kind === "ready" && run?.source === "simulation"
-    && completed !== null && completed.fault_profile === profile;
+    && completed !== null && sameSelection(selection, completed);
 
   // The comparison toggle belongs to the displayed run but sits outside the
   // result area. Either can be removed first when a new run replaces both.
@@ -180,7 +190,7 @@ export function SimulationLab({ active }: { active: boolean }) {
   }, [active, run?.view, state.kind]);
 
   useEffect(() => {
-    if (!active) setProfileFocused(false);
+    if (!active) setFocusedField(null);
   }, [active]);
 
   useEffect(() => {
@@ -211,7 +221,6 @@ export function SimulationLab({ active }: { active: boolean }) {
 
   function start(source: RunSource, execute: (signal: AbortSignal) => Promise<SimulationResponse>) {
     setExportFailed(false);
-    const selectedProfile = profile;
     void request.run({ kind: "loading", operation: source, run, baseline }, async signal => {
       const result = await execute(signal);
       if (signal.aborted) return null;
@@ -239,7 +248,7 @@ export function SimulationLab({ active }: { active: boolean }) {
       const { evidence } = result;
       return {
         kind: "ready",
-        run: { ...result, source, selectedProfile, view: (run?.view ?? 0) + 1 },
+        run: { ...result, source, selection, view: (run?.view ?? 0) + 1 },
         baseline: evidence.fault_profile === "none" && evidence.status === "completed" && evidence.verdict === "PASS"
           ? { evidence, source } : baseline,
       };
@@ -250,7 +259,7 @@ export function SimulationLab({ active }: { active: boolean }) {
     event.preventDefault();
     if (controlsLocked || runCompleted || !picker.clearFeedback()) return;
     pendingScroll.current = true;
-    start("simulation", signal => runEpsSimulation(profile, signal));
+    start("simulation", signal => runEpsSimulation(selection, signal));
   }
 
   function cancel() {
@@ -321,20 +330,36 @@ export function SimulationLab({ active }: { active: boolean }) {
             <span className="lab-description-compact">Trace checks to simulated readings.</span>
           </p>
           <form className="lab-run-controls" onKeyDown={preventRepeatedRequestAction} onSubmit={submit}>
-            <p className="lab-field">
-              <strong>Scenario</strong>
-              <span>Eclipse and SAFE mode</span>
-            </p>
-            <label className="lab-field">
-              <strong>Fault profile</strong>
-              <select name="fault_profile" value={profile} aria-describedby={faultHintId} disabled={lockProfile}
-                onFocus={() => setProfileFocused(true)} onBlur={() => setProfileFocused(false)}
-                onChange={event => setProfile(event.currentTarget.value as FaultProfile)}>
-                {Object.entries(FAULT_PROFILES).map(([value, fault]) => (
-                  <option key={value} value={value}>{fault.label}</option>
-                ))}
-              </select>
-            </label>
+            <div className="lab-field">
+              <label htmlFor={scenarioId}>Scenario</label>
+              <div className="scenario-select">
+                <select id={scenarioId} name="scenario_id" value={scenario}
+                  disabled={busy && focusedField !== "scenario_id"}
+                  onFocus={() => setFocusedField("scenario_id")} onBlur={() => setFocusedField(null)}
+                  onChange={event => setSelection({
+                    ...selection, scenario_id: event.currentTarget.value as RunSelection["scenario_id"],
+                  })}>
+                  {Object.entries(EPS_SCENARIOS).map(([value, name]) => (
+                    <option key={value} value={value}>{name}</option>
+                  ))}
+                </select>
+                <span className="scenario-select-label" aria-hidden="true">{EPS_SCENARIOS[scenario]}</span>
+              </div>
+            </div>
+            <div className="lab-field">
+              <label htmlFor={profileId}>Fault profile</label>
+              <div className="scenario-select">
+                <select id={profileId} name="fault_profile" value={profile} aria-describedby={faultHintId}
+                  disabled={busy && focusedField !== "fault_profile"}
+                  onFocus={() => setFocusedField("fault_profile")} onBlur={() => setFocusedField(null)}
+                  onChange={event => setSelection({ ...selection, fault_profile: event.currentTarget.value as FaultProfile })}>
+                  {Object.entries(FAULT_PROFILES).map(([value, fault]) => (
+                    <option key={value} value={value}>{fault.label}</option>
+                  ))}
+                </select>
+                <span className="scenario-select-label" aria-hidden="true">{FAULT_PROFILES[profile].label}</span>
+              </div>
+            </div>
             <div className="form-actions lab-run-actions" ref={runActions}>
               <button ref={runButton} className="primary-action" type="submit"
                 aria-disabled={busy || runCompleted} data-completed={runCompleted || undefined}
@@ -351,14 +376,19 @@ export function SimulationLab({ active }: { active: boolean }) {
             <p className="lab-muted lab-fault-hint" id={faultHintId}>{FAULT_PROFILES[profile].description}</p>
             {runCompleted && (
               <p className="action-status lab-run-status" id={runStatusId}>
-                Repeating this run produces identical telemetry. Choose another fault profile to run again.
+                Repeating this run produces identical telemetry. Change the scenario or fault profile to run again.
               </p>
             )}
           </form>
-          {pendingProfile && (
+          {pendingSelection && (
             <p className="lab-pending-note">
-              Showing <strong>{FAULT_PROFILES[run.evidence.fault_profile].label}</strong>. Run{" "}
-              <strong>{FAULT_PROFILES[profile].label}</strong> to update the result.
+              {scenario === run.evidence.scenario_id ? (
+                <>Showing <strong>{FAULT_PROFILES[run.evidence.fault_profile].label}</strong>. Run{" "}
+                  <strong>{FAULT_PROFILES[profile].label}</strong> to update the result.</>
+              ) : (
+                <>Showing <strong>{EPS_SCENARIOS[run.evidence.scenario_id]}</strong> with {FAULT_PROFILES[run.evidence.fault_profile].label}.
+                  Run <strong>{EPS_SCENARIOS[scenario]}</strong> with {FAULT_PROFILES[profile].label} to update the result.</>
+              )}
             </p>
           )}
           {run && evidenceControls}

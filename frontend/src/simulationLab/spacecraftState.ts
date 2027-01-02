@@ -1,12 +1,22 @@
 import type { ScenarioConfiguration } from "./contract";
 import { NUMBER, formatSigned } from "./format";
 
-export function illuminationSegments({ duration_s: durationS, eclipse_start_s: start, eclipse_end_s: end }: ScenarioConfiguration) {
+export function shadowSegments(configuration: ScenarioConfiguration) {
+  const { eclipse_start_s: start, eclipse_end_s: end, umbra_start_s: entry, umbra_end_s: exit } = configuration;
+  if (entry === undefined) return [{ start, end, state: "eclipse", label: "Eclipse" }];
   return [
-    { start: 0, end: start, state: "sunlight", label: "Sunlight" },
-    { start, end, state: "eclipse", label: "Eclipse" },
-    { start: end, end: durationS, state: "sunlight", label: "Sunlight" },
-  ].filter(segment => segment.end > segment.start);
+    { start, end: entry, state: "partial", label: "Partial shadow" },
+    { start: entry, end: exit, state: "eclipse", label: "Full shadow" },
+    { start: exit, end, state: "partial", label: "Partial shadow" },
+  ];
+}
+
+export function illuminationSegments(configuration: ScenarioConfiguration) {
+  return [
+    { start: 0, end: configuration.eclipse_start_s, state: "sunlight", label: "Sunlight" },
+    ...shadowSegments(configuration),
+    { start: configuration.eclipse_end_s, end: configuration.duration_s, state: "sunlight", label: "Sunlight" },
+  ];
 }
 
 export function payloadState(watts: number) {

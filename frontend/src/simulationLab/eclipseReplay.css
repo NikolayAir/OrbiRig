@@ -196,12 +196,14 @@
   }
 }
 
-@container (width < 10rem) {
-  /* Keep the same number of rows for both phase labels at enlarged sizes. */
+@container (width < 12rem) {
+  /* Reserve the same row for the longest phase name throughout replay. */
   .lab-replay-status {
     flex-direction: column;
   }
+}
 
+@container (width < 10rem) {
   .lab-path-readings {
     margin-block-start: 0.2rem;
     padding-block-start: 0.2rem;

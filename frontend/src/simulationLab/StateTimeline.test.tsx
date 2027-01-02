@@ -38,6 +38,29 @@ describe("State timeline", () => {
     );
   });
 
+  it("aligns both partial-shadow bands with the configured times despite stale and contradictory readings", () => {
+    const partial = { ...configuration, umbra_start_s: 120, umbra_end_s: 180 };
+    const props = { configuration: partial, selectedTime: 180, evidenceTimes: [], onSeek: () => undefined };
+    render(<>
+      <StateTimeline {...props} samples={samples} />
+      <TelemetryChart {...props} title="Power" titleIcon="sun" unit="W" minimumCeiling={60}
+        description="Reported power" series={[{
+          kind: "line", label: "Solar", tone: "solar", samples, value: sample => sample.solar_power_w, stepped: true,
+        }]} heldTimes={[180, 240]} modeTimes={[]} />
+    </>);
+    expect(screen.getByText(/^Illumination \(scenario\)/)).toHaveTextContent(
+      "Sunlight 00:00–01:00, Partial shadow 01:00–02:00, Full shadow 02:00–03:00, Partial shadow 03:00–04:00, Sunlight 04:00–05:00.",
+    );
+    expect(screen.getByText(/^Operating mode \(observed\)/)).toHaveTextContent("Not observed 03:00–05:00");
+    const plot = screen.getByRole("img", { name: /Power in W/ });
+    const partialBands = plot.querySelectorAll(".lab-partial-band");
+    expect(partialBands).toHaveLength(2);
+    expect(partialBands[0]).toHaveAttribute("x", "120");
+    expect(partialBands[1]).toHaveAttribute("x", "360");
+    expect(plot.querySelector(".lab-eclipse-band")).toHaveAttribute("x", "240");
+    expect(plot.querySelector(".lab-eclipse-band")).toHaveAttribute("width", "120");
+  });
+
   it("keeps changes in non-zero payload power visible on the timeline", () => {
     const readings = [
       sample(0, 0, "NOMINAL", 12), sample(60, 60, "NOMINAL", 6), sample(120, 120, "NOMINAL", 6),

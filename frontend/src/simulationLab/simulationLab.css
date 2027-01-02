@@ -162,19 +162,18 @@
   min-inline-size: 0;
 }
 
-.lab-field strong {
+.lab-field label {
   font-weight: 650;
 }
 
-.lab-field > span {
-  align-content: center;
+.lab-field .scenario-select {
   color: var(--ink);
-  min-block-size: 3.125rem;
+  font-weight: 500;
+  min-inline-size: 0;
 }
 
 .lab-field select {
-  color: var(--ink);
-  font-weight: 500;
+  font-weight: inherit;
   min-inline-size: 0;
 }
 
@@ -219,7 +218,7 @@
   box-shadow: none;
 }
 
-/* A completed run blocks another identical run until the fault profile changes. */
+/* A completed run blocks another identical run until the scenario or fault profile changes. */
 .lab-run-actions .primary-action[data-completed] {
   cursor: not-allowed;
 }
@@ -1103,6 +1102,23 @@ input.lab-scrubber[type="range"]:focus {
   fill: var(--lab-eclipse);
 }
 
+.lab-partial-key::before,
+.lab-state-segment[data-state="partial"] {
+  background: radial-gradient(var(--lab-reference-ink) 1px, transparent 1.2px) center / 6px 6px;
+}
+
+.lab-partial-key::before {
+  content: "";
+  display: inline-block;
+  inline-size: 0.95em;
+  block-size: 0.7em;
+  border: 1px solid var(--lab-reference-ink);
+}
+
+.lab-shadow-times .lab-partial-key::before {
+  margin-inline-end: 0.35em;
+}
+
 .lab-eclipse-icon {
   background: var(--lab-eclipse);
   border: 1px solid var(--control-line);
@@ -1882,19 +1898,6 @@ input.lab-scrubber[type="range"]:focus {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* The static scenario can share a line in the single-column form. */
-  .lab-run-controls > p.lab-field {
-    align-items: baseline;
-    column-gap: 0.625rem;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-  }
-
-  .lab-run-controls > p.lab-field > span {
-    min-block-size: 0;
-  }
-
   .lab-parameter-list {
     --lab-parameter-columns: 1;
   }
@@ -2276,6 +2279,19 @@ input.lab-scrubber[type="range"]:focus {
 
   .lab-state-segment {
     border: 1px solid CanvasText;
+  }
+
+  .lab-partial-key::before,
+  .lab-state-segment[data-state="partial"],
+  .lab-partial-band {
+    forced-color-adjust: none;
+    --lab-reference-ink: CanvasText;
+  }
+
+  .lab-state-segment[data-state="eclipse"] {
+    forced-color-adjust: none;
+    color: CanvasText;
+    background: color-mix(in srgb, CanvasText 18%, Canvas);
   }
 
   .lab-state-cursor {

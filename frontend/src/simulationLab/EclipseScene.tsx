@@ -1,9 +1,11 @@
 import { useEffect, useId, useLayoutEffect, useRef, type PointerEvent } from "react";
 
-import { ARC_HALF_HEIGHT, PLANET_RADIUS as RADIUS } from "./eclipsePath";
+import {
+  ARC_HALF_HEIGHT, ORBIT_RADIUS, PENUMBRA_EDGE as outer, PLANET_RADIUS as RADIUS,
+  PLANET_X, SCENE_WIDTH, UMBRA_EDGE as inner,
+} from "./eclipsePath";
+import { PartialShadowPattern } from "./PartialShadowPattern";
 
-const PLANET_X = 170;
-const ORBIT_RADIUS = 2 * RADIUS;
 const END_ANGLE = Math.asin(ARC_HALF_HEIGHT / ORBIT_RADIUS);
 // Rotate a right-pointing arrow so it follows the direction of the curve at its end.
 const TANGENT_ANGLE = 90 + END_ANGLE * 180 / Math.PI;
@@ -20,6 +22,28 @@ function orbitX(y: number) {
 const END_X = orbitX(ARC_HALF_HEIGHT);
 
 const ARC = `M${END_X} ${-ARC_HALF_HEIGHT} A${ORBIT_RADIUS} ${ORBIT_RADIUS} 0 0 1 ${END_X} ${ARC_HALF_HEIGHT}`;
+
+function PartialShadow({ patternId }: { patternId: string }) {
+  // Close the patterned regions between the two tangent points. The
+  // planet covers this short chord and the pattern stays out of the umbra.
+  return (
+    <>
+      <polygon className="lab-shadow" fill="var(--lab-eclipse)"
+        points={`${inner.x},${-inner.y} ${SCENE_WIDTH},${-inner.endY} ${SCENE_WIDTH},${inner.endY} ${inner.x},${inner.y}`} />
+      {[-1, 1].map(side => (
+        <g key={side}>
+          <polygon className="lab-partial-band" fill={`url(#${patternId})`}
+            points={`${outer.x},${side * outer.y} ${SCENE_WIDTH},${side * outer.endY} ` +
+              `${SCENE_WIDTH},${side * inner.endY} ${inner.x},${side * inner.y}`} />
+          <line className="lab-shadow-edges" x1={outer.x} y1={side * outer.y} x2={SCENE_WIDTH} y2={side * outer.endY}
+            stroke="var(--lab-reference-ink)" strokeDasharray="3 4" strokeWidth="1.3" />
+          <line className="lab-umbra-edge" x1={inner.x} y1={side * inner.y} x2={SCENE_WIDTH} y2={side * inner.endY}
+            stroke="var(--lab-reference-ink)" />
+        </g>
+      ))}
+    </>
+  );
+}
 
 function Spacecraft({ y }: { y: number }) {
   return (
@@ -115,11 +139,12 @@ function PathControls({ y, onSelectY }: Required<SceneProps>) {
   );
 }
 
-export function EclipseScene({ y, onSelectY }: SceneProps) {
+export function EclipseScene({ y, onSelectY, partial }: SceneProps & { partial: boolean }) {
   const id = useId();
   return (
-    <svg className="lab-scene" viewBox="0 -90 360 180" aria-hidden="true" fill="none">
+    <svg className="lab-scene" viewBox={`0 -90 ${SCENE_WIDTH} 180`} aria-hidden="true" fill="none">
       <defs>
+        {partial && <PartialShadowPattern id={`${id}-partial`} />}
         <linearGradient id={`${id}-planet`}>
           <stop stopColor="#dceaf2" />
           <stop offset="0.6" stopColor="#9bb9cd" />
@@ -134,9 +159,14 @@ export function EclipseScene({ y, onSelectY }: SceneProps) {
           <path key={y} d="M65 0h46m-5 -3 5 3 -5 3" transform={`translate(0 ${y})`} strokeWidth="1.25" />
         ))}
       </g>
-      <rect className="lab-shadow" x={PLANET_X} y={-RADIUS} width={360 - PLANET_X} height={2 * RADIUS} fill="var(--lab-eclipse)" />
-      <path className="lab-shadow-edges" d={`M${PLANET_X} ${-RADIUS}H360 M${PLANET_X} ${RADIUS}H360`}
-        stroke="var(--lab-reference-ink)" strokeDasharray="3 4" strokeWidth="1.3" />
+      {partial ? <PartialShadow patternId={`${id}-partial`} /> : (
+        <>
+          <rect className="lab-shadow" x={PLANET_X} y={-RADIUS} width={SCENE_WIDTH - PLANET_X} height={2 * RADIUS}
+            fill="var(--lab-eclipse)" />
+          <path className="lab-shadow-edges" d={`M${PLANET_X} ${-RADIUS}H${SCENE_WIDTH} M${PLANET_X} ${RADIUS}H${SCENE_WIDTH}`}
+            stroke="var(--lab-reference-ink)" strokeDasharray="3 4" strokeWidth="1.3" />
+        </>
+      )}
       <g className="lab-planet" transform={`translate(${PLANET_X} 0)`}>
         <circle r={RADIUS} fill={`url(#${id}-planet)`} />
         <path d="M0 -48C-12 -35 -12 35 0 48A48 48 0 0 0 0 -48" fill="#435e76" />

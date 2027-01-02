@@ -124,6 +124,12 @@ export function TelemetrySummary({ sample, baselineSample, configuration }: Tele
           {age > limitS ? "above" : "within"} the {formatS(limitS)} limit.
         </p>
       )}
+      {base && !isFresh(base) && (
+        <p className="lab-held-note">
+          <strong>Stale baseline</strong> measured at {timeLabel(base.sampled_at_s)}, reported at {timeLabel(base.t_s)}.
+          Age {formatS(ageS(base))}.
+        </p>
+      )}
       <dl className="lab-metrics" tabIndex={-1} data-state={fresh ? "fresh" : "stale"}
         aria-label={fresh
           ? `Telemetry measured at ${timeLabel(sample.t_s)}`

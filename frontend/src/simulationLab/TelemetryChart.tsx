@@ -1,5 +1,7 @@
 import { Fragment, type MouseEvent, useId } from "react";
 import { OutlineIcon, type OutlineIconName } from "../OutlineIcon";
+import { PartialShadowPattern } from "./PartialShadowPattern";
+import { shadowSegments } from "./spacecraftState";
 import type { ScenarioConfiguration, TelemetrySample } from "./contract";
 import { isFresh } from "./format";
 
@@ -122,8 +124,8 @@ export function TelemetryChart({
   const low = ticks[0];
   const high = ticks[ticks.length - 1];
   const y = (value: number) => (high - value) / (high - low) * HEIGHT;
-  const { duration_s: durationS, sample_period_s: intervalS, eclipse_start_s: eclipseStartS,
-    eclipse_end_s: eclipseEndS } = configuration;
+  const { duration_s: durationS, sample_period_s: intervalS } = configuration;
+  const partialId = useId();
   const timeTicks = [0, 0.25, 0.5, 0.75, 1].map(fraction => fraction * durationS);
   const x = (time: number) => time / durationS * WIDTH;
   const selectedIndex = selectedTime / intervalS;
@@ -207,9 +209,13 @@ export function TelemetryChart({
         >
           <defs>
             <PayloadHatching id={hatchId} />
+            {configuration.umbra_start_s !== undefined && <PartialShadowPattern id={partialId} />}
           </defs>
-          <rect className="lab-eclipse-band" x={x(eclipseStartS)}
-            width={x(eclipseEndS - eclipseStartS)} height={HEIGHT} />
+          {shadowSegments(configuration).map(({ start, end, state }) => (
+            <rect key={start} className={state === "partial" ? "lab-partial-band" : "lab-eclipse-band"}
+              x={x(start)} width={x(end - start)} height={HEIGHT}
+              fill={state === "partial" ? `url(#${partialId})` : undefined} />
+          ))}
           {heldTimes.map(time => <rect key={time} className="lab-held-band" {...slot(time)} />)}
           {evidenceTimes.map(time => (
             <rect key={time} className="lab-evidence-band" data-evidence-time={time} {...slot(time)} />
