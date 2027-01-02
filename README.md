@@ -45,12 +45,12 @@ Open **Simulation Lab** in the browser and keep **Scenario** set to **Partial-sh
 
 1. With **No fault** selected, choose **Run simulation**. The Lab shows **Verification PASS** and keeps this run as the baseline.
 2. Move **Simulation time** to 10:00, when partial shadow begins. In [Eclipse replay](docs/web-interface.md#follow-the-eclipse-replay), **Prescribed solar power** shows 50 W of 60 W (about 83%). The lit area of the Sun disc illustrates this share. **Solar** shows the simulator’s 50 W measurement.
-3. Under **Fault profile**, select **Payload stuck on** and run again. Choose **Verification FAIL**, then **Payload shutdown in SAFE**. The replay moves to 43:00. With **Compare with baseline** on, compare the payload readings under **Total load**.
+3. Under **Fault profile**, select **Payload stuck on** and run again. Choose **Verification FAIL**, then **Payload shutdown in SAFE**. The replay moves to 43:00. With **Compare with baseline** on, compare the two payload values in the **Total load** card.
 4. Choose **Export evidence** to save the fault run as JSON. Use **Open evidence** to reopen the file, recheck the result and replay the recorded readings.
 
 ![Partial-shadow eclipse replay at 43:00 with Payload shutdown in SAFE selected and baseline comparison on](docs/images/orbirig-simulation-lab-payload-stuck-on.png)
 
-*Both runs first report SAFE, the simulator’s protective mode, at 43:00 with 108,000 J of stored energy. PWR-004 fails because the payload still draws 12 W in the selected run. The passing baseline records the expected 0 W.*
+*In Partial-shadow eclipse, the No fault baseline and the Payload stuck on run both first report SAFE, the simulator’s protective mode, at 43:00 with 108,000 J of stored energy. PWR-004 fails because the fault run reports a payload draw of 12 W instead of the required 0 W. The passing baseline reports 0 W.*
 
 Choose **Binary eclipse** for a simpler scenario that switches directly between sunlight and full shadow.
 
@@ -92,10 +92,10 @@ Follow the [Eclipse 4 walkthrough](docs/web-interface.md#follow-a-comparison-to-
 
 Install [Git](https://git-scm.com/downloads) and [uv](https://docs.astral.sh/uv/getting-started/installation/), which can use an installed Python 3.12–3.15 interpreter or download one if needed.
 
-In a terminal, clone the repository at v0.17.0, install OrbiRig and verify the included observation file.
+In a terminal, clone the repository at v0.18.0, install OrbiRig and verify the included observation file.
 
 ```bash
-git clone --branch v0.17.0 https://github.com/NikolayAir/OrbiRig.git
+git clone --branch v0.18.0 https://github.com/NikolayAir/OrbiRig.git
 cd OrbiRig
 uv sync --locked
 uv run --no-sync orbirig verify-observation docs/examples/nominal-to-safe.json \
@@ -191,8 +191,9 @@ The [Python stateful target](docs/stateful-target.md) and optional [C#/.NET 10 t
 ## Roadmap
 
 - **[v0.18.0 — Model partial shadow and verify EPS behaviour](https://github.com/NikolayAir/OrbiRig/milestone/18).** Model how partial shadow affects solar generation and stored battery energy in a simplified eclipse scenario.
-- **[v0.19.0 — Run and compare verification campaigns](https://github.com/NikolayAir/OrbiRig/milestone/19).** Run repeatable plans of command and simulation cases, inspect their evidence and compare outcomes.
-- **[v0.20.0 — Introduce French web interface support](https://github.com/NikolayAir/OrbiRig/milestone/20).** Switch interface language while keeping the current inputs, results and selections.
+- **[v0.19.0 — Verify EPS energy across eclipse contacts](https://github.com/NikolayAir/OrbiRig/milestone/19).** Verify battery energy across modelled eclipse transitions, including transitions between telemetry reports.
+- **[v0.20.0 — Run and compare verification campaigns](https://github.com/NikolayAir/OrbiRig/milestone/20).** Run repeatable plans of command and simulation cases, inspect their evidence and compare outcomes.
+- **[v0.21.0 — Introduce French web interface support](https://github.com/NikolayAir/OrbiRig/milestone/21).** Switch interface language while keeping the current inputs, results and selections.
 
 See the [GitHub milestones](https://github.com/NikolayAir/OrbiRig/milestones) for the current scope and progress. Planned versions may evolve as the work is assessed.
 
