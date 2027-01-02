@@ -12,7 +12,7 @@ Choose the reader for the form of evidence you have. The version fields describe
 | Verified execution | `schema_version` | `1` | `VerifiedExecutionRecord` |
 | Verified execution sequence | `schema_version` | `1` | `VerifiedExecutionSequence` |
 
-[Simulation-run evidence](simulation-verification.md#versioned-run-evidence) uses schema 1 for `eps_eclipse` and schema 2 for `eps_eclipse_partial_shadow`. The simulation reader checks the [supported version combinations](simulation-verification.md#version-compatibility) and recomputes completed runs under their recorded rules.
+[Simulation-run evidence](simulation-verification.md#versioned-run-evidence) uses schema 1 for `eps_eclipse`, schema 2 for `eps_eclipse_partial_shadow` and schema 3 for `eps_eclipse_circular`. The simulation reader checks the [supported version combinations](simulation-verification.md#version-compatibility) and recomputes completed runs under their recorded rules.
 
 [Mars Express investigation evidence](mars-express.md#save-and-recheck-an-investigation) records archived observations, analysis settings and findings in its own versioned format.
 

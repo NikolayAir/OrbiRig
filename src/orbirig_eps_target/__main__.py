@@ -4,10 +4,9 @@ import json
 import sys
 from typing import NoReturn
 
-from . import SCENARIOS, FaultProfile, simulate_eclipse
+from . import CIRCULAR_ID, SCENARIOS, FaultProfile, simulate_eclipse
 
 _MAX_REQUEST_BYTES = 1_024
-_TELEMETRY_FORMAT_VERSION = 1
 
 
 def _unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -53,7 +52,7 @@ def main() -> int:
         return 2
 
     telemetry = {
-        "telemetry_format_version": _TELEMETRY_FORMAT_VERSION,
+        "telemetry_format_version": 2 if scenario_id == CIRCULAR_ID else 1,
         "scenario_id": scenario_id,
         "samples": simulate_eclipse(fault_profile, scenario_id=scenario_id),
     }

@@ -1,7 +1,7 @@
 """Independent EPS observations and verification workflow regressions."""
 
 import json
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import UTC, datetime, time
 from pathlib import Path
 from typing import cast
@@ -25,6 +25,7 @@ from orbirig.simulation.requirements import (
 from orbirig.simulation.scenario import FaultProfile, SimulationRequest
 from orbirig.simulation.telemetry import (
     MAX_TELEMETRY_BYTES,
+    TelemetrySample,
     TelemetryValidationError,
     deserialize_eps_telemetry,
 )
@@ -117,6 +118,16 @@ def test_direct_evaluation_requires_complete_ordered_deliveries(indices) -> None
         evaluate_eps_requirements(tuple(samples[index] for index in indices))
 
 
+def test_legacy_sample_subclasses_keep_their_joule_contract() -> None:
+    class TaggedSample(TelemetrySample):
+        __slots__ = ()
+
+    raw = (EPS_V1 / "gap-60s.json").read_bytes()
+    run = deserialize_simulation_run(raw)
+    tagged = tuple(TaggedSample(**asdict(sample)) for sample in run.samples)
+    assert serialize_simulation_run(replace(run, samples=tagged)).encode() == raw
+
+
 def test_completed_run_rejects_an_incomplete_timeline() -> None:
     samples = deserialize_eps_telemetry(_json_bytes(_telemetry()))
 
@@ -198,6 +209,7 @@ def test_final_safe_base_load_is_checked_without_a_following_interval() -> None:
     run = _verified(samples)
 
     # The preceding interval still adds 50 W × 60 s to the 129,000 J at 3540 s.
+    assert isinstance(run.samples[-1], TelemetrySample)
     assert run.samples[-1].battery_energy_j == 132_000
     check = run.checks[0]
     assert check.requirement_id == "PWR-001"

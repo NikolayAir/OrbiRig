@@ -41,6 +41,7 @@ PACKAGE_FILES = frozenset(
         "orbirig/workflow",
         "orbirig/simulation/__init__",
         "orbirig/simulation/__main__",
+        "orbirig/simulation/circular",
         "orbirig/simulation/evidence",
         "orbirig/simulation/execution",
         "orbirig/simulation/requirements",

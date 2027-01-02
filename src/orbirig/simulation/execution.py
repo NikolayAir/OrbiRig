@@ -13,10 +13,16 @@ from uuid import uuid4
 
 from orbirig.simulation.evidence import DiagnosticCode, SimulationRun
 from orbirig.simulation.requirements import (
+    CIRCULAR_REQUIREMENTS_VERSION,
     PARTIAL_SHADOW_REQUIREMENTS_VERSION,
     REQUIREMENTS_VERSION,
 )
-from orbirig.simulation.scenario import PARTIAL_SHADOW_ID, SimulationRequest
+from orbirig.simulation.scenario import (
+    CIRCULAR_ID,
+    EPS_SCENARIO_ID,
+    PARTIAL_SHADOW_ID,
+    SimulationRequest,
+)
 from orbirig.simulation.telemetry import (
     MAX_TELEMETRY_BYTES,
     TelemetryValidationError,
@@ -120,9 +126,11 @@ def run_eps_simulation(request: SimulationRequest) -> SimulationRun:
 
     run_id = str(uuid4())
     executed_at = datetime.now(UTC)
-    version = (
-        PARTIAL_SHADOW_REQUIREMENTS_VERSION if request.scenario_id == PARTIAL_SHADOW_ID else REQUIREMENTS_VERSION
-    )
+    version = {
+        CIRCULAR_ID: CIRCULAR_REQUIREMENTS_VERSION,
+        PARTIAL_SHADOW_ID: PARTIAL_SHADOW_REQUIREMENTS_VERSION,
+        EPS_SCENARIO_ID: REQUIREMENTS_VERSION,
+    }[request.scenario_id]
     samples = ()
     diagnostic = None
     try:

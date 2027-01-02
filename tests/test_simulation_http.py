@@ -408,3 +408,39 @@ def test_wrong_scenario_telemetry_has_no_verdict(monkeypatch, requested, returne
         assert document["verdict"] is None
         assert document["samples"] == document["checks"] == []
         assert client.post(INSPECT_ENDPOINT, json=document).content == response.content
+
+
+@pytest.mark.parametrize(("profile", "outcomes", "final_uj"), [
+    ("none", ["PASS"] * 4, 141_508_857_070),
+    ("payload_stuck_on", ["PASS", "PASS", "PASS", "FAIL"], 130_708_857_070),
+    ("stale_telemetry", ["UNAVAILABLE", "UNAVAILABLE", "FAIL", "UNAVAILABLE"], 141_508_857_070),
+])
+def test_circular_run_and_inspection_keep_predictions_separate_from_samples(
+    profile, outcomes, final_uj,
+) -> None:
+    request = {"scenario_id": "eps_eclipse_circular", "fault_profile": profile}
+    with TestClient(app) as client:
+        response = client.post(ENDPOINT, json=request)
+        assert response.status_code == 200
+        doc = response.json()
+        assert doc["scenario_id"] == request["scenario_id"] and doc["fault_profile"] == profile
+        assert doc["verdict"] == ("PASS" if profile == "none" else "FAIL")
+        assert [c["outcome"] for c in doc["checks"]] == outcomes
+        assert doc["samples"][-1]["battery_energy_uj"] == final_uj
+        assert doc["samples"][45]["battery_energy_uj"] == 106_754_428_535
+        assert doc["samples"][45]["mode"] == "SAFE"
+        assert doc["illumination"]["reports"][48] == {
+            "t_s": 2_880, "solar_power_w": 60, "visible_fraction_ppb": 1_000_000_000,
+            "preceding_solar_input_uj": 554_428_535,
+        }
+        if profile == "stale_telemetry":
+            assert doc["samples"][48]["sampled_at_s"] == 2_700
+            assert doc["samples"][48]["solar_power_w"] == 0
+            assert doc["checks"][2]["evidence_times_s"] == [2_820, 2_880]
+        else:
+            assert doc["checks"][0]["evidence_times_s"] == [0, 720, 780, 2_820, 2_880, 3_600]
+        reopened = client.post(INSPECT_ENDPOINT, json=doc)
+        assert reopened.status_code == 200
+        assert reopened.content == response.content
+        doc["illumination"]["preview"]["solar_power_mw"] += 1
+        assert client.post(INSPECT_ENDPOINT, json=doc).status_code == 422

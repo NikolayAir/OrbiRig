@@ -7,7 +7,8 @@ from . import occultation
 
 SCENARIO_ID = "eps_eclipse"
 PARTIAL_SHADOW_ID = "eps_eclipse_partial_shadow"
-SCENARIOS = (SCENARIO_ID, PARTIAL_SHADOW_ID)
+CIRCULAR_ID = "eps_eclipse_circular"
+SCENARIOS = (SCENARIO_ID, PARTIAL_SHADOW_ID, CIRCULAR_ID)
 
 _UJ_PER_J = 1_000_000
 _CAPACITY_J = 360_000
@@ -74,10 +75,14 @@ def _solar_power_w(scenario_id: str, t_s: int) -> int:
     return 0
 
 
-def simulate_eclipse(fault_profile: FaultProfile, *, scenario_id: str = SCENARIO_ID) -> list[Sample]:
+def simulate_eclipse(
+    fault_profile: FaultProfile, *, scenario_id: str = SCENARIO_ID,
+) -> list[Sample] | list[CircularSample]:
     """Return the delivered measurements for one complete eclipse run."""
     if scenario_id not in SCENARIOS:
         raise ValueError("unsupported eclipse scenario")
+    if scenario_id == CIRCULAR_ID:
+        return _simulate_circular_eclipse(fault_profile)
     samples: list[Sample] = []
     energy_j = _INITIAL_ENERGY_J
     is_safe = False

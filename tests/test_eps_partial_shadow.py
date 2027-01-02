@@ -55,6 +55,8 @@ def test_bundled_target_matches_independent_budget(profile, final_j, verdict) ->
     run = run_eps_simulation(SimulationRequest(SCENARIO, profile))
     assert run.samples == tuple(_expected_samples(stuck=profile is FaultProfile.PAYLOAD_STUCK_ON))
     first_safe = next(sample for sample in run.samples if sample.mode == "SAFE")
+    assert isinstance(first_safe, TelemetrySample)
+    assert isinstance(run.samples[-1], TelemetrySample)
     assert (first_safe.t_s, first_safe.battery_energy_j) == (2_580, 108_000)
     assert run.samples[-1].battery_energy_j == final_j
     assert [check.outcome for check in run.checks] == ["PASS", "PASS", "PASS", verdict]
