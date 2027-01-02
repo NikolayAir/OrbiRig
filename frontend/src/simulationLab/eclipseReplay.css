@@ -203,13 +203,6 @@
   }
 }
 
-@container (width < 10rem) {
-  .lab-path-readings {
-    margin-block-start: 0.2rem;
-    padding-block-start: 0.2rem;
-  }
-}
-
 @container (width < 8.5rem) {
   /* At high text zoom the payload label and power can take two lines,
      with solar power on a third. Keep three lines when the payload is
@@ -239,6 +232,14 @@
 .lab-solar-disc > div {
   container-type: inline-size;
   flex: 1;
+}
+
+@container (width < 16rem) {
+  .lab-path-readings,
+  .lab-solar-disc {
+    margin-block-start: 0.2rem;
+    padding-block-start: 0.2rem;
+  }
 }
 
 /* Reserve a line for every percentage once the longest value wraps.

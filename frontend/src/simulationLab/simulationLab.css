@@ -1981,6 +1981,21 @@ input.lab-scrubber[type="range"]:focus {
     padding: 0.375rem 0.375rem 0.75rem;
   }
 
+  /* Let the selected time and stale record keys share a line when
+     supporting records add another row above the Illumination track. */
+  .lab-timeline-key {
+    column-gap: 0.35rem;
+  }
+
+  .lab-timeline-key > li {
+    gap: 0.15rem;
+  }
+
+  .lab-timeline-key,
+  .lab-state-timeline .lab-chart-caption > p {
+    line-height: 1.25;
+  }
+
   .lab-state-timeline {
     margin-block-start: 0.375rem;
     padding-block-start: 0.375rem;
