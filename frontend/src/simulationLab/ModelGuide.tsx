@@ -102,11 +102,6 @@ export function ModelGuide({ configuration, onClose }: {
               </li>
               <li>In partial shadow on exit, generation rises to {exitSteps}&nbsp;W.</li>
             </ul>
-            <p>
-              The Sun disc illustrates prescribed power at the report time as a share of full-sun power.
-              Its lit area assumes a uniformly bright Sun and generation proportional to visible area
-              with other conditions fixed. Actual visibility requires the geometry seen from the spacecraft.
-            </p>
           </>
         ) : (
           <>
@@ -121,6 +116,11 @@ export function ModelGuide({ configuration, onClose }: {
             </p>
           </>
         )}
+        <p>
+          The Sun disc illustrates prescribed power at the report time as a share of full-sun power.
+          Its lit area assumes a uniformly bright Sun and generation proportional to visible area
+          with other conditions fixed. Actual visibility requires the geometry seen from the spacecraft.
+        </p>
         <p>
           In Eclipse replay, the spacecraft symbol follows the curve from top to bottom.
           Its centre crosses the shadow edges at the recorded eclipse times.

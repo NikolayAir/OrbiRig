@@ -1078,12 +1078,15 @@ describe("Bundled scenarios", () => {
       expect(screen.getByLabelText("Displayed run")).toHaveTextContent("Binary eclipse");
       expect(screen.getByRole("slider")).toHaveValue("600");
       expect(screen.getByRole("figure", { name: "Eclipse replay" })).toHaveTextContent("In eclipse");
-      expect(screen.queryByText("Prescribed solar power")).toBeNull();
+      expect(screen.getByRole("figure", { name: "Eclipse replay" })).toHaveTextContent("0 W of 60 W (0%)");
       fireEvent.click(screen.getByRole("button", { name: "Export evidence" }));
       expect(download.mock.lastCall?.[0]).toBe(previous);
       download.mockClear();
     }
     checkPrevious();
+    fireEvent.change(slider, { target: { value: "3000" } });
+    expect(screen.getByRole("figure", { name: "Eclipse replay" })).toHaveTextContent("60 W of 60 W (100%)");
+    fireEvent.change(slider, { target: { value: "600" } });
     if (reason === "cancelled request") fireEvent.click(await screen.findByRole("button", { name: "Cancel request" }));
     await act(async () => {
       if (status) next.resolve(response(reply, status));

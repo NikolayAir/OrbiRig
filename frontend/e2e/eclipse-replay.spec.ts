@@ -27,7 +27,9 @@ function isRendered(element: Element) {
 
 async function expectMinute(replay: Locator, minute: number) {
   await expect(replay).toContainText(`${String(minute).padStart(2, "0")}:00 / 60:00`);
-  const phase = minute >= 10 && minute < 50 ? "In eclipse" : "In sunlight";
+  const inEclipse = minute >= 10 && minute < 50;
+  const phase = inEclipse ? "In eclipse" : "In sunlight";
+  await expect(replay.locator(".lab-solar-disc")).toContainText(inEclipse ? "0 W of 60 W (0%)" : "60 W of 60 W (100%)");
   const label = replay.getByText(phase, { exact: true });
   await expect(label).toBeVisible();
   expect(await label.evaluate(isRendered), `Illumination label at minute ${minute}`).toBe(true);
@@ -477,7 +479,7 @@ test.describe("Eclipse replay layout", () => {
         await file.setInputFiles({ name: "gap-60s.json", mimeType: "application/json", buffer });
       }
       await expect(lab.getByLabel("Displayed run")).toContainText(`Requirements v${version}`);
-      await expect(replay.getByText("Prescribed solar power")).toHaveCount(0);
+      await expect(replay.getByText("Prescribed solar power")).toBeVisible();
       const minute = version === 1 ? 1 : 42;
       await slider.fill(String(minute * 60));
       await centreScene(replay);
