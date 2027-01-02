@@ -10,6 +10,7 @@ async function openLab(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "Show Simulation Lab" }).click();
   const lab = page.getByRole("region", { name: "Simulation Lab" });
+  await lab.getByRole("combobox", { name: "Scenario", exact: true }).selectOption("eps_eclipse");
   return {
     lab,
     replay: lab.getByRole("figure", { name: "Eclipse replay" }),

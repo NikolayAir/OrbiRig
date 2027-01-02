@@ -11,10 +11,13 @@ import { visualViewportBounds, wordsSplitAcrossLines } from "./text-layout-suppo
 const RUN_PATH = "/api/simulation/eps/run";
 const OPEN_PATH = "/api/simulation/eps/inspect";
 
-async function openLab(page: Page) {
+// Most cases below inspect Binary eclipse records and their 40:00 SAFE entry.
+async function openLab(page: Page, scenario: "binary" | "initial" = "binary") {
   await page.goto("/");
   await page.getByRole("button", { name: "Show Simulation Lab" }).click();
-  return page.getByRole("region", { name: "Simulation Lab" });
+  const lab = page.getByRole("region", { name: "Simulation Lab" });
+  if (scenario === "binary") await lab.getByRole("combobox", { name: "Scenario", exact: true }).selectOption("eps_eclipse");
+  return lab;
 }
 
 function withEditedDeliveries(evidence: Buffer, edits: Record<number, {
@@ -2110,7 +2113,7 @@ test("keeps the fault hint below its control in the two-column form", async ({ p
 });
 
 test("aligns run controls and uses the available width with or without a result", async ({ page }) => {
-  const lab = await openLab(page);
+  const lab = await openLab(page, "initial");
   const run = lab.getByRole("button", { name: "Run simulation" });
   const profile = lab.getByLabel("Fault profile");
   const evidence = lab.getByRole("group", { name: "Run evidence" });
@@ -2208,7 +2211,7 @@ test("aligns run controls and uses the available width with or without a result"
 
 test("keeps Lab controls usable with enlarged text and exposes help by keyboard", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 770 });
-  const lab = await openLab(page);
+  const lab = await openLab(page, "initial");
   await page.addStyleTag({ content: ':root { font-family: Verdana, sans-serif; font-size: 200%; }' });
   await lab.getByRole("button", { name: "Run simulation" }).click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
@@ -3071,7 +3074,7 @@ test.describe("telemetry text and verdict layout", () => {
 });
 
 test("reopens both scenarios against the recorded settings and re-exports the canonical bytes", async ({ page }) => {
-  const lab = await openLab(page);
+  const lab = await openLab(page, "initial");
   const scenario = lab.getByRole("combobox", { name: "Scenario", exact: true });
   const replay = lab.getByRole("figure", { name: "Eclipse replay" });
   async function exportedBytes() {
@@ -3081,17 +3084,23 @@ test("reopens both scenarios against the recorded settings and re-exports the ca
   }
 
   for (const [id, label, version, phase, power] of [
+    ["eps_eclipse_partial_shadow", "Partial-shadow eclipse", 3, "Partial shadow", 50],
     ["eps_eclipse", "Binary eclipse", 2, "In eclipse", 0],
-    ["eps_eclipse_partial_shadow", "Partial shadow", 3, "Partial shadow", 50],
   ] as const) {
-    await scenario.selectOption(id);
+    // First run uses the untouched form. The other scenario was selected before reopening.
+    await expect(scenario).toHaveValue(id);
+    await expect(lab.getByLabel("Fault profile")).toHaveValue("none");
     const response = page.waitForResponse(reply => new URL(reply.url()).pathname === RUN_PATH);
     await lab.getByRole("button", { name: "Run simulation" }).click();
     await expect(lab.getByRole("heading", { name: "Run result" })).toBeVisible();
     const saved = await exportedBytes();
-    expect(saved).toEqual(await (await response).body());
+    const reply = await response;
+    expect(reply.request().postDataJSON()).toEqual({ scenario_id: id, fault_profile: "none" });
+    expect(saved).toEqual(await reply.body());
 
-    await scenario.selectOption(id === "eps_eclipse" ? "eps_eclipse_partial_shadow" : "eps_eclipse");
+    const next = id === "eps_eclipse" ? "eps_eclipse_partial_shadow" : "eps_eclipse";
+    await scenario.selectOption(next);
+    await expect(lab.getByLabel("Displayed run")).toContainText(label);
     await lab.getByLabel("Fault profile").selectOption("payload_stuck_on");
     await lab.getByLabel("Run evidence file").setInputFiles({
       name: "saved.json", mimeType: "application/json", buffer: saved,
@@ -3099,6 +3108,8 @@ test("reopens both scenarios against the recorded settings and re-exports the ca
     await expect(lab.getByRole("heading", { name: "Reopened run" })).toBeVisible();
     const identity = lab.getByLabel("Displayed run");
     await expect(identity).toContainText(label);
+    await expect(scenario).toHaveValue(next);
+    await expect(lab.getByLabel("Fault profile")).toHaveValue("payload_stuck_on");
     await expect(identity).toContainText("No fault");
     await expect(identity).toContainText(`Requirements v${version}`);
     await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
@@ -3113,7 +3124,7 @@ test("reopens both scenarios against the recorded settings and re-exports the ca
 });
 
 test("keeps a repeated umbra reading and a solar fault separate from scheduled illumination", async ({ page }) => {
-  const lab = await openLab(page);
+  const lab = await openLab(page, "initial");
   const original = await page.request.post(RUN_PATH, {
     data: { scenario_id: "eps_eclipse_partial_shadow", fault_profile: "none" },
   });
@@ -3147,7 +3158,7 @@ test("keeps a repeated umbra reading and a solar fault separate from scheduled i
 });
 
 test("keeps the replay layout stable across a stale report at full-shadow entry", async ({ page }) => {
-  const lab = await openLab(page);
+  const lab = await openLab(page, "initial");
   const original = await page.request.post(RUN_PATH, {
     data: { scenario_id: "eps_eclipse_partial_shadow", fault_profile: "none" },
   });

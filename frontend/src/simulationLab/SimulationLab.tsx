@@ -79,7 +79,9 @@ export function SimulationLab({ active }: { active: boolean }) {
   const faultHintId = useId();
   const attemptHeadingId = useId();
   const runStatusId = useId();
-  const [selection, setSelection] = useState<RunSelection>({ scenario_id: "eps_eclipse", fault_profile: "none" });
+  const [selection, setSelection] = useState<RunSelection>({
+    scenario_id: "eps_eclipse_partial_shadow", fault_profile: "none",
+  });
   const { scenario_id: scenario, fault_profile: profile } = selection;
   const [focusedField, setFocusedField] = useState<keyof RunSelection | null>(null);
   const [showBaseline, setShowBaseline] = useState(true);

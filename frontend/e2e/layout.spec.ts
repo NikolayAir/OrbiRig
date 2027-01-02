@@ -1188,6 +1188,7 @@ test("Back to top retains completed results and selected readings in every workf
 
   await page.getByRole("button", { name: "Show Simulation Lab" }).click();
   const lab = page.getByRole("region", { name: "Simulation Lab" });
+  await lab.getByRole("combobox", { name: "Scenario", exact: true }).selectOption("eps_eclipse");
   const run = lab.getByRole("button", { name: "Run simulation" });
   await run.click();
   await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();

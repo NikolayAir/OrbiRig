@@ -66,10 +66,16 @@ function response(document: unknown, status = 200) {
   return new Response(JSON.stringify(document), { status });
 }
 
+function selectBinary() {
+  fireEvent.change(screen.getByLabelText("Scenario"), { target: { value: "eps_eclipse" } });
+}
+
 function showLab() {
   const fetchMock = vi.fn<typeof fetch>();
   vi.stubGlobal("fetch", fetchMock);
   render(<SimulationLab active />);
+  // The baseline and fault fixtures above are Binary eclipse records.
+  selectBinary();
   return fetchMock;
 }
 
@@ -556,6 +562,7 @@ describe("Simulation Lab response handling", () => {
       .mockResolvedValueOnce(response(faultRun));
     vi.stubGlobal("fetch", fetchMock);
     const { rerender } = render(<SimulationLab active />);
+    selectBinary();
 
     run();
     const previousVerdict = await screen.findByRole("link", { name: "Verification PASS" });
@@ -955,6 +962,7 @@ describe("Simulation Lab result navigation", () => {
     let respond!: (reply: Response) => void;
     fetchMock.mockReturnValueOnce(new Promise<Response>(resolve => { respond = resolve; }));
     const view = render(<SimulationLab active />);
+    selectBinary();
     run();
     view.rerender(<SimulationLab active={false} />);
     await act(async () => respond(response(baseline)));
@@ -1000,6 +1008,32 @@ describe("Bundled scenarios", () => {
     fireEvent.change(screen.getByLabelText("Scenario"), { target: { value: "eps_eclipse_partial_shadow" } });
   }
 
+  it("starts with Partial-shadow eclipse and No fault, then keeps the user's choices on return", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(response(partialRun));
+    vi.stubGlobal("fetch", fetchMock);
+    const view = render(<SimulationLab active />);
+    const scenario = screen.getByLabelText("Scenario");
+    const profile = screen.getByLabelText("Fault profile");
+    expect(within(scenario).getAllByRole("option").map(option => option.textContent))
+      .toEqual(["Partial-shadow eclipse", "Binary eclipse"]);
+    expect(scenario).toHaveValue("eps_eclipse_partial_shadow");
+    expect(profile).toHaveValue("none");
+    run();
+    await screen.findByRole("link", { name: "Verification PASS" });
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
+      scenario_id: "eps_eclipse_partial_shadow", fault_profile: "none",
+    });
+
+    selectBinary();
+    fireEvent.change(profile, { target: { value: "stale_telemetry" } });
+    view.rerender(<SimulationLab active={false} />);
+    view.rerender(<SimulationLab active />);
+    expect(screen.getByLabelText("Scenario")).toHaveValue("eps_eclipse");
+    expect(screen.getByLabelText("Fault profile")).toHaveValue("stale_telemetry");
+    expect(screen.getByLabelText("Displayed run")).toHaveTextContent("Partial-shadow eclipse");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("runs a different scenario with the same profile and honours the submitted selection", async () => {
     const next = deferredResponse();
     const fetchMock = showLab().mockResolvedValueOnce(response(baseline)).mockReturnValueOnce(next.promise);
@@ -1016,9 +1050,9 @@ describe("Bundled scenarios", () => {
     });
     fireEvent.change(select, { target: { value: "eps_eclipse" } });
     await act(async () => next.resolve(response(partialRun)));
-    expect(screen.getByLabelText("Displayed run")).toHaveTextContent("Partial shadow");
+    expect(screen.getByLabelText("Displayed run")).toHaveTextContent("Partial-shadow eclipse");
     expect(screen.getByLabelText("Displayed run")).toHaveTextContent("Requirements v3");
-    expect(screen.getByText(/to update the result/)).toHaveTextContent(/Partial shadow.*Binary eclipse/);
+    expect(screen.getByText(/to update the result/)).toHaveTextContent(/Partial-shadow eclipse.*Binary eclipse/);
     selectPartial();
     expect(button).toHaveAttribute("aria-disabled", "true");
   });
@@ -1070,7 +1104,7 @@ describe("Bundled scenarios", () => {
       run();
 
       function checkDisplayedRun() {
-        expect(screen.getByLabelText("Displayed run")).toHaveTextContent("Partial shadow");
+        expect(screen.getByLabelText("Displayed run")).toHaveTextContent("Partial-shadow eclipse");
         expect(screen.getByRole("slider")).toHaveValue("2940");
         const replay = screen.getByRole("figure", { name: "Eclipse replay" });
         expect(replay).toHaveTextContent("Solar 0 W");
@@ -1094,7 +1128,7 @@ describe("Bundled scenarios", () => {
     selectPartial();
     run();
     const attempt = await screen.findByRole("region", { name: "Run attempt" });
-    expect(attempt).toHaveTextContent("Partial shadow");
+    expect(attempt).toHaveTextContent("Partial-shadow eclipse");
     expect(screen.queryByText("Prescribed solar power")).toBeNull();
     expect(attempt).toHaveTextContent("No verification result");
     expect(screen.queryByRole("slider")).toBeNull();
@@ -1134,9 +1168,9 @@ describe("Bundled scenarios", () => {
     openSavedRun(JSON.stringify(fault));
     await screen.findByRole("link", { name: "Verification FAIL" });
     expect(screen.getByLabelText("Scenario")).toHaveValue("eps_eclipse");
-    expect(screen.getByLabelText("Displayed run")).toHaveTextContent("Partial shadow");
+    expect(screen.getByLabelText("Displayed run")).toHaveTextContent("Partial-shadow eclipse");
     expect(screen.queryByText(/to update the result/)).toBeNull();
-    expect(screen.getByText(/baseline uses Binary eclipse/)).toHaveTextContent("Partial shadow");
+    expect(screen.getByText(/baseline uses Binary eclipse/)).toHaveTextContent("Partial-shadow eclipse");
     expect(screen.queryByRole("checkbox", { name: "Compare with baseline" })).toBeNull();
     openSavedRun(JSON.stringify(partialRun));
     await screen.findByRole("link", { name: "Verification PASS" });

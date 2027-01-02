@@ -41,7 +41,7 @@ See the [web-interface guide](docs/web-interface.md) to run it locally or use th
 
 ### Run an eclipse simulation
 
-Open **Simulation Lab** in the browser. For this example, keep **Scenario** set to **Binary eclipse**, the default. Use **Fault profile** to choose a normal run or a problem for the simulator to reproduce.
+Open **Simulation Lab** in the browser. For this example, choose **Binary eclipse** under **Scenario**. Use **Fault profile** to choose a normal run or a problem for the simulator to reproduce.
 
 1. Select **No fault** and choose **Run simulation**. The Lab shows **Verification PASS** for this baseline run.
 2. Select **Payload stuck on** and run again. Choose **Verification FAIL**, then select **Payload shutdown in SAFE**. Replay moves to 40:00, where the check shows an expected draw of 0 W and an observed draw of 12 W. With **Compare with baseline** on, the readings also show 0 W for the passing run at 40:00.
