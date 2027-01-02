@@ -218,3 +218,42 @@
     min-block-size: 3lh;
   }
 }
+
+.lab-solar-disc {
+  align-items: center;
+  border-block-start: 1px solid var(--line);
+  display: flex;
+  font-variant-numeric: tabular-nums;
+  gap: 0.45rem;
+  line-height: 1.35;
+  margin-block-start: 0.4rem;
+  padding-block-start: 0.4rem;
+}
+
+.lab-solar-disc svg {
+  --disc-light: #ffda80;
+  color: var(--lab-reference-ink);
+  flex: none;
+}
+
+.lab-solar-disc > div {
+  container-type: inline-size;
+  flex: 1;
+}
+
+/* Reserve a line for every percentage once the longest value wraps.
+   Otherwise stepping into full shadow can move the evidence below. */
+@container (width < 11rem) {
+  .lab-solar-share {
+    display: block;
+  }
+}
+
+@media (forced-colors: active) {
+  .lab-solar-disc svg {
+    forced-color-adjust: none;
+    --disc-light: Canvas;
+    --lab-eclipse: Canvas;
+    color: CanvasText;
+  }
+}

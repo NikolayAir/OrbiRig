@@ -193,6 +193,9 @@ describe("Scenario parameters", () => {
     const guide = screen.getByRole("dialog");
     expect(guide).toHaveTextContent("50, 30 and 10 W");
     expect(guide).toHaveTextContent("10, 30 and 50 W");
+    expect(guide).toHaveTextContent("uniformly bright Sun");
+    expect(guide).toHaveTextContent("generation proportional to visible area");
+    expect(guide).toHaveTextContent("geometry seen from the spacecraft");
     expect(guide).not.toHaveTextContent("not modelled");
     fireEvent.click(within(guide).getByRole("tab", { name: "Timing" }));
     expect(guide).toHaveTextContent("gains 1,200 J");

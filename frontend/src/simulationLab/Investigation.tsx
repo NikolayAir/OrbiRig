@@ -13,6 +13,7 @@ import { RequirementPanel } from "./RequirementPanel";
 import { UTC_TIME } from "./RunDetails";
 import { ScenarioParameters } from "./ScenarioParameters";
 import type { Baseline } from "./SimulationLab";
+import { prescribedSolarW } from "./solarSchedule";
 import { shadowSegments } from "./spacecraftState";
 import { StateTimeline } from "./StateTimeline";
 import { type ChartSeries, TelemetryChart } from "./TelemetryChart";
@@ -278,7 +279,7 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
           {/* Remove the pointer targets when leaving the Lab or loading a run.
               A drag from the previous view cannot select a time on return. */}
           <EclipseReplay configuration={run.configuration} sample={sample} phaseId={phaseId}
-            onSeek={active ? seek : undefined} />
+            prescribedW={prescribedSolarW(run, sample.t_s)} onSeek={active ? seek : undefined} />
           <RequirementPanel run={run} headingId={requirementsId} selected={selectedCheck} onSelect={selectCheck}
             onShowDelivery={deliveryTime => {
               seek(deliveryTime);

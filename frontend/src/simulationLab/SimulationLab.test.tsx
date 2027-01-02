@@ -1044,6 +1044,7 @@ describe("Bundled scenarios", () => {
       expect(screen.getByLabelText("Displayed run")).toHaveTextContent("Binary eclipse");
       expect(screen.getByRole("slider")).toHaveValue("600");
       expect(screen.getByRole("figure", { name: "Eclipse replay" })).toHaveTextContent("In eclipse");
+      expect(screen.queryByText("Prescribed solar power")).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "Export evidence" }));
       expect(download.mock.lastCall?.[0]).toBe(previous);
       download.mockClear();
@@ -1058,6 +1059,34 @@ describe("Bundled scenarios", () => {
     checkPrevious();
   });
 
+  it.each(["transport error", "wrong reply", "cancelled request"])(
+    "keeps the displayed schedule through a pending Binary eclipse run and a %s", async reason => {
+      const next = deferredResponse();
+      showLab().mockResolvedValueOnce(response(partialRun)).mockReturnValueOnce(next.promise);
+      openSavedRun(JSON.stringify(partialRun));
+      const slider = await screen.findByRole("slider");
+      fireEvent.change(slider, { target: { value: "2940" } });
+      expect(screen.getByLabelText("Scenario")).toHaveValue("eps_eclipse");
+      run();
+
+      function checkDisplayedRun() {
+        expect(screen.getByLabelText("Displayed run")).toHaveTextContent("Partial shadow");
+        expect(screen.getByRole("slider")).toHaveValue("2940");
+        const replay = screen.getByRole("figure", { name: "Eclipse replay" });
+        expect(replay).toHaveTextContent("Solar 0 W");
+        expect(replay).toHaveTextContent("50 W of 60 W (about 83%)");
+      }
+      checkDisplayedRun();
+      if (reason === "cancelled request") fireEvent.click(await screen.findByRole("button", { name: "Cancel request" }));
+      await act(async () => {
+        if (reason === "transport error") next.reject(new TypeError("offline"));
+        else next.resolve(response(reason === "wrong reply" ? partialRun : baseline));
+      });
+      if (reason !== "cancelled request") expect(screen.getByRole("alert")).toBeVisible();
+      checkDisplayedRun();
+    },
+  );
+
   it("replaces a previous run with a matching diagnostic and no verdict", async () => {
     showLab().mockResolvedValueOnce(response(baseline)).mockResolvedValueOnce(response(diagnostic, 502));
     run();
@@ -1066,6 +1095,7 @@ describe("Bundled scenarios", () => {
     run();
     const attempt = await screen.findByRole("region", { name: "Run attempt" });
     expect(attempt).toHaveTextContent("Partial shadow");
+    expect(screen.queryByText("Prescribed solar power")).toBeNull();
     expect(attempt).toHaveTextContent("No verification result");
     expect(screen.queryByRole("slider")).toBeNull();
     expect(screen.queryByRole("link", { name: /^Verification/ })).toBeNull();
@@ -1080,6 +1110,7 @@ describe("Bundled scenarios", () => {
     showLab().mockResolvedValueOnce(response(saved));
     openSavedRun(JSON.stringify(saved));
     expect(await screen.findByRole("alert")).toHaveTextContent("did not return compatible run evidence");
+    expect(screen.queryByText("Prescribed solar power")).toBeNull();
   });
 
   it.each([
