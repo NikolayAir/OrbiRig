@@ -165,7 +165,7 @@ test("follows supporting readings, compares fault runs and reopens exported evid
   await expect(run).toHaveAttribute("aria-disabled", "true");
   await expect(run).toHaveCSS("cursor", "not-allowed");
   await expect(run).toHaveAccessibleDescription(
-    "Repeating this run produces identical telemetry. Choose another fault profile to run again.",
+    "Repeating this run produces identical telemetry. Change the scenario or fault profile to run again.",
   );
   // Playwright waits for aria-disabled controls to become enabled, so force the attempted repeat.
   await run.click({ force: true });
@@ -2092,7 +2092,7 @@ test("keeps the fault hint below its control in the two-column form", async ({ p
         const actions = form.querySelector(".lab-run-actions")!;
         const grid = getComputedStyle(form);
         return {
-          control: form.querySelector("select")!.getBoundingClientRect().toJSON(),
+          control: form.querySelector('select[name="fault_profile"]')!.getBoundingClientRect().toJSON(),
           hintBox: form.querySelector(".lab-fault-hint")!.getBoundingClientRect().toJSON(),
           run: actions.getBoundingClientRect().toJSON(),
           columns: grid.gridTemplateColumns.split(" ").length,
@@ -2149,50 +2149,37 @@ test("aligns run controls and uses the available width with or without a result"
         // describe the same layout state.
         const layout = await lab.evaluate(region => {
           const form = region.querySelector(".lab-run-controls")!;
-          const field = form.querySelector(".lab-field > span")!;
-          const scenarioText = document.createRange();
-          scenarioText.selectNodeContents(field);
           const box = (selector: string) => form.querySelector(selector)!.getBoundingClientRect().toJSON();
           return {
-            scenario: field.getBoundingClientRect().toJSON(),
-            scenarioField: box("p.lab-field"),
-            scenarioLabel: box("p.lab-field strong"),
-            scenarioText: scenarioText.getBoundingClientRect().toJSON(),
-            scenarioGap: parseFloat(getComputedStyle(form.querySelector("p.lab-field")!).columnGap),
-            profile: box("select"),
+            scenario: box('select[name="scenario_id"]'),
+            scenarioLabel: box(".lab-field label"),
+            profile: box('select[name="fault_profile"]'),
             hint: box(".lab-fault-hint"),
             run: box(".primary-action"),
             boxes: Array.from(region.querySelector('[role="group"][aria-label="Run evidence"]')!
               .querySelectorAll("button, .lab-compare-toggle"), control => control.getBoundingClientRect().toJSON()),
           };
         });
-        const { scenario, scenarioField, scenarioLabel, scenarioText, profile: select, hint, run: submit } = layout;
+        const { scenario, scenarioLabel, profile: select, hint, run: submit } = layout;
         expect(hint.left).toBeCloseTo(select.left, 1);
         expect(hint.right).toBeCloseTo(select.right, 1);
         expect(hint.top).toBeGreaterThanOrEqual(select.bottom);
-        // The fixed scenario name should occupy only the width it needs in
-        // the multi-column layout, leaving room for the fault profile.
+        expect(scenario.left).toBeCloseTo(scenarioLabel.left, 1);
+        expect(scenario.top).toBeGreaterThanOrEqual(scenarioLabel.bottom);
         if (scenario.right < select.left) {
-          expect(scenario.width - scenarioText.width).toBeLessThan(2);
-        }
-        if (width <= 393) {
-          const fits = scenarioLabel.width + scenarioText.width + layout.scenarioGap <= scenarioField.width;
-          expect(scenarioLabel.left).toBeCloseTo(scenarioField.left, 1);
-          if (fits) {
-            expect(scenarioText.right).toBeCloseTo(scenarioField.right, 1);
-            expect(scenarioText.left).toBeGreaterThan(scenarioLabel.right);
-            expect(scenarioText.top).toBeLessThan(scenarioLabel.bottom);
-          } else {
-            expect(scenarioText.left).toBeCloseTo(scenarioLabel.left, 1);
-            expect(scenarioText.top).toBeGreaterThanOrEqual(scenarioLabel.bottom);
-          }
+          expect(scenario.top).toBeCloseTo(select.top, 0);
+          expect(scenario.bottom).toBeCloseTo(select.bottom, 0);
+        } else {
+          expect(scenario.left).toBeCloseTo(select.left, 1);
+          expect(scenario.right).toBeCloseTo(select.right, 1);
+          expect(scenario.bottom).toBeLessThan(select.top);
         }
         if (submit.left >= select.right) {
           expect(submit.top).toBeCloseTo(select.top, 0);
           expect(submit.bottom).toBeCloseTo(select.bottom, 0);
         }
         const { boxes } = layout;
-        for (const box of [select, submit, ...boxes]) {
+        for (const box of [scenario, select, submit, ...boxes]) {
           expect(box.width).toBeGreaterThanOrEqual(44);
           expect(box.height).toBeGreaterThanOrEqual(44);
           expect(box.left).toBeGreaterThanOrEqual(0);
@@ -3076,4 +3063,76 @@ test.describe("telemetry text and verdict layout", () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
     }
   });
+});
+
+test("reopens both scenarios against the recorded settings and re-exports the canonical bytes", async ({ page }) => {
+  const lab = await openLab(page);
+  const scenario = lab.getByRole("combobox", { name: "Scenario", exact: true });
+  const replay = lab.getByRole("figure", { name: "Eclipse replay" });
+  async function exportedBytes() {
+    const download = page.waitForEvent("download");
+    await lab.getByRole("button", { name: "Export evidence" }).click();
+    return readFile(await (await download).path());
+  }
+
+  for (const [id, label, version, phase, power] of [
+    ["eps_eclipse", "Binary eclipse", 2, "In eclipse", 0],
+    ["eps_eclipse_partial_shadow", "Partial shadow", 3, "Partial shadow", 50],
+  ] as const) {
+    await scenario.selectOption(id);
+    const response = page.waitForResponse(reply => new URL(reply.url()).pathname === RUN_PATH);
+    await lab.getByRole("button", { name: "Run simulation" }).click();
+    await expect(lab.getByRole("heading", { name: "Run result" })).toBeVisible();
+    const saved = await exportedBytes();
+    expect(saved).toEqual(await (await response).body());
+
+    await scenario.selectOption(id === "eps_eclipse" ? "eps_eclipse_partial_shadow" : "eps_eclipse");
+    await lab.getByLabel("Fault profile").selectOption("payload_stuck_on");
+    await lab.getByLabel("Run evidence file").setInputFiles({
+      name: "saved.json", mimeType: "application/json", buffer: saved,
+    });
+    await expect(lab.getByRole("heading", { name: "Reopened run" })).toBeVisible();
+    const identity = lab.getByLabel("Displayed run");
+    await expect(identity).toContainText(label);
+    await expect(identity).toContainText("No fault");
+    await expect(identity).toContainText(`Requirements v${version}`);
+    await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+    await lab.getByRole("slider", { name: "Simulation time" }).fill("600");
+    await expect(replay).toContainText(`Solar ${power} W`);
+    await expect(replay.locator(".lab-replay-phase")).toHaveText(phase);
+    expect(await exportedBytes()).toEqual(saved);
+    await lab.getByLabel("Fault profile").selectOption("none");
+  }
+});
+
+test("keeps a repeated umbra reading and a solar fault separate from scheduled illumination", async ({ page }) => {
+  const lab = await openLab(page);
+  const original = await page.request.post(RUN_PATH, {
+    data: { scenario_id: "eps_eclipse_partial_shadow", fault_profile: "none" },
+  });
+  expect(original.status()).toBe(200);
+  // One watt less from 49:00 to 50:00 leaves every subsequent reading 60 J lower.
+  // Keep the balance consistent so the check can cite the incorrect solar reading alone.
+  const buffer = withEditedDeliveries(await original.body(), {
+    2820: { copyFrom: 2760 },
+    2940: { solar_power_w: 49 },
+    ...Object.fromEntries(Array.from({ length: 11 }, (_, i) => [
+      3000 + 60 * i, { battery_energy_j: 109_140 + 3000 * i },
+    ])),
+  });
+  await lab.getByLabel("Run evidence file").setInputFiles({ name: "solar.json", mimeType: "application/json", buffer });
+  const replay = lab.getByRole("figure", { name: "Eclipse replay" });
+  await lab.getByRole("button", { name: /PWR-001.*FAIL/ }).click();
+  await expect(lab.getByRole("slider")).toHaveValue("2940");
+  await expect(replay.locator(".lab-replay-phase")).toHaveText("Partial shadow");
+  await expect(replay).toContainText("Solar 49 W");
+  await expect(lab.getByRole("group", { name: "PWR-001 evidence" })).toContainText("The scenario calls for 50 W.");
+  await lab.getByText(/^Telemetry samples/, { exact: false }).click();
+  await lab.getByRole("button", { name: "Show 47:00 in the plots" }).click();
+  await expect(replay.locator(".lab-replay-phase")).toHaveText("Partial shadow");
+  await expect(replay).toContainText("Measured 46:00");
+  await expect(replay).toContainText("Age 60 s");
+  await expect(replay).toContainText("Within age limit");
+  await expect(replay).toContainText("No fresh state");
+  await expect(replay).not.toContainText("Solar");
 });

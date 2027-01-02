@@ -1,9 +1,6 @@
 import {
-  EPS_REQUIREMENTS_VERSION,
-  EPS_SCENARIO_ID,
   FAULT_PROFILES,
-  isSupportedEpsRequirementsVersion,
-  type FaultProfile,
+  type RunSelection,
   type RequirementResult,
   type RunEvidence,
   type ScenarioConfiguration,
@@ -25,6 +22,9 @@ const EPS_CONFIGURATION = {
   safe_base_load_w: 10,
   nominal_payload_power_w: 12,
   max_telemetry_age_s: 60,
+} satisfies ScenarioConfiguration;
+const PARTIAL_CONFIGURATION = {
+  ...EPS_CONFIGURATION, umbra_start_s: 780, umbra_end_s: 2820,
 } satisfies ScenarioConfiguration;
 const EPS_TARGET_ID = "orbirig_eps";
 const EPS_TELEMETRY_SCHEMA_VERSION = 1;
@@ -59,15 +59,11 @@ function isInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value);
 }
 
-function isPositiveInteger(value: unknown): value is number {
-  return isInteger(value) && value > 0;
-}
-
-function isConfiguration(value: unknown): value is ScenarioConfiguration {
+function isConfiguration(value: unknown, expected: ScenarioConfiguration): value is ScenarioConfiguration {
   // With equal key counts, finding every expected value also rules out unknown keys.
   return isObject(value)
-    && Object.keys(value).length === Object.keys(EPS_CONFIGURATION).length
-    && Object.entries(EPS_CONFIGURATION).every(([key, expected]) => value[key] === expected);
+    && Object.keys(value).length === Object.keys(expected).length
+    && Object.entries(expected).every(([key, setting]) => value[key] === setting);
 }
 
 function isDeliveryTime(value: unknown, configuration: ScenarioConfiguration): value is number {
@@ -111,13 +107,21 @@ function isRunEvidence(value: unknown): value is RunEvidence {
   const checks: unknown[] = value.checks;
   const configuration = value.configuration;
   const target = value.target;
-  if (!(value.document_type === "simulation_run" && value.schema_version === 1
-    && value.scenario_id === EPS_SCENARIO_ID
+  if (!(value.document_type === "simulation_run"
     && typeof value.fault_profile === "string" && Object.hasOwn(FAULT_PROFILES, value.fault_profile)
     && isText(value.run_id) && isUtcTimestamp(value.executed_at)
-    && isConfiguration(configuration) && isObject(target) && target.id === EPS_TARGET_ID
-    && isPositiveInteger(target.model_version) && target.telemetry_schema_version === EPS_TELEMETRY_SCHEMA_VERSION
-    && isSupportedEpsRequirementsVersion(value.requirements_version))) return false;
+    && isObject(target) && target.id === EPS_TARGET_ID
+    && target.telemetry_schema_version === EPS_TELEMETRY_SCHEMA_VERSION)) return false;
+
+  // A known version in isolation does not establish a supported combination.
+  if (value.scenario_id === "eps_eclipse") {
+    if (value.schema_version !== 1 || target.model_version !== 1
+      || (value.requirements_version !== 1 && value.requirements_version !== 2)
+      || !isConfiguration(configuration, EPS_CONFIGURATION)) return false;
+  } else if (value.scenario_id === "eps_eclipse_partial_shadow") {
+    if (value.schema_version !== 2 || target.model_version !== 2 || value.requirements_version !== 3
+      || !isConfiguration(configuration, PARTIAL_CONFIGURATION)) return false;
+  } else return false;
 
   if (value.status === "completed") {
     return value.diagnostic === null
@@ -142,10 +146,19 @@ const UNREACHABLE = "The simulation service could not be reached. Check that the
 // A proxy or gateway answers with one of these when the Python service does not respond.
 const GATEWAY_STATUSES = [502, 503, 504];
 
-async function requestSimulation(
-  operation: "run" | "inspect", body: string, signal: AbortSignal, profile?: FaultProfile,
-): Promise<SimulationResponse> {
-  const inspecting = operation === "inspect";
+// Python receives the original JSON for strict validation. Only check the
+// returned identity here, independently of the choices for the next run.
+function matchesSavedRun(body: string, evidence: RunEvidence) {
+  let saved: unknown;
+  try { saved = JSON.parse(body); } catch { return false; }
+  return isObject(saved) && saved.run_id === evidence.run_id && saved.scenario_id === evidence.scenario_id
+    && saved.fault_profile === evidence.fault_profile && saved.requirements_version === evidence.requirements_version
+    && saved.schema_version === evidence.schema_version && saved.status === evidence.status;
+}
+
+async function requestSimulation(body: string, signal: AbortSignal, selection?: RunSelection): Promise<SimulationResponse> {
+  const inspecting = selection === undefined;
+  const operation = inspecting ? "inspect" : "run";
   try {
     const response = await fetch(`/api/simulation/eps/${operation}`, {
       method: "POST",
@@ -159,9 +172,10 @@ async function requestSimulation(
       let isJson = true;
       try { evidence = JSON.parse(evidenceJson); } catch { isJson = false; }
       if (isRunEvidence(evidence)
-        && (inspecting || (evidence.requirements_version === EPS_REQUIREMENTS_VERSION
-          && evidence.fault_profile === profile
-          && (response.status === 200) === (evidence.status === "completed")))) {
+        && (inspecting ? matchesSavedRun(body, evidence)
+          : evidence.scenario_id === selection.scenario_id && evidence.fault_profile === selection.fault_profile
+            && evidence.requirements_version !== 1
+            && (response.status === 200) === (evidence.status === "completed"))) {
         return { kind: "evidence", evidence, evidenceJson };
       }
       // The API reports a failed collection as JSON evidence. A text or HTML 502 comes from a proxy.
@@ -189,11 +203,10 @@ async function requestSimulation(
   }
 }
 
-export function runEpsSimulation(profile: FaultProfile, signal: AbortSignal) {
-  const body = JSON.stringify({ scenario_id: EPS_SCENARIO_ID, fault_profile: profile });
-  return requestSimulation("run", body, signal, profile);
+export function runEpsSimulation(selection: RunSelection, signal: AbortSignal) {
+  return requestSimulation(JSON.stringify(selection), signal, selection);
 }
 
 export function inspectEpsRun(evidenceJson: string, signal: AbortSignal) {
-  return requestSimulation("inspect", evidenceJson, signal);
+  return requestSimulation(evidenceJson, signal);
 }

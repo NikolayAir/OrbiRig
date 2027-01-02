@@ -1,10 +1,11 @@
-export const EPS_SCENARIO_ID = "eps_eclipse";
-const SUPPORTED_EPS_REQUIREMENTS_VERSIONS = [1, 2] as const;
-type EpsRequirementsVersion = typeof SUPPORTED_EPS_REQUIREMENTS_VERSIONS[number];
-export const EPS_REQUIREMENTS_VERSION = 2 satisfies EpsRequirementsVersion;
+export const EPS_SCENARIOS = {
+  eps_eclipse: "Binary eclipse",
+  eps_eclipse_partial_shadow: "Partial shadow",
+} as const;
 
-export function isSupportedEpsRequirementsVersion(value: unknown): value is EpsRequirementsVersion {
-  return SUPPORTED_EPS_REQUIREMENTS_VERSIONS.some(version => version === value);
+export interface RunSelection {
+  scenario_id: keyof typeof EPS_SCENARIOS;
+  fault_profile: FaultProfile;
 }
 
 export const FAULT_PROFILES = {
@@ -60,16 +61,14 @@ export interface RequirementResult {
   evidence_times_s: readonly number[];
 }
 
-interface RunMetadata {
+interface RunMetadata extends RunSelection {
   document_type: "simulation_run";
-  schema_version: 1;
+  schema_version: 1 | 2;
   run_id: string;
   executed_at: string;
-  scenario_id: typeof EPS_SCENARIO_ID;
-  fault_profile: FaultProfile;
   configuration: ScenarioConfiguration;
   target: { id: string; model_version: number; telemetry_schema_version: number };
-  requirements_version: EpsRequirementsVersion;
+  requirements_version: 1 | 2 | 3;
 }
 
 export interface CompletedRun extends RunMetadata {

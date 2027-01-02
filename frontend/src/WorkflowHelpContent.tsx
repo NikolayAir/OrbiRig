@@ -224,6 +224,7 @@ export function SimulationHelpContent(props: HelpContentProps) {
       <h3 className="workflow-help-task">Compare a normal run with a fault run</h3>
       <ol>
         <li>
+          Choose <strong>Binary eclipse</strong> for an abrupt change in sunlight or <strong>Partial shadow</strong> for a stepped change.
           Select <strong>No fault</strong> under <strong>Fault profile</strong> and choose <strong>Run simulation</strong>.
           A passing run is your baseline.
         </li>
@@ -301,7 +302,7 @@ export function SimulationHelpContent(props: HelpContentProps) {
         </p>
         <p>
           <strong>Cancel request</strong> stops the browser from waiting. A run that has already started can continue on
-          the server. The Lab keeps the last result when you choose a different profile or switch workflows.
+          the server. The Lab keeps the last result when you change the scenario or fault profile, or switch workflows.
         </p>
         <ul className="workflow-help-links">
           <li><DocLink href={LINKS.simulationQuickStart}>Simulation Lab quick start and diagrams</DocLink></li>

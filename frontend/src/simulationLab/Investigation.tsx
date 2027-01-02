@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { OutlineIcon, StatusIcon } from "../OutlineIcon";
 import {
-  FAULT_PROFILES,
+  EPS_SCENARIOS, FAULT_PROFILES,
   type CompletedRun,
   type RequirementResult,
   type TelemetrySample,
@@ -165,6 +165,10 @@ export function Investigation({ run, source, baseline, baselineHint, active }: I
           </a>
         </div>
         <dl className="lab-run-identity" aria-label="Displayed run">
+          <div>
+            <dt><OutlineIcon name="eclipse" className="lab-meta-icon" />Scenario</dt>
+            <dd>{EPS_SCENARIOS[run.scenario_id]}</dd>
+          </div>
           <div>
             <dt><OutlineIcon name="settings-2" className="lab-meta-icon" />Fault profile</dt>
             <dd>{FAULT_PROFILES[run.fault_profile].label}</dd>

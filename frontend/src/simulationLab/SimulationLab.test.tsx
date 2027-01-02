@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import * as downloads from "../downloadEvidence";
 import type { CompletedRun } from "./contract";
 import { SimulationLab } from "./SimulationLab";
 
@@ -51,6 +52,15 @@ const faultRun: CompletedRun = {
   checks: baseline.checks.map(check =>
     check.requirement_id === "PWR-004" ? { ...check, outcome: "FAIL" } : check),
 };
+
+const partialRun = {
+  ...baseline,
+  scenario_id: "eps_eclipse_partial_shadow",
+  schema_version: 2,
+  requirements_version: 3,
+  target: { ...scenario.target, model_version: 2 },
+  configuration: { ...scenario.configuration, umbra_start_s: 780, umbra_end_s: 2820 },
+} as const;
 
 function response(document: unknown, status = 200) {
   return new Response(JSON.stringify(document), { status });
@@ -206,10 +216,9 @@ describe("Simulation Lab response handling", () => {
   const { nominal_base_load_w: _omitted, ...withoutNominalBaseLoad } = scenario.configuration;
   const unavailableChecks = [{ ...firstCheck, outcome: "UNAVAILABLE" }, ...remainingChecks];
 
-  it("shows a consistent INCONCLUSIVE verdict from a compatible newer model", async () => {
+  it("shows a consistent INCONCLUSIVE verdict for a supported model", async () => {
     showLab().mockResolvedValueOnce(response({
       ...baseline,
-      target: { ...baseline.target, model_version: 2 },
       verdict: "INCONCLUSIVE",
       checks: unavailableChecks,
     }));
@@ -363,7 +372,7 @@ describe("Simulation Lab response handling", () => {
     openSavedRun(JSON.stringify(savedFault));
     await screen.findByRole("link", { name: "Verification FAIL" });
     expect(screen.queryByRole("checkbox", { name: "Compare with baseline" })).toBeNull();
-    expect(screen.getByText("To compare, open a passing No fault run checked under requirements v1. Then reopen this file."))
+    expect(screen.getByText("To compare, open a passing No fault run for Binary eclipse checked under requirements v1. Then reopen this file."))
       .toBeVisible();
   });
 
@@ -383,20 +392,22 @@ describe("Simulation Lab response handling", () => {
     expect(await screen.findByRole("checkbox", { name: "Compare with baseline" })).toBeChecked();
   });
 
-  it("keeps comparison unavailable with different model versions", async () => {
+  it("rejects a future model paired with the old schema and retains the passing baseline", async () => {
     showLab()
       .mockResolvedValueOnce(response(baseline))
-      .mockResolvedValueOnce(response({ ...faultRun, target: { ...faultRun.target, model_version: 2 } }));
+      .mockResolvedValueOnce(response({ ...faultRun, target: { ...faultRun.target, model_version: 2 } }))
+      .mockResolvedValueOnce(response(faultRun));
 
     run();
     await screen.findByRole("link", { name: "Verification PASS" });
     fireEvent.change(screen.getByLabelText("Fault profile"), { target: { value: "payload_stuck_on" } });
     run();
 
-    await screen.findByRole("link", { name: "Verification FAIL" });
+    expect(await screen.findByRole("alert")).toHaveTextContent("did not return compatible run evidence");
+    expect(screen.getByRole("link", { name: "Verification PASS" })).toBeVisible();
     expect(screen.queryByRole("checkbox", { name: "Compare with baseline" })).toBeNull();
-    expect(screen.getByText("The passing baseline has a different scenario configuration, target or run format."))
-      .toBeVisible();
+    run();
+    expect(await screen.findByRole("checkbox", { name: "Compare with baseline" })).toBeChecked();
   });
 
   it("keeps the passing baseline after an inconclusive no-fault run", async () => {
@@ -404,7 +415,6 @@ describe("Simulation Lab response handling", () => {
       .mockResolvedValueOnce(response(baseline))
       .mockResolvedValueOnce(response({
         ...baseline, verdict: "INCONCLUSIVE", checks: unavailableChecks,
-        target: { ...baseline.target, model_version: 2 },
       }))
       .mockResolvedValueOnce(response(faultRun));
 
@@ -713,7 +723,7 @@ describe("Simulation Lab run state", () => {
     expect(runButton).toHaveAttribute("aria-disabled", "true");
     expect(runButton).toHaveAttribute("data-completed", "true");
     expect(runButton).toHaveAccessibleDescription(
-      "Repeating this run produces identical telemetry. Choose another fault profile to run again.",
+      "Repeating this run produces identical telemetry. Change the scenario or fault profile to run again.",
     );
     run();
     fireEvent.submit(runButton.closest("form")!);
@@ -791,6 +801,7 @@ describe("Simulation Lab progress", () => {
     expect(runButton).toHaveTextContent("Running…");
     expect(runButton).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByLabelText("Fault profile")).toBeDisabled();
+    expect(screen.getByLabelText("Scenario")).toBeDisabled();
     expect(screen.getByRole("status")).toHaveTextContent("Running simulation.");
     expect(screen.getByRole("status")).not.toHaveClass("visually-hidden");
 
@@ -966,5 +977,139 @@ describe("Simulation Lab result navigation", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("Bundled scenarios", () => {
+  const diagnostic = {
+    ...partialRun, status: "collection_error", verdict: null, samples: [], checks: [],
+    diagnostic: { code: "target_timed_out", message: "The target exceeded its deadline." },
+  };
+
+  function deferredResponse() {
+    let resolve!: (value: Response) => void;
+    let reject!: (reason: Error) => void;
+    const promise = new Promise<Response>((accept, fail) => {
+      resolve = accept;
+      reject = fail;
+    });
+    return { promise, resolve, reject };
+  }
+
+  function selectPartial() {
+    fireEvent.change(screen.getByLabelText("Scenario"), { target: { value: "eps_eclipse_partial_shadow" } });
+  }
+
+  it("runs a different scenario with the same profile and honours the submitted selection", async () => {
+    const next = deferredResponse();
+    const fetchMock = showLab().mockResolvedValueOnce(response(baseline)).mockReturnValueOnce(next.promise);
+    const select = screen.getByLabelText("Scenario");
+    expect(select).toHaveValue("eps_eclipse");
+    run();
+    await screen.findByRole("link", { name: "Verification PASS" });
+    selectPartial();
+    const button = screen.getByRole("button", { name: "Run simulation" });
+    expect(button).toHaveAttribute("aria-disabled", "false");
+    run();
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({
+      scenario_id: "eps_eclipse_partial_shadow", fault_profile: "none",
+    });
+    fireEvent.change(select, { target: { value: "eps_eclipse" } });
+    await act(async () => next.resolve(response(partialRun)));
+    expect(screen.getByLabelText("Displayed run")).toHaveTextContent("Partial shadow");
+    expect(screen.getByLabelText("Displayed run")).toHaveTextContent("Requirements v3");
+    expect(screen.getByText(/to update the result/)).toHaveTextContent(/Partial shadow.*Binary eclipse/);
+    selectPartial();
+    expect(button).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it.each([
+    ["wrong scenario", baseline, 200],
+    ["wrong fault", { ...partialRun, fault_profile: "stale_telemetry" }, 200],
+    ["wrong diagnostic", { ...diagnostic, fault_profile: "payload_stuck_on" }, 502],
+    ["incomplete reply", { ...partialRun, samples: [] }, 200],
+    ["transport error", null, 0],
+    ["cancelled request", partialRun, 200],
+  ] as const)("retains the selected time and exact download through a %s", async (reason, reply, status) => {
+    const download = vi.spyOn(downloads, "downloadEvidence").mockImplementation(() => undefined);
+    const previous = JSON.stringify(baseline, null, 2);
+    const next = deferredResponse();
+    showLab().mockResolvedValueOnce(new Response(previous)).mockReturnValueOnce(next.promise);
+    run();
+    const slider = await screen.findByRole("slider");
+    fireEvent.change(slider, { target: { value: "600" } });
+    selectPartial();
+    run();
+    function checkPrevious() {
+      expect(screen.getByLabelText("Displayed run")).toHaveTextContent("Binary eclipse");
+      expect(screen.getByRole("slider")).toHaveValue("600");
+      expect(screen.getByRole("figure", { name: "Eclipse replay" })).toHaveTextContent("In eclipse");
+      fireEvent.click(screen.getByRole("button", { name: "Export evidence" }));
+      expect(download.mock.lastCall?.[0]).toBe(previous);
+      download.mockClear();
+    }
+    checkPrevious();
+    if (reason === "cancelled request") fireEvent.click(await screen.findByRole("button", { name: "Cancel request" }));
+    await act(async () => {
+      if (status) next.resolve(response(reply, status));
+      else next.reject(new TypeError("offline"));
+    });
+    if (reason !== "cancelled request") expect(screen.getByRole("alert")).toBeVisible();
+    checkPrevious();
+  });
+
+  it("replaces a previous run with a matching diagnostic and no verdict", async () => {
+    showLab().mockResolvedValueOnce(response(baseline)).mockResolvedValueOnce(response(diagnostic, 502));
+    run();
+    await screen.findByRole("slider");
+    selectPartial();
+    run();
+    const attempt = await screen.findByRole("region", { name: "Run attempt" });
+    expect(attempt).toHaveTextContent("Partial shadow");
+    expect(attempt).toHaveTextContent("No verification result");
+    expect(screen.queryByRole("slider")).toBeNull();
+    expect(screen.queryByRole("link", { name: /^Verification/ })).toBeNull();
+  });
+
+  it.each([
+    { schema_version: 1 }, { requirements_version: 2 }, { target: scenario.target },
+    { configuration: scenario.configuration },
+    { configuration: { ...partialRun.configuration, umbra_end_s: 2880 } },
+  ])("rejects a mismatched saved partial-shadow contract %j", async changes => {
+    const saved = { ...partialRun, ...changes };
+    showLab().mockResolvedValueOnce(response(saved));
+    openSavedRun(JSON.stringify(saved));
+    expect(await screen.findByRole("alert")).toHaveTextContent("did not return compatible run evidence");
+  });
+
+  it.each([
+    ["scenario", partialRun],
+    ["profile", faultRun],
+    ["requirements", { ...baseline, requirements_version: 1 }],
+    ["run ID", { ...baseline, run_id: "110dc003-1111-4a2b-8c3d-000000000002" }],
+  ])("rejects a valid inspection reply with the wrong %s", async (_, reply) => {
+    showLab().mockResolvedValueOnce(response(reply));
+    openSavedRun(JSON.stringify(baseline));
+    expect(await screen.findByRole("alert")).toHaveTextContent("did not return compatible run evidence");
+    expect(screen.queryByRole("slider")).toBeNull();
+  });
+
+  it("uses the saved scenario for comparison, independently of the form", async () => {
+    const fault = { ...partialRun, fault_profile: faultRun.fault_profile, verdict: "FAIL", checks: faultRun.checks };
+    showLab().mockResolvedValueOnce(response(baseline)).mockResolvedValueOnce(response(fault))
+      .mockResolvedValueOnce(response(partialRun)).mockResolvedValueOnce(response(fault));
+    run();
+    await screen.findByRole("slider");
+    openSavedRun(JSON.stringify(fault));
+    await screen.findByRole("link", { name: "Verification FAIL" });
+    expect(screen.getByLabelText("Scenario")).toHaveValue("eps_eclipse");
+    expect(screen.getByLabelText("Displayed run")).toHaveTextContent("Partial shadow");
+    expect(screen.queryByText(/to update the result/)).toBeNull();
+    expect(screen.getByText(/baseline uses Binary eclipse/)).toHaveTextContent("Partial shadow");
+    expect(screen.queryByRole("checkbox", { name: "Compare with baseline" })).toBeNull();
+    openSavedRun(JSON.stringify(partialRun));
+    await screen.findByRole("link", { name: "Verification PASS" });
+    openSavedRun(JSON.stringify(fault));
+    expect(await screen.findByRole("checkbox", { name: "Compare with baseline" })).toBeChecked();
   });
 });

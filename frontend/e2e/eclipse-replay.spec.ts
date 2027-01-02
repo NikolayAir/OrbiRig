@@ -628,3 +628,121 @@ test.describe("Eclipse replay layout", () => {
     }
   });
 });
+
+test("follows the partial-shadow schedule and keeps observations tied to their report times", async ({ page }) => {
+  const { lab, replay, slider, run } = await openLab(page);
+  const scenario = lab.getByRole("combobox", { name: "Scenario", exact: true });
+  const fault = lab.getByRole("combobox", { name: "Fault profile" });
+  const phase = replay.locator(".lab-replay-phase");
+  const readings = lab.locator(".lab-metrics");
+  const compare = lab.getByRole("checkbox", { name: "Compare with baseline" });
+
+  await expect(scenario).toHaveValue("eps_eclipse");
+  await run.click();
+  await expect(readings).toContainText("132,000 J");
+  await scenario.selectOption("eps_eclipse_partial_shadow");
+  await expect(run).toBeEnabled();
+  await run.click();
+  await expect(readings).toContainText("139,200 J");
+  await expect(replay).toContainText("No next interval");
+  await expect(lab.getByLabel("Displayed run")).toContainText("Requirements v3");
+  await expect(lab.getByRole("link", { name: "Verification PASS" })).toBeVisible();
+
+  await slider.fill("540");
+  for (const [minute, label, watts] of [
+    [10, "Partial shadow", 50], [11, "Partial shadow", 30], [12, "Partial shadow", 10], [13, "Full shadow", 0],
+    [47, "Partial shadow", 10], [48, "Partial shadow", 30], [49, "Partial shadow", 50], [50, "Sunlight", 60],
+  ] as const) {
+    if (minute === 47) await slider.fill("2760");
+    await slider.press("ArrowRight");
+    await expect(slider).toBeFocused();
+    await expect(phase).toHaveText(label);
+    await expect(slider).toHaveAccessibleDescription(label);
+    await expect(replay).toContainText(`Solar ${watts} W`);
+    await expect(lab.locator('tr[aria-current="true"] th')).toHaveText(`${minute}:00`);
+    const cursor = lab.locator(".lab-state-cursor").first();
+    const plotCursor = lab.locator(".lab-cursor-line").first();
+    expect(await cursor.evaluate(node => parseFloat((node as HTMLElement).style.left))).toBeCloseTo(minute / 60 * 100, 2);
+    expect(Number(await plotCursor.getAttribute("x1"))).toBeCloseTo(minute * 10, 4);
+  }
+
+  await lab.getByRole("button", { name: "SAFE observed at 43:00" }).click();
+  await expect(readings).toContainText("108,000 J");
+  await expect(replay).toContainText("Payload Off");
+  await slider.press("ArrowLeft");
+  await expect(replay).toContainText("NOMINAL");
+  await fault.selectOption("payload_stuck_on");
+  await run.click();
+  await expect(readings).toContainText("126,960 J");
+  await expect(compare).toBeChecked();
+  await lab.getByRole("button", { name: /PWR-004.*FAIL/ }).click();
+  await expect(slider).toHaveValue("2580");
+  await expect(replay).toContainText("Payload On (12 W)");
+  await fault.selectOption("stale_telemetry");
+  await run.click();
+  await expect(lab.getByRole("button", { name: /PWR-003.*FAIL/ })).toBeVisible();
+  await slider.fill("2700");
+  await expect(phase).toHaveText("Full shadow");
+  await expectStaleReading(replay, "43:00", 120, "Over age limit");
+  await expect(replay).toContainText("No fresh state");
+  await expect(readings).toContainText("difference unavailable");
+  await expect(readings).not.toContainText("Δ");
+  await slider.fill("2820");
+  await expect(phase).toHaveText("Partial shadow");
+  await expect(replay).toContainText("Solar 10 W");
+  await expect(readings).not.toContainText("difference unavailable");
+});
+
+test.describe("Partial-shadow navigation", () => {
+  test.use({ hasTouch: true, reducedMotion: "reduce" });
+
+  test("keeps all four crossings distinct and selectable on a narrow screen", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 900 });
+    const { lab, replay, slider, run } = await openLab(page);
+    await lab.getByRole("combobox", { name: "Scenario", exact: true }).selectOption("eps_eclipse_partial_shadow");
+    await run.tap();
+    await expect(replay.locator(".lab-shadow-times")).toHaveText(
+      /Partial shadow\s*10:00–13:00\s*Full shadow\s*13:00–47:00\s*Partial shadow\s*47:00–50:00/,
+    );
+    const bands = replay.locator(".lab-partial-band");
+    for (const [minute, index, edge, phase] of [
+      [10, 0, "top", "Partial shadow"], [13, 0, "bottom", "Full shadow"],
+      [47, 1, "top", "Partial shadow"], [50, 1, "bottom", "Sunlight"],
+    ] as const) {
+      await slider.fill(String(minute * 60));
+      await centreScene(replay);
+      const point = await spacecraftCentre(replay);
+      const boundary = await bands.nth(index).evaluate((node, side) => node.getBoundingClientRect()[side], edge);
+      expect(Math.abs(point.y - boundary)).toBeLessThan(1);
+      await slider.fill("1800");
+      await centreScene(replay);
+      await page.touchscreen.tap(point.x, point.y);
+      await expect(slider).toHaveValue(String(minute * 60));
+      await expect(replay.locator(".lab-replay-phase")).toHaveText(phase);
+    }
+
+    await page.getByRole("combobox", { name: "Text size" }).selectOption("large");
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.locator("html").evaluate(root => { root.style.fontSize = "calc(200% * var(--text-scale))"; });
+    await slider.fill("660");
+    for (const theme of ["day", "night", "forced"] as const) {
+      if (theme === "forced") await page.emulateMedia({ forcedColors: "active" });
+      else await chooseTheme(page, theme);
+      const label = replay.locator(".lab-replay-phase");
+      await expect(label).toHaveText("Partial shadow");
+      expect(await label.evaluate(isRendered)).toBe(true);
+      await expect(replay).toContainText("Solar 30 W");
+      await expect(bands).toHaveCount(2);
+      await expect(lab.locator(".lab-plot .lab-partial-band")).toHaveCount(4);
+      const track = lab.locator('.lab-state-segment[data-state="partial"]');
+      await expect(track).toHaveCount(2);
+      await expect(track.first()).not.toHaveCSS("background-image", "none");
+      for (const band of await bands.all()) {
+        await expect(band).toHaveCSS("fill", /url\(/);
+        expect(await band.evaluate(isRendered)).toBe(true);
+      }
+      expect(await replay.locator(".lab-replay-phase, .lab-shadow-times").evaluateAll(wordsSplitAcrossLines)).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.offsetWidth)).toBe(0);
+    }
+  });
+});

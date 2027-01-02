@@ -24,25 +24,25 @@ Open **Simulation Lab** to check how a simplified spacecraft uses power during a
 
 Each telemetry record has two times on the simulation clock. **Delivered** shows when the simulator reported the record. **Measured** shows when it took the reading.
 
-Use **Fault profile** to choose a normal run or a problem for the simulator to reproduce. New runs use **Requirements v2** for every fault profile.
+Choose a **Scenario** before running the simulation. **Binary eclipse** is the default. It switches directly between sunlight and full shadow and uses **Requirements v2** for new runs. **Partial shadow** adds three one-minute steps on each side of full shadow and uses **Requirements v3**. Both scenarios offer the same fault profiles.
 
 1. Select **No fault** and choose **Run simulation** to see a passing baseline.
 2. Choose one fault profile for the next run. **Payload stuck on** keeps the payload drawing power in SAFE. **Stale telemetry** repeats the first SAFE measurement in the next three reports. Choose **Run simulation** again.
 3. Use the verdict link to open the requirement list. Select a check to see its acceptance criterion, the observed values and what the outcome means. If the check cites readings, the Lab selects the earliest cited record. The plots, state timeline and telemetry table highlight those times.
 4. Move through the run with the **Simulation time** slider, the arrow buttons or **Play replay**. Click an isolated energy point to select its reading. Clicking elsewhere on a plot selects the nearest record in time.
-5. After a fault run, **Compare with baseline** shows or hides the baseline readings at the selected simulation time. While comparison is on, the battery plot shows baseline energy and the power plot shows baseline total load. The Lab keeps the latest passing **No fault** run on the current page. Comparison requires matching scenario settings, model and requirements version.
+5. After a fault run, **Compare with baseline** shows or hides the baseline readings at the selected simulation time. While comparison is on, the battery plot shows baseline energy and the power plot shows baseline total load. The Lab keeps the latest passing **No fault** run on the current page. Both runs must use the same scenario, settings and target. The run schema, model, telemetry and requirements versions must also match.
 6. Choose **Export evidence** to download the JSON exactly as the server returned it. The file name includes the fault profile and the first eight characters of the run ID. A collection error or invalid telemetry can be exported with its diagnostic.
-7. Choose **Open evidence** and select a JSON file from Simulation Lab or the CLI. Use UTF-8 without a byte-order mark (BOM) and a file size of up to 128 KiB. Python validates the file and recalculates completed run checks under the recorded rules. **Reopened run** shows the fault profile, UTC time and requirements version for a completed run.
+7. Choose **Open evidence** and select a JSON file from Simulation Lab or the CLI. Use UTF-8 without a byte-order mark (BOM) and a file size of up to 128 KiB. Python validates the file and recalculates completed run checks under the recorded rules. The **Reopened run** header identifies the recorded scenario and fault profile. The selectors still show your choices for the next run.
 
 For PWR-001 (energy balance) and PWR-002 (SAFE entry), the supporting records show fresh battery readings in whole joules. The SAFE threshold of 108,000 J and a reading of 108,001 J both round to 30.0 Wh in the replay. Choose **Go to** beside a reading to inspect it at the reported time.
 
 In **Payload stuck on**, PWR-001 passes because the energy balance accounts for the measured 12 W of payload power in SAFE. PWR-004 fails because the payload still draws power.
 
-To compare saved runs, first open a matching passing **No fault** run, then reopen the fault run. For a version 1 fault run, use a saved version 1 baseline.
+To compare saved runs, first open a matching passing **No fault** run, then reopen the fault run. For a fault run checked under requirements v1, use a saved baseline checked under v1. A baseline for one scenario cannot be used with the other.
 
 When you turn on **Compare with baseline**, the page brings the selected time and the first comparison into view if they fit alongside the checkbox. If space is limited, choose **Go to readings** to jump to the battery energy comparison. Turning comparison on or off keeps the selected time.
 
-When you reopen a version 1 run, the Lab flags an unresolved PWR-002 check with gaps in telemetry. [Version 1 could miss premature SAFE entry](simulation-verification.md#version-compatibility) even when later readings established a violation.
+When you reopen a run checked under requirements v1, the Lab flags an unresolved PWR-002 check with gaps in telemetry. [Version 1 could miss premature SAFE entry](simulation-verification.md#version-compatibility) even when later readings established a violation.
 
 Before the first run, **Open evidence** appears beside **Run simulation** when both fit. Once a result is available, **Open evidence** and **Export evidence** share a row when there is room. When space is limited, the file-opening action can use its folder icon and **Compare with baseline** can appear below the file actions.
 
@@ -60,13 +60,23 @@ The plots, **State timeline** and telemetry table follow the selected time. Choo
 
 On a small screen, tap the **Illumination** track below the schematic to select a time while keeping the spacecraft in view.
 
-Follow the curve from top to bottom. The arrows show sunlight coming from the left. The shaded band behind the planet shows **Full shadow**. The times below the drawing give the start and end of eclipse in the recorded scenario.
+Follow the curve from top to bottom. The arrows show sunlight coming from the left. The spacecraft centre crosses each boundary at the start of the new phase. If the symbol straddles a line, read the phase beside the selected time. The scenario sets that phase at **delivery**. **Solar** shows the power reported in a fresh measurement.
 
-The model assumes full sunlight or full shadow (umbra). Partial shadow (penumbra) is not modelled. The centre of the spacecraft symbol reaches the upper dashed line at entry and the lower one at exit. Eclipse includes the entry time. Sunlight resumes at the exit time. When the symbol straddles a line, read **In eclipse** or **In sunlight** for the selected time.
+In **Binary eclipse**, the shaded band represents full shadow (umbra) from 10:00 until 50:00. In **Partial shadow**, dotted bands show partial shadow (penumbra) on entry and exit. The plot backgrounds and **State timeline** use the same distinction.
+
+| Partial shadow scenario (min:s) | Prescribed generation |
+| --- | --- |
+| Sunlight before 10:00 | 60 W |
+| Partial shadow from 10:00 | 50 W, then 30 W, then 10 W |
+| Full shadow from 13:00 | 0 W |
+| Partial shadow from 47:00 | 10 W, then 30 W, then 50 W |
+| Sunlight from 50:00 | 60 W |
+
+Each step starts at the stated minute or the next minute boundary. Power stays constant until the next report. In **Partial shadow** with **No fault**, the spacecraft still generates 50 W against a 30 W load at 10:00. The battery gains 1,200 J over the next minute. The first SAFE measurement occurs at 43:00 with 108,000 J stored.
 
 The drawing is labelled **Idealised schematic, not to scale**. Each section of the curve shows progress through one phase. Read elapsed time from **Simulation time**. The model does not calculate spacecraft position, orbital velocity, orbital period, attitude or shadow geometry.
 
-Try these times in **No fault**.
+Try these times in **Binary eclipse** with **No fault**.
 
 - **10:00** — Solar generation drops to 0 W. The battery still holds 45.0 Wh from the preceding intervals. The 30 W deficit reduces it to 44.5 Wh by 11:00.
 - **40:00** — The first SAFE measurement shows the payload off. Compare **Payload stuck on** at the same time. The mode is also SAFE, but the payload still draws 12 W.
@@ -74,6 +84,8 @@ Try these times in **No fault**.
 - **60:00** — The last reading has no following power interval. The replay shows **No next interval**.
 
 When a record repeats an earlier measurement, the schematic still shows the illumination set by the scenario. It shows when the measurement was taken, how old it was when reported and whether it meets the age limit. The spacecraft state at the selected time remains unknown even if the earlier measurement meets the age limit.
+
+In **Partial shadow** with **Stale telemetry**, the 45:00 report repeats the 43:00 measurement. Its age is 120 s. The scenario places the spacecraft in full shadow at 45:00, but the measured mode and payload describe 43:00. The state at 45:00 is unknown.
 
 For fresh readings, the replay shows stored energy in Wh from zero to battery capacity. Values below zero or above capacity appear in exact joules.
 
@@ -83,15 +95,15 @@ For the selected time, the telemetry summary shows battery energy in Wh, the exa
 
 The summary also shows the operating mode, solar generation, total load split into base load and payload, and net power. In the power plot, the filled base-load band and hatched payload band add up to the total load line. In forced colours, an outline marks the base load and diagonal hatching marks the payload. **Scenario parameters** lists the timeline, battery values, power levels and telemetry age limit recorded in the run evidence.
 
-Choose **Model guidance** next to **Scenario parameters** to open **Model assumptions and limitations**, even when **Scenario parameters** is collapsed. Its four topics explain eclipse transitions, power and stored energy, measurement timing and the simplified model's limits using the displayed run's recorded settings. The guide shows solar generation by phase, the net power and bounded energy equations, and a worked example from the bundled **No fault** run at eclipse entry. In **Power & energy**, expand **Equation details and units** for variable definitions, units, interval calculations and capacity limits. **Model limits** links to the EPS simulator guide for the full model assumptions. Use Left Arrow and Right Arrow to move between topics. When the topics form one column, Up Arrow and Down Arrow also move between them. Close the guide to return to the same point in the investigation. If a pending request replaces the result while the guide is open, the guide closes and focus moves to the new result.
+Choose **Model guidance** next to **Scenario parameters** to open **Model assumptions and limitations**, even when **Scenario parameters** is collapsed. Its four topics explain eclipse transitions, power and stored energy, measurement timing and the simplified model's limits using the displayed run's recorded settings. The guide shows solar generation by phase, the net power and bounded energy equations, and a timing example from the selected scenario with **No fault**. In **Power & energy**, expand **Equation details and units** for variable definitions, units, interval calculations and capacity limits. **Model limits** links to the EPS simulator guide for the full model assumptions. Use Left Arrow and Right Arrow to move between topics. When the topics form one column, Up Arrow and Down Arrow also move between them. Close the guide to return to the same point in the investigation. If a pending request replaces the result while the guide is open, the guide closes and focus moves to the new result.
 
 ![Model guidance explaining power generation across the configured sunlight and eclipse phases](images/orbirig-simulation-lab-model-guidance.png)
 
-*The guide uses the settings of the displayed run. In this example, solar generation is 60 W in sunlight and 0 W during the configured eclipse.*
+*The guide uses the settings of the displayed run. In this **Binary eclipse** example, solar generation is 60 W in sunlight and 0 W during the configured eclipse.*
 
 When **Measured** is earlier than **Delivered**, the Lab marks the record as **Stale**. The summary shows when the reading was taken and how old it was when reported. The Lab plots the age of each stale record against the 60 s limit. In forced colours, a dot at the top of a bar marks a reading above the limit, matching the legend. The Lab hides the age plot when every reading is fresh. It calculates baseline differences only when both runs have a fresh measurement at the selected time.
 
-A dashed top edge marks stale bands in the plots, including where supporting records are highlighted. The battery curve breaks at each stale record. The power plot shows only intervals that start with a fresh reading. In **Stale telemetry**, the power measured at 40:00 applies until 41:00. The plot then shows a gap until the next fresh reading at 44:00.
+A dashed top edge marks stale bands in the plots, including where supporting records are highlighted. The battery curve breaks at each stale record. The power plot shows only intervals that start with a fresh reading. In **Binary eclipse** with **Stale telemetry**, the power measured at 40:00 applies until 41:00. The plot then shows a gap until the next fresh reading at 44:00.
 
 PWR-001 needs fresh readings at both ends of a 60-second interval to check the energy balance. It cannot check the interval from 40:00 to 41:00 or use 44:00 in place of 41:00.
 
@@ -101,15 +113,15 @@ The battery plot shows a single point for a fresh energy reading with no adjacen
 
 The solid vertical cursor marks the selected time. A dashed vertical line marks the first fresh SAFE reading or a fresh reading that reports a change of operating mode. After a telemetry gap, the mode may have changed before the marked reading. When the cursor reaches a dashed marker, the dashes remain visible on either side of it. The dotted horizontal line in the battery plot marks the SAFE energy threshold.
 
-The state timeline shows illumination from the scenario and the operating mode and payload power from fresh measurements. Where space permits, the tracks and numerical plots align horizontally on the same simulation time scale. The illumination track and plot backgrounds identify sunlight and eclipse as separate phases. The payload track shows **Off** at zero power and displays any other recorded value. The mode and payload tracks mark intervals that begin with a stale record as **Not observed**. Short intervals may appear without a label inside the track.
+The state timeline shows illumination from the scenario and the operating mode and payload power from fresh measurements. Where space permits, the tracks and numerical plots align horizontally on the same simulation time scale. The illumination track and plot backgrounds distinguish sunlight, full shadow and any partial shadow. The payload track shows **Off** at zero power and displays any other recorded value. The mode and payload tracks mark intervals that begin with a stale record as **Not observed**. Short intervals may appear without a label inside the track.
 
 **Telemetry samples** lists when each reading was taken and reported, its age, status and values. Choose a time in the **Delivered** column to move replay there.
 
 With the telemetry table focused, use the Left and Right arrow keys to scroll through its columns. The headings stay visible when you scroll down. On wider layouts, the **Delivered** column stays visible as you scroll across the values.
 
-The result header shows the selected run's source, UTC execution time and the first eight characters of its run ID. The fault profile and number of telemetry records appear separately from the verification outcome. The baseline summary lists the baseline's fault profile, UTC execution time, short run ID and source. The source is either this session or a rechecked saved file.
+The result header shows the selected run's scenario, source, UTC execution time and the first eight characters of its run ID. The fault profile and number of telemetry records appear separately from the verification outcome. The baseline summary lists the baseline's fault profile, UTC execution time, short run ID and source. The source is either this session or a rechecked saved file.
 
-After a simulated run completes, **Run simulation** stays unavailable for the same profile, because the bundled target would produce the same telemetry again.
+After a simulated run completes, **Run simulation** stays unavailable for the same scenario and fault profile because the bundled target would produce the same telemetry again. Change either selection to start a different run.
 
 If you stay at the **Run simulation** or **Open evidence** controls while waiting, the Lab moves keyboard focus to the new result heading when it is ready. It brings a reopened result into view immediately. For a new simulation, it scrolls smoothly unless your browser asks for reduced motion.
 
@@ -117,7 +129,7 @@ You can inspect the previous run while you wait. If the replacement removes the 
 
 The verdict is `PASS` when all checks pass. If any check fails, the verdict is `FAIL`, even when other checks are unavailable. A check is `UNAVAILABLE` when the recorded rules cannot resolve it from the observations. If no check fails and at least one is unavailable, the verdict is `INCONCLUSIVE`. Collection errors and invalid telemetry appear as diagnostics with an empty verdict.
 
-The Lab keeps the last result when you switch workflows. Selecting a different **Fault profile** leaves the previous result visible with the name of the profile that produced it. Choose **Run simulation** to use the new selection. Export a run to keep it after closing or reloading the page.
+The Lab keeps the last result when you switch workflows. Changing **Scenario** or **Fault profile** leaves the displayed result, its selected time and its download available. Choose **Run simulation** to use the new selection. Export a run to keep it after closing or reloading the page.
 
 **Open evidence** is unavailable while a request is pending. If the request is still pending after half a second, **Cancel request** appears and can stop the browser from waiting. A simulation that has already started can continue on the server, which handles one run at a time. If the server is busy with a run, the Lab keeps the previous result visible and asks you to try again shortly.
 
@@ -125,7 +137,7 @@ If the Lab cannot reach the simulation service, it shows a connection message an
 
 ![Spacecraft in the planet's shadow at 42:00 with no fresh state, the No fault baseline, the failed telemetry age check and the stale telemetry records](images/orbirig-simulation-lab.png)
 
-*The schematic shows eclipse at 42:00. The most recent measurement was at 40:00. At 41:00, the repeated measurement is 60 s old and meets the age limit. At 42:00 and 43:00, it is 120 s and 180 s old. The next fresh reading arrives at 44:00.*
+*In **Binary eclipse**, the schematic shows eclipse at 42:00. The most recent measurement was at 40:00. At 41:00, the repeated measurement is 60 s old and meets the age limit. At 42:00 and 43:00, it is 120 s and 180 s old. The next fresh reading arrives at 44:00.*
 
 See the [EPS simulation verification guide](simulation-verification.md) for the model, HTTP endpoints and run format.
 

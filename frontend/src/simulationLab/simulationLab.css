@@ -162,19 +162,18 @@
   min-inline-size: 0;
 }
 
-.lab-field strong {
+.lab-field label {
   font-weight: 650;
 }
 
-.lab-field > span {
-  align-content: center;
+.lab-field .scenario-select {
   color: var(--ink);
-  min-block-size: 3.125rem;
+  font-weight: 500;
+  min-inline-size: 0;
 }
 
 .lab-field select {
-  color: var(--ink);
-  font-weight: 500;
+  font-weight: inherit;
   min-inline-size: 0;
 }
 
@@ -219,7 +218,7 @@
   box-shadow: none;
 }
 
-/* A completed run blocks another identical run until the fault profile changes. */
+/* A completed run blocks another identical run until the scenario or fault profile changes. */
 .lab-run-actions .primary-action[data-completed] {
   cursor: not-allowed;
 }
@@ -1897,19 +1896,6 @@ input.lab-scrubber[type="range"]:focus {
 
   .lab-run-controls {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  /* The static scenario can share a line in the single-column form. */
-  .lab-run-controls > p.lab-field {
-    align-items: baseline;
-    column-gap: 0.625rem;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-  }
-
-  .lab-run-controls > p.lab-field > span {
-    min-block-size: 0;
   }
 
   .lab-parameter-list {

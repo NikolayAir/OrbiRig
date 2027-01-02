@@ -1,4 +1,4 @@
-import { FAULT_PROFILES, type RunEvidence } from "./contract";
+import { EPS_SCENARIOS, FAULT_PROFILES, type RunEvidence } from "./contract";
 
 export const UTC_TIME = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "medium",
@@ -6,10 +6,10 @@ export const UTC_TIME = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
-export function RunDetails({ run }: { run: Pick<RunEvidence, "fault_profile" | "executed_at"> }) {
+export function RunDetails({ run }: { run: RunEvidence }) {
   return (
     <p className="lab-muted lab-run-meta">
-      {FAULT_PROFILES[run.fault_profile].label} ·{" "}
+      {FAULT_PROFILES[run.fault_profile].label} · {EPS_SCENARIOS[run.scenario_id]} · Requirements v{run.requirements_version} ·{" "}
       <time dateTime={run.executed_at}>{UTC_TIME.format(new Date(run.executed_at))} UTC</time>
     </p>
   );
